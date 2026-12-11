@@ -3,6 +3,7 @@ import { Builder, mat } from '../build.js';
 import { shipMaterial } from '../materials.js';
 import { damp, clamp, smoothstep, TAU, mixHex } from './math.js';
 import { Hull, DOOR } from './hull.js';
+import { formParts } from './forms/index.js';
 
 // A ship's outside, from Low Pass (ship/ship.js, MIT OR Apache-2.0): Seeker technology as the
 // Codex describes it, dark and minimal, grown over like a vine. The Seed is a long black hull,
@@ -137,7 +138,7 @@ function mothWing(b, sd, cx, cy, cz, rx, rz, dih, look) {
 }
 
 // The wings, by kind, and where their lights are.
-function finGeometry(H, look) {
+function finGeometry(H, look, withCore = true) {
   const b = new Builder();
   const nav = [];
   const Z = (z) => H.zOf(z);
@@ -193,9 +194,11 @@ function finGeometry(H, look) {
     }
     nav.push([Rr, 1.45, zr - 1.4], [-Rr, 1.45, zr - 1.4], [0, 1.45 + Rr, zr - 1.4]);
   }
-  // the tail housing around the core
-  b.torus(1.05, 0.32, 6, 14, mat(0, 1.55, H.coreZ + 0.15), 0x0f0e16);
-  b.cyl(1.25, 1.25, 0.6, 14, mat(0, 1.55, H.coreZ + 0.4, Math.PI / 2, 0, 0), look.belly, 0, true);
+  // the tail housing around the core (unless the form puts its own stone there)
+  if (withCore) {
+    b.torus(1.05, 0.32, 6, 14, mat(0, 1.55, H.coreZ + 0.15), 0x0f0e16);
+    b.cyl(1.25, 1.25, 0.6, 14, mat(0, 1.55, H.coreZ + 0.4, Math.PI / 2, 0, 0), look.belly, 0, true);
+  }
   // the scanner eye at the nose, under the chin
   const chin = H.hullPoint(H.zOf(11.2), -Math.PI / 2);
   b.sphere(0.42, 8, 6, mat(0, chin[1] + 0.25, chin[2]), 0x0f0e16);
@@ -222,9 +225,10 @@ function finGeometry(H, look) {
   return { geo: b.build(), nav, lens: [0, chin[1] + 0.23, chin[2] + 0.35] };
 }
 
-function coreGeometry(H, look) {
+function coreGeometry(H, look, withCore = true) {
   const b = new Builder();
-  b.ico(0.82, 1, mat(0, 1.55, H.coreZ), lift(look.core, 0.6), 3.0);
+  if (withCore) b.ico(0.82, 1, mat(0, 1.55, H.coreZ), lift(look.core, 0.6), 3.0);
+  else b.box(0.01, 0.01, 0.01, mat(0, 1.55, H.coreZ), 0, 0);
   return b.build();
 }
 
@@ -286,8 +290,12 @@ function landingGeometry(H, look, low) {
 // every part of a design's outside, for the ship and for its portrait in the SHOP
 export function exteriorParts(design) {
   const H = new Hull(design.hull), look = design.look;
-  const fins = finGeometry(H, look);
-  return { H, hull: hullGeometry(H, look), ribs: ribGeometry(H, look), fins: fins.geo, core: coreGeometry(H, look), nav: navGeometry(fins.nav), lens: lensGeometry(fins.lens, look) };
+  const form = formParts(design, H);
+  const fins = finGeometry(H, look, form.core);
+  return {
+    H, hull: hullGeometry(H, look), ribs: ribGeometry(H, look), fins: fins.geo, core: coreGeometry(H, look, form.core),
+    nav: navGeometry([...fins.nav, ...form.nav]), lens: lensGeometry(fins.lens, look), form: form.still, floats: form.floats,
+  };
 }
 
 
@@ -322,12 +330,22 @@ export class Ship {
     if (this.design === design) return;
     this.design = design;
     for (const m of this._parts || []) { m.parent.remove(m); m.geometry.dispose(); }
+    for (const f of this.floats || []) this.exterior.remove(f.g);
     for (const g of this._landing || []) { this.exterior.remove(g); g.traverse((o) => o.geometry && o.geometry.dispose()); }
     const P = exteriorParts(design);
     this.H = P.H;
     this.span = P.fins.boundingBox.max.x;
     const mesh = (g, m, parent = this.exterior) => { const x = new THREE.Mesh(g, m); parent.add(x); return x; };
     this._parts = [mesh(P.hull, this.hullMat), mesh(P.ribs, this.sideMat), mesh(P.fins, this.sideMat), mesh(P.nav, this.navMat), mesh(P.lens, this.coreMat), mesh(P.core, this.coreMat)];
+    if (P.form) this._parts.push(mesh(P.form, this.sideMat));
+    // the form's floating parts: each in its own group, placed at its rest and moved in sync()
+    this.floats = P.floats.map((f, i) => {
+      const g = new THREE.Group();
+      g.position.set(f.at[0], f.at[1], f.at[2]);
+      this.exterior.add(g);
+      this._parts.push(mesh(f.geo, this.sideMat, g));
+      return { g, at: f.at, bob: f.bob ?? 0.15, rate: f.rate ?? 0.25, spin: f.spin ?? 0, axis: f.axis || 'y', phase: f.phase ?? i * 1.7 };
+    });
     const Lg = landingGeometry(this.H, design.look, -P.hull.boundingBox.min.y);
     this.rest = Lg.rest;
     this.legs = Lg.legs.map(({ geo, at }) => { const g = new THREE.Group(); g.position.set(at[0], at[1], at[2]); g.add(new THREE.Mesh(geo, this.gearMat)); return g; });
@@ -433,6 +451,11 @@ export class Ship {
     this.coreMat.uniforms.uPulse.value = pulse;
     this.coreMat.uniforms.uEmisBoost.value = 1 + this.boost * 1.6;
     this.navMat.uniforms.uPulse.value = (beat % 2) < 0.25 ? 1.0 : 0.15;
+    // the floating parts drift on nothing, and the turning ones turn
+    for (const f of this.floats) {
+      f.g.position.y = f.at[1] + Math.sin(time * f.rate * TAU + f.phase) * f.bob;
+      if (f.spin) f.g.rotation[f.axis] = time * f.spin;
+    }
   }
 
   // a point in ship space, into the world (meters)

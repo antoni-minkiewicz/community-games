@@ -18,7 +18,7 @@ const LOW_PASS = [
     hull: { bays: 0, nose: 0.8, tail: 0.72, pw: 2.4, sy: 0.92 },
     look: {
       top: 0x6b6e68, side: 0x5f625d, belly: 0x3c3f3c, seam: 0x7a7d76, rim: 0xb8a27a, rib: 0x2e302e, fin: 0x55584f, edge: 0x8f7c5c,
-      ribs: 'bands', fins: 'swept', core: 0xe8c890, plasma: [0xf2dcb0, 0xc08a50], window: 0xc9b089,
+      ribs: 'bands', fins: 'none', core: 0xe8c890, plasma: [0xf2dcb0, 0xc08a50], window: 0xc9b089,
     },
     cabin: { wall: 0x4e524e, wall2: 0x575b56, dark: 0x2c2f2c, vine: 0x1f211f, plate: 0x4a4d48, runner: 0x6a5440, edge: 0x8f7c5c, pale: 0xc8c2b0, lamp: 0xf0d6a8, rooms: [], books: [] },
   },
@@ -42,7 +42,7 @@ const LOW_PASS = [
     hull: { bays: 1, nose: 1.32, tail: 1.25, pw: 2.5, band: [-0.22, 0.3] },
     look: {
       top: 0xe4e4dc, side: 0xd2d3cb, belly: 0x8a8e8c, seam: 0xc2c4bc, rim: 0x3a3d40, rib: 0x5d6062, fin: 0xd8d8d0, edge: 0x3a3d40,
-      ribs: 'bands', fins: 'long', core: 0xf3e3b5, plasma: [0xfff1c9, 0xd9a65a], window: 0xd8b98a,
+      ribs: 'bands', fins: 'none', core: 0xf3e3b5, plasma: [0xfff1c9, 0xd9a65a], window: 0xd8b98a,
     },
     cabin: { wall: 0x6f7375, wall2: 0x7b7f80, dark: 0x3b3e41, vine: 0x2a2c30, plate: 0x5d6163, runner: 0x7a5f45, edge: 0xb8b2a2, pale: 0xd8d2c0, lamp: 0xf0dcb4, rooms: ['gallery'], books: ['guide', 'log'] },
   },
@@ -66,7 +66,7 @@ const LOW_PASS = [
     hull: { bays: 0, nose: 1.22, tail: 1.1, pw: 3.2, sy: 0.96, band: [-0.14, 0.16] },
     look: {
       top: 0x121118, side: 0x18161f, belly: 0x0c0b10, seam: 0x241f30, rim: 0x7a3dff, rib: 0x08070c, fin: 0x15131c, edge: 0x5a3f7a,
-      ribs: 'plates', fins: 'delta', rimGlow: 0.9, core: 0xc77dff, plasma: [0xe6c8ff, 0x7a3dff], window: 0x7a5fb0,
+      ribs: 'plates', fins: 'none', rimGlow: 0.9, core: 0xc77dff, plasma: [0xe6c8ff, 0x7a3dff], window: 0x7a5fb0,
     },
     cabin: { wall: 0x15141c, wall2: 0x1b1a24, dark: 0x0e0d14, vine: 0x08070c, plate: 0x1e1c28, runner: 0x2a2438, edge: 0x5a3f7a, pale: 0x8a7aa6, lamp: 0xd9b8ff, rooms: [], books: [] },
   },
@@ -78,7 +78,7 @@ const LOW_PASS = [
     hull: { bays: 3, nose: 1.05, tail: 1.1, pw: 2.6, sy: 1.08, band: [-0.2, 0.26] },
     look: {
       top: 0x46594f, side: 0x3d4f46, belly: 0x232d29, seam: 0x52665b, rim: 0xb9a87b, rib: 0x9c8a5e, fin: 0x34443d, edge: 0xb9a87b,
-      ribs: 'bands', fins: 'ring', core: 0x8ff0c0, plasma: [0xd2ffe8, 0x3fa7a0], window: 0xd9a860, dome: true, lanterns: true,
+      ribs: 'bands', fins: 'none', core: 0x8ff0c0, plasma: [0xd2ffe8, 0x3fa7a0], window: 0xd9a860, dome: true, lanterns: true,
     },
     cabin: { wall: 0x2f3a36, wall2: 0x36423d, dark: 0x1f2725, vine: 0x141a18, plate: 0x3a4540, runner: 0x5a4a3a, edge: 0x6f8a7e, pale: 0xc2c9b8, lamp: 0xf3d6a6, rooms: ['lounge', 'library', 'garden'], books: ['guide', 'strata', 'log', 'poems', 'coffee', 'tales'] },
   },
