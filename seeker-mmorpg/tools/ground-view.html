@@ -8,10 +8,18 @@
   water, shores, cliffs. Serve the game (npm run serve) and open
     tools/ground-view.html?at=x,z&to=x,z&up=6&toh=0&t=10&pixels=300
   at, to: the eye and what it looks at, in map tiles; up, toh: metres above the ground there;
-  t: the time in seconds (still, for pictures; leave it out to see the water move);
-  shadows=0: without the crowns' shadows (gfx/canopy.js); far: with the land past the near
-  land (gfx/horizon.js), as the game draws it.
-  The page sets document.title to "ready" once the chunks round the eye are made.
+  t: the time in seconds (still, for pictures; leave it out to see the water move).
+  shadows=0: without the crowns' shadows (gfx/canopy.js).
+  clear: the fog thinned, to judge the far land by eye (the game's fog is not changed).
+  far: how far you see, near, far or farthest (gfx/far.js); near (the default) is the near
+  land alone.
+  fly: the flight bench (plans/far-sight.md, "How we know it works"). Once ready, the eye flies
+  a fixed course at 64 m/s, straight from the landing towards `to` (north by default) for
+  ?fly=s seconds (25), up metres over the landing and never under 40 m over the ground,
+  looking ahead and a little down; then it writes frame times, draw calls, triangles and how
+  far behind the far blocks fell into <pre id="fly"> (read it with --dump-dom).
+  The page sets document.title to "ready" once the chunks round the eye are made (and, past
+  near, the far blocks in reach).
 -->
 <style>html, body { margin: 0; background: #000; overflow: hidden; } canvas { display: block; }</style>
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js" } }</script>
@@ -27,6 +35,8 @@ import { createPixelRenderer } from '../src/client/gfx/pixel.js';
 import { createTerrain } from '../src/client/gfx/terrain.js';
 import { setFogTop, createGroundFog } from '../src/client/gfx/fog.js';
 import { createCanopy } from '../src/client/gfx/canopy.js';
+import { createFar } from '../src/client/gfx/far.js';
+import { createShell, SHELL_REACH } from '../src/client/gfx/shell.js';
 import { createHorizon, loadHeights } from '../src/client/gfx/horizon.js';
 
 const M = 1.5;
@@ -46,47 +56,88 @@ const sky = skyMesh();
 back.scene.add(sky);
 const terrain = createTerrain({ map: content.map, legend: content.raw.legend, nodeKinds: content.nodeKinds, scene, M });
 // the fog and the crowns' shadows as the game sets them up (gfx/scene.js)
-const map = content.map;
-if (map.land?.plan?.climate?.fogTop) setFogTop(map.land.plan.climate.fogTop);
-const groundFog = createGroundFog({ land: map.land, ox: map.ox, oy: map.oy, M });
+if (content.map.land?.plan?.climate?.fogTop) setFogTop(content.map.land.plan.climate.fogTop);
+const groundFog = createGroundFog({ land: content.map.land, ox: content.map.ox, oy: content.map.oy, M });
 const crowns = q.get('shadows') === '0' ? { update() {} } : createCanopy({ terrain, M });
-let far = null;
-if (q.has('far') && map.ox !== undefined) {
-  const h = await loadHeights(new URL('../content/land/world/small/height.png', import.meta.url));
-  far = createHorizon({ ...h, cellTiles: 16384 / h.size, originX: map.ox, originY: map.oy, hole: 400 });
-  back.scene.add(far);
-}
 const [ax, az] = pair('at', content.rules.start.join(','));
 const [bx, bz] = pair('to', `${ax},${az - 20}`);
 const up = Number(q.get('up') ?? 6), toh = Number(q.get('toh') ?? 0);
 const still = q.has('t') ? Number(q.get('t')) : null;
+if (q.has('clear')) { U.uFogDensity.value = Number(q.get('clear')) || 0.0012; U.uFogFar.value = 1e6; }
 camera.position.set(ax * M, terrain.groundY(ax, az) + up, az * M);
+const far = createFar({ map: content.map, scene, M });
+const sight = q.get('far') || 'near';
+far.setSight(sight);
+// past near, the wood shell and the horizon behind the far blocks, as the game has them
+let shell = null;
+if (sight !== 'near' && content.map.land) {
+  shell = createShell({ land: content.map.land, legend: content.raw.legend, ox: content.map.ox, oy: content.map.oy, M });
+  back.scene.add(shell);
+  far.stands((rgba, n) => shell.setStands(rgba, n));
+  camera.far = far.reach + 400; camera.updateProjectionMatrix();
+  const h = await loadHeights(new URL('../content/land/world/small/height.png', import.meta.url));
+  const hz = createHorizon({ ...h, cellTiles: 16384 / h.size, originX: content.map.ox, originY: content.map.oy, hole: SHELL_REACH - 100 });
+  back.scene.add(hz);
+  shell.horizon = hz;
+}
 let frames = 0;
-const times = [];
+const times = [], look = new THREE.Vector3();
+// the flight: where it is after s seconds, in metres
+const FLY = Number(q.get('fly')) || 25, SPEED = 64, top = terrain.groundY(ax, az) + up;
+const course = Math.atan2(bx - ax, bz - az) || Math.PI, dir = [Math.sin(course), Math.cos(course)];
+let flyFrom = 0, lastNow = 0, lastCount = 0;
+const fly = { dt: [], draw: [], calls: [], tris: [], lag: [] };
 function frame(now) {
-  camera.lookAt(bx * M, terrain.groundY(bx, bz) + toh, bz * M);
+  const flying = q.has('fly') && flyFrom > 0;
+  if (flying) {
+    const s = Math.min(FLY, (now - flyFrom) / 1000), x = ax * M + dir[0] * SPEED * s, z = az * M + dir[1] * SPEED * s;
+    camera.position.set(x, Math.max(top, terrain.groundY(x / M, z / M) + 40), z);
+    camera.lookAt(x + dir[0] * 300, camera.position.y - 80, z + dir[1] * 300);
+  } else camera.lookAt(bx * M, terrain.groundY(bx, bz) + toh, bz * M);
   U.uTime.value = still ?? now / 1000;
   U.uCamPos.value.copy(camera.position);
   sky.position.copy(camera.position);
   groundFog.update(camera.position, terrain.groundY(camera.position.x / M, camera.position.z / M));
-  terrain.update(camera.position);
-  crowns.update(camera.position);
-  far?.follow(camera.position);
   const t0 = performance.now();
+  camera.getWorldDirection(look);
+  terrain.update(camera.position, look);
+  crowns.update(camera.position);
+  far.update(camera.position, look);
+  if (shell) { shell.follow(camera.position); shell.hole(...far.shellHole()); shell.horizon.follow(camera.position); }
   pixel.render(scene, camera, back);
   times.push(performance.now() - t0);
-  if (terrain.pending(ax * M, az * M) === 0 && ++frames === 30) {
+  if (flying) {
+    const info = pixel.renderer.info.render;
+    fly.dt.push(now - lastNow); fly.draw.push(performance.now() - t0); fly.calls.push(info.calls); fly.tris.push(info.triangles); fly.lag.push(far.reach - far.covered());
+    if (now - flyFrom >= FLY * 1000) return flyReport();
+  }
+  lastNow = now;
+  // settled: nothing near waiting, the far blocks all come, and nothing added for 30 frames
+  if (scene.children.length !== lastCount) { lastCount = scene.children.length; frames = 0; }
+  const settled = terrain.pending(camera.position.x, camera.position.z) === 0 && far.covered() >= far.reach;
+  if (!flyFrom && settled && ++frames === 30) {
     document.title = 'ready';
     if (q.has('bench')) return bench();
+    if (q.has('fly')) flyFrom = now;
   }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-// ?bench: once ready, draws the same frame 300 times, waiting for the GPU each time, and
-// writes the median time in ms into the page (read it with --dump-dom)
+function flyReport() {
+  const st = (a, f = 1) => { const s = a.slice().sort((x, y) => x - y); return `${(s[s.length >> 1] * f).toFixed(1)} / ${(s[Math.floor(s.length * 0.9)] * f).toFixed(1)} / ${(s[s.length - 1] * f).toFixed(1)}`; };
+  const fs = far.stats;
+  document.body.insertAdjacentHTML('beforeend', `<pre id="fly">flew ${FLY} s at ${SPEED} m/s, ${fly.dt.length} frames, ${pixel.width} x ${pixel.height}, sight ${q.get('far') || 'near'} (median / p90 / max):
+frame ms ${st(fly.dt)}; page ms (update and draw) ${st(fly.draw)}
+draw calls ${st(fly.calls)}; triangles (k) ${st(fly.tris, 0.001)}
+far blocks behind, metres ${st(fly.lag)}; blocks held ${fs.blocks}, made ${fs.made}
+taking a block in, ms ${fs.takeMs.length ? st(fs.takeMs) : '-'}; making one in a worker, ms ${fs.workMs.length ? st(fs.workMs) : '-'}</pre>`);
+  document.title = 'flown';
+}
+// ?bench: once ready, draws the same frame 300 times (?bench=n: n times), waiting for the GPU
+// each time, and writes the median time in ms into the page (read it with --dump-dom)
 function bench() {
-  const gl = pixel.renderer.getContext(), ms = [];
-  for (let i = 0; i < 300; i++) {
+  const gl = pixel.renderer.getContext(), ms = [], n = Number(q.get('bench')) || 300;
+  for (let i = 0; i < n; i++) {
     const t0 = performance.now();
     pixel.render(scene, camera, back);
     gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
@@ -94,7 +145,7 @@ function bench() {
   }
   ms.sort((a, b) => a - b);
   const info = pixel.renderer.info.render;
-  document.body.insertAdjacentHTML('beforeend', `<pre id="bench">median ${ms[150].toFixed(2)} ms, p90 ${ms[270].toFixed(2)} ms, ${pixel.width} x ${pixel.height}, ${info.calls} calls, ${info.triangles} triangles</pre>`);
+  document.body.insertAdjacentHTML('beforeend', `<pre id="bench">median ${ms[n >> 1].toFixed(2)} ms, p90 ${ms[Math.floor(n * 0.9)].toFixed(2)} ms, ${pixel.width} x ${pixel.height}, ${info.calls} calls, ${info.triangles} triangles</pre>`);
 }
 window.drawMs = () => { const s = times.slice(-120).sort((a, b) => a - b); return s[s.length >> 1]; };
 </script>

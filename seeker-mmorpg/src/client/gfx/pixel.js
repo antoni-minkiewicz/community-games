@@ -61,7 +61,9 @@ export function createPixelRenderer(canvas) {
     }
   };
 
-  // Lowers the resolution while the device struggles, and wins it back later.
+  // Lowers the resolution while the device struggles, and wins it back later. Before the
+  // pixels, it sees less far: st.sights is how many steps it may step back (scene.js sets it
+  // from the menu's "how far you see"), st.back how many it has, and st.onSight is told.
   st.adapt = (ms, now) => {
     if (st.pixels !== 'auto') return;
     st.ft.push(ms); st.win += ms;
@@ -70,9 +72,15 @@ export function createPixelRenderer(canvas) {
     const s = st.ft.sort((a, b) => a - b); st.ft = [];
     const p50 = s[Math.floor(s.length * 0.5)], p90 = s[Math.floor(s.length * 0.9)];
     const k = st.cap ? 1000 / st.cap / 16.7 : 1; // a limit makes every frame longer, on purpose
-    if (p50 > 23 * k && st.bias < 3) { st.bias++; st.good = 0; st.lock = now + 60000; st.dirty = true; }
-    else if (p90 < 18.5 * k && st.bias > 0) { if ((st.good += 2) >= 20 && now > (st.lock || 0)) { st.bias--; st.good = 0; st.dirty = true; } }
-    else st.good = 0;
+    st.back ??= 0;
+    if (p50 > 23 * k && st.back < (st.sights || 0)) { st.back++; st.good = 0; st.lock = now + 60000; st.onSight?.(); }
+    else if (p50 > 23 * k && st.bias < 3) { st.bias++; st.good = 0; st.lock = now + 60000; st.dirty = true; }
+    else if (p90 < 18.5 * k && (st.bias > 0 || st.back > 0)) {
+      if ((st.good += 2) >= 20 && now > (st.lock || 0)) {
+        st.good = 0;
+        if (st.bias > 0) { st.bias--; st.dirty = true; } else { st.back--; st.onSight?.(); }
+      }
+    } else st.good = 0;
   };
 
   // far: { scene, camera }, drawn first with its own depth range (the sky and the horizon);
