@@ -1,4 +1,4 @@
-import { lerp } from './math.js';
+import { lerp, TAU } from './math.js';
 
 // From Low Pass (ship/hull.js, MIT OR Apache-2.0). Changed here: the windows are larger, so
 // the cabin is light and the land shows all round from the seat: the windshield wraps up over
@@ -12,6 +12,11 @@ import { lerp } from './math.js';
 // every ship.
 //
 // Local space: +z forward, +y up, the cabin floor at y = 0.
+//
+// Changed here: a hull is cut, not turned. Its section is a polygon (`facets` sides, the
+// first corner at angle `turn`) inscribed in the old rounded one, so it reads as dark stone
+// cut along its length; `crest` lifts the top into a ridge and `keel` drops the belly. The
+// cabin inside is cut the same, so the walls are flat planes too.
 
 // the Seed's sections along z: [z, half width, half height, center y]
 const SECTIONS = [
@@ -48,6 +53,10 @@ export class Hull {
     this.tail = h.tail || 1;
     this.pw = h.pw || 2.7;
     this.sy = h.sy || 1;
+    this.facets = h.facets || 0;
+    this.turn = h.turn || 0;
+    this.crest = h.crest || 0;
+    this.keel = h.keel || 0;
     // the side windows: from below the elbow to above the head (Low Pass's were a band)
     this.band = [Math.min(-0.34, (h.band || [-0.24])[0] - 0.12), Math.max(0.66, (h.band || [0, 0.26])[1] + 0.4)];
     this.zMin = this.zOf(-11.2);
@@ -85,14 +94,32 @@ export class Hull {
     return [w, hh * this.sy, yc];
   }
 
-  // a point on the hull at (z, angle): angle 0 = right, PI/2 = top
-  hullPoint(z, a, scale = 1) {
+  // a point on the rounded section at (z, angle), before it is cut
+  roundPoint(z, a, scale = 1) {
     const [w, hh, yc] = this.section(z);
     const c = Math.cos(a), s = Math.sin(a), e = 2 / this.pw;
     const x = Math.sign(c) * Math.pow(Math.abs(c), e) * w * scale;
     let y = Math.sign(s) * Math.pow(Math.abs(s), e) * hh * scale;
-    if (y < 0) y *= 0.82;
+    if (y < 0) y *= 0.82 * (1 + this.keel * Math.pow(-s, 4));
+    else y *= 1 + this.crest * Math.pow(s, 4);
     return [x, yc + y, z];
+  }
+
+  // a point on the hull at (z, angle): angle 0 = left (+x), PI/2 = top; on a cut hull, on the
+  // flat face between the two corners either side of the angle
+  hullPoint(z, a, scale = 1) {
+    if (!this.facets) return this.roundPoint(z, a, scale);
+    const step = TAU / this.facets, u = (a - this.turn) / step, k = Math.floor(u), t = u - k;
+    const a0 = this.turn + k * step;
+    const p = this.roundPoint(z, a0, scale), q = this.roundPoint(z, a0 + step, scale);
+    return [lerp(p[0], q[0], t), lerp(p[1], q[1], t), z];
+  }
+
+  // n angles round a section (about n), a corner of the cut on every one of its corners
+  ring(n) {
+    if (!this.facets) return Array.from({ length: n + 1 }, (_, k) => (k / n) * TAU);
+    const m = Math.max(1, Math.round(n / this.facets)), N = m * this.facets;
+    return Array.from({ length: N + 1 }, (_, k) => this.turn + (k / N) * TAU);
   }
 
   // the door's panel: on the right, between its edges, from the floor to its top
@@ -105,8 +132,10 @@ export class Hull {
   // the windshield, and a band down each side at eye height, panes between the ribs
   isWindow(z, a) {
     const s = Math.sin(a), c = Math.cos(a), zb = this.toBase(z);
-    // the windshield: a canopy from the console up over the pilot's head
-    if (zb > 4.6 && zb < 10.9 && s > (zb > 7.0 ? -0.55 : -0.2) && s < 0.995) return 'front';
+    // the windshield: the whole nose ahead of the seat, glass from the console up over the
+    // pilot's head and on to the tip, so nothing stands between the seat and the land
+    // forward of the console it is glass all round, underfoot too
+    if (zb > 8.2 || (zb > 4.6 && s > (zb > 7.0 ? -0.55 : -0.2))) return 'front';
     const z0 = this.zOf(-5.2);
     if (c < 0 && z > DOOR.z0 - 0.2 && z < DOOR.z1 + 0.2) return null;
     if (z > z0 && z < 4.2 && s > this.band[0] && s < this.band[1] && Math.abs(c) > 0.5) {
