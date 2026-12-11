@@ -224,8 +224,183 @@ part waits on another.
   the pass.
 - The strip's edges cannot be walked through.
 
+## More to choose from
+
+Added on 2026-12-11 at the user's request: more small places, people, spirits, creatures,
+growth and old things. **None of this is in the plan yet.** Each row is an offer. Strike
+what you do not want, and what is left moves into the tables above with its marks.
+
+Taking every person here brings the strip from 14 people to 34. That is no longer "almost
+empty", so that line under "Decided with the user" would change. Most of the new people live alone or in
+twos, away from the towns, which keeps the towns shut and quiet.
+
+### Small places
+
+| Place | Region | What it is | Who is there |
+| --- | --- | --- | --- |
+| The salt pans | 1 | Clay pans on the tidal flat and one boiling house with a low roof. White heaps under reed mats | Tove and Pell |
+| The lamp | 1 | A stone tower on the far point of the bay. The light in it is older than the tower. Seen from the landing in fog as a slow pulse | Orm |
+| The drowned road | 1 | The old straight road on the flats, from land.md. Walkable at low tide, 400 tiles out to a stump of a tower | Nobody. Crabs, the arm |
+| The eel weir | 1 | Stakes and baskets across a side channel below the ford. A hut on stilts | Wade |
+| The bell | 1 to 2 | A bell on a timber frame, half way along the fog road. Rung in thick fog, so it is heard before any cairn is seen | Ash |
+| The orchard | 1 to 2 | Behind the empty village. Apple trees gone wild, a wall fallen in. The only fruit on the strip | Nobody |
+| The rib | 2 | A house built under one curved hull plate, off the scar. Smoke comes out of a rivet hole | Edda and Bo |
+| The charcoal camp | 2 | Three earth mounds that smoke, at the edge of the burn among the standing dead pines. A lean-to | Garn and Siv |
+| The bath | 2 | A hot pool with cut stone steps and a changing hut, below Kiln. Old, and kept clean | Yarrow |
+| The clay pit | 2 | A cut in the river bank with a sledge track up to Kiln | Holt |
+| The toll | 2 | A hut and a bar across the road where the valley narrows. The bar has been up for years | Cade |
+| The shelter | 3 | Three walls and a roof against the wind, on the climb. Names scratched in every stone | Wren |
+| The summer huts | 3 | Six low stone huts above the tree line, for herders. Empty: only Ketil still goes up | Nobody. Goats in summer |
+| The quarry | 3 | Where the Watch's wall was cut. Half-freed blocks, a broken crane, snow in the cut | Nobody. Rams, the echo |
+| The cell | 3 | A room cut in the rock, far off the road, facing away from everything | The one in the cell |
+| The open house | 3 | The one door in the Watch that is not shut. Soup, a bench, a bed | Mirren |
+
+Camps could move to the bell, the bath and the shelter, which are better places to wake
+than a bare mark.
+
+### People: 19 more, and one on the road
+
+| Where | Name | Trade | Look | What they are for |
+| --- | --- | --- | --- | --- |
+| The salt pans | Tove | Salt boiler | Bare arms, a rake, salt to the knees | Trades salt. Knows the tides, and when the drowned road is dry |
+| The salt pans | Pell | Her child | Small, a sack over one shoulder | Combs the tide line. Shows you one find a day and will not sell the best one |
+| The lamp | Orm | Lamp keeper | Thin, a rag and an oil can | Cleans a light he did not make and cannot put out. Will not say the word spirit |
+| The eel weir | Wade | Eel catcher | Waders, a basket on the back | Food. Says what came down the river this year that should not have |
+| The bell | Ash | Bell ringer | Hooded, hard of hearing | Rings in fog. Asks who you passed on the road, since nobody tells him |
+| The graves on the headland | Una | Grave keeper | Grey shawl, a small chisel | Keeps the markers upright. Reads you one name if you ask, a different one each time |
+| The rib | Edda | Smith | Short, a hammer, burn scars | Works hull plate cold, because it will not heat. Mends what you carry |
+| The rib | Bo | Her brother | Tall, never looks at you | Sits with an ear to the plate. Says the house hums differently before weather |
+| The charcoal camp | Garn | Charcoal burner | Black to the eyes | One of the two is always awake. Garn has the days |
+| The charcoal camp | Siv | Charcoal burner | The same, a lantern | Siv has the nights. Their talk differs by the hour you come |
+| The bath | Yarrow | Bath keeper | Old, sleeves rolled, a wooden pail | Tells you to sit down. The water mends you slowly |
+| The clay pit | Holt | Digger | Broad, a spade, clay grey | Finds things in the bank and puts them on a shelf. Does not know what they are |
+| The toll | Cade | Toll keeper | A stool, a ledger, a blanket | Takes no toll. Counts who goes up and who comes down, and tells you both numbers |
+| `kiln.gate` | Rook | Examiner | Clean dark coat, a case of instruments | The office that checks no machine has begun to think. Asks what the wreck said to you |
+| `kiln.yard` | Nell | A child | Soot on the nose | Feeds the furnace crusts when Bren is not looking. Has a name for it |
+| The shelter | Wren | Pilgrim | A stick, a bound knee | On the way to the pass, stopped here a year by the knee. Asks you to carry something up |
+| The cell | None | Hermit | Seen as a back and a blanket | Does not speak. A bowl stands outside. Leave food and something is in it next time |
+| The open house | Mirren | Cook | Apron, a ladle | Feeds anyone who reaches the Watch. Knows who did not come back down |
+| `watch.far` | Hob | Gate keeper | A ring of keys, one of them large | Holds the key to the far gate and has never turned it |
+
+Two that cost more than a look, since both need to walk a road and the spec leaves
+long-distance walking out:
+
+| Where | Name | Trade | What they are for |
+| --- | --- | --- | --- |
+| The road, Ferry to Kiln and back | Esk | Carrier | A pack frame taller than the head. The only person you ever meet between places. Carries salt up and pots down |
+| The road, one place a day | Rook | Examiner | The same Rook as above, but met in a different place each day, so nobody knows when the examination comes |
+
+### Spirits
+
+classes.md asks for eight spots where a class's spirit lives: the fog line, the fog
+pines, the shore, the headland with its markers, the rocks, the steam vents, and the
+wreck's sickbay and gun deck. The places table above pins none of the six outdoor ones.
+They belong in the settlement's stamp as marks whatever else is chosen here.
+
+| Where | What | Look | Does |
+| --- | --- | --- | --- |
+| The lamp | The spirit of the lamp | A slow white pulse | Turns to face whoever lands on the bay. Orm says it is the mechanism |
+| `village.well` | The spirit of the well | Nothing. Dark water | Drop something in and it answers, a long time later, when you have walked on |
+| Each cairn on the fog road | Cairn lights | A small light on top of the stones, in thick fog only | Shows the next cairn. Not there on a clear day |
+| The quarry | The echo | Nothing | Says back a line somebody said here earlier, in their words. Needs chat lines kept for a day |
+| One fog pine, 50 m, off the road | The old pine | Cloth strips tied to the low branches | Nothing you can see. Hares do not run from you under it |
+| Tide pools on the flats | Pool spirits | A glint that moves against the ripples | Scatter when you step close, come back if you stand still |
+| The rib | The spirit of the plate | The hum Bo listens to | Changes note before fog comes in thick. A weather sign you can learn |
+| Warm patches above the snow line | Snow lights | Motes, but blue | Show warm ground under snow, where you do not freeze |
+| The counter (see old things) | The one that counts | A row of lit marks behind glass | Puts out one mark a day |
+
+### Creatures
+
+| Kind | Region | Ground | Strength | What it adds |
+| --- | --- | --- | --- | --- |
+| Gull | 1 | The wreck, the quay, the pans | Harmless | Sits on anything tall. A flock going up tells you someone is ahead in the fog |
+| Seal | 1 | Rocks in the bay | Out of reach | Watches you from the water. Seen, not walked to |
+| Moth | 1, 2 | Near anything with power | Harmless | Settles by day on the panel a spirit is behind. A way to find one without motes |
+| Owl | 1 | Fog pines | Never seen clearly | A call, and two points of light that are gone when you look |
+| Bat | 2 | Inside hull pieces | Harmless | Pour out of the largest piece at dusk, a ribbon seen from Kiln |
+| Salamander | 2 | Warm wet ground by vents | Harmless | Black with one orange stripe. The only bright animal |
+| Fox | 2 | The burn | Runs | Takes a thing left on the ground and carries it to its den, where it can be found. Needs a rule |
+| Crow | 2, 3 | Stumps, hull pieces, the Watch wall | Harmless | Gathers over anything that has just died. Follows wolves, so crows ahead mean wolves |
+| Goat | 3 | Round the last hut | Tame | Ketil's. Bells you hear before you see the hut |
+| Dog | 3 | `hut.door` | Tame | Ketil's. Walks with you up to the fog top and turns back there |
+| Marmot | 3 | Scree | Harmless | Whistles and goes to ground when a wolf is within 30 tiles. Your warning |
+| Grouse | 3 | Heather | Harmless | Bursts up from under your feet |
+| Lynx | 3 | Low pine | Stronger than a thornback | Leaves you alone while you are whole. Comes for you below half health |
+| The old bear | 2 to 3 | The tree line | Many times a wolf. One on the whole strip | Everyone on the server knows where it was last seen. Does not come back quickly once killed |
+
+### Growth
+
+| Kind | Region | Height | Grows where | Blocks | Look, and what it tells you |
+| --- | --- | --- | --- | --- | --- |
+| Dune grass | 1 | 1 m | Sand above high water | No | Pale blades that all lean one way |
+| Thrift | 1 | Ground | Shore rock | No | Pink cushions. The one flower by the sea |
+| Glasswort | 1 | Ground | Tidal flat, round the pans | No | Green fingers turning red. Gathered, eaten |
+| Driftwood | 1 | Ground | The high-water line | No | Bleached trunks. Gathered for a fire |
+| Alder | 1, 2 | 8 to 12 m | River banks | Yes | Dark, straight, roots in the water. A line of alder is a line of water |
+| Willow | 1 | 6 m | One at the ford, one at the weir | Yes | Leans right over the stream |
+| Cotton grass | 1 | Ground | Marsh | No | White tufts. Where it grows the ground is soft and you walk slowly |
+| Beard lichen | 1 | On trees | Fog pines in the thickest fog | No | Grey strands hanging from every branch. Not a new model: a variant of the pine |
+| Fallen pine | 1 | 30 m long | Rare, across streams and gullies | A bridge | A fog pine lying down. You can walk its trunk |
+| Pine mushroom | 1 | Ground | In rings under fog pines | No | Pale caps. Gathered |
+| Nettle | 1, 2 | 1 m | Where a hut once stood | No | Tells you people lived here, even where the walls are gone |
+| Rowan | 1, 2, 3 | 5 m | One by each door, lived in or not | Yes | Red berries. Planted, never wild |
+| Apple | 1 to 2 | 5 m | The orchard only | Yes | Crooked, unpruned. Gathered |
+| Fireweed | 2 | 1.5 m | The burn, thick nearest the scar | No | Tall pink spikes. With fern, the second strong colour |
+| Bramble | 2 | 1 m | The edge of the burn | Yes, in bands | Makes you go round. Berries |
+| Creeper | 2 | On hull | The shaded side of hull pieces | No | Dark leaves climbing the plate. Thin where the hull is warm |
+| Verdigris | 2 | On metal | Old metal only | No | A blue-green crust. Shows what is machine under the moss |
+| Bloom | 2 | Ground | The rim of hot pools | No | Rings of rust, orange and green in the water's edge. A ground colour |
+| Kitchen plots | 2 | Ground | Warm ground by Kiln and the bath | No | Kale and leeks in rows, green when all else is grey |
+| Larch | 3 | 15 m | One stand by the last hut | Yes | Gold needles. The only tree that is not dark |
+| Crooked birch | 3 | 2 to 4 m | With the low pine | Yes | White, bent flat by snow |
+| Bilberry | 3 | Ground | In the heather | No | Gathered |
+| Saxifrage | 3 | Ground | Cracks in rock above the trees | No | Small white stars |
+| Gentian | 3 | Ground | Above the fog top, single | No | One deep blue flower. Seen from a long way off |
+| Terraces | 3 | Ground | Below the Watch | No | Old barley strips, walled, gone to grass. The Watch once fed itself |
+
+### Old things
+
+Things the machines or the fall left, and a few that people made. They stand in the land,
+do nothing or almost nothing, and are worth walking to.
+
+| Thing | Region | What it is | Cost |
+| --- | --- | --- | --- |
+| The arm | 1 | A machine's arm, 10 m, on the drowned road with the hand open upwards. Crabs live in the palm | A model |
+| The cable | 1 to 2 | As thick as a person. Comes out of the sea, crosses the beach and goes under. Surfaces every few hundred tiles up to the hull field. A trail off the road that is not a road | Land.md's buried line, drawn |
+| The boat in the pines | 1 | A wooden boat, keel up, a kilometre from the water among the trees. Nobody says how | A model |
+| The rib arch | 1 | Two whale ribs set as a gate where the road enters Ferry | A model |
+| The name stones | 1, 2 | Road stones with a name cut in each, older than Ferry. Sorrel repaints them and cannot read them | A model, text |
+| The door | 2 | A door in its frame, standing on open ground in the hull field. Locked. Nothing behind it | A model |
+| The seat | 2 | A pilot's seat on a ridge facing the sea, far from any hull piece. Someone leaves flowers | A model |
+| The kneeling one | 2 | A walking machine folded down in the burn, birch growing through it. One light comes on at dusk | A model, a light |
+| The posts | 2 | Metal posts every 100 tiles along the old line. Each hums one note. Walked in order they make a phrase Ine knows | A model, eight sounds |
+| The dish | 2 | A bowl 40 m across in the hot ground, full of rain. A word said at one rim is heard at the other | Shaped ground |
+| The counter | 2 | In the smallest hull piece. A row of marks behind glass, one fewer every day. Rook examines it and says it is a clock | A promise: something has to happen at none |
+| The hauler | 2 | A machine that still walks the scar once a day, hull field to the bay and back, stopping for nothing. Not thinking, only not finished | A mover with a stored run, which the engine has |
+| The stair | 3 | Steps cut straight up the rock beside the road, each a metre high. Not made for people | Shaped ground |
+| The fog marks | 3 | Lines cut on the wall of the last hut, one a year, where the top of the fog stood. Each is higher than the last | Lore: says the fog is rising |
+| The old clock | 3 | In the Watch. Keeps a day two hours longer than this one, so it is right once in twelve | A model |
+| The offering stones | All | A flat stone by each camp. Leave a thing and it is gone by morning | A rule: one way to lose items on purpose |
+
+Small things to carry, found on the tide line, in Holt's bank and round the hull:
+
+| Thing | Found | What it is |
+| --- | --- | --- |
+| Glass bead | The scar | Sand melted in the fall. Black, round, common |
+| Hull scrap | Round hull pieces | Will not heat or rust. Edda works it |
+| Warm stone | Vents | Stays warm for a day. Carried above the snow line it keeps off the cold |
+| Clay token | Kiln | Marl's stamp on fired clay. The money of the strip |
+| Salt cake | The pans | Traded up the valley, left on offering stones |
+| Voice tin | Rare, the tide line | A sealed tin. Held to the ear it says one sentence in a voice long dead. Each tin a different one |
+| Key | Holt's shelf | Fits nothing found so far |
+| Lens | The drowned road | Shows the lamp's pulse in daylight, and so which panels a spirit is behind |
+
 ## Open
 
 - The ranges move creature placement from `npcs.json` to the land. Stage-2 must agree.
 - The names of the nine new people, six new creatures and eleven new plants.
 - The times are the plan's guesses: six to eight weeks for steps 1 to 4, unmeasured.
+- Which rows of "More to choose from" go in, and whether the strip stays almost empty.
+- The six outdoor spots for class spirits from classes.md are not pinned as marks yet.
+- Three offers carry a promise or a rule and want a yes of their own: the counter, the
+  fog marks and the offering stones.
