@@ -15,8 +15,12 @@ anything looks. This page says how this game follows it, and where each piece ca
    and the fires (`gfx/materials.js`, from Soundings).
 3. **Posterized with ordered dithering** (a 4x4 Bayer matrix, 40 levels), the way the Seeker
    does gradients.
-4. **Fog that takes the distance, at dusk.** It is thick low down, drifts in slow banks, and
-   is total by about 380 m; most of the forest is grey layers within 100 m. The sky's
+4. **Fog that takes the distance, at dusk.** It is a layer with a top (`gfx/fog.js`): thick
+   in the valleys, thinning up the climb and gone above the land's fog line (1 000 m,
+   plan.json's `climate.fogTop`), so the road to the Watch comes out over a pale sea of it.
+   In it, it drifts in slow banks and is total by about 380 m; most of the forest is grey
+   layers within 100 m. Above it only a thin haze over kilometres, and far mountain tops
+   stand clear of it (`gfx/horizon.js`, GIANTS). The sky's
    horizon is the fog's color, so the land never shows an end. The colors are Low Pass's
    fog belt at dusk, between its twilight and its low day, without its warm glow, so the
    fire and the cold lights (berries, the posts' cores, the visor) are what lead the eye.

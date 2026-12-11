@@ -2,6 +2,7 @@
 // seed are the truth. Everything else here (who stands in which chunk, what is due when) is
 // derived and rebuilt on load.
 
+import { copySeen } from './seen.js';
 import { createTable, addRow, rows, hashTable, hashInt, copyTable } from './table.js';
 import { nearestInArea } from './path.js';
 import { hits, UNIT, SHIFT, HEAD } from './motion.js';
@@ -89,6 +90,7 @@ export function createWorld(content, seed = 1) {
     inChunk: new Map(),
     playerByKey: new Map(),
     jumpedAt: new Map(), // row -> the tick of the last hop (not saved: only for the picture)
+    seen: [], // row -> what that character has seen of the map (seen.js), saved with them
     npcInChunk: new Map(),
   };
   spawnAll(world);
@@ -196,6 +198,7 @@ export function addPlayer(world, key) {
     p = addRow(world.players);
     world.keys[p] = key;
     world.playerByKey.set(key, p);
+    world.seen[p] = null;
     const [sx, sy] = world.content.rules.start;
     const P = world.players.cols;
     P.x[p] = sx * UNIT + UNIT / 2; P.y[p] = sy * UNIT + UNIT / 2; P.fy[p] = HEAD;
@@ -253,6 +256,7 @@ export function copyWorld(world) {
     npcs: copyTable(world.npcs),
     nodeReady: world.nodeReady.slice(),
     nodeLeft: world.nodeLeft.slice(),
+    seen: world.seen.map((s) => s && copySeen(s)),
     due: new Map(), inChunk: new Map(), playerByKey: new Map(), jumpedAt: new Map(), npcInChunk: new Map(),
   };
   rebuild(c);
