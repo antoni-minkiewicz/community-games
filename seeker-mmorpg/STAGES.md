@@ -93,6 +93,18 @@ each other sometimes stop for a short exchange. The structure is `content/dialog
 give or take items, experience); the words are in `content/strings.json` under `dialogue`
 and `exchanges`. The rules are in `src/sim/systems/dialogue.js`.
 
+**Part 1 of the story as quests (stage-1, 2026-12-11).** On top of the camp's quests, Fen's
+**Counting crates** (walk to the wreck's door and its store, fell the Lodger, a boss that winds
+up a heavy claw you can step out of or Brace, speak to the light at the wreck's heart) and
+Olun's **The last boat** (walk to the quay, meet Oda). Quest steps can now name a map mark
+(`{ "go": "wreck.door" }`), and the same names stand in the old start map
+(`content/maps/start.marks.json`) and in the land's place stamps, so the quests carry over when
+the land becomes the map. Rewards can give class experience and set flags. The quest helper
+(arrow, beam, quest marks on the maps) turns off and on with G or in Interface settings.
+Not yet: Quest 7 (each spirit's first task), the wreck's salvage heaps and things to read, the
+Lodger diving at half health and its hard front, crabs that wake with it, health that grows
+with a group.
+
 ## Stage 2: two players over Tailscale
 
 Detail: [plans/stage-2-tailscale.md](plans/stage-2-tailscale.md).

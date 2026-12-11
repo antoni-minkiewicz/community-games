@@ -33,5 +33,6 @@
   "watch.far": {"x":8174,"y":8313,"place":"watch","window":false},
   "watch.gate": {"x":8170,"y":8380,"place":"watch","window":false},
   "wreck.door": {"x":8408,"y":13944,"place":"wreck","window":true},
-  "wreck.heart": {"x":8419,"y":13946,"place":"wreck","window":true}
+  "wreck.heart": {"x":8419,"y":13946,"place":"wreck","window":true},
+  "wreck.store": {"x":8416,"y":13959,"place":"wreck","window":true}
 }

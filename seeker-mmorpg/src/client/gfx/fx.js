@@ -507,6 +507,11 @@ export function createFx(scene, h) {
     const tall = at(who, tmp);
     if (tall) { ring(who, { r0: 0.2, r1: 1, ms: 350, col: C.glow, op: 0.6 }); spray(tmp.x, tmp.y + tall * 0.6, tmp.z, 6, C.cold, motesUp); }
   }
+  // A creature winding up a heavy blow, landing in ms: a dark ring grows under it until then.
+  function windup(who, ms) {
+    ring(who, { r0: 0.4, r1: 1.6, ms, col: C.hurt, op: 0.8, wide: true });
+    shell(who, { ms, col: C.hurt, op: 0.3, s0: 0.9, s1: 1.25, pulse: true });
+  }
   // A blow from one to another (dmg 0: a miss).
   function hit(from, to, dmg) {
     const tall = at(to, tmp);
@@ -570,5 +575,5 @@ export function createFx(scene, h) {
     motes.instanceColor.needsUpdate = true;
   }
 
-  return { used, hit, update, bolt, ring, shell, spray, EFFECTS };
+  return { used, hit, windup, update, bolt, ring, shell, spray, EFFECTS };
 }

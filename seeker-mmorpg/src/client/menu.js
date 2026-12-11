@@ -12,7 +12,7 @@ import { GIANTS } from './gfx/horizon.js';
 const KEEP = 'seeker-mmorpg-settings';
 const DEFAULTS = {
   pixels: 'auto', fov: 52, bright: 1, cap: 0, fps: false, giants: GIANTS,
-  hud: 0.75, hudOn: true, look: 1, text: 'clear',
+  hud: 0.75, hudOn: true, look: 1, text: 'clear', helper: true,
   master: 0.85, music: 0.85, sfx: 0.8, ambience: 0.5,
 };
 const PIXELS = [['auto', 'Auto'], ['sharp', 'Sharp'], ['fine', 'Fine'], ['standard', 'Standard'], ['chunky', 'Chunky']];
@@ -107,6 +107,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         choice('Interface size', 'hud', HUD),
         choice('Text', 'text', [['clear', 'Clear'], ['pixel', 'Pixel']]),
         onOff('Interface', 'hudOn', 'Shown', 'Hidden'),
+        onOff('Quest helper', 'helper', 'On', 'Off'),
         choice('Look speed', 'look', LOOK, (v) => `${Math.round(v * 100)}%`),
         back,
       ];
@@ -155,11 +156,11 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
     guide: 'For trying this build: what is in, what to try, and what is still being made.',
     video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly. Mountains in the fog: far mountains show through the fog as pale shapes, or the fog takes them too.',
     dev: 'Cheats for trying things out. They change this world: a Story character keeps what they do.',
-    interface: 'Interface size is the size of the panels and text. Text: Clear sets what is said and described in a smooth font, easier to read; Pixel keeps all of it in pixels. H hides the interface, and shows it again.',
+    interface: 'Interface size is the size of the panels and text. Text: Clear sets what is said and described in a smooth font, easier to read; Pixel keeps all of it in pixels. H hides the interface, and shows it again. Quest helper: the arrow, the beam and the quest marks on the maps that lead you to what a quest wants. G turns it on and off.',
   };
   const KEYS = touch
     ? [['Left thumb', 'move'], ['Drag', 'look'], ['Pinch', 'come closer or step back'], ['Tap', 'pick or take what you tap, when it is near'], ['Jump', 'jump'], ['Menu', 'this menu']]
-    : [['W A S D', 'move (W is away from the camera)'], ['Space', 'jump'], ['E', 'pick, take, talk or fight what is nearest'], ['1 - 6', 'your abilities, on what you fight or the nearest creature'], ['1 - 9', 'in a conversation, choose an answer'], ['Esc', 'in a conversation, go back, then say goodbye'], ['Enter', 'talk'], ['M', 'the map: where your quests lead, and your own mark'], ['Click a quest', 'follow it: an arrow, a beam, a place on the map'], ['T B J K', 'roll up the talk, the backpack, the quests, the skills'], ['Drag', 'look around'], ['Wheel', 'come closer or step back, all the way to your own eyes'], ['Click', 'pick or take what you click, when it is near'], ['F', 'full screen'], ['H', 'hide the interface'], ['Esc', 'this menu']];
+    : [['W A S D', 'move (W is away from the camera)'], ['Space', 'jump'], ['E', 'pick, take, talk or fight what is nearest'], ['1 - 6', 'your abilities, on what you fight or the nearest creature'], ['1 - 9', 'in a conversation, choose an answer'], ['Esc', 'in a conversation, go back, then say goodbye'], ['Enter', 'talk'], ['M', 'the map: where your quests lead, and your own mark'], ['Click a quest', 'follow it: an arrow, a beam, a place on the map'], ['T B J K', 'roll up the talk, the backpack, the quests, the skills'], ['Drag', 'look around'], ['Wheel', 'come closer or step back, all the way to your own eyes'], ['Click', 'pick or take what you click, when it is near'], ['F', 'full screen'], ['G', 'the quest helper on or off'], ['H', 'hide the interface'], ['Esc', 'this menu']];
 
   function render() {
     panel.replaceChildren();
@@ -228,6 +229,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
       if (e.code === 'Escape') { e.preventDefault(); if (!escape?.()) show(); }
       else if (e.code === 'KeyF') { e.preventDefault(); setFullscreen(!isFullscreen()); }
       else if (e.code === 'KeyH') { e.preventDefault(); s.hudOn = !s.hudOn; changed(); }
+      else if (e.code === 'KeyG') { e.preventDefault(); s.helper = !s.helper; changed(); }
       return;
     }
     e.stopImmediatePropagation(); // the title's screens behind it do not hear the keys

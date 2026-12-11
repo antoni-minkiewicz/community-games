@@ -24,6 +24,7 @@ export function withTestMap(read, root, name) {
   return async (f) => {
     if (f === 'land/plan.json') throw new Error('a test map is not cut from the land');
     if (f === 'maps/start.map.txt') return get(name + '.map.txt');
+    if (f === 'maps/start.marks.json') throw new Error('a test map has no marks');
     if (f !== 'legend.json') return read(f);
     const legend = JSON.parse(await read(f));
     const more = JSON.parse(await get(name + '.json').catch(() => '{}'));

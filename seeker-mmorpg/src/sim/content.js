@@ -48,8 +48,9 @@ export function compileContent(raw) {
   const land = raw.land;
   const map = land ? buildWindow(land, raw.legend, nodeKindId, land.plan.window, Object.keys(raw.npcs?.kinds || {}))
     : parseMap(raw.map, raw.legend, nodeKindId);
+  if (!land && raw.marks) map.marks = compileMarks(raw.marks, map);
   const { npcKinds, npcKindId, spawns } = compileNpcs(raw, itemId, map);
-  const { quests, questId } = compileQuests(raw, itemId, skillId, npcKindId);
+  const { quests, questId } = compileQuests(raw, itemId, skillId, npcKindId, map);
   const { classes, classId, abilityMax } = compileClasses(raw, itemId);
   // The opening's spots and trials are laid out on maps/start.map.txt; on the land they wait
   // until they are placed at its marks.
@@ -142,6 +143,43 @@ function compileItems(raw, skillId) {
   return { items, itemId };
 }
 
+// The old start map's marks (maps/start.marks.json): { name: [x, y] }, each on open ground,
+// so content names places the same way there as on the land.
+function compileMarks(marks, map) {
+  const out = {};
+  for (const [name, at] of Object.entries(marks)) {
+    if (name.startsWith('_')) continue;
+    const [x, y] = at;
+    if (!walkable(map, x, y)) throw new Error(`the mark "${name}" (${x}, ${y}) is not open ground`);
+    out[name] = [x, y];
+  }
+  return out;
+}
+
+// Where a mark is on this map: [x, y], or null for one the map cannot have (a mark of the land
+// outside the window, or any mark on a map with none). A name no map knows is an error.
+function markAt(raw, map, name, what) {
+  if (map.marks?.[name]) return map.marks[name];
+  if (raw.land ? !raw.land.marks[name] : map.marks) throw new Error(`${what} names the mark "${name}", which is not in the ${raw.land ? 'land' : 'map'}`);
+  return null;
+}
+
+// Several spawns at one mark stand a little apart: the n-th takes the n-th open tile around it
+// (in the same area), nearest first, the same every time.
+const AROUND = [[0, 0]];
+for (let r = 1; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r) AROUND.push([dx, dy]);
+AROUND.sort((a, b) => a[0] * a[0] + a[1] * a[1] - b[0] * b[0] - b[1] * b[1]);
+function spread(map, [x, y], taken) {
+  const area = map.label[y * map.w + x];
+  for (const [dx, dy] of AROUND) {
+    const tx = x + dx, ty = y + dy;
+    if (!walkable(map, tx, ty) || map.label[ty * map.w + tx] !== area || taken.has(ty * map.w + tx)) continue;
+    taken.add(ty * map.w + tx);
+    return [tx, ty];
+  }
+  return [x, y];
+}
+
 // rules.start: a tile [x, y], or the name of a mark. A map with no marks (a test map) starts
 // on the open tile nearest its middle.
 function startOf(start, map) {
@@ -174,6 +212,11 @@ function compileNpcs(raw, itemId, map) {
       defence: k.defence | 0,
       accuracy: k.accuracy | 0,
       aggro: k.aggro | 0, // tiles: it comes for anyone this close
+      boss: !!k.boss,
+      // a heavy blow: every so many blows it winds up for some beats instead, then strikes for
+      // times its hit (in hundredths) at whoever is still in reach in front of it
+      heavy: k.heavy ? { every: k.heavy.every | 0 || 4, windup: k.heavy.windup | 0 || 2, times: Math.round((k.heavy.times || 2) * 100) } : null,
+      group: Math.round((k.group || 0) * 100), // hundredths more of the heavy blow per other player near
       leash: k.leash | 0, // tiles from home it will chase
       respawn: k.respawn | 0,
       xp: k.xp | 0,
@@ -195,18 +238,16 @@ function compileNpcs(raw, itemId, map) {
   }
   const spawns = [];
   const seen = {};
+  const taken = new Set(); // tiles a spawn at a mark already stands on
   // On the land the people stand at marks (landSpawns) and the creatures come from its homes.
   for (let [kind, x, y] of (raw.land ? raw.npcs?.landSpawns : raw.npcs?.spawns) || []) {
     if (!npcKindId[kind]) throw new Error(`a spawn names "${kind}", which is not an npc kind`);
     if (npcKinds[npcKindId[kind]].trial) throw new Error(`a spawn names "${kind}", which only lives in a trial (opening.json)`);
     if (typeof x === 'string') {
-      const at = map.marks?.[x];
-      if (!at) {
-        // a mark elsewhere in the land lives outside the window; a map without marks has none
-        if (raw.land && !raw.land.marks[x]) throw new Error(`a spawn names the mark "${x}", which is not in the land`);
-        continue;
-      }
-      [x, y] = at;
+      // a mark elsewhere in the land lives outside the window; a map without marks has none
+      const at = markAt(raw, map, x, 'a spawn');
+      if (!at) continue;
+      [x, y] = spread(map, at, taken);
     }
     seen[kind] = (seen[kind] || 0) + 1;
     spawns.push({ id: seen[kind] === 1 ? kind : `${kind}-${seen[kind]}`, kind: npcKindId[kind], x: x | 0, y: y | 0 });
@@ -220,9 +261,12 @@ function compileNpcs(raw, itemId, map) {
 
 // Quests: a giver, what must be done first, steps, a reward. A step is one of
 //   { talk: npc }   { kill: npc kind, count }   { bring: item, count, to: npc }
-//   { go: "spot" } (your spirit's spot)   { trial: true }   { grow: true } (a piece at the vat)
+//   { go: "spot" } (your spirit's spot)   { go: "wreck.door" } (a mark: within rules.near tiles
+//   of it, or the step's own "near")   { trial: true }   { grow: true } (a piece at the vat)
+// A reward: { xp: { skill: n }, items: { item: n }, classXp: n, sets: flag or [flags] }. The
+// flags are those of the conversations (dialogue.json), so people can remember it.
 export const STEP = { TALK: 1, KILL: 2, BRING: 3, GO: 4, TRIAL: 5, GROW: 6 };
-function compileQuests(raw, itemId, skillId, npcKindId) {
+function compileQuests(raw, itemId, skillId, npcKindId, map) {
   const quests = [];
   const questId = {};
   const entries = Object.entries(raw.quests || {});
@@ -237,12 +281,15 @@ function compileQuests(raw, itemId, skillId, npcKindId) {
       auto: !!q.auto, // begun by itself for a new Story character; while it runs, nobody offers another
       steps: q.steps.map((s) => (s.talk ? { type: STEP.TALK, npc: npc(s.talk), count: 1 }
         : s.kill ? { type: STEP.KILL, npc: npc(s.kill), count: s.count | 0 || 1 }
-          : s.go ? { type: STEP.GO, npc: -1, count: 1 }
-            : s.trial ? { type: STEP.TRIAL, npc: -1, count: 1 }
-              : s.grow ? { type: STEP.GROW, npc: -1, count: 1 }
-                : { type: STEP.BRING, item: item(s.bring), count: s.count | 0 || 1, npc: npc(s.to) })),
+          : s.go === 'spot' ? { type: STEP.GO, npc: -1, count: 1 }
+            : s.go ? { type: STEP.GO, npc: -1, count: 1, mark: s.go, at: markAt(raw, map, s.go, `quest "${id}"`), near: ((s.near ?? raw.rules.near) | 0 || 3) * 256 }
+              : s.trial ? { type: STEP.TRIAL, npc: -1, count: 1 }
+                : s.grow ? { type: STEP.GROW, npc: -1, count: 1 }
+                  : { type: STEP.BRING, item: item(s.bring), count: s.count | 0 || 1, npc: npc(s.to) })),
       xp: Object.entries(q.reward?.xp || {}).map(([s, v]) => [skillId[s], v | 0]),
       items: Object.entries(q.reward?.items || {}).map(([i, v]) => [item(i), v | 0]),
+      classXp: q.reward?.classXp | 0,
+      sets: [].concat(q.reward?.sets || []), // flag names; compileDialogue makes them flags
     });
   }
   return { quests, questId };
@@ -455,6 +502,8 @@ function compileDialogue(raw, { itemId, skillId, npcKindId, npcKinds, questId, q
     if (ks.some((k) => k !== ks[0] && k !== b)) throw new Error(`exchange "${id}" is for two people only`);
     return { id, a: ks[0], b, lines: ks.map((k) => (k === ks[0] ? 0 : 1)) };
   });
+  // flags a quest's reward sets are flags like any other, after those the people name
+  for (const q of quests) q.sets = q.sets.map((f) => { try { return flag(f); } catch { throw new Error(`quest "${q.id}" sets ${JSON.stringify(f)}: a flag must be a name`); } });
   return { flags, flagId, exchanges };
 }
 

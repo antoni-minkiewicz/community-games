@@ -58,6 +58,7 @@ export const S = {
   WAIT: 128, // ability, ready at tick (to you only)
   TRIAL: 129, // class, wave (1 on, 0 before the first), what (TRIAL_IS) (to you only)
   USED: 130, // who, ability (-1: the plain attack), target: someone used an ability (for the picture)
+  WINDUP: 131, // who, target, tick it lands: a creature winds up a heavy blow (step aside or brace)
 };
 
 export const DIALOG = { CHAT: 0, OFFER: 1, REMIND: 2, STEP: 3, DONE: 4, NODE: 5, ACCEPT: 6, DECLINE: 7, END: 8 };

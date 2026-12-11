@@ -6,7 +6,8 @@
 //              stops for a few words with someone they know when they stand near
 //   wander  -> walk the stroll a tick at a time, then idle a while
 //   fight   -> close in on its foe and strike once a beat, until the foe is gone or it has
-//              strayed too far from home
+//              strayed too far from home. One with a heavy blow winds it up every so many
+//              blows: it stands still for some beats, then strikes hard at what is in front
 //   return  -> walk home, and be whole again on arriving
 //   dead    -> come back at home when the respawn tick comes
 //
@@ -209,6 +210,58 @@ function strike(world, ch, n, p, tick) {
   if (dmg) hurtPlayer(world, ch, p, dmg, tick);
 }
 
+// ---------------------------------------------------------------- the heavy blow
+
+const FRONT = 870; // of 1024: in front is within about 30 degrees of where it faces
+
+// Other players this close to it, to make the heavy blow grow with a crowd.
+function othersNear(world, n, p, range) {
+  const N = world.npcs.cols, P = world.players.cols;
+  const key = chunkOfNpc(world, n);
+  const cy = (key >> 8) & 255, cx = key & 255;
+  let count = 0;
+  for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) {
+    if (x < 0 || y < 0) continue;
+    for (const q of world.inChunk.get(y * 256 + x) || []) if (q !== p && validFoe(world, q) && dist(N.x[n], N.y[n], P.x[q], P.y[q]) <= range) count++;
+  }
+  return count;
+}
+
+// Nothing solid between two points (a crate, a wall): a step of a quarter tile at a time.
+function clearBetween(map, ax, ay, bx, by) {
+  const steps = Math.ceil(dist(ax, ay, bx, by) / (UNIT / 4));
+  for (let i = 1; i < steps; i++) {
+    const tx = (ax + (((bx - ax) * i) / steps | 0)) >> 8, ty = (ay + (((by - ay) * i) / steps | 0)) >> 8;
+    if (!walkable(map, tx, ty)) return false;
+  }
+  return true;
+}
+
+// It raises the blow: it stops where it is, facing its foe, and everyone near is told when it lands.
+function windUp(world, ch, n, p, tick) {
+  const N = world.npcs.cols, k = kindOf(world, n);
+  N.heavyAt[n] = tick + k.heavy.windup * world.content.rules.beat;
+  emit(ch, chunkOfNpc(world, n), [S.WINDUP, NPC_BASE + n, p, N.heavyAt[n]]);
+  wake(world, n, N.heavyAt[n]);
+}
+
+// It comes down: on whoever is still in reach, in front, with nothing in the way. Brace and
+// the rest soften it as they do any blow.
+function heavyBlow(world, ch, n, p, tick) {
+  const N = world.npcs.cols, P = world.players.cols, k = kindOf(world, n);
+  N.heavyAt[n] = 0;
+  const d = dist(N.x[n], N.y[n], P.x[p], P.y[p]);
+  const ahead = d === 0 || ((P.x[p] - N.x[n]) * N.fx[n] + (P.y[p] - N.y[n]) * N.fy[n]) / d >= FRONT;
+  let dmg = 0;
+  if (d <= world.content.rules.reach && ahead && clearBetween(world.content.map, N.x[n], N.y[n], P.x[p], P.y[p])) {
+    const crowd = k.group ? othersNear(world, n, p, 8 * UNIT) : 0;
+    dmg = Math.max(1, Math.round((k.hit * k.heavy.times * (100 + k.group * crowd)) / 10000));
+    dmg = softenBlow(world, ch, p, n, dmg, tick);
+  }
+  emit(ch, chunkOfNpc(world, n), [S.HIT, NPC_BASE + n, p, dmg, Math.max(0, maxHp(world, p) - P.hurt[p] - dmg)]);
+  if (dmg) hurtPlayer(world, ch, p, dmg, tick);
+}
+
 function fightTick(world, ch, n, tick) {
   const N = world.npcs.cols, P = world.players.cols;
   const k = kindOf(world, n);
@@ -217,14 +270,27 @@ function fightTick(world, ch, n, tick) {
   const reach = world.content.rules.reach;
   // the foe is gone, has left its ground, or it has strayed too far chasing them
   if (!validFoe(world, p) || dist(N.x[n], N.y[n], hx, hy) > k.leash * UNIT || dist(P.x[p], P.y[p], hx, hy) > k.leash * UNIT + reach) {
+    N.heavyAt[n] = 0;
     goHome(world, ch, n, tick);
+    return;
+  }
+  // winding up a heavy blow: it holds still until it lands
+  if (N.heavyAt[n]) {
+    if (tick < N.heavyAt[n]) { wake(world, n, N.heavyAt[n]); return; }
+    heavyBlow(world, ch, n, p, tick);
+    N.swingAt[n] = tick + world.content.rules.beat * k.every;
+    if (N.state[n] === NPC.FIGHT) wake(world, n, tick + 1);
     return;
   }
   const d = dist(N.x[n], N.y[n], P.x[p], P.y[p]);
   if (d <= reach) {
     stand(world, ch, n, tick);
     face(N, n, P.x[p], P.y[p]);
-    if (tick >= N.swingAt[n]) { strike(world, ch, n, p, tick); N.swingAt[n] = tick + world.content.rules.beat * k.every; }
+    if (tick >= N.swingAt[n]) {
+      if (k.heavy && ++N.blows[n] >= k.heavy.every) { N.blows[n] = 0; windUp(world, ch, n, p, tick); return; }
+      strike(world, ch, n, p, tick);
+      N.swingAt[n] = tick + world.content.rules.beat * k.every;
+    }
     if (N.state[n] === NPC.FIGHT) wake(world, n, tick + 1);
     return;
   }
@@ -385,6 +451,7 @@ export function killNpc(world, ch, n, p, tick) {
   });
   unindexNpc(world, n, key);
   N.state[n] = NPC.DEAD; N.target[n] = 0; N.hurt[n] = 0; N.wOn[n] = 0; N.wx[n] = 0; N.wy[n] = 0;
+  N.blows[n] = 0; N.heavyAt[n] = 0;
   if (!world.content.spawns[n].trial) wake(world, n, tick + Math.max(1, k.respawn));
   questKill(world, ch, p, world.content.spawns[n].kind);
   addClassXp(world, ch, p, k.xp);

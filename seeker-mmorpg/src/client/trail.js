@@ -1,10 +1,11 @@
 // The quest trail: where each quest you are on sends you next, for the maps and the arrow.
 // A step leads to a person (to talk to, or to bring something to), to a spot (your spirit's,
-// the vat), or to an area: where the creatures to fight live, or where what is to be brought
+// the vat, a mark of the map), or to an area: where the creatures to fight live, or where what is to be brought
 // grows or is carried. Everything is in tiles, as the map is.
 //
 // where(q, stage, ctx) answers { kind: 'person' | 'spot' | 'area', name, x, y, areas, npc }
-// or null; ctx is what the page knows now: { ents, have(item), spot, vat, words }.
+// or null; ctx is what the page knows now: { ents, have(item), spot, vat, words }. A person
+// out of sight is looked for at home. words.mark(q, stage), if given, names a mark to go to.
 
 import { STEP } from '../sim/content.js';
 
@@ -87,7 +88,9 @@ export function createTrail(content) {
     const spot = (p, name) => p && { kind: 'spot', name, x: p[0], y: p[1] };
     switch (step.type) {
       case STEP.TALK: return person(step.npc);
-      case STEP.GO: case STEP.TRIAL: return spot(ctx.spot, words.spot);
+      case STEP.GO: if (step.mark) return spot(step.at && [step.at[0] + 0.5, step.at[1] + 0.5], words.mark?.(q, stage) || step.mark);
+      // fall through: your spirit's spot
+      case STEP.TRIAL: return spot(ctx.spot, words.spot);
       case STEP.GROW: return spot(ctx.vat, words.vat);
       case STEP.KILL: {
         const areas = creatureAreas(step.npc);

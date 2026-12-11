@@ -18,7 +18,7 @@
       { "kill": "marten", "count": 3 },
       { "talk": "ise" }
     ],
-    "reward": { "xp": { "fight": 200 }, "items": { "token": 1, "satchel": 1 } }
+    "reward": { "xp": { "fight": 200 }, "items": { "token": 1, "satchel": 1 }, "classXp": 150 }
   },
   "thorns": {
     "giver": "ise",
@@ -27,7 +27,7 @@
       { "kill": "thornback", "count": 2 },
       { "bring": "spine", "count": 2, "to": "maro" }
     ],
-    "reward": { "xp": { "fight": 400 }, "items": { "sabre": 1 } }
+    "reward": { "xp": { "fight": 400 }, "items": { "sabre": 1 }, "classXp": 300 }
   },
   "old-pelts": {
     "giver": "maro",
@@ -37,6 +37,27 @@
       { "talk": "olun" },
       { "bring": "shard", "count": 1, "to": "maro" }
     ],
-    "reward": { "xp": { "forage": 300 }, "items": { "berries": 10, "oilskin-coat": 1 } }
+    "reward": { "xp": { "forage": 300 }, "items": { "berries": 10, "oilskin-coat": 1 }, "classXp": 200 }
+  },
+  "counting-crates": {
+    "giver": "fen",
+    "needs": "first-watch",
+    "steps": [
+      { "go": "wreck.door" },
+      { "go": "wreck.store" },
+      { "kill": "lodger", "count": 1 },
+      { "talk": "light" },
+      { "talk": "fen" }
+    ],
+    "reward": { "xp": { "salvage": 300 }, "items": { "ration-tin": 3, "goggles": 1 }, "classXp": 400, "sets": "wreck-woke" }
+  },
+  "last-boat": {
+    "giver": "olun",
+    "needs": "counting-crates",
+    "steps": [
+      { "go": "ferry.quay" },
+      { "talk": "oda" }
+    ],
+    "reward": { "items": { "rain-hat": 1 }, "classXp": 300 }
   }
 }

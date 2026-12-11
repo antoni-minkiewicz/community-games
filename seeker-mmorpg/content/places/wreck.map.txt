@@ -7,6 +7,7 @@
 @mark wreck.door 12 17
 @mark wreck.heart 23 19
 @mark spirit.gundeck 18 31
+@mark wreck.store 20 32
 ---
 _________a_aaaaaaaaaaaaaa_aa________
 ___________aaaaaaaaaaaaaaaa_________

@@ -1,7 +1,7 @@
 // Reads the content files with whatever reader the caller has (fetch in a browser, the disk
 // in Node) and compiles them for the rules. With readBytes and inflate given, and a land whose
 // plan.json has a window, the map is that window of the land (src/sim/land/); otherwise, or
-// when plan.json cannot be read, it is maps/start.map.txt.
+// when plan.json cannot be read, it is maps/start.map.txt (with its marks, maps/start.marks.json).
 
 import { compileContent } from './sim/content.js';
 import { loadLand } from './sim/land/land.js';
@@ -19,7 +19,9 @@ export async function loadRawContent(read, readBytes = null, inflate = null) {
     wantLand(),
   ]);
   const map = land ? null : await read('maps/start.map.txt');
-  return { legend, items, skills, nodes, rules, strings, npcs, quests, ships, classes, opening, dialogue, map, land };
+  // the old start map's named marks, so content names places as it does on the land
+  const marks = land ? null : await read('maps/start.marks.json').then(JSON.parse, () => null);
+  return { legend, items, skills, nodes, rules, strings, npcs, quests, ships, classes, opening, dialogue, map, marks, land };
 }
 
 export async function loadContent(read, readBytes, inflate) {

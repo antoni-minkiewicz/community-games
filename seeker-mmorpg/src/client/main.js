@@ -133,11 +133,14 @@ async function boot() {
 
   // ---------------------------------------------------------------- the menu and its settings
   const settings = loadSettings();
+  let helperWas; // the quest helper (arrow, beam, quest marks on the maps), to say when it changes
   const applySettings = (st) => {
     scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov, giants: st.giants });
     $('world').style.filter = st.bright === 1 ? '' : `brightness(${st.bright})`;
     document.body.classList.toggle('nohud', !st.hudOn);
     document.body.classList.toggle('pixeltext', st.text === 'pixel');
+    if (panels && helperWas !== undefined && helperWas !== st.helper) panels.note(st.helper ? (ui.helperOn || 'Quest helper on') : (ui.helperOff || 'Quest helper off: G turns it back on'));
+    helperWas = st.helper;
     $('fps').hidden = !st.fps;
     input.look = st.look;
     Object.assign(audio.vol, { master: st.master, music: st.music, sfx: st.sfx, ambience: st.ambience });
@@ -329,6 +332,7 @@ async function boot() {
     node: (kind) => strings.nodes[content.nodeKinds[kind].id]?.name || '',
     get spot() { return fill('{Spirit}'); },
     vat: ui.vat || 'The vat',
+    mark: (q) => goalOf(q), // a place to go to: the step's own words
   };
   const activeQuests = () => content.quests.map((_, q) => q).filter((q) => stageOf(q) >= 1 && !questDone(q)).sort((a, b) => content.quests[b].auto - content.quests[a].auto);
   const followed = () => {
@@ -386,7 +390,12 @@ async function boot() {
     const quiet = !joined || now - talkedAt < 1500; // the dialogue says it already
     if (!quiet && before && st > before[0]) {
       if (questDone(q)) { panels.note(`${ui.questDone}: ${questStrings(q).name}`); audio.play('recorded'); }
-      else { panels.note(`${ui.stepDone}: ${questStrings(q).steps[before[0] - 1]?.goal || ''}`); audio.play('gate', { i: st }); }
+      else {
+        const done = questStrings(q).steps[before[0] - 1];
+        panels.note(`${ui.stepDone}: ${done?.goal || ''}`); audio.play('gate', { i: st });
+        // a step ended by walking or fighting has its words told here, as no conversation tells them
+        if (done?.done && content.quests[q].steps[before[0] - 1]?.type !== STEP.TALK) panels.said(questStrings(q).name, done.done);
+      }
     }
     refreshQuests();
   }
@@ -641,6 +650,17 @@ async function boot() {
         if (what === TRIAL_IS.WON) { audio.play('recorded'); tasks.tick('trial'); }
         else if (what === TRIAL_IS.WAVE && wave) audio.play('gate', { i: wave });
         showClass();
+        break;
+      }
+      case S.WINDUP: {
+        // a creature raises a heavy blow: a word over it, a ring under it until the blow lands
+        const [, who, target, at] = m;
+        const e = view.ents.get(who);
+        if (!e) break;
+        const text = npcStrings(e).windup || `${e.name} gathers itself for a heavy blow.`;
+        e.said = text; e.saidAt = performance.now();
+        if (target === you) panels.said(e.name, text);
+        fx.windup(who, Math.max(300, (at - hostNow()) * tickMs));
         break;
       }
       case S.USED: {
@@ -962,8 +982,11 @@ async function boot() {
     // the quest trail: the maps, the beam over where the followed quest leads, its arrow
     if (frames++ % 3 === 0 || atlas.isOpen) {
       const tm = trailModel(), f = followed();
-      atlas.update({ x: px, y: pz, yaw: input.yaw, ents: tm.ents, quests: tm.quests, tracked: f ?? -2, givers: tm.givers, mark });
-      const goal = f === -1 ? { x: mark[0], y: mark[1], name: ui.yourMark } : tm.quests.find((q) => q.q === f)?.target;
+      // with the quest helper off, the quests are still listed but lead nowhere; your own mark still does
+      const help = settings.helper;
+      const quests = help ? tm.quests : tm.quests.map((q) => ({ ...q, target: null }));
+      atlas.update({ x: px, y: pz, yaw: input.yaw, ents: tm.ents, quests, tracked: f ?? -2, givers: help ? tm.givers : [], mark });
+      const goal = f === -1 ? { x: mark[0], y: mark[1], name: ui.yourMark } : quests.find((q) => q.q === f)?.target;
       scene.beacon(goal && !goal.areas && !klass.trial ? goal.x : null, goal ? goal.y : 0);
       if (!goal || klass.trial) panels.setWay(null, '');
       else {

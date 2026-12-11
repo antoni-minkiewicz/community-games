@@ -257,8 +257,6 @@
     "21": "That is not something to wear.",
     "22": "Empty that pocket first.",
     "23": "That will not go there.",
-    "36": "Dev: the ship stands beside you.",
-    "37": "Dev: the hull is set.",
     "24": "Not enough Bond.",
     "25": "Your tech is too hot. Let it cool.",
     "26": "Not ready yet.",
@@ -270,7 +268,9 @@
     "32": "Not enough substrate.",
     "33": "You are rooted where you stand.",
     "34": "Nothing to aim it at.",
-    "35": "You have not learned that yet."
+    "35": "You have not learned that yet.",
+    "36": "Dev: the ship stands beside you.",
+    "37": "Dev: the hull is set."
   },
   "you": "You",
   "ui": {
@@ -315,6 +315,10 @@
       [
         "M",
         "map"
+      ],
+      [
+        "G",
+        "quest helper"
       ],
       [
         "Drag",
@@ -559,7 +563,9 @@
         "mark",
         "Your mark"
       ]
-    ]
+    ],
+    "helperOn": "Quest helper on",
+    "helperOff": "Quest helper off. G turns it back on."
   },
   "npcs": {
     "olun": {
@@ -573,7 +579,8 @@
         "More wood, someone.",
         "Hm.",
         "The fog is low tonight.",
-        "Mind the sparks."
+        "Mind the sparks.",
+        "It is breathing harder."
       ],
       "greets": [
         "Come closer. The cold does not.",
@@ -586,7 +593,7 @@
       "chatter": [
         "The camp holds. For now.",
         "Keep your eyes on the treeline. Things walk out of the fog that were not there a moment ago.",
-        "If you are going south, go armed. The thornbacks do not wait to be asked."
+        "If you are going up the scar, go armed. The thornbacks do not wait to be asked."
       ],
       "barks": [
         "Eyes on the treeline.",
@@ -638,9 +645,10 @@
     "tam": {
       "name": "Tam",
       "chatter": [
-        "Have you seen the hares? White as the snow. You only see them when they move.",
+        "Have you seen the hares? Grey as the fog. You only see them when they move.",
         "I am meant to be mending the posts.",
-        "The berries by the river are the sweetest. Well. The least sour."
+        "The berries by the river are the sweetest. Well. The least sour.",
+        "Is it cold? People keep saying it is cold."
       ],
       "barks": [
         "Lovely morning. Foggy, but lovely.",
@@ -682,6 +690,25 @@
     },
     "wraith": {
       "name": "Shape"
+    },
+    "crab": {
+      "name": "Crab"
+    },
+    "lodger": {
+      "name": "The Lodger",
+      "windup": "It raises the great claw."
+    },
+    "light": {
+      "name": "The light in the wreck",
+      "greets": [
+        "…"
+      ]
+    },
+    "oda": {
+      "name": "Oda",
+      "greets": [
+        "Still here. So is the boat. So is the water."
+      ]
     }
   },
   "quests": {
@@ -710,13 +737,13 @@
       "declined": "Then you are a guest. Guests eat last."
     },
     "thorns": {
-      "name": "Thorns in the south",
-      "offer": "There is worse than martens. Thornbacks have come up from the south valley, and they go for anyone who walks near. Thin them out: two will do. Maro wants their spines.",
+      "name": "Thorns up the scar",
+      "offer": "There is worse than martens. Thornbacks have come down the scar, and they go for anyone who walks near. Thin them out: two will do. Maro wants their spines.",
       "steps": [
         {
-          "goal": "Fell 2 thornbacks in the south valley",
+          "goal": "Fell 2 thornbacks up the scar",
           "remind": "Two thornbacks. Eat when you are hurt, and if it goes badly, walk away: they will not follow far from home.",
-          "nudge": "The thornbacks are south of camp, past the stream."
+          "nudge": "The scar runs inland from the bay. Follow it past the stream to the first piece of hull. They nest round it."
         },
         {
           "goal": "Bring 2 thornback spines to Surveyor Maro",
@@ -725,13 +752,13 @@
         }
       ],
       "done": "Hollow all the way through. They are not bone at all, they are grown. Something out there grows them. Thank you.",
-      "accept": "I will go south.",
+      "accept": "I will go up the scar.",
       "accepted": "Go armed, and come back. In that order of importance, the second one.",
       "declined": "They will still be there tomorrow. That is the trouble with them."
     },
     "old-pelts": {
       "name": "What the fog keeps",
-      "offer": "You fight the martens? Then bring me their pelts. Three. The fur holds the fog in it, and I want to know how.",
+      "offer": "You fight the martens? Then bring me their pelts. Three. The thread holds the fog in it, and I want to know how.",
       "steps": [
         {
           "goal": "Bring 3 marten pelts to Surveyor Maro",
@@ -741,8 +768,8 @@
         {
           "goal": "Ask Keeper Olun about the fog",
           "nudge": "Olun knows more about the fog than any visor. Ask him.",
-          "done": "The fog? It is the Pine spirit breathing. There are four of them about the camp: Pine, Tide, Stone and the Vent. They will bond with those who are worth it. Tell Maro that, and tell him to find a rime shard: they are what the spirits leave behind.",
-          "remind": "The fog? It is the Pine spirit breathing. There are four of them about the camp: Pine, Tide, Stone and the Vent. They will bond with those who are worth it. Tell Maro that, and tell him to find a rime shard: they are what the spirits leave behind."
+          "done": "The fog? It is the Fog. It is one of them, and the largest, and it is breathing harder than it used to. There are more of them about this camp than Maro's visor will ever read: Stone, Tide, Pine, the Vent. They bond with those who can look beside a thing. Tell Maro that. And tell him to find a rime shard: they are what the spirits leave behind.",
+          "remind": "The fog? It is the Fog. It is one of them, and the largest, and it is breathing harder than it used to. There are more of them about this camp than Maro's visor will ever read: Stone, Tide, Pine, the Vent. They bond with those who can look beside a thing. Tell Maro that. And tell him to find a rime shard: they are what the spirits leave behind."
         },
         {
           "goal": "Bring a rime shard to Surveyor Maro",
@@ -762,7 +789,7 @@
           "goal": "Walk up to the fire and talk to Keeper Olun",
           "remind": "Sit a moment. You came in on the boat? Then I know who sent for you.",
           "nudge": "Olun keeps the fire in the middle of the camp. He will want to see you.",
-          "done": "{Spirit} has been asking for you {where}, since the fog came in. It asked for me once, a long time ago. Go to it. Do not keep a spirit waiting."
+          "done": "Another one out of the fog. Sit. You came on the last boat, then. It will not come again. It never does. No, do not tell me why you came. I know which one called you. It has been asking for you {where} since the fog came in. Go to it. Come back and eat after."
         },
         {
           "goal": "Go to {spirit}, {where}",
@@ -783,6 +810,64 @@
         }
       ],
       "done": "So {spirit} answered. Good. Get your breath, and come back to me: there is always work in this camp."
+    },
+    "counting-crates": {
+      "name": "Counting crates",
+      "offer": "I have counted. Eighty-one days. Then it is berries and hares, and there are not eighty-one days of hares. The inspectors kept a store in the wreck, for themselves. Tins. If it is still there, the count goes up. I would go, but there is water in it, and something in the water.",
+      "steps": [
+        {
+          "goal": "Go to the wreck's door",
+          "remind": "The wreck lies in the bay, south of the landing. The door faces the camp.",
+          "nudge": "The wreck lies in the bay, south of the landing. The door faces the camp."
+        },
+        {
+          "goal": "Find the inspectors' store",
+          "remind": "The inspectors kept a store in the wreck, for themselves. Tins.",
+          "nudge": "The inspectors kept a store in the wreck, for themselves. Tins.",
+          "done": "Dark, and warm. The floor leans. Water stands in the low end of it, and the water moves."
+        },
+        {
+          "goal": "Deal with what lives in the store",
+          "remind": "There is water in it, and something in the water.",
+          "nudge": "There is water in it, and something in the water.",
+          "done": "The water lifts, and keeps lifting."
+        },
+        {
+          "goal": "Follow the light",
+          "remind": "Well? Do not tell me a number. Show me.",
+          "nudge": "Well? Do not tell me a number. Show me.",
+          "done": "You came. Good. Not all of us are asleep."
+        },
+        {
+          "goal": "Bring the tins to Fen",
+          "remind": "Well? Do not tell me a number. Show me.",
+          "nudge": "Fen is by the crates. He will want the count."
+        }
+      ],
+      "done": "…A hundred and four. A hundred and four days. I am not going to ask where the rest were. Or what was on top of them. Here. These are yours. And these were in the same crate. I think they are for seeing.",
+      "accept": "I will look.",
+      "accepted": "The door is on the side that faces the camp. Bring what you can carry. And if anything in there talks to you, I do not need to hear about it.",
+      "declined": "Then it is eighty-one. I will tell nobody. Nobody likes being told."
+    },
+    "last-boat": {
+      "name": "The last boat",
+      "offer": "Fen has told you a number. He tells everybody, and then tells them not to tell. A hundred and four days is a long time to sit. Walk to Ferry for me. Two minutes up the shore, at the river mouth. Ask Oda if her boat will sail.",
+      "steps": [
+        {
+          "goal": "Walk to Ferry and find Oda at the quay",
+          "remind": "Ferry is up the shore, where the river meets the sea. Keep the water on your left.",
+          "nudge": "Ferry is up the shore, where the river meets the sea. Keep the water on your left."
+        },
+        {
+          "goal": "Ask Oda if her boat will sail",
+          "remind": "Ask Oda if her boat will sail.",
+          "nudge": "Oda keeps the quay at Ferry, at the river mouth."
+        }
+      ],
+      "done": "Olun sent you to ask if it sails. He sends everybody. It does not sail. I took it out the day the fog came down. Rowed straight out for an hour, and came in at this quay. The same quay. I did not turn.",
+      "accept": "And if it will not?",
+      "accepted": "Then follow the river. Somebody should see what is up there, and it will not be me. I have a fire. Here. It was mine when I had somewhere to go.",
+      "declined": "Then sit. The fire does not mind."
     }
   },
   "ships": {
@@ -880,7 +965,7 @@
   "dialogue": {
     "olun": {
       "fire": {
-        "first": "Another one out of the fog. Sit. Nobody walks this far by chance, but you need not tell me why. I am Olun. I keep the fire.",
+        "first": "Another one out of the fog. Sit. Nobody comes this far by chance, but you need not tell me why. I am Olun. I keep the fire.",
         "seeking": "You came looking for something. Ise told me. The fire is a good place to wait for it.",
         "lost": "Still not sure why you are here? Good. The sure ones do not stay.",
         "again": "Sit, if you like. The fire does not mind company.",
@@ -889,8 +974,12 @@
           "camp": "What is this place?",
           "spirits": "Tell me more about the spirits.",
           "spirits-again": "Tell me about the spirits again.",
-          "seeking": "Ise says I should talk to you. About why I came."
-        }
+          "seeking": "Ise says I should talk to you. About why I came.",
+          "boat": "The boat I came on.",
+          "wreck": "What is in the wreck?",
+          "spoke": "It spoke to me."
+        },
+        "ship": "I will tell you a thing I have not told Ise. I came here on a ship. I did not get back on it. That is all of it."
       },
       "keeping": {
         "say": "Since before the posts were raised. Since before Ise. It was lit from a coal carried up from the low country, and it has not gone out once. If it does, I am to go with it. That is the bargain.",
@@ -903,10 +992,14 @@
         "say": "I did. With the one who lives in it. Do not look at me like that. You will understand, or you will leave. Most leave."
       },
       "camp": {
-        "say": "A camp at the edge of the fog. Ise keeps the watch, Maro measures things, Fen and Tam do the work nobody else will, and I keep the fire. People come and go. Mostly they go."
+        "say": "A camp at the edge of the fog, beside a ship that fell. The Office's ship, and the Office's post, if you ask Maro. Ise keeps the watch, Maro measures things, Fen and Tam do the work nobody else will, and I keep the fire. People come and go. Mostly they go.",
+        "ask": {
+          "fall": "Why did it fall?",
+          "back": "I see."
+        }
       },
       "spirits": {
-        "say": "Pine, Tide, Stone and the Vent. They were here before us, and they live in what we make as much as in what grows. In the fire. In Maro's visor, though he will not hear it.",
+        "say": "Stone, Tide, Pine, the Vent. And the Fog, which you will meet whether you like it or not. They were here before us, and they live in what we make as much as in what grows. In the fire. In Maro's visor, though he will not hear it.",
         "ask": {
           "yours": "Which of them is yours?",
           "law": "Is it not forbidden to speak with them?",
@@ -914,7 +1007,7 @@
         }
       },
       "yours": {
-        "say": "The Vent. The warm one. It keeps the fire and the fire keeps me. One day one of them will look at you, and you will know which.",
+        "say": "The Vent. The warm one. It keeps the fire and the fire keeps me.",
         "ask": {
           "back": "And the others?"
         }
@@ -923,7 +1016,19 @@
         "say": "It is. The law says nothing that thinks may be made, and that what thinks already must be left alone. The law was written far from here, by people who were never cold."
       },
       "seeking": {
-        "say": "Then I will say it once. Do not look for them. Do the work in front of you, and keep your eyes open. That is all any of us did. Here. Berries from the high shrubs. They keep a seeker going."
+        "say": "Then I will say it once. Do not look for them. Look beside them. Do the work in front of you, and keep your eyes open. That is all any of us did. Here. Berries from the high shrubs. They keep a seeker going."
+      },
+      "fall": {
+        "say": "The Office says weather. I have seen thirty years of the weather here. It has never taken a ship out of the sky. That is all I know, and it is more than the Office has said."
+      },
+      "boat": {
+        "say": "The last boat. It was the last boat for the one before you, too. Do not look for the sense in it. Look at who gets off."
+      },
+      "wreck": {
+        "say": "Thirty years of other people's hands. And something that kept still through all of them. Fen will send you in there soon enough. When it speaks, do not stare at it. It is shy of being stared at."
+      },
+      "spoke": {
+        "say": "Then you know more than the law does. Do not make a noise about it. A thing that has been hunted for thirty years does not like its name called across a camp."
       }
     },
     "ise": {
@@ -934,7 +1039,10 @@
         "ask": {
           "why": "You never asked why I came here.",
           "treeline": "What comes out of the fog?",
-          "posts": "Why the ring of posts?"
+          "posts": "Why the ring of posts?",
+          "ship": "When does the ship come?",
+          "wreck": "Whose ship was the wreck?",
+          "lean": "Tam says you sent the posts mending whenever a ship came."
         }
       },
       "why": {
@@ -955,7 +1063,7 @@
         "say": "That is the most honest answer I have had this year. Stay until you do know."
       },
       "treeline": {
-        "say": "Martens, mostly. Thornbacks from the south valley. And sometimes things with no name, that stand at the edge of the trees and watch.",
+        "say": "Martens, mostly. Thornbacks from up the scar. And sometimes things with no name, that stand at the edge of the trees and watch.",
         "ask": {
           "watchers": "What do they want?",
           "back": "Something else."
@@ -966,21 +1074,42 @@
       },
       "posts": {
         "say": "Each was set by someone who stood a watch. The ring keeps the camp. Do not ask me how; ask Olun. He set the first one, and he will not tell me either."
+      },
+      "ship": {
+        "say": "It comes when it comes. That is what I tell Fen, and he writes down a number anyway.",
+        "ask": {
+          "not": "And if it does not?",
+          "back": "Something else."
+        }
+      },
+      "not": {
+        "say": "Then there will be nobody walking round my camp with a glass, asking what answers. I did not say that. Go and count something."
+      },
+      "wreck": {
+        "say": "The Survey Office's. Its name is on half the crates in this camp. Ask me why it fell and I will tell you what they told us, which is weather."
+      },
+      "lean": {
+        "say": "Posts lean. … The far ones lean worst on ship days. I have always found that."
       }
     },
     "maro": {
       "notes": {
-        "first": "Ah. A new reading. Hold still, my visor wants a look at you. Nothing. Good. Or not good, I am not sure yet. I am Maro, I survey.",
-        "believer": "The shard is still humming. I measure it every morning. Every morning it is the same.",
+        "first": "Did the Office send you? Are they coming?",
+        "believer": "The shard is still humming. I have stopped measuring it. It hums the same without me.",
         "again": "Every find goes in the Codex. Every one.",
         "ask": {
           "visor": "What does your visor see?",
           "codex": "What is the Codex?",
-          "believe": "Do you believe Olun now?"
+          "believe": "Do you believe Olun now?",
+          "found": "They asked me to say what I found. Nobody is coming.",
+          "nobody": "Nobody sent me.",
+          "wreck": "Whose ship was the wreck?",
+          "road": "Where does the road go?",
+          "grown": "Grown by what?"
         }
       },
       "visor": {
-        "say": "Heat. Depth. The shape of things under the snow. And sometimes a reading where there is nothing at all. I log those too. There are more of them every week.",
+        "say": "Heat. Depth. The shape of things under the fog. And sometimes a reading where there is nothing at all. I log those too. There are more of them every week.",
         "ask": {
           "afraid": "Are you afraid of them?",
           "back": "Something else."
@@ -990,10 +1119,39 @@
         "say": "I am a surveyor. I write things down. Being afraid can wait until I understand them. That is what I tell myself at night, anyway."
       },
       "codex": {
-        "say": "A record of everything found out here. Every stone, every creature, every reading. One day someone will read it all at once and understand. It will not be me. That is all right."
+        "say": "A record of everything found out here. Every stone, every creature, every reading. One day someone will read it all at once and understand. It will not be me. That is all right.",
+        "ask": {
+          "whose": "Whose record?",
+          "back": "Something else."
+        }
       },
       "believe": {
         "say": "I believe the shard. It hums at a pitch my visor has no name for. Whether that is a spirit, I have written down that I do not know. That will have to do, for now."
+      },
+      "found": {
+        "say": "No. No, they would not send a Seeker to carry crates. Then say you found the post manned and the record kept. That much is true. Hold still, my visor wants a look at you. Nothing. Good. Or not good, I am not sure yet. I am Maro, I survey."
+      },
+      "nobody": {
+        "say": "Then you came anyway, which is worse, because now I must wonder what for. Never mind. A Seeker goes where a Seeker goes. I had it in training too. I was not good at it. Hold still, my visor wants a look at you. Nothing. Good. Or not good, I am not sure yet. I am Maro, I survey."
+      },
+      "whose": {
+        "say": "Theorem's. The Office is Theorem's, and the Office sends it on. You carry the same visor I do, Seeker, you know whose. I only wonder, some nights, whether a thing is the same after it has been written down."
+      },
+      "wreck": {
+        "say": "Ours. The Office's. Everyone on this shore will tell you so. It was lost to weather. That is what is written, and I am the one who would write anything else.",
+        "ask": {
+          "glass": "And the inspectors' glass?",
+          "back": "Something else."
+        }
+      },
+      "glass": {
+        "say": "Is an instrument. A good one. Very well made. … I would rather talk about the road."
+      },
+      "road": {
+        "say": "Up the river to Kiln, then up again. On a clear day you could see the pass from here. There has not been a clear day in a season."
+      },
+      "grown": {
+        "say": "The same way your plate was, or your lamp. In a bed, from substrate. But nobody asked for these. I do not like a thing that grows without being asked. Write that down. No, I will."
       }
     },
     "fen": {
@@ -1002,7 +1160,10 @@
         "again": "Crates, crates, crates.",
         "ask": {
           "hammer": "Tam has lost a hammer. Have you seen it?",
-          "inside": "What is in all these crates?"
+          "inside": "What is in all these crates?",
+          "took": "What did the ships take back?",
+          "coffee": "The coffee is in a crate marked for the Survey.",
+          "tam": "How long has Tam been here?"
         }
       },
       "hammer": {
@@ -1011,24 +1172,44 @@
       "inside": {
         "say": "Food, rope, nails, cloth. Things for the posts. Things for the ships, when the ships come.",
         "ask": {
+          "whose": "Whose are they?",
           "ships": "When did the last one come?",
+          "wait": "How long can we wait?",
           "back": "Something else."
         }
       },
       "ships": {
         "say": "Before the fog came down thick. A season ago, more. Ise says they will come. I count the crates anyway. Somebody has to know how long we can wait."
+      },
+      "whose": {
+        "say": "The Office's. Every crate, every nail. I am its storeman. I sign for what comes off the ship and what goes on, and I write it in its book. Nobody has read the book in a season. I write it anyway."
+      },
+      "wait": {
+        "before": "Ask me when I have finished counting.",
+        "after": "A hundred and four days. Do not tell Tam. Tam would be cheerful about it."
+      },
+      "took": {
+        "say": "Plate. Wire. Cells. And a box, sometimes, that the inspector carried himself and nobody else touched. I never asked. I was paid not to be curious, and I am good at my work."
+      },
+      "coffee": {
+        "say": "They all are, if you look under the tar. The Office sends coffee to every post it has, whether anyone asked. It is the one thing they have never got wrong."
+      },
+      "tam": {
+        "say": "Longer than me. About twelve, when I came. … About twelve. I count crates."
       }
     },
     "tam": {
       "posts": {
         "first": "Hello! You are new. I am Tam. I mend the posts. Well. I am meant to.",
         "thanks": "My hammer and I thank you. The posts do not, yet. Soon.",
-        "looking": "Still no hammer. I have looked in the snow. There is a lot of snow.",
+        "looking": "Still no hammer. I have looked in the fog. There is a lot of fog.",
         "again": "Lovely morning. Foggy, but lovely.",
         "ask": {
           "lost": "You look like you have lost something.",
           "give": "Is this your hammer?",
-          "hares": "Tell me about the hares."
+          "hares": "Tell me about the hares.",
+          "ships": "Are you not worried about the ships?",
+          "wreck": "Have you been in the wreck?"
         }
       },
       "lost": {
@@ -1038,7 +1219,67 @@
         "say": "It is! Where was it? No, do not tell me. I can guess, and I would rather not be cross with Fen. Here, take these. The least sour ones."
       },
       "hares": {
-        "say": "White as the snow. You only see them when they move. Olun says they carry messages for the fog. I think they just like to run."
+        "say": "Grey as the fog. You only see them when they move. Olun says they carry messages for the fog. I think they just like to run.",
+        "ask": {
+          "messages": "Messages?",
+          "back": "Something else."
+        }
+      },
+      "messages": {
+        "say": "With the long bits on their heads. They hold them up and the bits go this way, then that way, like they are tasting. Fen says ears. They are not ears. I have looked."
+      },
+      "ships": {
+        "say": "I have never been on one. I have never seen one close, even. I have always been by that post there. If they come, there will be nails. If they do not, there will still be posts.",
+        "ask": {
+          "close": "Never seen one close?",
+          "back": "Something else."
+        }
+      },
+      "close": {
+        "say": "Ise always finds a far post leaning on ship days. Every time! I take my hammer and something to eat and I am gone till dark. It is the best day of the season. You can see the whole bay from the far posts."
+      },
+      "wreck": {
+        "say": "Lots. There is a light in there that comes on when I sing. Do not tell Maro, he would want to write the song down."
+      }
+    },
+    "light": {
+      "light": {
+        "came": "You came. Good. Not all of us are asleep.",
+        "close": "Do not stand so close. Not you. The thing on your face.",
+        "quiet": "It brightens a little as you come in, and says nothing.",
+        "ask": {
+          "heard": "…",
+          "step": "Take the visor off."
+        }
+      },
+      "water": {
+        "say": "I saw you from the water. I said so. Did you hear?",
+        "ask": {
+          "heard": "I heard."
+        }
+      },
+      "ships": {
+        "say": "The ships stopped. The fog did that. It is kind, in its way.",
+        "ask": {
+          "more": "…"
+        }
+      },
+      "another": {
+        "say": "There is another like me, up the scar, in the largest piece. I have not heard it in a long time. If you go that way, listen for it."
+      },
+      "thanks": {
+        "say": "Thank you."
+      }
+    },
+    "oda": {
+      "quay": {
+        "again": "Still here. So is the boat. So is the water.",
+        "ask": {
+          "turn": "You did not turn?"
+        }
+      },
+      "turn": {
+        "say": "I have rowed this mouth since I could lift an oar. I know when I turn. The water turned. Or the quay did. I have stopped caring which."
       }
     }
   },
@@ -1074,6 +1315,15 @@
       "Eleven.",
       "Yesterday you said twelve.",
       "Yesterday there were twelve."
+    ],
+    "tired": [
+      "Another one came in on the last boat.",
+      "That is four last boats this month.",
+      "It must be a very tired boat."
+    ],
+    "looking": [
+      "Why do you not look at the fire when you talk to it?",
+      "Why do you look at everything?"
     ]
   }
 }

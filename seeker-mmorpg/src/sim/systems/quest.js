@@ -5,8 +5,10 @@
 import { S } from '../kinds.js';
 import { tell } from '../changes.js';
 import { STEP } from '../content.js';
+import { dist, UNIT } from '../motion.js';
 import { give } from './pack.js';
 import { addXp } from './fight.js';
+import { addClassXp } from './class.js';
 
 const width = (world) => Math.max(1, world.content.quests.length);
 export const stageOf = (world, p, q) => world.players.cols.quest[p * width(world) + q];
@@ -27,6 +29,9 @@ export function advanceQuest(world, ch, p, q, tick) {
   if (finished) {
     for (const [skill, amt] of quest.xp) addXp(world, ch, p, skill, amt);
     for (const [item, amt] of quest.items) give(world, ch, p, item, amt, tick);
+    addClassXp(world, ch, p, quest.classXp);
+    const w = Math.max(1, world.content.flags.length);
+    for (const f of quest.sets) P.flag[p * w + f] = 1; // what the people will remember of it
   }
   tell(ch, p, questMessage(world, p, q));
   return finished;
@@ -58,5 +63,19 @@ export function questKill(world, ch, p, kind) {
     const i = p * width(world) + q;
     if (++P.questN[i] >= step.count) advanceQuest(world, ch, p, q, world.tick);
     else tell(ch, p, questMessage(world, p, q));
+  }
+}
+
+// Player p moved (or came into the world): a step asking them to go to a mark is done once
+// they stand near enough to it. (The opening's spot is the trial's, systems/trial.js.)
+export function questMoved(world, ch, p, T) {
+  const P = world.players.cols;
+  const quests = world.content.quests;
+  for (let q = 0; q < quests.length; q++) {
+    const st = stageOf(world, p, q);
+    if (st < 1 || st > quests[q].steps.length) continue;
+    const step = quests[q].steps[st - 1];
+    if (step.type !== STEP.GO || !step.at) continue;
+    if (dist(P.x[p], P.y[p], step.at[0] * UNIT + UNIT / 2, step.at[1] * UNIT + UNIT / 2) <= step.near) advanceQuest(world, ch, p, q, T);
   }
 }

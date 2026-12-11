@@ -30,7 +30,8 @@ function openingStep(world, p) {
   if (q < 0) return 0;
   const st = stageOf(world, p, q);
   if (st < 1 || st > world.content.quests[q].steps.length) return 0;
-  return world.content.quests[q].steps[st - 1].type;
+  const step = world.content.quests[q].steps[st - 1];
+  return step.mark ? 0 : step.type; // going to a mark is any quest's (quest.js)
 }
 const trialMsg = (world, p, what) => [S.TRIAL, world.players.cols.cls[p], world.players.cols.wave[p], what];
 
