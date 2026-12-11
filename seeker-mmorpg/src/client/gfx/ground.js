@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { U, COMMON } from './materials.js';
+import { CANOPY_U, CANOPY_GLSL } from './canopy.js';
 
 // The ground's own two materials, in the world's light, fog and dither (materials.js):
 //
 // groundMaterial(): the land, vertex-colored, with rock wherever it is steep or is cliff (the
 // `rock` attribute). Rock is drawn in the face's own plane (along the face and up it), so a
 // sheer face never smears: beds of stone in bands of their own tone, a dark joint under each
-// ledge and a pale lip on it, cracks down the beds, and dark crevices.
+// ledge and a pale lip on it, cracks down the beds, and dark crevices. The crowns towards the
+// sun take the sun off it (gfx/canopy.js).
 //
 // waterMaterial(): the sea, the lakes and the rivers. Attributes per corner: `shore`, tiles to
 // the nearest land (0 on the bank), and `river`: (metres along the river, downstream; metres
@@ -30,6 +32,7 @@ void main() {
 
 const GROUND_FRAG = /* glsl */ `
 ${COMMON}
+${CANOPY_GLSL}
 varying vec3 vColor;
 varying vec3 vWorld;
 varying float vRock;
@@ -79,7 +82,12 @@ void main() {
   float up = smoothstep(0.55, 0.85, n.y); // how much it is a top rather than a face
   vec2 q = faceCoords(vWorld, n, up), fq = fwidth(q); // outside the branch: derivatives
   if (r > 0.01) base = mix(base, mix(base, vec3(0.4, 0.45, 0.537), 0.6) * stone(q, fq, up), r);
-  vec3 col = base * lightAt(vWorld, n, v);
+  vec3 light = lightAt(vWorld, n, v);
+  // in a crown's shadow the sun's part of the light is gone, and some of the sky's
+  float nd = max(dot(n, uSunDir), 0.0), shade = shadeAt(vWorld);
+  light -= uSunColor * (smoothstep(0.02, 0.12, nd) * 0.55 + smoothstep(0.45, 0.6, nd) * 0.45) * shade;
+  light *= 1.0 - 0.25 * shade;
+  vec3 col = base * light;
   col = applyFog(col, vWorld);
   gl_FragColor = vec4(finalize(col), 1.0);
 }
@@ -87,7 +95,7 @@ void main() {
 
 export function groundMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { ...U },
+    uniforms: { ...U, ...CANOPY_U },
     vertexShader: GROUND_VERT,
     fragmentShader: GROUND_FRAG,
     vertexColors: true,

@@ -579,6 +579,8 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) top = Math.max(top, T.top[charAt(tx + dx, tz + dz)]);
     return g + top;
   }
+  // the tree on a tile (stands.js, treeAt), or null: for the crowns' shadows (gfx/canopy.js)
+  const treeOn = (x, z) => { const p = T.tree[charAt(x, z)]; return p ? treeAt(p, x, z) : null; };
 
-  return { groundY, update, pending, setNode, trunkAt, canopy, fires, flames: flameMat, charAt };
+  return { groundY, update, pending, setNode, trunkAt, canopy, fires, flames: flameMat, charAt, treeOn };
 }
