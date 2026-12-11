@@ -33,7 +33,7 @@ function reply(ch, p, who, what, q = -1, s = -1, line = 0) {
 }
 
 // On to the next step, or the end and the reward. Returns true when the quest is done.
-function advance(world, ch, p, q, tick) {
+export function advanceQuest(world, ch, p, q, tick) {
   const P = world.players.cols;
   const i = p * width(world) + q;
   const quest = world.content.quests[q];
@@ -65,14 +65,16 @@ export function talk(world, ch, p, who, tick) {
       if (countItem(world, p, step.item) < step.count) { reply(ch, p, who, DIALOG.REMIND, q, st - 1); return; }
       removeItems(world, ch, p, step.item, step.count);
     }
-    reply(ch, p, who, advance(world, ch, p, q, tick) ? DIALOG.DONE : DIALOG.STEP, q, st - 1);
+    reply(ch, p, who, advanceQuest(world, ch, p, q, tick) ? DIALOG.DONE : DIALOG.STEP, q, st - 1);
     return;
   }
   const gives = kindOf(world, n).gives;
+  // while the opening runs, nobody hands out other work
+  const busy = quests.some((x, q) => x.auto && stageOf(world, p, q) >= 1 && !done(world, p, q));
   for (const q of gives) {
-    if (stageOf(world, p, q) !== 0) continue;
+    if (busy || quests[q].auto || stageOf(world, p, q) !== 0) continue;
     if (quests[q].needs >= 0 && !done(world, p, quests[q].needs)) continue;
-    advance(world, ch, p, q, tick);
+    advanceQuest(world, ch, p, q, tick);
     reply(ch, p, who, DIALOG.OFFER, q, 0);
     return;
   }
@@ -93,7 +95,7 @@ export function questKill(world, ch, p, kind) {
     const step = quests[q].steps[st - 1];
     if (step.type !== STEP.KILL || step.npc !== kind) continue;
     const i = p * width(world) + q;
-    if (++P.questN[i] >= step.count) advance(world, ch, p, q, world.tick);
+    if (++P.questN[i] >= step.count) advanceQuest(world, ch, p, q, world.tick);
     else tell(ch, p, questMessage(world, p, q));
   }
 }

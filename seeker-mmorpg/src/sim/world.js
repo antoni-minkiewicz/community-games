@@ -29,6 +29,23 @@ export function playerFields(content) {
     // a bit each; where it stands and which way it faces; how worn its hull is; its upgrades;
     // where its owner is (SHIP_STATE: 2 aboard, 3 flying); the tick it took off
     ['ship'], ['shipOwn'], ['sx'], ['sy'], ['sfx'], ['sfy'], ['wear'], ['shipUp', 3], ['aboard'], ['flewAt'],
+    // the class (systems/class.js): which spirit (index + 1), bonded to it yet, class experience
+    ['cls'], ['bonded'], ['cxp'],
+    // Bond spent and Heat made, each with the tick it was last set: what has come back or cooled
+    // since is worked out from the beats gone by, so nothing ticks while nothing happens
+    ['bondLost'], ['bondAt'], ['heat'], ['heatAt'], ['heatLock'],
+    ['ready', Math.max(1, content.abilityMax || 1)], // per ability: the tick it may be used again
+    ['castAt'], // the tick of the last ability that took a beat
+    ['queued'], ['queuedWho'], // an ability (index + 1) waiting for the next beat of a fight, and on whom
+    ['shield'], ['shieldUntil'], ['braceUntil'], ['braceBond'], ['coverUntil'], ['cover'], ['rootUntil'], ['planted'], ['sureUntil'],
+    ['dotN'], ['dotUntil'], ['dotAmt'], // Omen: on which creature (+ 1), until when, how much a beat (in 1/1000)
+    ['lampX'], ['lampY'], ['lampUntil'], ['lampAmt'],
+    ['censerX'], ['censerY'], ['censerUntil'],
+    ['poisonUntil'],
+    // the trial (systems/trial.js): whose (class + 1) while one runs, the wave, the tick the next
+    // wave wakes (0 while one is on), the tide's end
+    ['trial'], ['wave'], ['waveAt'], ['tideUntil'], ['tideAmt'],
+    ['beatAt'], // the tick of this player's next beat of lasting things (Omen, the lamp, poison, the trial)
   ];
 }
 
@@ -41,6 +58,8 @@ export const NPC_FIELDS = [
   ['target'], // the player it is fighting, + 1 (0: nobody)
   ['nextAt'], // the tick it next does something
   ['swingAt'], // the tick it may next strike
+  // what abilities left on it, each until a tick (systems/class.js)
+  ['soakUntil'], ['markUntil'], ['weakUntil'], ['foreseeBy'], ['foreseeUntil'],
 ];
 
 export const GROUND_FIELDS = [['place'], ['x'], ['y'], ['level'], ['item'], ['amt'], ['goneAt']];
@@ -74,6 +93,10 @@ function spawnAll(world) {
   const N = world.npcs.cols;
   world.content.spawns.forEach((sp, i) => {
     const n = addRow(world.npcs);
+    if (sp.trial) { // asleep until its trial wakes it
+      N.x[n] = sp.x * UNIT + UNIT / 2; N.y[n] = sp.y * UNIT + UNIT / 2; N.fy[n] = HEAD; N.state[n] = NPC.DEAD;
+      return;
+    }
     N.x[n] = sp.x * UNIT + UNIT / 2; N.y[n] = sp.y * UNIT + UNIT / 2; N.fy[n] = HEAD;
     N.nextAt[n] = 2 + (i * 7) % 40;
     schedule(world, N.nextAt[n], DUE.NPC, n);
@@ -123,7 +146,7 @@ export function schedule(world, tick, kind, id) {
   list.push(kind, id);
 }
 
-export const DUE = { PLAYER: 1, GROUND: 2, NPC: 3, HEAL: 4 };
+export const DUE = { PLAYER: 1, GROUND: 2, NPC: 3, HEAL: 4, BEAT: 5 };
 
 // Rebuild everything derived from the tables. Run after a load.
 export function rebuild(world) {
@@ -136,6 +159,7 @@ export function rebuild(world) {
     if (P.here[p]) indexPlayer(world, p, chunkOfPlayer(world, p));
     if (P.nextAt[p]) schedule(world, P.nextAt[p], DUE.PLAYER, p);
     if (P.healAt[p]) schedule(world, P.healAt[p], DUE.HEAL, p);
+    if (P.beatAt[p]) schedule(world, P.beatAt[p], DUE.BEAT, p);
   }
   world.npcInChunk.clear();
   const N = world.npcs.cols;

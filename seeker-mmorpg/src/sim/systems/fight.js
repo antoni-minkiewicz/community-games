@@ -13,6 +13,8 @@ import { motionOf, forgetMotion, moveMessage, STANDING, STOPPING } from './move.
 import { stopAct } from './gather.js';
 import { kindOf, npcAlive, provoke, killNpc, npcHpLeft } from './npc.js';
 import { hitOf, slotCount } from './pack.js';
+import { classMaxHp, plainReach, queuedBeat, classOf, active } from './class.js';
+import { trialHeld, trialStruck } from './trial.js';
 
 const WHAT_HIT = 20, WHAT_DMG = 21;
 
@@ -28,7 +30,7 @@ export function fightLevel(world, p) {
 
 export function maxHp(world, p) {
   const r = world.content.rules;
-  return r.hp + r.hpPerLevel * (fightLevel(world, p) - 1);
+  return classMaxHp(world, p) || r.hp + r.hpPerLevel * (fightLevel(world, p) - 1);
 }
 
 export function hpMessage(world, p) {
@@ -53,9 +55,10 @@ function npcOf(world, who) {
   return n >= 0 && n < world.npcs.count && world.npcs.alive[n] ? n : -1;
 }
 
+// Within reach of your plain attack: an arm's length, or further for a class that shoots.
 function npcInReach(world, p, n, slack = 0) {
   const P = world.players.cols, N = world.npcs.cols;
-  return dist(P.x[p], P.y[p], N.x[n], N.y[n]) <= world.content.rules.reach + slack;
+  return dist(P.x[p], P.y[p], N.x[n], N.y[n]) <= plainReach(world, p) + slack;
 }
 
 // "Fight that." At once if they stand within reach, on arriving if they are still walking the
@@ -89,7 +92,13 @@ export function swing(world, ch, p, tick) {
   const P = world.players.cols, N = world.npcs.cols;
   const n = P.actTarget[p];
   if (!npcAlive(world, n)) { stopAct(world, ch, p); return; }
+  // an ability chosen for this beat goes in place of the plain attack
+  if (queuedBeat(world, ch, p, tick)) {
+    if (P.act[p] === ACT.FIGHT) { P.nextAt[p] = tick + world.content.rules.beat; schedule(world, P.nextAt[p], DUE.PLAYER, p); }
+    return;
+  }
   if (!npcInReach(world, p, n, 192)) { tell(ch, p, [S.NOTE, NOTE.TOO_FAR]); stopAct(world, ch, p); return; }
+  if (trialStruck(world, ch, p, n, tick)) { stopAct(world, ch, p); return; }
   const k = kindOf(world, n);
   const f = norm(N.x[n] - P.x[p], N.y[n] - P.y[p]);
   if (f[0] || f[1]) { P.fx[p] = f[0]; P.fy[p] = f[1]; }
@@ -97,8 +106,17 @@ export function swing(world, ch, p, tick) {
   // what is held sets the plain attack: a better weapon lands more often and harder
   const held = hitOf(world, p);
   const chance = Math.max(8000, Math.min(60000, 30000 + (lvl - k.defence) * 2500 + held * 1200));
+  // Reckon: this shot cannot miss and does more; a Marked creature takes a little more
+  const sure = P.sureUntil[p] > tick;
   let dmg = 0;
-  if (roll(world.seed, tick, p, WHAT_HIT, chance)) dmg = Math.min(npcHpLeft(world, n), between(world.seed, tick, p, WHAT_DMG, 1, 2 + ((lvl / 4) | 0) + held));
+  if (sure || roll(world.seed, tick, p, WHAT_HIT, chance)) {
+    dmg = between(world.seed, tick, p, WHAT_DMG, 1, 2 + ((lvl / 4) | 0) + held);
+    if (sure) { dmg = Math.ceil((dmg * 13) / 10); P.sureUntil[p] = 0; }
+    if (N.markUntil[n] > tick) dmg = Math.ceil((dmg * 11) / 10);
+    dmg = Math.min(npcHpLeft(world, n), dmg);
+  }
+  const plain = active(world, p) ? classOf(world, p).plain : null;
+  if (plain?.soak && dmg) N.soakUntil[n] = tick + plain.soak * world.content.rules.beat;
   N.hurt[n] += dmg;
   const left = npcHpLeft(world, n);
   emit(ch, chunkOfNpc(world, n), [S.HIT, p, NPC_BASE + n, dmg, left]);
@@ -126,6 +144,7 @@ export function hurtPlayer(world, ch, p, dmg, tick) {
 // Out of health: they fall where they stand and wake by the camp fire, whole.
 export function knockDown(world, ch, p, tick) {
   const P = world.players.cols;
+  if (trialHeld(world, ch, p, tick)) return; // in a trial the spirit holds you up
   stopAct(world, ch, p);
   forgetMotion(world, p);
   P.nextAt[p] = 0;

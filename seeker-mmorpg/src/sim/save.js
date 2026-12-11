@@ -10,7 +10,7 @@
 
 import { saveTable, loadTable } from './table.js';
 import { createWorld, rebuild, settle, NPC_FIELDS } from './world.js';
-import { WEAR_PLACES } from './kinds.js';
+import { WEAR_PLACES, NPC } from './kinds.js';
 
 export const FORMAT = 5;
 
@@ -162,6 +162,7 @@ export function fromSave(content, save) {
   loadTable(world.ground, groundRecs);
   // someone new in the content, or a save from before there were any: they start now
   for (let n = 0; n < content.spawns.length; n++) {
+    if (content.spawns[n].trial && N.state[n] === NPC.DEAD) { N.nextAt[n] = 0; continue; } // asleep until its trial
     if (!loadedNpc.has(n) || N.nextAt[n] < world.tick) N.nextAt[n] = world.tick + 2 + ((n * 7) % 40);
   }
 
@@ -180,6 +181,7 @@ export function fromSave(content, save) {
       rec.questN = content.quests.map((x) => (q[x.id] ? q[x.id][1] | 0 : 0));
     }
     if (rec.healAt && rec.healAt < world.tick) rec.healAt = world.tick;
+    if (rec.beatAt && rec.beatAt < world.tick) rec.beatAt = world.tick;
     if (rec.row < P.count && P.alive[rec.row]) rec.row = firstFree(P);
     loadTable(P, [rec]);
     world.keys[rec.row] = key;

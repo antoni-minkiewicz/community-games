@@ -118,6 +118,23 @@
       "blocked": true,
       "node": "debris",
       "round": 100
+    },
+    "v": {
+      "tile": "stone",
+      "blocked": true,
+      "prop": "vat",
+      "round": 90
+    },
+    "o": {
+      "tile": "tundra",
+      "blocked": true,
+      "prop": "cairn",
+      "round": 60
+    },
+    "u": {
+      "tile": "water",
+      "blocked": true,
+      "prop": "boat"
     }
   }
 }

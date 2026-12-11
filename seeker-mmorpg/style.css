@@ -189,8 +189,47 @@ body.pack-shut #pack { display: none; }
 #stick i { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 12); height: calc(var(--u) * 12); margin: calc(var(--u) * -6); border-radius: 50%; background: rgba(240, 242, 232, 0.45); }
 #jump { display: none; }
 
+/* ---------------------------------------------------------------- rolling panels up (panels.js): each to its title */
+.phead { display: flex; justify-content: space-between; align-items: center; gap: calc(var(--u) * 3); }
+.phead h2 { margin: 0; font: inherit; letter-spacing: var(--u); text-transform: uppercase; color: var(--muted); cursor: pointer; }
+#skill .phead { margin-top: var(--u); }
+button.roll { pointer-events: auto; min-width: calc(var(--u) * 8); height: calc(var(--u) * 8); line-height: calc(var(--u) * 7); text-align: center; color: var(--muted); background: #1b2029; border-bottom: var(--u) solid #0b0d13; clip-path: var(--cut1); text-shadow: none; }
+@media (hover: hover) { button.roll:hover { color: var(--text); background: #262d3a; } }
+#chat .phead { pointer-events: auto; width: max-content; gap: calc(var(--u) * 3); background: var(--soft); clip-path: var(--cut1); padding: 0 var(--u) 0 calc(var(--u) * 3); margin-bottom: var(--u); }
+body.rolled-chat #log, body.rolled-chat #say,
+body.rolled-pack #slots, body.rolled-pack #pockets, body.rolled-pack #about,
+body.rolled-quests #questList,
+body.rolled-skills #skills { display: none !important; }
+body.rolled-pack #pack { width: auto; min-width: calc(var(--u) * 50); }
+
+/* ---------------------------------------------------------------- the class: its row, the bar, Bond and Heat */
+#clsRow { margin-top: var(--u); }
+#clsRow span { color: var(--gold); }
+#bar { position: fixed; left: 50%; bottom: calc(var(--gap) + var(--sb)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2); z-index: 1; }
+#meters { display: flex; gap: calc(var(--u) * 3); }
+.meter { position: relative; width: calc(var(--u) * 46); height: calc(var(--u) * 9); background: var(--panel); clip-path: var(--cut1); }
+.meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(145, 203, 222, 0.35); transition: width 0.25s steps(4); }
+.meter.heat i { background: rgba(217, 103, 58, 0.45); }
+.meter.shield { width: auto; color: var(--glow2); }
+#meters.locked .meter.heat i { background: rgba(217, 103, 58, 0.8); }
+.meter span { position: relative; display: block; padding: 0 calc(var(--u) * 2); line-height: calc(var(--u) * 9); white-space: nowrap; font-size: calc(var(--px) * 0.9); }
+#barSlots { display: flex; gap: calc(var(--u) * 2); }
+.ab { position: relative; width: calc(var(--u) * 30); height: calc(var(--u) * 22); padding: var(--u); background: var(--panel); border: var(--u) solid var(--line); clip-path: var(--cut1); display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; overflow: hidden; }
+.ab.spirit { border-color: #3e545b; }
+.ab.tech { border-color: #4f5d73; }
+.ab b { font-weight: normal; font-size: calc(var(--px) * 0.9); line-height: calc(var(--u) * 9); text-align: left; white-space: normal; color: var(--text); }
+.ab.spirit b { color: var(--glow2); }
+.ab .kc { margin: 0; min-width: calc(var(--u) * 7); height: calc(var(--u) * 7); line-height: calc(var(--u) * 6); padding: 0 var(--u); }
+.ab u { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(4, 6, 10, 0.7); pointer-events: none; }
+.ab.off { opacity: 0.45; }
+@media (hover: hover) { .ab:hover { border-color: var(--muted); } }
+body:has(#bar:not([hidden])) #mid { bottom: calc(var(--gap) + var(--sb) + var(--u) * 40); }
+body:has(#bar:not([hidden])) #dialog { bottom: calc(var(--gap) + var(--sb) + var(--u) * 62); }
+#labels .pop.cast { color: var(--glow2); letter-spacing: calc(var(--u) * 0.5); }
+#labels div i.thread { color: var(--glow); }
+
 /* ---------------------------------------------------------------- the interface hidden (H): only the menu's button stays */
-body.nohud #labels, body.nohud #left, body.nohud #hangar, body.nohud #dialog, body.nohud .map, body.nohud #chat, body.nohud #pack, body.nohud #char, body.nohud #tip, body.nohud #packToggle, body.nohud #mid, body.nohud #jump { display: none !important; }
+body.nohud #labels, body.nohud #left, body.nohud #hangar, body.nohud #dialog, body.nohud .map, body.nohud #chat, body.nohud #pack, body.nohud #char, body.nohud #tip, body.nohud #packToggle, body.nohud #mid, body.nohud #jump, body.nohud #bar { display: none !important; }
 body.nohud #menuBtn { opacity: 0.4; }
 
 /* ---------------------------------------------------------------- the Esc menu (Low Pass's) */
@@ -231,12 +270,17 @@ body.nohud #menuBtn { opacity: 0.4; }
   #say { display: none; }
   #hint { padding: calc(var(--u) * 3) calc(var(--u) * 7); }
   #mid { bottom: calc(var(--gap) + var(--sb) + var(--u) * 18); }
+  #bar { bottom: calc(var(--gap) + var(--sb) + var(--u) * 18); }
+  .ab { width: calc(var(--u) * 24); height: calc(var(--u) * 20); }
+  .meter { width: calc(var(--u) * 36); }
+  body:has(#bar:not([hidden])) #mid { bottom: calc(var(--gap) + var(--sb) + var(--u) * 56); }
+  body:has(#bar:not([hidden])) #dialog { bottom: calc(var(--gap) + var(--sb) + var(--u) * 76); }
 }
 
 /* ---------------------------------------------------------------- the way in: title, characters, test (front.js)
    The Esc menu's rows on plates at the left, the chosen row's words on a plate at the right,
    buttons along the bottom, and the character standing free in the middle. */
-body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packToggle, body.atfront #mid, body.atfront #jump, body.atfront #labels, body.atfront #fps, body.atfront #left, body.atfront #hangar, body.atfront #dialog, body.atfront #char, body.atfront #tip { display: none !important; }
+body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packToggle, body.atfront #mid, body.atfront #jump, body.atfront #labels, body.atfront #fps, body.atfront #left, body.atfront #hangar, body.atfront #dialog, body.atfront #char, body.atfront #tip, body.atfront #bar { display: none !important; }
 .front { position: fixed; inset: 0; z-index: 4; display: none; pointer-events: none; }
 .front.on { display: block; }
 .front .plate { --edge: #6b6258; pointer-events: auto; }

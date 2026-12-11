@@ -141,6 +141,38 @@
     "pouch-belt": {
       "name": "Pouch belt",
       "about": "A leather belt with four pouches. Food and medicine only."
+    },
+    "substrate": {
+      "name": "Substrate",
+      "about": "Grey and soft, like warm wet clay. Things grow in it if they are asked."
+    },
+    "shell-plate": {
+      "name": "Grown plate",
+      "about": "Shell plating grown in the vat. Something small lives in its seams and locks it when asked."
+    },
+    "striker": {
+      "name": "Striker",
+      "about": "A grown arm that strikes harder than an arm should."
+    },
+    "anchor": {
+      "name": "Anchor",
+      "about": "Three grown spikes on a frame. They go into the ground and stay until you say."
+    },
+    "salt-lamp": {
+      "name": "Salt lamp",
+      "about": "A lamp grown around a lump of salt. Its light closes cuts."
+    },
+    "rebreather": {
+      "name": "Rebreather",
+      "about": "A grown mask. It breathes for whoever wears it."
+    },
+    "long-gun": {
+      "name": "Long gun",
+      "about": "Grown, not made. The spirit in it does the sums."
+    },
+    "censer": {
+      "name": "Censer",
+      "about": "A grown censer. What burns in it is the fog."
     }
   },
   "skills": {
@@ -186,7 +218,10 @@
     "fire": "Fire pit",
     "post": "Post",
     "crate": "Crate",
-    "bench": "Ship's bench"
+    "bench": "Ship's bench",
+    "vat": "Growing vat",
+    "cairn": "Cairn",
+    "boat": "Boat"
   },
   "notes": {
     "1": "You cannot reach that.",
@@ -212,8 +247,20 @@
     "21": "That is not something to wear.",
     "22": "Empty that pocket first.",
     "23": "That will not go there.",
-    "24": "Dev: the ship stands beside you.",
-    "25": "Dev: the hull is set."
+    "36": "Dev: the ship stands beside you.",
+    "37": "Dev: the hull is set.",
+    "24": "Not enough Bond.",
+    "25": "Your tech is too hot. Let it cool.",
+    "26": "Not ready yet.",
+    "27": "That needs its piece, grown at the vat.",
+    "28": "No spirit answers you yet.",
+    "29": "The spirit holds you up. The trial begins again.",
+    "30": "Something grows in the vat, and settles in your hands.",
+    "31": "Your spirit asks nothing more of the vat for now.",
+    "32": "Not enough substrate.",
+    "33": "You are rooted where you stand.",
+    "34": "Nothing to aim it at.",
+    "35": "You have not learned that yet."
   },
   "you": "You",
   "ui": {
@@ -246,6 +293,10 @@
       [
         "C",
         "character"
+      ],
+      [
+        "1-6",
+        "abilities"
       ],
       [
         "Drag",
@@ -391,7 +442,22 @@
     "heals": "Heals",
     "back": "Back",
     "belt": "Belt",
-    "empty": "Empty"
+    "empty": "Empty",
+    "bond": "Bond",
+    "heat": "Heat",
+    "hot": "too hot",
+    "notBonded": "not yet bonded",
+    "grow": "Grow a piece at the vat",
+    "growing": "Growing",
+    "learned": "Learned",
+    "levelUp": "Level",
+    "chat": "Talk",
+    "skills": "Skills",
+    "rollUp": "Roll up",
+    "unroll": "Unroll",
+    "shield": "Shield",
+    "rooted": "rooted",
+    "goal": "Goal"
   },
   "npcs": {
     "olun": {
@@ -468,6 +534,27 @@
     },
     "thornback": {
       "name": "Thornback"
+    },
+    "crawler": {
+      "name": "Crawler"
+    },
+    "hulk": {
+      "name": "Hulk"
+    },
+    "eel": {
+      "name": "Eel"
+    },
+    "drifter": {
+      "name": "Drifter"
+    },
+    "runner": {
+      "name": "Runner"
+    },
+    "shade": {
+      "name": "Shape"
+    },
+    "wraith": {
+      "name": "Shape"
     }
   },
   "quests": {
@@ -532,6 +619,35 @@
         }
       ],
       "done": "Cold, and it hums. Olun was right, and my visor was wrong. Take these berries. You have earned more than berries, but they are what I have."
+    },
+    "opening": {
+      "name": "Ashore",
+      "steps": [
+        {
+          "goal": "Walk up to the fire and talk to Keeper Olun",
+          "remind": "Sit a moment. You came in on the boat? Then I know who sent for you.",
+          "nudge": "Olun keeps the fire in the middle of the camp. He will want to see you.",
+          "done": "{Spirit} has been asking for you {where}, since the fog came in. It asked for me once, a long time ago. Go to it. Do not keep a spirit waiting."
+        },
+        {
+          "goal": "Go to {spirit}, {where}",
+          "remind": "{Spirit} is {where}. Go on.",
+          "nudge": "Olun says {spirit} is waiting for you, {where}."
+        },
+        {
+          "goal": "Stand the trial",
+          "nudge": "You will not be ready until the spirit says so."
+        },
+        {
+          "goal": "Grow your first piece at the vat, east of the fire",
+          "nudge": "The vat is on the stones east of the fire. Put the substrate in and ask."
+        },
+        {
+          "goal": "Tell Warden Ise you have bonded",
+          "nudge": "Ise will want to know who answered you."
+        }
+      ],
+      "done": "So {spirit} answered. Good. Get your breath, and come back to me: there is always work in this camp."
     }
   },
   "ships": {
@@ -576,5 +692,50 @@
   "families": {
     "food": "Food",
     "medicine": "Medicine"
+  },
+  "trials": {
+    "warden": {
+      "lines": [
+        "Stand in the gap. They will come up the slope and want through. Let none pass.",
+        "One. Strike what is in front of you.",
+        "Two now. Whatever you do not face walks past.",
+        "The large one winds up a blow that would put you down. Here is Brace. Brace on the beat it lands."
+      ],
+      "won": "Nothing passed. I am yours now, and you are mine. Strike and Brace are yours.",
+      "again": "Up. Again, from the first.",
+      "waits": "I will wait in the rocks."
+    },
+    "cantor": {
+      "lines": [
+        "The water comes in over the strip. Stand on it with me.",
+        "It rises, and it takes from you. Here is Mend. Use it before you need it.",
+        "Something comes out of the shallows. Splash it, and keep mending."
+      ],
+      "won": "The water goes out, and you are still standing. Splash and Mend are yours.",
+      "again": "Again. The tide does not tire.",
+      "waits": "The shore will wait for you."
+    },
+    "lancer": {
+      "lines": [
+        "The deck wakes. Far out, things move in the steam. Your sidearm will not reach them, not alone.",
+        "I will take the range. Reckon, then fire: that shot cannot miss.",
+        "Two, and further. Wait for the count.",
+        "This one turns and comes for the wreck. The count is short. Fire on it."
+      ],
+      "won": "Hold still, and one counted shot is worth three quick ones. Reckon is yours. The long gun you grow.",
+      "again": "Again. Count with me this time.",
+      "waits": "The gun will still be here."
+    },
+    "augur": {
+      "lines": [
+        "Stand still. Shapes will come out of the fog. Most of them are not there.",
+        "Only the real one has a thread. Unravel it. Strike a false one, and the real one strikes you first.",
+        "More of them now. Look for the thread.",
+        "This one will not come close. Here is Omen. Watch it fall on its way to you."
+      ],
+      "won": "You chose the right one, and let harm do the rest. Unravel and Omen are yours.",
+      "again": "Again. Look before you strike.",
+      "waits": "The fog line keeps."
+    }
   }
 }

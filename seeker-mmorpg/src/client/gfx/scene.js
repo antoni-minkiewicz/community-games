@@ -231,7 +231,7 @@ export function createScene(canvas, content) {
   }
 
   // ------------------------------------------------------------ rocks, shrubs, the camp
-  const spots = { boulder: [], fire: [], post: [], crate: [], bench: [] };
+  const spots = { boulder: [], fire: [], post: [], crate: [], bench: [], vat: [], cairn: [], boat: [] };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const name = map.propNames[map.prop[y * W + x]];
     if (name && spots[name]) spots[name].push([x, y]);
@@ -263,6 +263,16 @@ export function createScene(canvas, content) {
   instances(paint(new THREE.BoxGeometry(1.3, 0.9, 0.6).translate(0, 0.45, 0), 0x181c20), solid, spots.bench, () => ({}));
   instances(paint(new THREE.BoxGeometry(1.5, 1.4, 0.1).translate(0, 1.7, -0.4), 0x353e50), solid, spots.bench, () => ({}));
   instances(new THREE.BoxGeometry(1.52, 0.03, 0.04).translate(0, 1.02, 0.4), glowMaterial(0x91cbde, { fog: 0.4 }), spots.bench, () => ({}));
+  // the growing vat: a dark stone tub with the pale glow of what grows in it
+  instances(paint(new THREE.CylinderGeometry(0.62, 0.5, 0.85, 8).translate(0, 0.42, 0), PAL.stone2), solid, spots.vat, () => ({}));
+  instances(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 8).translate(0, 0.84, 0), glowMaterial(0x91cbde, { fog: 0.4 }), spots.vat, () => ({}));
+  // a spirit's cairn: three stones, the top one pale
+  instances(paint(new THREE.IcosahedronGeometry(0.5, 0).translate(0, 0.35, 0), PAL.stone3), solid, spots.cairn, (s) => ({ turn: hash(s[0], s[1]) * 6 }));
+  instances(paint(new THREE.IcosahedronGeometry(0.36, 0).translate(0, 0.95, 0), PAL.stone4), solid, spots.cairn, (s) => ({ turn: hash(s[1], s[0]) * 6 }));
+  instances(paint(new THREE.IcosahedronGeometry(0.22, 0).translate(0, 1.38, 0), PAL.snow3), solid, spots.cairn, () => ({}));
+  // the small boat you came in on, tied at the landing
+  instances(paint(new THREE.BoxGeometry(0.9, 0.36, 2.3).translate(0, 0.22, 0), PAL.moss3), solid, spots.boat, () => ({ y: 0.1 }));
+  instances(paint(new THREE.BoxGeometry(0.7, 0.08, 0.5).translate(0, 0.42, 0.2), PAL.moss4), solid, spots.boat, () => ({ y: 0.1 }));
   const fires = spots.fire.map((s) => new THREE.Vector3((s[0] + 0.5) * M, groundY(s[0] + 0.5, s[1] + 0.5) + 1.1, (s[1] + 0.5) * M));
 
   // Shrubs: the bush is always there, the berries (a cold glow) only while there is something to pick.
@@ -347,6 +357,15 @@ export function createScene(canvas, content) {
   function mark(x, z, r = 0.55) {
     ring.visible = x !== null;
     if (x !== null) { ring.position.set(x * M, groundY(x, z) + 0.06, z * M); ring.scale.setScalar(r * M); }
+  }
+
+  // A pale column of light over where the opening sends you next.
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.3, 14, 6, 1, true).translate(0, 7, 0), glowMaterial(0xd6edf5, { transparent: true, opacity: 0.28, depthWrite: false, fog: 0.15 }));
+  beam.visible = false;
+  scene.add(beam);
+  function beacon(x, z) {
+    beam.visible = x !== null;
+    if (x !== null) beam.position.set(x * M, groundY(x, z), z * M);
   }
 
   // ------------------------------------------------------------ figures (1.6 m)
@@ -613,5 +632,5 @@ export function createScene(canvas, content) {
     return g + (wildness(x, z) > 1.2 ? 36 : 2);
   }
   const isCritter = (look) => !!CRITTERS[look];
-  return { groundY, setNode, mark, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, three: scene, camera, M };
+  return { groundY, setNode, mark, beacon, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, three: scene, camera, M };
 }

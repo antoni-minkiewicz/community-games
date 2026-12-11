@@ -56,6 +56,16 @@ After that, stage 1 grows by adding to the game itself (skills, items, creatures
 first slice in the ideas file. Whatever is added shows up in stage 2 for free, because it is
 the same simulation.
 
+**Classes and the opening (built on the opening-gameplay branch, 2026-12-11).** Warden,
+Cantor, Lancer and Augur answer, levels 1 to 9, from content/classes.json: the bar on keys 1
+to 6, Bond and Heat, class experience from creatures, health by class. A new Story character
+lands at the boat east of the camp, talks to Keeper Olun, walks to its spirit's cairn, stands
+a trial that cannot be lost (three waves, the spirit hands over an ability on the way), grows
+its first piece at the vat east of the fire, and tells Warden Ise (content/opening.json). The
+talk, the backpack, the quests and the skills roll up to their titles (T, B, J, K, or the
+button). Not yet: Ebb clears only poison, Soak does not slow, two players in one trial share
+its creatures, and Grow picks the next piece itself.
+
 **People and creatures (built on the stage-2 branch, 2026-12-11).** The camp has its people:
 Keeper Olun by the fire, Warden Ise and Surveyor Maro who give quests, two hands who wander
 and talk to themselves. Snow hares wander and do nothing. Fog martens fight back when struck;
