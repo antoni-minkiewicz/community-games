@@ -1,0 +1,19 @@
+{
+  "game": "Seeker MMORPG",
+  "place": "The settlement",
+  "items": {
+    "berries": { "name": "Frost berries", "about": "Pale and sour. They keep for ever in this cold." },
+    "shard": { "name": "Rime shard", "about": "A sliver of clear ice that does not melt in the hand." }
+  },
+  "skills": { "forage": { "name": "Foraging" } },
+  "nodes": { "shrub": { "name": "Frost shrub", "used": "Picked bare" } },
+  "props": { "pine": "Pine", "boulder": "Boulder", "fire": "Fire pit", "post": "Post", "crate": "Crate" },
+  "notes": {
+    "1": "You cannot reach that.",
+    "2": "Your backpack is full.",
+    "3": "There is nothing left to pick here.",
+    "4": "That did not work.",
+    "5": "Your level is too low for that."
+  },
+  "you": "You"
+}

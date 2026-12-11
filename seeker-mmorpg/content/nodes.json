@@ -1,0 +1,14 @@
+{
+  "shrub": {
+    "item": "berries",
+    "skill": "forage",
+    "level": 1,
+    "uses": 4,
+    "respawn": 80,
+    "every": 4,
+    "xp": 25,
+    "chance": 22000,
+    "chancePerLevel": 900,
+    "rare": { "item": "shard", "in": 40 }
+  }
+}

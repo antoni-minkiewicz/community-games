@@ -1,0 +1,96 @@
+// A map is a grid of characters with a legend. Loaded, it is flat arrays: the kind of each
+// tile, whether it blocks, which node stands on it, and the label of the connected area each
+// walkable tile belongs to. "Can I get there at all" is then a comparison of two labels.
+
+export function parseMap(text, legend, nodeKindId = {}) {
+  const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.length > 0);
+  const h = lines.length;
+  const w = lines[0].length;
+  const tileNames = Object.keys(legend.tiles);
+  const tileId = Object.fromEntries(tileNames.map((n, i) => [n, i]));
+  const propNames = [''];
+  const n = w * h;
+  const tile = new Uint8Array(n);
+  const blocked = new Uint8Array(n);
+  const prop = new Uint8Array(n);
+  const nodeAt = new Int32Array(n).fill(-1);
+  const nodes = { x: [], y: [], kind: [] };
+  for (let y = 0; y < h; y++) {
+    const line = lines[y];
+    if (line.length !== w) throw new Error(`map line ${y + 1} is ${line.length} long, not ${w}`);
+    for (let x = 0; x < w; x++) {
+      const ch = line[x];
+      const def = legend.chars[ch];
+      if (!def) throw new Error(`map character "${ch}" at ${x},${y} is not in the legend`);
+      const i = y * w + x;
+      tile[i] = tileId[def.tile];
+      blocked[i] = def.blocked ? 1 : 0;
+      if (def.prop) {
+        let p = propNames.indexOf(def.prop);
+        if (p < 0) { p = propNames.length; propNames.push(def.prop); }
+        prop[i] = p;
+      }
+      if (def.node) {
+        const k = nodeKindId[def.node];
+        if (!k) throw new Error(`node kind "${def.node}" is not in nodes.json`);
+        nodeAt[i] = nodes.x.length;
+        nodes.x.push(x); nodes.y.push(y); nodes.kind.push(k);
+      }
+    }
+  }
+  const map = { w, h, tile, blocked, prop, nodeAt, nodes, tileNames, propNames, chars: lines, label: null };
+  map.label = labelAreas(map);
+  return map;
+}
+
+// Moving in eight directions without cutting corners joins exactly the tiles that moving in
+// four directions joins, so the areas are found with a four-way fill.
+function labelAreas(map) {
+  const { w, h, blocked } = map;
+  const label = new Int32Array(w * h);
+  const stack = new Int32Array(w * h);
+  let next = 1;
+  for (let s = 0; s < w * h; s++) {
+    if (blocked[s] || label[s]) continue;
+    let top = 0;
+    stack[top++] = s;
+    label[s] = next;
+    while (top) {
+      const i = stack[--top];
+      const x = i % w, y = (i / w) | 0;
+      if (x > 0 && !blocked[i - 1] && !label[i - 1]) { label[i - 1] = next; stack[top++] = i - 1; }
+      if (x < w - 1 && !blocked[i + 1] && !label[i + 1]) { label[i + 1] = next; stack[top++] = i + 1; }
+      if (y > 0 && !blocked[i - w] && !label[i - w]) { label[i - w] = next; stack[top++] = i - w; }
+      if (y < h - 1 && !blocked[i + w] && !label[i + w]) { label[i + w] = next; stack[top++] = i + w; }
+    }
+    next++;
+  }
+  return label;
+}
+
+export function inMap(map, x, y) {
+  return x >= 0 && y >= 0 && x < map.w && y < map.h;
+}
+
+export function walkable(map, x, y) {
+  return inMap(map, x, y) && !map.blocked[y * map.w + x];
+}
+
+// The map printed back from its arrays, for the test that it loaded right.
+export function printMap(map, legend) {
+  const out = [];
+  for (let y = 0; y < map.h; y++) {
+    let line = '';
+    for (let x = 0; x < map.w; x++) {
+      const i = y * map.w + x;
+      const tileName = map.tileNames[map.tile[i]];
+      const propName = map.propNames[map.prop[i]];
+      const node = map.nodeAt[i] >= 0;
+      for (const [ch, d] of Object.entries(legend.chars)) {
+        if (d.tile === tileName && !!d.blocked === !!map.blocked[i] && (d.prop || '') === propName && !!d.node === node) { line += ch; break; }
+      }
+    }
+    out.push(line);
+  }
+  return out.join('\n');
+}

@@ -1,0 +1,142 @@
+// The save: the world and each character as text. JSON with sorted keys, one record per line,
+// so a diff shows exactly what changed and an unchanged world gives the same text.
+//
+// A save holds only what differs from the content: the map is not saved, a node that is
+// ready is not saved. Things are remembered by where they are, so editing the map does not
+// shift them. Every file carries a format number; loading runs the migrations from it.
+//
+//   toSave(world)         -> { world: text, players: { key: text } }
+//   fromSave(content, s)  -> world
+
+import { saveTable, loadTable } from './table.js';
+import { createWorld, rebuild, settle } from './world.js';
+
+export const FORMAT = 1;
+
+// Each migration turns a parsed save of format n into one of format n + 1.
+// { world: [records], players: { key: [records] } }
+const MIGRATIONS = {
+  // 1: (s) => { ...; return s; },
+};
+
+export function stableStringify(v) {
+  if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']';
+  if (v && typeof v === 'object') {
+    return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stableStringify(v[k])).join(',') + '}';
+  }
+  return JSON.stringify(v);
+}
+
+const lines = (recs) => recs.map(stableStringify).join('\n') + '\n';
+
+export function toSave(world) {
+  const recs = [{ format: FORMAT, seed: world.seed, tick: world.tick }];
+  const map = world.content.map;
+  for (let n = 0; n < world.nodeReady.length; n++) {
+    const ready = world.nodeReady[n] > world.tick ? world.nodeReady[n] : 0;
+    const left = world.nodeLeft[n];
+    if (!ready && !left) continue;
+    const rec = { node: [map.nodes.x[n], map.nodes.y[n]], kind: world.content.nodeKinds[map.nodes.kind[n]].id };
+    if (ready) rec.ready = ready;
+    if (left) rec.left = left;
+    recs.push(rec);
+  }
+  for (const g of saveTable(world.ground)) {
+    g.item = world.content.items[g.item].id;
+    recs.push({ ground: g });
+  }
+  const players = {};
+  const saved = saveTable(world.players);
+  for (const rec of saved) {
+    const key = world.keys[rec.row];
+    if (rec.packItem) rec.packItem = rec.packItem.map((i) => (i ? world.content.items[i].id : 0));
+    if (rec.xp) rec.xp = Object.fromEntries(rec.xp.map((v, i) => [world.content.skills[i].id, v]).filter(([, v]) => v));
+    players[key] = lines([{ format: FORMAT, key, name: world.names[rec.row] || key }, { player: rec }]);
+  }
+  return { world: lines(recs), players };
+}
+
+function parseLines(text) {
+  return text.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
+}
+
+export function fromSave(content, save) {
+  let worldRecs = parseLines(save.world);
+  const head = worldRecs[0];
+  if (!head || typeof head.format !== 'number') throw new Error('this is not a save');
+  if (head.format > FORMAT) throw new Error('this save is from a newer version of the game: update the game');
+  let players = {};
+  for (const [key, text] of Object.entries(save.players || {})) players[key] = parseLines(text);
+  let s = { world: worldRecs, players };
+  for (let f = head.format; f < FORMAT; f++) s = MIGRATIONS[f](s);
+  worldRecs = s.world; players = s.players;
+
+  const world = createWorld(content, worldRecs[0].seed);
+  world.tick = worldRecs[0].tick;
+  const map = content.map;
+  const groundRecs = [];
+  for (const r of worldRecs.slice(1)) {
+    if (r.node) {
+      const [x, y] = r.node;
+      if (x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
+      const n = map.nodeAt[y * map.w + x];
+      // a used node that is no longer that node is forgotten
+      if (n < 0 || content.nodeKinds[map.nodes.kind[n]].id !== r.kind) continue;
+      world.nodeReady[n] = r.ready | 0;
+      world.nodeLeft[n] = r.left | 0;
+    } else if (r.ground) {
+      const item = content.itemId[r.ground.item];
+      if (!item) continue;
+      groundRecs.push({ ...r.ground, item });
+    }
+  }
+  loadTable(world.ground, groundRecs);
+
+  const P = world.players;
+  for (const [key, recs] of Object.entries(players).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const head = recs[0];
+    if (head.format > FORMAT) throw new Error('this save is from a newer version of the game: update the game');
+    const rec = { ...recs.find((r) => r.player).player };
+    if (rec.packItem) rec.packItem = rec.packItem.map((id) => (id ? content.itemId[id] || 0 : 0));
+    if (rec.packItem && rec.packAmt) rec.packAmt = rec.packAmt.map((a, i) => (rec.packItem[i] ? a : 0));
+    if (rec.xp) rec.xp = content.skills.map((s) => rec.xp[s.id] | 0);
+    if (rec.row < P.count && P.alive[rec.row]) rec.row = firstFree(P);
+    loadTable(P, [rec]);
+    world.keys[rec.row] = key;
+    world.names[rec.row] = head.name || key;
+  }
+  settle(world);
+  rebuild(world);
+  return world;
+}
+
+function firstFree(t) {
+  let r = 0;
+  while (r < t.count && t.alive[r]) r++;
+  return r;
+}
+
+// One text for a solo save or a file to export: both parts with a marker between.
+export function packSave(save) {
+  const parts = ['#world', save.world.trimEnd()];
+  for (const key of Object.keys(save.players).sort()) parts.push('#player ' + key, save.players[key].trimEnd());
+  return parts.join('\n') + '\n';
+}
+
+export function unpackSave(text) {
+  const save = { world: '', players: {} };
+  let cur = null;
+  for (const line of text.split('\n')) {
+    if (line.startsWith('#world')) { cur = (l) => { save.world += l + '\n'; }; continue; }
+    if (line.startsWith('#player ')) {
+      const key = line.slice(8);
+      save.players[key] = '';
+      cur = (l) => { save.players[key] += l + '\n'; };
+      continue;
+    }
+    if (cur && line.trim()) cur(line);
+  }
+  if (!save.world) throw new Error('this is not a save');
+  return save;
+}
+
