@@ -174,7 +174,7 @@ export const SIGHTS = ['near', 'far', 'farthest'];
 const BLOCK = 128; // tiles a side of a far block (4 x 4 chunks)
 // the near land hands over here (it reaches 432 m at least); aloft, sooner, as its detail is
 // wasted there and its draw calls are many
-const NEAR_CUT = 370, NEAR_CUT_ALOFT = 230, NEAR_BAND = 50;
+const NEAR_CUT = 370, NEAR_CUT_ALOFT = 330, NEAR_BAND = 50;
 const FAR_BAND = 160; // and the far blocks fade out over this, to the wood shell (gfx/shell.js)
 const FADE_MS = 700; // a block comes in over this, in the dither
 const TAKE_MS = 1; // page time a frame may spend taking blocks in
@@ -460,7 +460,8 @@ export function createFar({ map, scene, M, workers = 2 }) {
       return;
     }
     last.x = cam.x; last.z = cam.z; last.t = now;
-    for (const [k, b] of blocks) if (span(b.bx, b.by, cam.x, cam.z)[0] > reach + BS) { drop(b); blocks.delete(k); lit = true; }
+    // a block once made is kept a good way past reach (two blocks), so turning back finds it
+    for (const [k, b] of blocks) if (span(b.bx, b.by, cam.x, cam.z)[0] > reach + 2 * BS) { drop(b); blocks.delete(k); lit = true; }
     for (const [k, b] of outer) if (span(b.bx, b.by, cam.x, cam.z)[0] > BIG_REACH + BS) { outer.delete(k); lit = true; }
     placeBig(cam);
     let hx = heading.x, hz = heading.z, hl = Math.hypot(hx, hz), ahead = Math.min(1, hl / 0.3);

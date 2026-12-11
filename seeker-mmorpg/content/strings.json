@@ -491,6 +491,8 @@
     "tooFarOut": "Past here the fog is too thick. The ship turns back.",
     "hullFailing": "The hull is failing. It cannot hold its height: land now.",
     "scrape": "The hull scrapes the treetops.",
+    "assistOn": "Height assist on. The ship keeps itself over the trees.",
+    "assistOff": "Height assist off. The ship holds the height you give it: Space and Shift. Mind the trees.",
     "crashed": "The ship came down hard and dragged itself to open ground. The hull is worn out: mend it before you fly again.",
     "crashLost": "The ship pulls itself up out of the trees.",
     "keysSeat": [
@@ -509,6 +511,10 @@
       [
         "L",
         "land"
+      ],
+      [
+        "H",
+        "height assist"
       ],
       [
         "C",

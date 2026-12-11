@@ -38,15 +38,28 @@ import './built/wall.js';
 
 const CHUNK = 32;
 const RADIUS = 9; // chunks each way that are drawn (288 tiles: past the fog's 380 m)
-const KEEP = RADIUS + 2; // and kept, so walking back and forth does not make them again
+const KEEP = RADIUS + 5; // and kept, so going back and forth (or turning a ship) does not make them again
 const BUILD_MS = 7; // time a frame may spend making chunks
 // how far (metres from the eye to the nearest of the chunk, its height and its trees'
 // included) the ground is drawn a tile a quad, two, four
 const GROUND_LOD = [110, 230];
 // and the trees in full, simpler, and far (one draw for the chunk's trees, gfx/far.js)
-const TREE_LOD = [55, 140];
+const TREE_LOD = [85, 260];
 // and the small things on the ground: past this they are under a pixel or two
 const SMALL_M = 200;
+// Once drawn in more detail, a thing keeps it until it is this much past the line (a fifth
+// again, and 15 m more): what has come in stays, and nothing flickers at a line.
+const STAY = (d, line) => d > line * 1.2 + 15;
+// the level of detail for distance d against lines, from the level it has now (held)
+function lodOf(d, lines, held) {
+  let lod = 0;
+  while (lod < lines.length && d >= lines[lod]) lod++;
+  if (held == null || held < 0 || lod <= held) return lod;
+  // coarser than now: only as far as the lines it is well past
+  let keep = held;
+  while (keep < lines.length && STAY(d, lines[keep])) keep++;
+  return Math.max(held, Math.min(lod, keep));
+}
 const TALL_PROPS = new Set(['pylon', 'tower', 'beacon', 'rib', 'tied pine']);
 
 const hash = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -529,18 +542,18 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
   function setLod(ch) {
     // wholly past where the far land takes over (gfx/far.js): not drawn at all
     const cut = FAR_U.uCut.value;
-    ch.group.visible = across(ch) < cut.x + cut.y;
+    ch.group.visible = ch.group.visible ? !STAY(across(ch), cut.x + cut.y) : across(ch) < cut.x + cut.y;
     const d = distTo(ch);
-    const step = d < GROUND_LOD[0] ? 1 : d < GROUND_LOD[1] ? 2 : 4;
+    const step = [1, 2, 4][lodOf(d, GROUND_LOD, ch.groundStep ? [1, 2, 4].indexOf(ch.groundStep) : null)];
     if (step !== ch.groundStep) {
       if (ch.ground) { ch.group.remove(ch.ground); ch.ground.geometry.dispose(); }
       ch.ground = groundMesh(ch.cx, ch.cy, step, ch.field);
       ch.groundStep = step;
       ch.group.add(ch.ground);
     }
-    ch.small.visible = d < SMALL_M;
+    ch.small.visible = ch.small.visible ? !STAY(d, SMALL_M) : d < SMALL_M;
     const dt = distTo(ch, 30);
-    const lod = dt < TREE_LOD[0] ? 0 : dt < TREE_LOD[1] ? 1 : 2;
+    const lod = lodOf(dt, TREE_LOD, ch.treeLod);
     if (lod !== ch.treeLod) {
       ch.treeLod = lod;
       for (const m of ch.trees) { m.visible = lod < 2; if (lod < 2) m.geometry = geos[m.userData.kind][lod]; }

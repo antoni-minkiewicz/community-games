@@ -39,7 +39,7 @@ export const GUIDE = [
       ['The whole opening', 'Start a new Story character and play it from the boat to Ise. It is the best-joined-up part of the game.'],
       ['Each spirit', 'Each trial is different: a gap to hold, a tide, a long gun, false shapes in the fog. Make one character of each.'],
       ['Talk twice', 'Tell Ise why you came, then talk to Olun later. Find Tam\'s hammer (Fen has it). Stand near two people and wait.'],
-      ['Fly', 'Fly from the title. Try every design: they turn and climb differently. L lands, C turns the camera, E stands you up in the cabin.'],
+      ['Fly', 'Fly from the title. Try every design: they turn and climb differently. L lands, H turns the height assist off and on (off, the ship holds the height you give it and the trees are yours to miss), C turns the camera, E stands you up in the cabin.'],
       ['The hollow', 'A clearing in the pines north of the camp, with no way in on foot. Fly there, land, and see what was left in it.'],
       ['The Dev page', 'Esc, then Dev: go straight to any place in the camp, spawn any ship beside you, fill the pack with salvage, gain a level, wear the hull out and mend it again.'],
       ['Settings', 'Pixels, field of view and interface size are worth a turn. F is full screen, H hides the interface.'],
