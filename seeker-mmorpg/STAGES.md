@@ -7,6 +7,10 @@ game ideas are in [IDEAS.md](IDEAS.md).
 For whoever tries a build: the title's **Guide** (and Guide in the Esc menu) says what is
 in, what is worth a look and what is still being made. It is in `src/client/guide.js`; keep it
 in step with this file.
+Its **Things to do** (`src/client/tasks.js`) is a checklist that ticks itself off from what
+the host already tells the page, kept per character in the browser. The Dev page can **go to**
+any place in the camp. The **hollow**, a clearing in the south-west pines with a sealed locker
+of better gear, has no way in on foot: it is there to give flying a reason.
 
 Two things get built now, side by side. Everything else waits in "Future plans" at the bottom.
 

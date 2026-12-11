@@ -305,6 +305,27 @@ export function spawnShip(world, ch, p, design, level, tick) {
   return true;
 }
 
+// The Esc menu's Dev page: set the player down on the open tile nearest (tx, ty), in tiles.
+// Not aboard a ship: its owner would be left in the air.
+export function devGo(world, ch, p, tx, ty, tick) {
+  const P = world.players.cols, map = world.content.map, R = world.content.rules.radius;
+  if (P.aboard[p]) { tell(ch, p, [S.NOTE, NOTE.NOT_HERE]); return false; }
+  for (let r = 0; r <= 8; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = tx + dx, y = ty + dy;
+        const ux = x * UNIT + UNIT / 2, uy = y * UNIT + UNIT / 2;
+        if (!walkable(map, x, y) || hits(map, ux, uy, R)) continue;
+        place(world, ch, p, ux, uy, tick);
+        return true;
+      }
+    }
+  }
+  tell(ch, p, [S.NOTE, NOTE.CANNOT_REACH]);
+  return false;
+}
+
 // Set the hull's wear to `part` of the most (0 whole, 1 worn out), in the air or on the ground.
 export function setWear(world, ch, p, part) {
   const P = world.players.cols, sh = world.content.ships;

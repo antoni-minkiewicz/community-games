@@ -361,4 +361,8 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .gitem { display: flex; flex-direction: column; padding: calc(var(--u) * 2) 0; border-bottom: var(--u) solid rgba(41, 48, 62, 0.6); white-space: normal; }
 .gitem:last-child { border-bottom: none; }
 .gitem b { font-weight: normal; color: var(--text); }
+.gitem.task { position: relative; padding-left: calc(var(--u) * 9); }
+.gitem.task .tick { position: absolute; left: 0; top: calc(var(--u) * 2); width: calc(var(--u) * 5); height: calc(var(--u) * 5); border: var(--u) solid rgba(227, 154, 59, 0.5); color: var(--dev); text-align: center; line-height: calc(var(--u) * 5); font-size: 0.9em; }
+.gitem.task.ticked b { color: var(--dev); }
+.gitem.task.ticked .tick { border-color: var(--dev); background: rgba(227, 154, 59, 0.14); }
 .menu .mrow .muted { justify-self: end; }

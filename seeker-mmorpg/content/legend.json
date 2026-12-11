@@ -82,6 +82,7 @@
     "D": { "tile": "tundra", "blocked": true, "node": "drum", "round": 80 },
     "k": { "tile": "stone", "blocked": true, "prop": "bench", "round": 110 },
     "d": { "tile": "tundra", "blocked": true, "node": "debris", "round": 100 },
+    "l": { "tile": "tundra", "blocked": true, "node": "locker", "round": 90 },
     "v": { "tile": "stone", "blocked": true, "prop": "vat", "round": 90 },
     "o": { "tile": "tundra", "blocked": true, "prop": "cairn", "round": 60 },
     "u": { "tile": "water", "blocked": true, "prop": "boat" }

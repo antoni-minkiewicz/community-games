@@ -87,5 +87,26 @@
       { "item": "frame-pack", "w": 1 },
       { "item": "pouch-belt", "w": 2 }
     ]
+  },
+  "locker": {
+    "skill": "salvage",
+    "level": 1,
+    "uses": 3,
+    "respawn": 2400,
+    "every": 5,
+    "xp": 60,
+    "chance": 26000,
+    "chancePerLevel": 1000,
+    "loot": [
+      { "item": "frame-pack", "w": 5 },
+      { "item": "maul", "w": 4 },
+      { "item": "hull-plate", "w": 4 },
+      { "item": "hand-lamp", "w": 4 },
+      { "item": "gauntlets", "w": 3 },
+      { "item": "oilskin-coat", "w": 3 },
+      { "item": "hobnail-boots", "w": 3 },
+      { "item": "pouch-belt", "w": 3 },
+      { "item": "cell", "w": 4 }
+    ]
   }
 }

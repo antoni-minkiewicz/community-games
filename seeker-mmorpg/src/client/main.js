@@ -3,7 +3,7 @@
 // own character, places the others, and draws.
 
 import { loadContent } from '../load-content.js';
-import { C, S, ACT, NPC, NPC_BASE, DIALOG, PROTOCOL, WEAR, WEAR_PLACES, NOTE, TRIAL_IS, BARK } from '../protocol.js';
+import { C, S, ACT, NPC, NPC_BASE, DIALOG, PROTOCOL, WEAR, WEAR_PLACES, NOTE, TRIAL_IS, BARK, SHIP_STATE } from '../protocol.js';
 import { STEP, AB, classLevelOf, classXpFor } from '../sim/content.js';
 import { UNIT, SHIFT, dist } from '../sim/motion.js';
 import { connect } from './link.js';
@@ -16,6 +16,7 @@ import { createMenu, loadSettings } from './menu.js';
 import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
 import { createFleet } from './fleet.js';
+import { createTasks, HOLLOW } from './tasks.js';
 import { dress, portrait } from './gfx/gear/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -50,6 +51,24 @@ async function boot() {
   const [content, classes, looks] = await Promise.all([loadContent(read), read('classes.json').then((t) => JSON.parse(t).classes), read('looks.json').then(JSON.parse)]);
   const strings = content.raw.strings, ui = strings.ui, map = content.map;
   document.title = strings.game;
+  // The Dev page's places to go to, in tiles: the camp, each spirit's cairn, the creatures,
+  // and the hollow that only a ship reaches. The rules set you down on open ground nearest.
+  const devPlaces = () => {
+    const tile = (u) => Math.floor(u / UNIT);
+    const out = [['The fire', ...content.rules.start]];
+    const at = (id) => content.spawns.find((s) => s.id === id);
+    for (const [id, name] of [['ise', 'Warden Ise'], ['maro', 'Surveyor Maro'], ['tam', 'Tam'], ['fen', 'Fen']]) if (at(id)) out.push([name, at(id).x, at(id).y]);
+    const vat = map.propNames.indexOf('vat');
+    const v = vat > 0 ? map.prop.indexOf(vat) : -1;
+    if (v >= 0) out.push(['The vat', v % map.w, Math.floor(v / map.w)]);
+    if (content.ships?.pad) out.push(['The landing pad', tile(content.ships.pad.x), tile(content.ships.pad.y)]);
+    if (content.raw.opening?.arrive) out.push(['The boat', ...content.raw.opening.arrive]);
+    content.opening?.spots.forEach((sp, c) => { if (sp) out.push([`${classes[c]?.name || 'A'} cairn`, tile(sp.x), tile(sp.y)]); });
+    if (at('marten')) out.push(['The martens', at('marten').x, at('marten').y]);
+    if (at('thornback')) out.push(['The south valley (thornbacks)', at('thornback').x, at('thornback').y]);
+    out.push(['The hollow (ship only)', ...HOLLOW.at]);
+    return out;
+  };
 
   let link = null, dead = false;
   const lost = () => { dead = true; link?.close(); panels?.trouble(ui.lost, true); };
@@ -104,7 +123,12 @@ async function boot() {
     audio.applyVolumes();
   };
   applySettings(settings);
+  // Things to do (tasks.js), ticked from what the host tells the page.
+  const tasks = createTasks({
+    onTick: (name, n, of) => { panels.note(`${ui.ticked || 'Done'}: ${name} · ${n} of ${of}`); audio.play('recorded'); },
+  });
   const menu = createMenu({
+    tasks,
     s: settings, apply: applySettings, audio, input, touch, escape: () => fleet?.escape(),
     atTitle: () => !!front?.on,
     save: { export: () => link.control({ t: 'export' }) },
@@ -114,6 +138,8 @@ async function boot() {
       spawn: (design, level) => link.control({ t: 'dev', what: 'ship', design, level }),
       kit: () => link.control({ t: 'dev', what: 'kit' }),
       wear: (part) => link.control({ t: 'dev', what: 'wear', part }),
+      places: devPlaces(),
+      go: (x, y) => link.control({ t: 'dev', what: 'go', x, y }),
     },
   });
   if (touch) $('menuBtn').textContent = ui.menu;
@@ -268,6 +294,7 @@ async function boot() {
     quests.set(q, [st, n]);
     const now = performance.now();
     if (st > content.quests[q].steps.length && (!before || before[0] <= content.quests[q].steps.length)) questDoneAt.set(q, now);
+    if (st > content.quests[q].steps.length) tasks.tick(content.quests[q].auto ? 'opening' : 'quest', !joined);
     const quiet = !joined || now - talkedAt < 1500; // the dialogue says it already
     if (!quiet && before && st > before[0]) {
       if (questDone(q)) { panels.note(`${ui.questDone}: ${questStrings(q).name}`); audio.play('recorded'); }
@@ -282,6 +309,7 @@ async function boot() {
     const e = view.ents.get(who);
     if (!e) return;
     const ns = npcStrings(e), kind = e.npc.kind, k = content.npcKinds[kind];
+    tasks.talkedTo(k.id);
     const ds = strings.dialogue?.[k.id] || {};
     const qs = q >= 0 ? questStrings(q) : null;
     let text = '', goal = '';
@@ -453,7 +481,10 @@ async function boot() {
         if (set !== BARK.SELF && me?.known && Math.hypot(e.rx * UNIT - me.m.x, e.ry * UNIT - me.m.y) < 10 * UNIT) panels.said(e.name, text);
         break;
       }
-      case S.NODE: nodeUntil.set(m[1], m[2]); break;
+      case S.NODE:
+        nodeUntil.set(m[1], m[2]);
+        if (m[2] > hostNow() && content.nodeKinds[map.nodes.kind[m[1]]]?.id === 'locker') tasks.tick('locker', !joined);
+        break;
       case S.GROUND: {
         const [, id, , x, y, , item] = m;
         removeThing(id);
@@ -461,7 +492,7 @@ async function boot() {
         break;
       }
       case S.GROUND_GONE: removeThing(m[1]); break;
-      case S.PACK: panels.setPack(m[1], m[2], m[3]); refreshQuests(); break;
+      case S.PACK: panels.setPack(m[1], m[2], m[3]); refreshQuests(); if (m[2] && content.items[m[2]].id === 'hammer') tasks.tick('hammer', !joined); break;
       case S.XP: if (xpSeen.has(m[1]) && m[2] > xpSeen.get(m[1])) audio.play('gate', { i: m[2] });
         xpSeen.set(m[1], m[2]); panels.setXp(m[1], m[2]); break;
       case S.WORN: {
@@ -480,9 +511,13 @@ async function boot() {
         if (e) { e.said = m[2]; e.saidAt = performance.now(); }
         break;
       }
-      case S.NOTE: panels.note(strings.notes[m[1]] || ''); break;
+      case S.NOTE:
+        panels.note(strings.notes[m[1]] || '');
+        if (m[1] === NOTE.DOWN) tasks.tick('fall');
+        else if (m[1] === NOTE.BUILT) tasks.tick('build');
+        break;
       case S.SHIP: fleet.onShip(m); break;
-      case S.HANGAR: fleet.onHangar(m); break;
+      case S.HANGAR: fleet.onHangar(m); if (m[8] === SHIP_STATE.FLYING) tasks.tick('fly', !joined); break;
       case S.CLASS: {
         const [, cls, bonded, cxp] = m;
         const before = klass.seen ? myLevel() : -1, wasBonded = klass.bonded;
@@ -494,6 +529,7 @@ async function boot() {
           panels.note(`${name} ${L}${fresh.length ? ' · ' + ui.learned + ': ' + fresh.join(', ') : ''}`);
           audio.play('gate', { i: L });
         }
+        if (bonded && L >= 5) tasks.tick('level', !joined);
         showClass();
         break;
       }
@@ -505,7 +541,7 @@ async function boot() {
         klass.trial = what === TRIAL_IS.WAVE || what === TRIAL_IS.AGAIN; klass.wave = wave;
         const text = what === TRIAL_IS.WAVE ? t.lines?.[wave] : what === TRIAL_IS.WON ? t.won : what === TRIAL_IS.AGAIN ? t.again : t.waits;
         if (text) { panels.dialog(spirit, text, ''); panels.said(spirit, text); dialogWho = -1; }
-        if (what === TRIAL_IS.WON) audio.play('recorded');
+        if (what === TRIAL_IS.WON) { audio.play('recorded'); tasks.tick('trial'); }
         else if (what === TRIAL_IS.WAVE && wave) audio.play('gate', { i: wave });
         showClass();
         break;
@@ -527,6 +563,7 @@ async function boot() {
   link.onControl((d) => {
     if (d.t === 'playing') {
       playing = d.entry;
+      tasks.start(playing.mode === 'fly' ? null : playing.id);
       front.hide();
       input.pause(false);
       audio.mood.title = 0;
@@ -746,6 +783,10 @@ async function boot() {
     if (wx || wy) { myAct = null; if (!helped) { helped = true; setTimeout(() => $('help').classList.add('gone'), 4000); } }
     const bx = me.m.x, by = me.m.y;
     me.update(dt, wx, wy, now);
+    if (!aboard && tasks.on && !tasks.done('hollow')) {
+      const tx = Math.floor(me.m.x / UNIT), ty = Math.floor(me.m.y / UNIT);
+      if (tx >= HOLLOW.x0 && tx <= HOLLOW.x1 && ty >= HOLLOW.y0 && ty <= HOLLOW.y1) tasks.tick('hollow');
+    }
     const [ox, oy] = me.offset();
     const px = (me.m.x + ox) / UNIT, pz = (me.m.y + oy) / UNIT;
     if (myAct?.act === ACT.GATHER) myFace = Math.atan2(map.nodes.x[myAct.target] + 0.5 - px, map.nodes.y[myAct.target] + 0.5 - pz);
@@ -818,7 +859,7 @@ async function boot() {
   requestAnimationFrame(frame);
   await front.show(params);
 
-  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, fleet, front, ask, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
+  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, fleet, front, ask, tasks, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
 }
 
 boot().catch((e) => {

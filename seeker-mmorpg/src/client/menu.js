@@ -53,12 +53,14 @@ function setFullscreen(on) {
 // sounds; input: paused while the menu is open; save: { export() }; touch: a touch screen;
 // atTitle(): true while the title and character screens are up, where Esc belongs to them and
 // this menu is only Settings; toTitle(): save and go back to the title.
-// dev: the Dev page's cheats, for trying things out: { ships: [names], spawn(i, level), kit(), wear(part) }.
-export function createMenu({ s, apply, audio, input, save, touch, escape, atTitle = () => false, toTitle = () => {}, dev = null }) {
+// dev: the Dev page's cheats, for trying things out: { ships: [names], spawn(i, level), kit(), wear(part),
+// places: [[name, tile x, tile y]], go(x, y) }.
+// tasks: what this character has ticked off (tasks.js), for the Guide's Things to do.
+export function createMenu({ s, apply, audio, input, save, touch, escape, atTitle = () => false, toTitle = () => {}, dev = null, tasks = null }) {
   const root = el('div', 'menu', document.body);
   const panel = el('div', 'mpanel plate', root);
   let open = false, page = 'main', sel = 0;
-  const devPick = { ship: 0, level: 0 };
+  const devPick = { ship: 0, level: 0, place: 0 };
   const UP_WORDS = ['None', '1', '2', 'Full'];
   root.addEventListener('pointerdown', (e) => { if (e.target === root) hide(); });
 
@@ -99,7 +101,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
       ];
       case 'sound': return [pct('Master', 'master'), pct('Music', 'music'), pct('Effects', 'sfx'), pct('Ambience', 'ambience'), back];
       case 'controls': return [back];
-      case 'guide': return [...GUIDE.map((g) => ({ label: g.title, detail: g.sub, act: go('guide-' + g.id) })), back];
+      case 'guide': return [...GUIDE.map((g) => ({ label: g.title, detail: g.tasks && tasks?.on ? `${tasks.count()} of ${tasks.total} done` : g.sub, act: go('guide-' + g.id) })), back];
       case 'dev': return [
         { label: 'Ship', value: dev.ships[devPick.ship], change: (d) => { devPick.ship = (devPick.ship + d + dev.ships.length) % dev.ships.length; } },
         { label: 'Upgrades', value: UP_WORDS[devPick.level], change: (d) => { devPick.level = Math.max(0, Math.min(3, devPick.level + d)); } },
@@ -108,6 +110,10 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         { label: 'Wear the hull out', act: () => { hide(); dev.wear(1); } },
         { label: 'Hull nearly worn', act: () => { hide(); dev.wear(0.9); } },
         { label: 'Mend the hull', act: () => { hide(); dev.wear(0); } },
+        ...(dev.places?.length ? [
+          { label: 'Place', value: dev.places[devPick.place][0], change: (d) => { devPick.place = (devPick.place + d + dev.places.length) % dev.places.length; } },
+          { label: 'Go there', act: () => { hide(); const [, x, y] = dev.places[devPick.place]; dev.go(x, y); } },
+        ] : []),
         back,
       ];
       default:
@@ -151,7 +157,14 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
     if (page === 'guide' || guide) el('span', 'devtag', head, 'Dev');
     if (guide) {
       const t = el('div', 'mtext', panel);
-      for (const [name, what] of guide.items) { const r = el('div', 'gitem', t); el('b', null, r, name); el('span', 'muted', r, what); }
+      guide.items.forEach(([name, what], i) => {
+        const id = guide.tasks?.[i], ticked = id && tasks?.on && tasks.done(id);
+        const r = el('div', 'gitem' + (id && tasks?.on ? ' task' + (ticked ? ' ticked' : '') : ''), t);
+        if (id && tasks?.on) el('span', 'tick', r, ticked ? '✓' : '');
+        let more = '';
+        if (id === 'talk' && tasks?.on && !ticked && tasks.talked()) more = ` (${tasks.talked()} of ${tasks.people} so far)`;
+        el('b', null, r, name); el('span', 'muted', r, what + more);
+      });
     } else if (page === 'controls') {
       const t = el('div', 'mtext', panel);
       for (const [k, v] of KEYS) { const r = el('div', 'krow', t); el('span', 'kc', r, k); el('span', 'muted', r, v); }
