@@ -86,6 +86,7 @@ export function compileContent(raw) {
     flags, flagId, exchanges,
     rules: {
       speed: r.speed | 0,
+      swimSpeed: r.swimSpeed | 0 || r.speed | 0, // in open water
       radius: r.radius | 0,
       reach: r.reach | 0,
       moveSlack: r.moveSlack | 0,

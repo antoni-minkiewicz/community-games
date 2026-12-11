@@ -103,7 +103,7 @@ export function createScene(canvas, content) {
   // stands moves every frame.
   const SCALE = 1.6 / 1.75, STEP = 1000 / 12, HOP_MS = 620, HOP_M = 0.62, CYCLE = 1.9; // meters per two steps
   const shadowGeom = paint(new THREE.CircleGeometry(0.34, 12).rotateX(-Math.PI / 2), 0x05060a);
-  const shadowMat = worldMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
+  const shadowMat = worldMaterial({ transparent: true, opacity: 0.45, depthWrite: false, see: false });
   // look: for you, { height, build, cloak } from content/looks.json (the cloak is always the
   // gold, new, worn or faded, so it stays the one yellowish thing in view); for others, a key
   // into LOOKS below.
@@ -182,7 +182,7 @@ export function createScene(canvas, content) {
     const arms = [limb(-0.12, 0.22 * L), limb(0.12, 0.22 * L)];
     body.scale.setScalar(C.size);
     // its own copy of the world's material, so a flash when struck shows on it alone
-    const mat = worldMaterial();
+    const mat = worldMaterial({ see: false });
     body.traverse((o) => { if (o.material === solid) o.material = mat; });
     // turn first, then pitch about its own length: a lunge or a crouch whichever way it faces
     body.rotation.order = 'YXZ';
@@ -360,6 +360,7 @@ export function createScene(canvas, content) {
   };
   function renderRoom(time, dt) {
     U.uCamPos.value.copy(camera.position);
+    U.uSee.value.w = 0;
     U.uExposure.value = EXPOSURE;
     // one light, the spirit's, high and to the front; no fires here
     for (let i = 0; i < MAX_LIGHTS; i++) U.uPointPos.value[i].set(0, -999, 0, 0);
@@ -397,22 +398,23 @@ export function createScene(canvas, content) {
   // It turns about the player at a distance (meters). Pulled all the way in it is the player's eyes.
   let camDist = 7;
   const UNDER = 5.5; // the lowest boughs hang higher than this
-  const trunkAt = terrain.trunkAt;
   // lift: how high the player is off the ground (a hop); the camera follows half of it
   function aim(x, z, yaw, pitch, dist, dt, lift = 0) {
     const px = x * M, pz = z * M, ty = groundY(x, z) + 1.45 + lift * (dist < 0.7 ? 1 : 0.5);
     const cp = Math.cos(pitch), sp = Math.sin(pitch), sy = Math.sin(yaw), cy = Math.cos(yaw);
+    U.uSee.value.set(px, ty, pz, dist < 0.7 ? 0 : 1);
     if (dist < 0.7) {
       camera.position.set(px, ty + 0.1, pz);
       camera.lookAt(px - sy * cp, ty + 0.1 - sp, pz - cy * cp);
       return true;
     }
-    // stay under the crowns, and come closer when the land or a trunk is in the way
+    // stay under the crowns, and come closer only when the land itself is in the way: walls,
+    // trunks and the rest between are cut away instead (seeThrough in materials.js)
     if (sp > 0.05) dist = Math.min(dist, (UNDER - 1.45) / sp);
     let want = dist;
     for (let i = 1; i <= 20; i++) {
       const d = (dist * i) / 20, sx = x + (sy * cp * d) / M, sz = z + (cy * cp * d) / M;
-      if (groundY(sx, sz) + 0.3 > ty + sp * d || trunkAt(sx, sz)) { want = Math.max(1, (dist * (i - 1)) / 20); break; }
+      if (groundY(sx, sz) + 0.3 > ty + sp * d) { want = Math.max(1, (dist * (i - 1)) / 20); break; }
     }
     camDist += (want - camDist) * (want < camDist ? 1 : Math.min(1, dt * 0.008));
     camera.position.set(px + sy * cp * camDist, ty + sp * camDist, pz + cy * cp * camDist);
@@ -472,6 +474,7 @@ export function createScene(canvas, content) {
   // Looking from a point at a point (meters), for the ships; fov in degrees (null: the menu's).
   let menuFov = camera.fov;
   function look(from, to, fov = null, up = null) {
+    U.uSee.value.w = 0;
     camera.position.copy(from);
     camera.up.copy(up || UP);
     camera.lookAt(to);

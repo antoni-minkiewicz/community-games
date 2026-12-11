@@ -43,7 +43,7 @@ function randomPlay(content, ticks, fights) {
   const check = (world) => {
     const P = world.players.cols, n = content.rules.slots, map = content.map, W = WEAR_PLACES.length;
     for (const p of rows(world.players)) {
-      assert.ok(!hits(map, P.x[p], P.y[p], content.rules.radius), 'nobody stands inside anything solid');
+      assert.ok(!hits(map.swim, P.x[p], P.y[p], content.rules.radius), 'nobody stands inside anything solid (open water is swum)');
       for (let w = 0; w < W; w++) {
         const it = P.worn[p * W + w];
         if (it) assert.equal(content.items[it].wear, w, 'everything worn is worn where it belongs');
@@ -88,12 +88,16 @@ test('stop and carry on: save and reload mid-run gives the same world', () => {
   const a = setup(4, 5);
   run(a.world, a.ps, a.bots, 3000, 3);
   const b = setup(4, 5);
-  run(b.world, b.ps, b.bots, 1517, 3);
+  // stop when nobody is mid-conversation: a talk is not saved (a loaded character talks to nobody)
+  let at = 1517;
+  run(b.world, b.ps, b.bots, at, 3);
+  const talking = () => b.ps.some((p) => b.world.players.cols.talkN[p]);
+  while (talking()) { run(b.world, b.ps, b.bots, 1, 3); at++; }
   const text = packSave(toSave(b.world));
   const reloaded = fromSave(content, unpackSave(text));
   assert.equal(hashWorld(reloaded), hashWorld(b.world), 'nothing lost in the save');
   assert.equal(packSave(toSave(reloaded)), text, 'the save is stable');
-  run(reloaded, b.ps, b.bots, 3000 - 1517, 3);
+  run(reloaded, b.ps, b.bots, 3000 - at, 3);
   assert.equal(hashWorld(reloaded), hashWorld(a.world));
 });
 

@@ -10,8 +10,8 @@ const CLAIM_GAP = 120; // ms between two "my heading changed" messages while tur
 const SLIDE_GAP = 500; // ms between reminders while sliding along something
 
 export function createMe(content, tickMs, send, blocked = null) {
-  const map = content.map, R = content.rules.radius;
-  const perMs = content.rules.speed / tickMs;
+  const land = content.map, map = land.swim, R = content.rules.radius;
+  const walkMs = content.rules.speed / tickMs, swimMs = content.rules.swimSpeed / tickMs;
   const m = { x: 0, y: 0, fx: 0, fy: 0, hx: 0, hy: 0, wOn: 0, wx: 0, wy: 0 };
   let known = false, cx = 0, cy = 0, sentHx = 0, sentHy = 0, sentAt = -1e9, slid = false, force = false;
   let ox = 0, oy = 0; // what is left of a correction, eased away on the screen
@@ -37,7 +37,7 @@ export function createMe(content, tickMs, send, blocked = null) {
       const [hx, hy] = wantX || wantY ? norm(Math.round(wantX * 1000), Math.round(wantY * 1000)) : [0, 0];
       m.hx = hx; m.hy = hy;
       if (hx || hy) {
-        const d = perMs * Math.min(dtMs, 100);
+        const d = (land.wetAt(m.x >> 8, m.y >> 8) ? swimMs : walkMs) * Math.min(dtMs, 100);
         cx += (hx * d) / HEAD; cy += (hy * d) / HEAD;
         const vx = Math.trunc(cx), vy = Math.trunc(cy);
         cx -= vx; cy -= vy;

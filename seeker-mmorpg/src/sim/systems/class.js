@@ -360,7 +360,7 @@ function retreat(world, ch, p, paces, T) {
   let x = P.x[p], y = P.y[p];
   for (let s = 32; s <= paces * UNIT; s += 32) {
     const nx = P.x[p] + ((fx * s) >> 10), ny = P.y[p] + ((fy * s) >> 10);
-    if (hits(map, nx, ny, R)) break;
+    if (hits(map.swim, nx, ny, R)) break;
     x = nx; y = ny;
   }
   stopAct(world, ch, p);

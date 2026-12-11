@@ -5,7 +5,7 @@
     "snow": { "color": "snow3", "h": 0 },
     "stone": { "color": "stone4", "h": 0 },
     "plank": { "color": "moss4", "h": 0 },
-    "water": { "color": "shell2", "h": -4 },
+    "water": { "color": "shell2", "h": -4, "swim": true },
     "cliff": { "color": "stone3", "h": 16, "rough": 10 },
     "sand": { "color": "shell4", "h": 0 },
     "tidal flat": { "color": "shell3", "h": 0 },

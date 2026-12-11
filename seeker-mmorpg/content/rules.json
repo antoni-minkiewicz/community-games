@@ -1,5 +1,6 @@
 {
   "speed": 192,
+  "swimSpeed": 112,
   "radius": 77,
   "reach": 384,
   "moveSlack": 768,

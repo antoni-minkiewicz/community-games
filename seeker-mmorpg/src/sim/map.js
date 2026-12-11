@@ -12,6 +12,11 @@
 //
 // For movers a blocked tile is solid: a square, or with "round" in the legend a circle of
 // that radius (in 1/256 of a tile) in the middle of the tile, so a tree is walked around.
+//
+// Players swim: map.swim is the same map with open water (a tile marked "swim" in the legend,
+// with no prop on it) not solid, for the players' own movement only. Creatures, paths and
+// spawns keep to the plain map, so nothing follows you in. map.wetAt (x, y) says if a tile
+// is swimming water.
 
 export function parseMap(text, legend, nodeKindId = {}) {
   const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.length > 0);
@@ -54,7 +59,17 @@ export function parseMap(text, legend, nodeKindId = {}) {
   }
   const map = { w, h, tile, blocked, solid, round, prop, nodeAt, nodes, tileNames, propNames, lines, label: null };
   map.label = labelAreas(map);
-  return flatCalls(map);
+  return withSwim(flatCalls(map), legend);
+}
+
+export function withSwim(map, legend) {
+  const wet = new Uint8Array(128);
+  for (const [c, d] of Object.entries(legend.chars)) if (legend.tiles[d.tile]?.swim && !d.prop) wet[c.charCodeAt(0)] = 1;
+  map.wetAt = (x, y) => wet[map.charAt(x, y)];
+  const swim = Object.create(map);
+  swim.solidAt = (x, y) => (wet[map.charAt(x, y)] ? 0 : map.solidAt(x, y));
+  map.swim = swim;
+  return map;
 }
 
 export const CHUNK_TILES = 32;
