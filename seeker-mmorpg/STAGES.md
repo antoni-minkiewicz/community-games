@@ -1,0 +1,103 @@
+# Stages: what we build, in what order
+
+Status: plan, nothing built. The design behind it is in [ARCHITECTURE.md](ARCHITECTURE.md), the
+game ideas are in [IDEAS.md](IDEAS.md).
+
+Two things get built now, side by side. Everything else waits in "Future plans" at the bottom.
+
+| | What | Why now |
+| --- | --- | --- |
+| Stage 0 | The shared core: the simulation and the messages | Both stages below stand on it |
+| Stage 1 | Solo, in the browser | It is the game |
+| Stage 2 | Two players over Tailscale, save in a GitHub repository | To feel what multiplayer is like with a friend |
+
+## Stage 0: the shared core
+
+Small, and done first, because it is what lets stages 1 and 2 go on in parallel without
+drifting apart.
+
+- **The simulation.** `step(world, intents) -> changes`. No screen, no network, no clock.
+  To start: a small map, walking, one thing to gather, a backpack.
+- **The messages.** The short list of what a client may send ("walk to", "gather") and what it
+  gets back ("these things changed"). The client speaks only this, and does not know whether a
+  worker or a server is on the other end.
+- **The save format.** The world and each character as text. Solo and multiplayer write the same
+  thing to different places.
+
+Done when: a test can feed it recorded moves and get the same world every time.
+
+## Stage 1: solo
+
+- The client: draws the map, the player and what is in the backpack, and sends clicks as intents.
+- The simulation runs in a worker in the same page.
+- The save lives in the browser and can be exported to a file.
+- Static files only, so it can be offered to community-games as it is.
+
+Done when: you can open the page, walk, gather, close the tab, come back, and carry on.
+
+After that, stage 1 grows by adding to the game itself (skills, items, creatures) from the
+first slice in the ideas file. Whatever is added shows up in stage 2 for free, because it is
+the same simulation.
+
+## Stage 2: two players over Tailscale
+
+The aim is a demo between friends, not a product. It is allowed to be a little manual.
+
+### What it is like to use
+
+Once, for each person:
+
+1. Clone the game repository.
+2. Follow `docs/TAILSCALE.md`: install Tailscale, sign in, get onto the same tailnet.
+3. Follow `docs/SAVE-REPO.md`: get access to the shared private save repository.
+
+Each session:
+
+1. One person runs `node tools/server.mjs`. It pulls the save, marks itself as host, and
+   prints a link.
+2. Both open the link in a browser and play.
+3. The host stops the server. It writes the world back to the save repository.
+
+Next time either of them can be the host, whether or not the other is around. That is the
+async part: the world carries on from wherever the last session left it.
+
+A friend who only ever joins needs just Tailscale and the link. Cloning the repository and the
+save set-up are needed by whoever hosts. Both people doing both is what makes the hand-over work.
+
+### What gets built
+
+- `tools/server.mjs`: loads the simulation, accepts connections, and also serves the client
+  page, so a link is all a guest needs. Players are told apart by the key their browser made.
+- The client's second way of connecting: to a server address instead of a worker. Nothing else
+  in the client changes.
+- The save to git: pull at start, the `HOST` file as the lock, a checkpoint every few minutes,
+  a final save at the end. As described in the architecture file.
+- `docs/TAILSCALE.md`: setting up the tailnet, letting a friend in, finding the host's address.
+- `docs/SAVE-REPO.md`: creating the private repository, inviting the friend, pointing the server at it.
+
+The save repository is separate from the game repository. Saves are private and change every
+session, and the game's code should not fill up with them.
+
+Done when: two people on two computers see each other walk around, one stops the server, and
+the other starts it a day later and finds the world as it was left.
+
+### To check before relying on it
+
+- How two people get onto one tailnet on the free plan (inviting a user, or sharing one machine).
+- Whether the page can be served plainly over the tailnet, or needs Tailscale's HTTPS name.
+
+## Future plans
+
+Not now. Roughly in the order they might come.
+
+- **More game.** The second and third slices in the ideas file: combat, quests, trade, a bigger world.
+- **A room in the host's browser.** Friends join with a link and install nothing. Same save
+  repository. See the architecture file for what is weaker about it.
+- **Tailscale Funnel.** A host publishes their world to anyone with a link.
+- **Our world.** A server we keep running, for many players, paid for by subscription. Needs a
+  database save, payment, backups, moderation.
+- **Content as pull requests.** Maps, items and quests as data files others can add to.
+- **Hiscores** published from our world.
+- **More players per world.** Sending only nearby changes, a compact message format, testing with bots.
+- **Where it lives.** Whether anything beyond solo belongs in community-games or in a
+  repository of its own.

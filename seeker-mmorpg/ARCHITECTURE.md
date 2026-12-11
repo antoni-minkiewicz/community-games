@@ -193,17 +193,13 @@ To be measured as we go. The aims:
 
 ## Order of work
 
-1. The simulation with walking, one gathering skill, a backpack. Tests that replay recorded runs.
-2. The client around it, solo, with the save in the browser. This can already go to community-games.
-3. The runner, with key login, tried between two computers on one tailnet.
-4. The repository save: pull, the `HOST` file, checkpoints, handing the world from one host to another.
-5. Our world: a rented server, the database save, then payment.
+See [STAGES.md](STAGES.md): solo and a two-player Tailscale demo first, the rest as future plans.
 
 ## Open questions
 
 - Solo fits community-games as it is. A friends' world needs a runner and Tailscale, and our
   world needs payment. Do those two belong in community-games, or in a repository of their own
-  that shares the simulation? Ask the maintainers before step 3.
+  that shares the simulation? Ask the maintainers before going beyond the demo.
 - Is installing Tailscale too much to ask of a friend who just wants to try the game? If so,
   Funnel or the browser room become more interesting.
 - How does a group set up the shared repository without it feeling like homework? A template
