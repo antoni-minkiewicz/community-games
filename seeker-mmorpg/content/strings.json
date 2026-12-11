@@ -384,6 +384,7 @@
     "coffee": "Hot and bitter. The cabin smells of it.",
     "books": "You read a page or two. The fog goes by.",
     "shipUp": "The ramp folds shut. The ship lifts.",
+    "ceiling": "This ship will climb no higher. A larger one will.",
     "noLanding": "There is no room to land here. Find open ground in the clearing.",
     "tooFarOut": "Past here the fog is too thick. The ship turns back.",
     "hullFailing": "The hull is failing. It cannot hold its height: land now.",
@@ -785,6 +786,10 @@
     }
   },
   "ships": {
+    "skiff": {
+      "name": "Skiff",
+      "line": "Small, light and slow, a first ship to learn on. It keeps low over the trees and will not climb. One seat."
+    },
     "seed": {
       "name": "Seed",
       "line": "The survey craft. Dark, ribbed like a vine. A seat, a coffee machine, a bunk."

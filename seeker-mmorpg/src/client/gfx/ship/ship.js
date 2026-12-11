@@ -386,7 +386,8 @@ export class Ship {
   }
 
   // Fly for dt seconds. steer -1 (left) to 1 (right); boosting: W held; climb: -1, 0, 1.
-  // fly: { speed, boost, turn, failing } (upgrades counted; failing: the hull is worn out);
+  // fly: { speed, boost, turn, high, failing } (upgrades counted; high: how far over its usual
+  // height it may climb, HIGH if not given; failing: the hull is worn out);
   // canopy(x, z): the treetops, in meters. Returns how deep it went into the trees (meters,
   // 0 if it did not touch them); it is put back on top of them.
   fly(dt, steer, boosting, climb, fly, canopy) {
@@ -396,8 +397,10 @@ export class Ship {
     this.speed = damp(this.speed, want, 1.2, dt);
     // a failing hull sinks whatever the pilot asks; holding Space only slows it
     if (fly.failing) this.lift -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * 9;
-    else this.lift = clamp(this.lift + climb * dt * 9, -LOW, HIGH);
-    this.lift = Math.min(this.lift, HIGH);
+    const high = fly.high ?? HIGH;
+    if (!fly.failing) this.lift = clamp(this.lift + climb * dt * 9, -LOW, Math.max(high, this.lift));
+    // over a low ceiling (a ship flown higher before it), it eases down to it
+    if (this.lift > high) this.lift = Math.max(high, this.lift - dt * 9);
     // heading grows toward +x, which is to the left when facing +z: steering right turns it down
     this.yawRate = damp(this.yawRate, -clamp(steer, -1, 1) * fly.turn, 2.0, dt);
     this.heading += this.yawRate * dt;

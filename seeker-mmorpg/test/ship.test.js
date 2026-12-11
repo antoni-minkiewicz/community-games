@@ -23,31 +23,44 @@ function setup() {
 const give = (world, p, stuff) => { for (const [id, n] of Object.entries(stuff)) addItem(world, newChanges(), p, item(id), n); };
 const ship = (world, p, op, a = 0, b = 0, c = 0, d = 0) => step(world, [[p, C.SHIP, op, a, b, c, d]]);
 
+const SEED = content.ships.designId.seed, SKIFF = content.ships.designId.skiff;
+
 test('a ship is built at the bench from salvage, and stands on the pad', () => {
   const { world, p, P } = setup();
-  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, 0), p), [NOTE.NEED_MORE]);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, SEED), p), [NOTE.NEED_MORE]);
   give(world, p, { plate: 6, wire: 4, cell: 1 });
-  const ch = ship(world, p, SHIP_DO.BUILD, 0);
+  const ch = ship(world, p, SHIP_DO.BUILD, SEED);
   assert.deepEqual(notes(ch, p), [NOTE.BUILT]);
-  assert.equal(P.ship[p], 1);
+  assert.equal(P.ship[p], SEED + 1);
   assert.equal(P.sx[p], content.ships.pad.x);
-  assert.equal(told(ch, p, S.HANGAR)[0][1], 1, 'the seed is owned');
+  assert.equal(told(ch, p, S.HANGAR)[0][1], 1 << SEED, 'the seed is owned');
   assert.ok([...ch.chunk.values()].flat().some((m) => m[0] === S.SHIP), 'those nearby see it');
   // the backpack paid for it
   assert.equal(told(ch, p, S.PACK).every((m) => m[3] === 0), true);
+});
+
+test('the skiff, a first ship, is built from a handful of salvage and flies', () => {
+  const { world, p, P } = setup();
+  give(world, p, { plate: 3, wire: 2 });
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, SKIFF), p), [NOTE.BUILT]);
+  assert.equal(P.ship[p], SKIFF + 1);
+  [P.x[p], P.y[p]] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]); rebuild(world);
+  ship(world, p, SHIP_DO.BOARD);
+  ship(world, p, SHIP_DO.TAKEOFF);
+  assert.equal(P.aboard[p], SHIP_STATE.FLYING);
 });
 
 test('away from the bench nothing is built', () => {
   const { world, p, P } = setup();
   give(world, p, { plate: 6, wire: 4, cell: 1 });
   P.x[p] = mid(31); P.y[p] = mid(47); rebuild(world);
-  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, 0), p), [NOTE.NOT_HERE]);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, SEED), p), [NOTE.NOT_HERE]);
 });
 
 function withShip() {
   const s = setup();
   give(s.world, s.p, { plate: 6, wire: 4, cell: 1 });
-  ship(s.world, s.p, SHIP_DO.BUILD, 0);
+  ship(s.world, s.p, SHIP_DO.BUILD, SEED);
   // walked to the foot of its ramp
   const P = s.P;
   [P.x[s.p], P.y[s.p]] = rampFoot(P.sx[s.p], P.sy[s.p], P.sfx[s.p], P.sfy[s.p]);
@@ -107,7 +120,7 @@ test('a ship flying when the world was saved has come down when its owner return
   enterWorld(back, newChanges(), 'ana', 'Ana');
   const Q = back.players.cols;
   assert.equal(Q.aboard[p], SHIP_STATE.ABOARD);
-  assert.equal(Q.ship[p], 1);
+  assert.equal(Q.ship[p], SEED + 1);
   assert.equal(Q.sx[p], P.sx[p]);
 });
 

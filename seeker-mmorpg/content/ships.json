@@ -3,6 +3,7 @@
   "benchReach": 900,
   "shipReach": 2560,
   "designs": {
+    "skiff": { "cost": { "plate": 3, "wire": 2 }, "speed": 8, "boost": 0.5, "turn": 0.7, "high": 3 },
     "seed": { "cost": { "plate": 6, "wire": 4, "cell": 1 }, "speed": 16, "boost": 1.4, "turn": 0.55 },
     "heron": { "cost": { "plate": 12, "wire": 6, "cell": 3, "pelt": 4 }, "speed": 20, "boost": 1.3, "turn": 0.42 },
     "moth": { "cost": { "plate": 10, "wire": 8, "cell": 3, "sealant": 4 }, "speed": 14, "boost": 1.5, "turn": 0.75 },
