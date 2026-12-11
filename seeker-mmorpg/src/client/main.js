@@ -8,7 +8,11 @@ import { STEP, AB, classLevelOf, classXpFor } from '../sim/content.js';
 import { UNIT, SHIFT, dist } from '../sim/motion.js';
 import { connect } from './link.js';
 import { createScene } from './gfx/scene.js';
+<<<<<<< HEAD
 import { createFx } from './gfx/fx.js';
+=======
+import { loadHeights } from './gfx/horizon.js';
+>>>>>>> map
 import { createInput } from './input.js';
 import { createPanels } from './panels.js';
 import { createMe } from './me.js';
@@ -16,10 +20,14 @@ import { createView } from './view.js';
 import { createMenu, loadSettings } from './menu.js';
 import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
+<<<<<<< HEAD
 import { createFleet } from './fleet.js';
 import { createTasks, HOLLOW } from './tasks.js';
 import { KIND, abilityFacts } from './abilities.js';
 import { dress, portrait } from './gfx/gear/index.js';
+=======
+import { testMapName, withTestMap } from '../test-map.js';
+>>>>>>> map
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -45,12 +53,17 @@ function oneTab(strings, lost) {
 }
 
 async function boot() {
-  const read = async (f) => {
+  const read = withTestMap(async (f) => {
     const r = await fetch(new URL('../../content/' + f, import.meta.url));
     if (!r.ok) throw new Error('could not load ' + f);
     return r.text();
+<<<<<<< HEAD
   };
   const [content, classes, looks] = await Promise.all([loadContent(read), read('classes.json').then((t) => JSON.parse(t).classes), read('looks.json').then(JSON.parse)]);
+=======
+  }, new URL('../../', import.meta.url), testMapName(location.search));
+  const content = await loadContent(read);
+>>>>>>> map
   const strings = content.raw.strings, ui = strings.ui, map = content.map;
   document.title = strings.game;
   // The Dev page's places to go to, in tiles: the camp, each spirit's cairn, the creatures,
@@ -75,9 +88,15 @@ async function boot() {
   let link = null, dead = false;
   const lost = () => { dead = true; link?.close(); panels?.trouble(ui.lost, true); };
   let panels = null;
-  await oneTab(strings, lost);
+  if (!testMapName(location.search)) await oneTab(strings, lost); // a test map keeps no save
 
   const scene = createScene($('world'), content);
+  // The land past the fog, when the map is a window of a land: its origin comes with the map
+  // (map.ox, map.oy), or from a test map's legend (src/test-map.js).
+  const land = map.ox !== undefined ? { height: 'content/land/world/small/height.png', ox: map.ox, oy: map.oy } : content.raw.legend.land;
+  if (land) loadHeights(new URL('../../' + land.height, import.meta.url))
+    .then((h) => scene.horizon({ ...h, cellTiles: 16384 / h.size, originX: land.ox, originY: land.oy }))
+    .catch((e) => console.warn('no horizon:', e.message));
   const input = createInput($('world'), $('stick'));
   // Low Pass's music and wind: started by the first key or touch, as browsers ask.
   const audio = new Audio();
@@ -116,7 +135,7 @@ async function boot() {
   // ---------------------------------------------------------------- the menu and its settings
   const settings = loadSettings();
   const applySettings = (st) => {
-    scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov });
+    scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov, giants: st.giants });
     $('world').style.filter = st.bright === 1 ? '' : `brightness(${st.bright})`;
     document.body.classList.toggle('nohud', !st.hudOn);
     $('fps').hidden = !st.fps;
@@ -605,11 +624,15 @@ async function boot() {
     }
   }
 
+<<<<<<< HEAD
   link = connect({ lag: Number(params.get('lag')) || 0 });
   // Questions to the worker answered in turn: the roster, a character made, back at the menu.
   const waiting = [];
   const ask = (msg) => new Promise((ok) => { waiting.push(ok); link.control(msg); });
   let playing = null; // the character being played
+=======
+  link = connect({ lag: Number(params.get('lag')) || 0, map: testMapName(location.search) });
+>>>>>>> map
   link.onControl((d) => {
     if (d.t === 'playing') {
       playing = d.entry;

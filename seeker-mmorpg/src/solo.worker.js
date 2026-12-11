@@ -24,16 +24,18 @@ import { loadContent } from './load-content.js';
 import { createWorld, fromSave, unpackSave, toSave, packSave } from './sim/index.js';
 import { createHost } from './host/host.js';
 import * as R from './roster.js';
+import { testMapName, withTestMap } from './test-map.js';
 
 const KEY = 'solo';
 const TICK_MS = 250;
 const CATCH_UP = 1200; // ticks run at once after the browser held the timer back: five minutes
 
-const read = async (f) => {
+const TEST = testMapName(self.location.search); // a test map: no save is read or written
+const read = withTestMap(async (f) => {
   const r = await fetch(new URL('../content/' + f, import.meta.url));
   if (!r.ok) throw new Error('could not load ' + f);
   return r.text();
-};
+}, new URL('../', import.meta.url), TEST);
 
 function db() {
   return new Promise((ok, no) => {
@@ -80,7 +82,7 @@ const ready = start();
 async function play(id) {
   const e = roster.chars.find((c) => c.id === id);
   if (!e) throw new Error('That character is not here any more.');
-  const text = await get(R.worldKey(e));
+  const text = TEST ? null : await get(R.worldKey(e));
   const world = text ? fromSave(content, unpackSave(text)) : createWorld(content, (now() % 2147483647) | 0);
   run(e, world);
   R.played(roster, e.id, now());
@@ -127,7 +129,7 @@ async function stop() {
 
 let saving = null;
 async function save(force = false) {
-  if (!host || entry?.mode === 'fly' || (!host.dirty && !force)) return;
+  if (!host || TEST || entry?.mode === 'fly' || (!host.dirty && !force)) return;
   if (saving) { await saving; if (!force) return; }
   const h = host, e = entry;
   saving = (async () => {

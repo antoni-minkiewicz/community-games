@@ -2,8 +2,10 @@
 // later it is also a socket to a friend's computer, and nothing above this file knows which.
 // ?lag=150 in the address delays every message both ways, to feel a slow connection.
 
-export function connect({ lag = 0 } = {}) {
-  const worker = new Worker(new URL('../solo.worker.js', import.meta.url), { type: 'module' });
+export function connect({ lag = 0, map = null } = {}) {
+  const url = new URL('../solo.worker.js', import.meta.url);
+  if (map) url.searchParams.set('map', map); // a test map (src/test-map.js)
+  const worker = new Worker(url, { type: 'module' });
   let onNews = null, onControl = null;
   const early = [];
   const later = (fn) => (lag ? setTimeout(fn, lag) : fn());

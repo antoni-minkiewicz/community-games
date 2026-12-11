@@ -15,10 +15,18 @@ import { PAL } from './palette.js';
 import { U, worldMaterial, glowMaterial, figureMaterial, skyMesh, paint, MAX_LIGHTS } from './materials.js';
 import { createPixelRenderer } from './pixel.js';
 import { treeGeometries } from './trees.js';
+<<<<<<< HEAD
 import { Builder, mat } from './build.js';
 import { Seeker, GOLD, NEUTRAL, CLOAKS, pose as pose0, mixPose, walkPose, pickPose, hopPose, fightPose, blowPose } from './seeker.js';
 import { dress, groundMesh, nodeShape } from './gear/index.js';
 import { WEAR } from '../../sim/kinds.js';
+=======
+import { BLOCK, blockMeshes, forestBlocks } from './blocks.js';
+import { createStandins, createBlocks } from './standins.js';
+import { createPerf } from './perf.js';
+import { createHorizon, GIANTS } from './horizon.js';
+import { Seeker, GOLD, NEUTRAL, pose as pose0, mixPose, walkPose, pickPose, hopPose } from './seeker.js';
+>>>>>>> map
 
 export const M = 1.5; // meters in a tile
 const PAD = 270; // how far the land goes past the map, in tiles (about 405 m: past the fog)
@@ -34,19 +42,26 @@ function vnoise(x, y) {
 const fbm = (x, y) => vnoise(x, y) * 0.55 + vnoise(x * 2.03 + 17, y * 2.03 - 5) * 0.3 + vnoise(x * 4.1 - 9, y * 4.1 + 3) * 0.15;
 
 export function createScene(canvas, content) {
+  const t0 = performance.now(), laps = [];
+  const lap = (name) => laps.push(name + ' ' + Math.round(performance.now() - t0));
   const map = content.map, legend = content.raw.legend, W = map.w, H = map.h;
   canvas.style.imageRendering = 'pixelated';
   const pixel = createPixelRenderer(canvas);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 1500);
+  const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 2500);
+  // the sky and the horizon, drawn first with their own depth range (pixel.js)
+  const back = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(52, 1, 50, 60000) };
   pixel.onResize = (w, h) => { camera.aspect = w / h; camera.updateProjectionMatrix(); };
   pixel.resize();
   const sky = skyMesh();
-  scene.add(sky);
+  back.scene.add(sky);
 
   // ------------------------------------------------------------ the land
   const tileDefs = map.tileNames.map((n) => legend.tiles[n]);
-  const wild = (i) => (tileDefs[map.tile[i]].h || 0) > 0; // the map's rock: now forest you cannot enter
+  // the map's rock (cliff): now forest you cannot enter; other raised tiles (hull, wall) are
+  // built things, drawn as blocks on open ground (gfx/standins.js)
+  const wildTile = map.tileNames.map((n, k) => (tileDefs[k].h || 0) > 0 && (n === 'cliff' || !!tileDefs[k].rough));
+  const wild = (i) => wildTile[map.tile[i]];
   const tileHeight = (i) => ((tileDefs[map.tile[i]].h || 0) < 0 ? -1.1 : 0);
   // how far each wild tile is from open ground, in tiles
   const far = new Float32Array(W * H).fill(1e9);
@@ -88,6 +103,8 @@ export function createScene(canvas, content) {
       }
       if (open !== Infinity) return open;
     }
+    // past the map, the sea goes on where the map's edge is water
+    else if (tileHeight(tileAt(Math.floor(cx), Math.floor(cz))) < 0) return -1.1;
     return wildH(cx, cz, wildness(cx, cz));
   }
 
@@ -121,6 +138,7 @@ export function createScene(canvas, content) {
     return u >= v ? a + (b - a) * u + (d - b) * v : a + (c - a) * v + (d - c) * u;
   }
 
+  lap('heights');
   {
     const cells = (NX - 1) * (NZ - 1);
     const pos = new Float32Array(cells * 18), col = new Float32Array(cells * 18);
@@ -145,7 +163,7 @@ export function createScene(canvas, content) {
         } else {
           // the forest floor: dark needles and moss, rock and snow up on the hills
           const n = fbm(cx * M / 30, cz * M / 30);
-          c.setHex(floor[Math.min(4, Math.floor(n * 5.5))]);
+          c.setHex(hgt < -0.5 ? PAL.shell2 : floor[Math.min(4, Math.floor(n * 5.5))]);
           const dd = wildness(cx, cz);
           if (dd < 3) c.lerp(tmp.setHex(PAL.tundra4), (1 - dd / 3) * 0.35 * hash(i + 11, j - 4));
           const slope = Math.abs(d - a) / ((xs[i + 1] - xs[i]) * M);
@@ -156,17 +174,15 @@ export function createScene(canvas, content) {
         if (t === 0) { put(i, j); put(i + 1, j + 1); put(i + 1, j); } else { put(i, j); put(i, j + 1); put(i + 1, j + 1); }
       }
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.computeBoundingSphere();
-    scene.add(new THREE.Mesh(g, worldMaterial()));
-    const water = new THREE.Mesh(paint(new THREE.PlaneGeometry(W * M, H * M), 0x3e545b), worldMaterial({ transparent: true, opacity: 0.86 }));
+    lap('ground mesh');
+    scene.add(blockMeshes(pos, col, worldMaterial(), BLOCK * M));
+    const water = new THREE.Mesh(paint(new THREE.PlaneGeometry((W + 2 * PAD) * M, (H + 2 * PAD) * M), 0x3e545b), worldMaterial({ transparent: true, opacity: 0.86 }));
     water.rotation.x = -Math.PI / 2;
     water.position.set((W * M) / 2, -0.4, (H * M) / 2);
     scene.add(water);
   }
 
+  lap('ground');
   // ------------------------------------------------------------ the forest
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), E = new THREE.Euler(), col = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
   const geos = treeGeometries();
@@ -190,7 +206,7 @@ export function createScene(canvas, content) {
       if (skip && x > skip[0] && z > skip[1] && x < skip[2] && z < skip[3]) continue;
       if (x >= 0 && z >= 0 && x < W && z < H && !wild(tileAt(Math.floor(x), Math.floor(z)))) continue;
       const d = wildness(x, z);
-      if (d < 0.7) continue;
+      if (d < 0.7 || groundY(x, z) < -0.5) continue;
       const dens = 0.45 + 0.6 * fbm(x * M / 60 + 7, z * M / 60) - smooth(14, 40, groundY(x, z)) * 0.5;
       if (hash(gx * 3 + 7, gz * 5 - 3) > dens) continue;
       const r = hash(gx * 13 + 5, gz * 7 - 11);
@@ -214,22 +230,15 @@ export function createScene(canvas, content) {
       trunks.get(k).push({ x: t.x, z: t.z, r: 0.03 * t.ht * t.wd * (walk ? 0.5 : 1) + 0.45 });
     }
   }
-  for (const [key, list] of lists) {
-    const [kind, lod] = key.split('/').map(Number);
-    const mesh = new THREE.InstancedMesh(geos[kind][lod], treeMat, list.length);
-    list.forEach((t, i) => {
-      E.set((t.seed - 0.5) * 0.06, t.seed * 40, (t.seed - 0.5) * 0.04);
-      Q.setFromEuler(E);
-      Pv.set(t.x * M, groundY(t.x, t.z) - 0.5, t.z * M);
-      S.set(t.ht * t.wd, t.ht, t.ht * t.wd);
-      mesh.setMatrixAt(i, M4.compose(Pv, Q, S));
-      const v = 0.82 + 0.3 * ((t.seed * 7.13) % 1);
-      mesh.setColorAt(i, col.setRGB(v * 0.97, v, v * 1.02));
-    });
-    mesh.computeBoundingSphere();
-    scene.add(mesh);
-  }
-
+  const forest = forestBlocks(lists, geos, treeMat, M, (t, m) => {
+    E.set((t.seed - 0.5) * 0.06, t.seed * 40, (t.seed - 0.5) * 0.04);
+    Q.setFromEuler(E);
+    Pv.set(t.x * M, groundY(t.x, t.z) - 0.5, t.z * M);
+    S.set(t.ht * t.wd, t.ht, t.ht * t.wd);
+    return m.compose(Pv, Q, S);
+  }, (t, c) => { const v = 0.82 + 0.3 * ((t.seed * 7.13) % 1); return c.setRGB(v * 0.97, v, v * 1.02); });
+  scene.add(forest.group);
+  lap('forest');
   // ------------------------------------------------------------ rocks, shrubs, the camp
   const spots = { boulder: [], fire: [], post: [], crate: [], bench: [], vat: [], cairn: [], boat: [] };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -274,6 +283,9 @@ export function createScene(canvas, content) {
   instances(paint(new THREE.BoxGeometry(0.9, 0.36, 2.3).translate(0, 0.22, 0), PAL.moss3), solid, spots.boat, () => ({ y: 0.1 }));
   instances(paint(new THREE.BoxGeometry(0.7, 0.08, 0.5).translate(0, 0.42, 0.2), PAL.moss4), solid, spots.boat, () => ({ y: 0.1 }));
   const fires = spots.fire.map((s) => new THREE.Vector3((s[0] + 0.5) * M, groundY(s[0] + 0.5, s[1] + 0.5) + 1.1, (s[1] + 0.5) * M));
+  // every other prop, as a plain stand-in of its size (legend.props) until it has a model
+  scene.add(createStandins(map, legend.props, ['pine', ...Object.keys(spots)], groundY, M));
+  scene.add(createBlocks(map, tileDefs, wildTile, groundY, M));
 
   // Shrubs: the bush is always there, the berries (a cold glow) only while there is something to pick.
   const kindName = (n) => content.nodeKinds[map.nodes.kind[n]].id;
@@ -350,6 +362,8 @@ export function createScene(canvas, content) {
     bushes.instanceColor.needsUpdate = true;
   }
 
+  lap('props');
+  console.log(`scene ${W} x ${H} built in ms: ${laps.join(', ')}`);
   // A faint ring on the ground under what E would use.
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 24).rotateX(-Math.PI / 2), glowMaterial(0xd6edf5, { transparent: true, opacity: 0.6, depthWrite: false, fog: 0.3 }));
   ring.visible = false;
@@ -648,6 +662,7 @@ export function createScene(canvas, content) {
     return [(v.x * 0.5 + 0.5) * canvas.clientWidth, (-v.y * 0.5 + 0.5) * canvas.clientHeight];
   }
 
+  const perf = createPerf(pixel.renderer, t0);
   let lastTime = 0;
   function render(time, things) {
     const dt = lastTime ? time - lastTime : 16;
@@ -655,6 +670,7 @@ export function createScene(canvas, content) {
     U.uTime.value = time / 1000;
     U.uCamPos.value.copy(camera.position);
     sky.position.copy(camera.position);
+    forest.update(camera.position);
     const flick = 1 + 0.18 * Math.sin(time * 0.013) + 0.1 * Math.sin(time * 0.031);
     if (flames) flames.material.uniforms.uTint.value.setHex(PAL.ember).multiplyScalar(flick);
     const near = fires.slice().sort((a, b) => a.distanceToSquared(camera.position) - b.distanceToSquared(camera.position));
@@ -663,18 +679,31 @@ export function createScene(canvas, content) {
       if (p) { U.uPointPos.value[i].set(p.x, p.y, p.z, 15); U.uPointColor.value[i].setHex(PAL.ember).multiplyScalar(1.1 * flick); }
       else U.uPointPos.value[i].set(0, -999, 0, 0);
     }
+<<<<<<< HEAD
     for (const m of things) { if (m.userData.still) continue; m.rotation.y = time * 0.0016 + m.userData.seed; m.position.y = m.userData.y + Math.sin(time * 0.003 + m.userData.seed) * 0.08; }
     pixel.render(scene, camera);
+=======
+    for (const m of things) { m.rotation.y = time * 0.0016 + m.userData.seed; m.position.y = m.userData.y + Math.sin(time * 0.003 + m.userData.seed) * 0.08; }
+    perf.begin(camera);
+    pixel.render(scene, camera, back);
+    perf.end(dt, pixel.width + ' x ' + pixel.height);
+>>>>>>> map
     pixel.adapt(dt, time);
   }
 
   // the menu's video settings: { pixels, hud, cap } for the pixel renderer, fov in degrees
+<<<<<<< HEAD
   function settings({ fov, ...px }) {
     if (fov) menuFov = fov;
+=======
+  function settings({ fov, giants, ...px }) {
+>>>>>>> map
     if (fov && fov !== camera.fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    if (giants !== undefined) { showGiants = giants; horizonMesh?.setGiants(giants); }
     pixel.set(px);
   }
 
+<<<<<<< HEAD
   // Looking from a point at a point (meters), for the ships; fov in degrees (null: the menu's).
   let menuFov = camera.fov;
   function look(from, to, fov = null, up = null) {
@@ -695,4 +724,15 @@ export function createScene(canvas, content) {
   }
   const isCritter = (look) => !!CRITTERS[look];
   return { groundY, setNode, mark, beacon, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, three: scene, camera, M };
+=======
+  // The land past the fog (gfx/horizon.js): { heights, size, cellTiles, originX, originY }.
+  let horizonMesh = null, showGiants = GIANTS;
+  function horizon(land) {
+    if (horizonMesh) back.scene.remove(horizonMesh);
+    horizonMesh = createHorizon({ ...land, giants: showGiants, hole: [-PAD, -PAD, W + PAD, H + PAD] });
+    back.scene.add(horizonMesh);
+  }
+
+  return { groundY, setNode, mark, figure, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings, horizon };
+>>>>>>> map
 }
