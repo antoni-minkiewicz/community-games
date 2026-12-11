@@ -114,7 +114,10 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
         return [
           { label: 'Guide', detail: 'read this first', dev: true, act: () => open('guide') },
           ...(l ? [{ label: 'Continue', detail: `${l.name} · ${describe(l)}`, act: () => go(l) }] : []),
-          { label: 'Story', act: () => open('list') },
+          // nobody made yet: Story goes straight to making the first one
+          storyChars(roster).length
+            ? { label: 'Story', act: () => open('list') }
+            : { label: 'Story', detail: 'make your character', act: () => newChar() },
           { label: 'Test', act: () => open('test') },
           { label: 'Fly', detail: 'any ship, nothing kept', act: () => open('fly') },
           { label: 'Settings', act: () => hooks.settings() },
@@ -123,7 +126,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       case 'list': {
         const chars = storyChars(roster);
         const r = chars.map((c) => ({ label: c.name, detail: describe(c), act: () => go(c), char: c }));
-        if (chars.length < MAX_CHARS) r.push({ label: 'New character', act: () => newChar() });
+        if (chars.length < MAX_CHARS) r.push({ label: 'New character', make: true, act: () => newChar() });
         return r;
       }
       case 'delete': return [];
@@ -204,7 +207,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (screen === 'delete') { doomed = null; open('list'); return; }
     if (screen === 'create') {
       if (made.step > 0 && !made.only) { made.step--; sel = 0; draw(true); return; }
-      open(made.only ? 'title' : 'list');
+      open(made.only || !storyChars(roster).length ? 'title' : 'list');
       return;
     }
     if (screen !== 'title') open('title');
@@ -371,7 +374,10 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
 
   // The detail plate on the right: the one place for the chosen row's words.
   function drawSide(r) {
+    // the same plate drawn again (looking through abilities) keeps where it was scrolled to
+    const was = right.firstChild?.dataset.key === screen + made.step ? right.firstChild.scrollTop : 0;
     right.replaceChildren();
+    queueMicrotask(() => { if (right.firstChild) { right.firstChild.dataset.key = screen + made.step; right.firstChild.scrollTop = was; } });
     const p = el('div', 'fplate plate', right);
     if (screen === 'create' && made.step === 0) {
       const c = r?.cls || clsOf(made.cls);
@@ -442,6 +448,12 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       el('div', 'fhead', p, c.name);
       el('p', null, p, k ? `${k.name} · ${k.spirit}` : 'No spirit yet');
       el('p', 'muted', p, `The settlement · ${ago(c.played)}`);
+      return;
+    }
+    if (screen === 'list' && r?.make) {
+      el('div', 'fhead', p, 'New character');
+      el('p', null, p, 'Choose a spirit, a look, a past and a name. Then the last boat brings you ashore.');
+      el('p', 'muted', p, 'Each character has a world of their own.');
       return;
     }
     p.remove();
@@ -527,11 +539,14 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (screen === 'title') return;
     if (screen === 'list') {
       const c = r?.char;
-      b('Play', 'Enter', () => c && go(c), !c);
-      b('New', 'N', newChar, storyChars(roster).length >= MAX_CHARS);
-      b('Export', 'X', () => c && hooks.exportChar(c.id), !c);
+      // the first button is what Enter does to the chosen row
+      if (c) {
+        b('Play', 'Enter', () => go(c));
+        if (storyChars(roster).length < MAX_CHARS) b('New character', 'N', newChar);
+        b('Export', 'X', () => hooks.exportChar(c.id));
+        b('Delete', 'Del', () => askDelete(c));
+      } else if (r?.make) b('New character', 'Enter', newChar);
       b('Import', 'I', () => importInto('story'));
-      b('Delete', 'Del', () => c && askDelete(c), !c);
     } else if (screen === 'delete') {
       const ok = doomText.trim().toLowerCase() === doomed.name.toLowerCase();
       b('Delete for good', 'Enter', doDelete, !ok);
@@ -556,7 +571,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     const a = await ask({ t: 'delete', id: doomed.id });
     if (a.roster) roster = a.roster;
     doomed = null; sound('close');
-    open('list');
+    open(storyChars(roster).length ? 'list' : 'title');
   }
 
   function activate(r) {

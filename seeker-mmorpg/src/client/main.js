@@ -500,7 +500,7 @@ async function boot() {
     if (opening >= 0 && stageOf(opening) >= 1 && !questDone(opening) && N.shrub && !narration.has('shrub')) {
       const tx = Math.floor(px), ty = Math.floor(pz);
       for (let b = ty - 2; b <= ty + 2; b++) for (let a = tx - 2; a <= tx + 2; a++) {
-        const n = a >= 0 && b >= 0 && a < map.w && b < map.h ? map.nodeAt[b * map.w + a] : -1;
+        const n = map.nodeIdAt(a, b);
         if (n >= 0 && content.nodeKinds[map.nodes.kind[n]].id === 'shrub') narration.once('shrub', N.shrub);
       }
     }
