@@ -4,6 +4,7 @@ Status: decided on 2026-12-11, nothing built. These are the choices the stage pl
 Each one says what we do, why, and what would make us change it.
 
 The plans: [stage 0](stage-0-core.md), [stage 1](stage-1-solo.md),
+[graphics](graphics-stage-1.md), [places](places.md),
 [stage 2](stage-2-tailscale.md), [future](future.md).
 
 ## The one idea
@@ -121,7 +122,25 @@ without adding the heavy machinery of fast games:
 ## Areas
 
 - The world is cut into chunks of 32 x 32 tiles. A player hears about the 3 x 3 chunks around
-  them, 96 x 96 tiles. The screen never shows more than 64 tiles across, so nothing pops in.
+  them, 96 x 96 tiles. With a tilted camera the screen shows further than that. What lies
+  beyond is drawn by the rings in [graphics-stage-1.md](graphics-stage-1.md), from the map
+  alone, so nothing pops in.
+
+## Places
+
+Decided so that buildings, the inside of ships and flying are additions and not a rewrite.
+The whole of it is in [places.md](places.md).
+
+- **A position is four whole numbers: place, x, y, level.** A place is a grid of tiles with
+  its own numbering. A level is a storey. In stages 0 to 2 there is one place and one
+  level, so both are 0, but the tables, the messages and the save carry them.
+- **Every mover has a "rides on" field**, 0 for now. Later a ship's inside is a place that
+  rides on the ship, and a ship in formation rides beside its leader.
+- A building whose inside fits its outside is part of the land, on levels. A place of its
+  own is for what moves or does not fit.
+- Flying and fighting between ships stay on the tick: stored courses, targets and dice.
+- Change it if: the bench page shows a carried place cannot be drawn steadily. Ships are
+  then entered through a link to a place that does not move.
 
 ## Saves
 
@@ -142,12 +161,17 @@ without adding the heavy machinery of fast games:
 ## The client
 
 - Plain modules, no framework, no build step, as the other games here.
-- **Canvas for the world, ordinary page elements for the interface** (backpack, chat,
-  skills). Text stays sharp, phones and screen readers get real buttons, and it is less code.
-- The ground is drawn once per chunk into a picture that is kept. A frame is then a handful
-  of picture draws plus the sprites, instead of a thousand tile draws.
+- **A WebGL2 canvas for the world, ordinary page elements for the interface** (backpack,
+  chat, skills). Text stays sharp, phones and screen readers get real buttons, and it is
+  less code.
+- **Low-poly 3D, a tilted camera that turns freely, our own small renderer, no library.**
+  See [graphics-stage-1.md](graphics-stage-1.md). A walk is given to the graphics card
+  once, as a path and a starting tick, so the page works only when something changes course.
+- The ground is also drawn once per chunk into a 2D picture that is kept. Those pictures
+  are the minimap and the fallback where WebGL2 is missing.
 - Nothing is redrawn when nothing on the screen changed.
-- Mouse and touch through the same pointer events. Whole-number zoom so pixels stay square.
+- Mouse and touch through the same pointer events. The picture is scaled up by a whole
+  number so pixels stay square.
 - No yellow or gold in the interface. That colour is the Seeker's.
 
 ## Content

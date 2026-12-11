@@ -91,12 +91,17 @@ outboxes.
 
 | Table | Fields |
 | --- | --- |
-| players | x, y, facing, the path being walked (up to 128 tiles) and how far along, goal (kind and place: what to do on arriving), busy-until tick, the action being repeated and its target, experience per skill |
+| players | place, x, y, level, rides on, facing, the path being walked (up to 128 tiles) and how far along, goal (kind and place: what to do on arriving), busy-until tick, the action being repeated and its target, experience per skill |
 | backpacks | 28 x (item kind, amount) per player |
-| ground | x, y, item kind, amount, gone-at tick |
+| ground | place, x, y, level, item kind, amount, gone-at tick |
 | nodes | not a table: one "ready at tick" per node of the map, and how many successes are left |
 
 Plus the tick number and the seed. That is the whole world.
+
+Place, level and "rides on" are 0 everywhere in this stage. They are in the tables, the
+messages and the save from the start because adding a field to every position later is a
+rewrite, and [places.md](places.md) needs them. Chunks are named by place, then x and y.
+The messages below write a position as "x y" for short.
 
 ### The loop inside `step`
 

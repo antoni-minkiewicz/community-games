@@ -1,14 +1,14 @@
 # Graphics for stage 1: seeing far, for almost nothing
 
-Status: ideas, written 2026-12-11. Nothing built and nothing measured. Every number about
+Status: decided on 2026-12-11. Nothing built and nothing measured. Every number about
 our own renderer below is arithmetic or an estimate, and is marked. The numbers about Low
 Pass are read from its code.
 
-This is a proposal. It replaces the "Drawing" section of [stage 1](stage-1-solo.md) and
-touches two lines of [DECISIONS.md](DECISIONS.md). Those files are not changed yet. The
-list of what would change is at the end.
+This is the drawing plan for [stage 1](stage-1-solo.md). The three open questions at the
+end are answered, and the other plans have been brought in line. How the same renderer
+serves buildings, the inside of ships and flying is in [places.md](places.md).
 
-## The proposal in one paragraph
+## The plan in one paragraph
 
 Low-poly 3D with a tilted camera that can turn, in Low Pass's look (low resolution, whole
 pixels, flat colours, ordered dither), drawn with our own small WebGL2 code and no library.
@@ -179,23 +179,32 @@ For larger maps (a note for [future.md](future.md), not built now):
   the depth is cleared for the rest, so near things keep exact depth.
 - **Clicks need no help from the card.** A click is a line from the camera met with the
   ground in plain code, then snapped to the nearest reachable tile, as already planned.
-- **Height is looks only.** The simulation stays flat and whole-numbered. The height of a
-  tile comes from its kind (water low, cliff high) plus a little noise from its position.
+- **The ground's height is looks only.** The simulation stays whole-numbered and knows
+  levels (storeys), not slopes. The height of a tile comes from its kind (water low, cliff
+  high) plus a little noise from its position. Ships fly above everything on the land, so
+  they never need the ground's height either (see [places.md](places.md)).
 - **The camera**: tilted, turns freely, zooms. Tilted low, the horizon is in view, which
-  is what all of the above is for. Tilted high, it is nearly the map view.
+  is what all of the above is for. Tilted high, it is nearly the map view. It has three
+  habits (outdoors, indoors, flying) and glides between them.
+- **Everything is drawn through a table of frames.** Each chunk and each mover says which
+  frame it stands in. Row 0 is the land and is the only row in stage 1. Later each visible
+  ship is a row, written once a frame, so the people and tiles inside it need no work.
+- **Cutting away.** Levels above the player, and walls between the camera and the player,
+  dissolve in the dither. Stage 1 has no roofs yet. The shader has the test from the start.
 - **The interface stays ordinary page elements**, as decided. Names are page elements
   placed over the near things only, twenty at most.
 
 ### People and creatures: the shape
 
-Recommended: figures made of a few boxes (body, head, arms, legs), written as numbers in a
+Decided: figures made of a few boxes (body, head, arms, legs), written as numbers in a
 file and made by `tools/art.mjs`, as the tiles were going to be. The shader swings the
 limbs. They can be reviewed as text, they look right from every side when the camera
-turns, and they reduce to a plain box and then to a mote without a seam.
+turns, and they reduce to a plain box and then to a mote without a seam. Ships are made
+the same way, and a ship has to be seen from every side.
 
-The other way: the Seeker's own sprites on upright cards. It uses art that exists, but
+Not chosen: the Seeker's own sprites on upright cards. It uses art that exists, but
 sprites drawn for one side look wrong once the camera turns, and they need a texture.
-This is a question of taste and it is yours to decide.
+The sprites stay in use for the interface: the portrait, the launcher's cover.
 
 ## What the 2D plan becomes
 
@@ -239,7 +248,8 @@ phone, and no work while nothing moves. To add, all checked by one bench page
 
 ## To try first
 
-Four things I cannot know without running them. They are the first step, on the bench
+Seven things I cannot know without running them. The last three are for
+[places.md](places.md) and are tried now because the answers shape the renderer. They are the first step, on the bench
 page, before any game code depends on the answers:
 
 1. That a mid-range phone draws about 300 000 flat triangles at 640 x 360 inside 4 ms.
@@ -250,34 +260,46 @@ page, before any game code depends on the answers:
    page is in front, and still nothing when it is not.
 4. That dissolving between the three shapes of a mover in the dither is not distracting in
    a crowd. If not: switch shape only while the thing is standing still.
+5. That a roof and the near walls cutting away in the dither read as "I am indoors" and
+   do not flicker when the camera turns. If not: cut whole walls, not pixels.
+6. That people walking on a platform that moves stay steady at low resolution, with the
+   camera riding the platform. If not: the inside of a moving ship is drawn at rest and
+   the world outside is drawn as moving.
+7. That a ship steered by hand with at most four changes of course a second feels like
+   flying. If not: flying is by commands only (fly there, follow, circle).
 
 ## Order of work
 
-1. The bench page with the far mesh, the backdrop, the final dither pass and the camera.
-   Answer "to try first" 1.
+1. The bench page with the far mesh, the backdrop, the final dither pass, the camera and
+   the table of frames. Answer "to try first" 1.
 2. Chunks from the mesher worker, dissolving in. Trees as instances with "ready again at".
 3. Movers from stored runs, the three shapes, the two-pixel rule. Answer 2 and 4.
 4. Light from the tick, baked shade, ambient steps. Answer 3.
-5. Wire it to `view.js` in place of the 2D `draw.js`. The 2D pictures become the minimap
-   and the fallback.
+5. Wire it to `view.js`. The 2D pictures become the minimap and the fallback.
+6. On the bench page only, not in the game: a roof, a moving platform, a ship steered by
+   hand. Answer 5, 6 and 7.
 
-## What this would change in the other plans
+## What this changed in the other plans
 
-Not done yet. To be applied once this is agreed:
+Applied on 2026-12-11:
 
-- [stage-1-solo.md](stage-1-solo.md), "Drawing": 2D from above with 16-pixel tiles becomes
-  this file. `draw.js` splits into the renderer, the mesher worker and the 2D pictures.
-- [DECISIONS.md](DECISIONS.md), "The client": "canvas for the world" becomes a WebGL2
-  canvas, with the 2D canvas as fallback. The rest of that section holds.
-- [DECISIONS.md](DECISIONS.md), "Areas": "the screen never shows more than 64 tiles across,
-  so nothing pops in" is no longer true with a tilted camera. The rings replace it.
-- [future.md](future.md): the wider subscription, the count per chunk and the beacon list,
-  to start when a map is larger than 3 x 3 chunks.
-- [IDEAS.md](../IDEAS.md), "Look": settled as low-poly 3D, if you agree.
+- [stage-1-solo.md](stage-1-solo.md), "Drawing": now points here. `draw.js` became the
+  renderer, the mesher worker and the 2D pictures.
+- [DECISIONS.md](DECISIONS.md), "The client": a WebGL2 canvas for the world, with the 2D
+  pictures as fallback. "Areas": the rings replace "nothing pops in".
+- [future.md](future.md): the wider subscription, the count per chunk and the beacon list.
+- [IDEAS.md](../IDEAS.md), "Look": settled as low-poly 3D.
 
-## Yours to decide
+## Decided
 
-1. 3D with a tilted camera at all, or stay 2D from above. Everything here assumes 3D. Far
-   things only matter if the horizon can be seen.
-2. Box figures or the Seeker's sprites on cards.
-3. Whether the camera turns freely or in quarter turns.
+The three questions this file ended with, answered on 2026-12-11:
+
+1. **3D with a tilted camera.** Far things only matter if the horizon can be seen, and
+   ships, roofs and decks cannot be shown from straight above.
+2. **Box figures made from code.** Sprites on cards look wrong once the camera turns.
+3. **The camera turns freely.** Flying needs it, and indoors it is how you look behind a
+   wall. Quarter turns would only have saved us from drawing things from odd angles, and
+   box figures have no odd angles.
+
+Change them if: "to try first" 1 fails badly on a phone even with fewer faces. The 2D
+pictures are then the game and not the fallback, and flying is seen from above.

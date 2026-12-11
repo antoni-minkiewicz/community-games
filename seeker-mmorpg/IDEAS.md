@@ -73,6 +73,13 @@ Walk somewhere → gather a raw thing → refine it → make something useful �
 - Lists of the best (hiscores) per skill
 - Several worlds, a list to choose from
 
+### On its own track: indoors and ships
+How these fit one engine, and in which order, is in [plans/places.md](plans/places.md).
+- Buildings you walk into without loading, with upper floors
+- Ships that fly over the land, several side by side
+- Walking around inside a ship while it flies; seats that do things
+- Fighting between ships, on the tick: targets, reach and dice, no aiming by hand
+
 ### Much later, maybe
 - Player housing or claims, minigames, seasonal worlds, world events, an unsafe zone with PvP
 
@@ -101,8 +108,9 @@ nothing signed). That could be a companion or a cosmetic here. It must never be 
 ## Things to decide
 
 - **Name.** "Seeker MMORPG" is a placeholder.
-- **Look.** 2D top-down, isometric, or low-poly 3D with a fixed camera. 2D is by far the cheapest
-  to build and to run. The Seeker's own sprites and fonts may be reusable (with credit).
+- **Look.** Decided: low-poly 3D in Low Pass's look, a tilted camera that turns freely, figures
+  and ships made of boxes from code. See [plans/graphics-stage-1.md](plans/graphics-stage-1.md).
+  The Seeker's own sprites and fonts stay for the interface (with credit).
 - **How long a tick is.** Decided: 250 ms, to be confirmed by playing in stage 1. See
   [plans/DECISIONS.md](plans/DECISIONS.md) for why a short tick costs us nothing.
 - **What death costs.** It decides how much the economy and the danger mean.

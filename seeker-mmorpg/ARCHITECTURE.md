@@ -214,4 +214,6 @@ See [STAGES.md](STAGES.md): solo and a two-player Tailscale demo first, the rest
 - How do updates work when hosts run different versions? A version number in the save and in
   the handshake at least.
 - Moderation and chat rules on our world.
-- Rendering (2D or 3D) is in the ideas file. It changes the client, not this design.
+- Rendering is decided: low-poly 3D, see [plans/graphics-stage-1.md](plans/graphics-stage-1.md).
+  It changes the client, not this design. Buildings, the inside of ships and flying add
+  "place" and "level" to a position, see [plans/places.md](plans/places.md).

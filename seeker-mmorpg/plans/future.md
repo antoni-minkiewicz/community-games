@@ -21,15 +21,52 @@ in the order that makes each step a game:
 Rule for all of it: store when, not whether. If a new thing seems to need a visit every tick,
 look again for the number that says when it next matters.
 
+## Buildings and levels
+
+**Start when:** the store is built in the settlement. It is the first building.
+
+- Walls and a door on the land's ground, a roof on the level above. The roof and the near
+  walls cut away in the dither while you are inside. See [places.md](places.md).
+- Then stairs: a link between two levels of the same place. A path stops at the stair and
+  is found again on the other side.
+- A cave or a cellar that does not fit under its entrance is a place of its own, reached
+  by a link.
+- Already in place: place and level in every position, the cut-away test in the shader.
+
 ## A bigger world
 
-**Start when:** the map no longer fits the first-load budget (about 500 x 500 tiles).
+**Start when:** the map no longer fits the first-load budget (about 500 x 500 tiles), or
+ships are next. Flying needs a land measured in kilometres.
 
 - The client fetches the map by chunk as the player walks, and keeps the ground pictures for
   the sixteen nearest.
+- Past a size, a map written by hand as characters is too much to send and to write. Most
+  of the land becomes a function of the seed and the position, in whole numbers so the
+  simulation can use it, with places made by hand stamped onto it. The far ring is drawn
+  from the same function.
+- **Seeing far, on the wire.** A second, wider subscription that hears only course changes
+  (enter, leave, path). Past a count per chunk the host sends the count. A short list of
+  beacons goes to everyone. See [graphics-stage-1.md](graphics-stage-1.md).
 - Paths longer than the 128-tile window: walk to the edge of the window in the right
   direction and ask again. If that feels wrong, add a coarse map of how areas connect.
 - Already in place: chunks, area labels, news per chunk.
+
+## Ships
+
+**Start when:** buildings and a bigger world exist. In this order, each playable:
+
+1. **A ship that flies.** A mover in the land with a height and a stored course, above
+   everything on the ground. One pilot. It lands straight down on a pad. Flown by commands
+   (fly there, follow, circle), and by hand if the bench page says that feels right.
+2. **Formation.** "Rides beside ship X" is one stored fact and costs nothing while they fly.
+3. **Walking inside while it flies.** The ship's inside is a place that rides on the ship.
+   The pilot's seat is a tile. The ramp is a link to the pad while landed.
+4. **Fighting.** After combat on foot, with the same dice: a seat, a target, reach and arc
+   checked on the tick. Told with the `act` message, drawn by the client as a function of time.
+5. **Above the sky.** One more place with a coarser grid, no ground, and the planet as its
+   backdrop.
+
+All of it is in [places.md](places.md), with what is still unsure.
 
 ## A room in the host's browser
 

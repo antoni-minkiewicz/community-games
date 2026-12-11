@@ -109,6 +109,8 @@ the stage 2 plan.
 Not now. Roughly in the order they might come. Detail: [plans/future.md](plans/future.md).
 
 - **More game.** The second and third slices in the ideas file: combat, quests, trade, a bigger world.
+- **Buildings, then ships.** Walking indoors, flying, walking inside a flying ship, ships
+  fighting. One system: [plans/places.md](plans/places.md).
 - **A room in the host's browser.** Friends join with a link and install nothing. Same save
   repository. See the architecture file for what is weaker about it.
 - **Tailscale Funnel.** A host publishes their world to anyone with a link.
