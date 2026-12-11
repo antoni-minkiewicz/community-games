@@ -441,8 +441,8 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .front .ftitle { display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
 .front .ftitle .tname { font-size: calc(var(--t) * 50); line-height: 1; letter-spacing: calc(var(--u) * 3); }
 .front .ftitle .tsub { color: var(--muted); letter-spacing: var(--t); white-space: nowrap; }
-.front[data-screen="title"] .fplate { background: none; border-color: transparent; clip-path: none; padding-left: 0; }
-.front[data-screen="title"] .fplate .mrow { min-height: calc(var(--lh) * 1.25); }
+.front[data-screen="title"] .fleft .fplate { background: none; border-color: transparent; clip-path: none; padding-left: 0; }
+.front[data-screen="title"] .fleft .fplate .mrow { min-height: calc(var(--lh) * 1.25); }
 .front[data-screen="title"] .ffoot { display: none; }
 #modeLine { position: fixed; left: 50%; top: calc(var(--gap) + var(--st)); transform: translateX(-50%); color: var(--muted); pointer-events: none; z-index: 3; }
 
@@ -462,8 +462,20 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .mrow.dev .dia, .mrow.dev .mdet { color: var(--dev) !important; }
 .front.devmode .plate, .menu .mpanel.devmode { --edge: var(--dev); }
 .front.devmode .fhead, .menu .mpanel.devmode .mhead { color: var(--dev); }
-.front .fdevline { display: flex; align-items: center; gap: calc(var(--u) * 3); margin-top: calc(var(--u) * 4); padding: var(--u) calc(var(--u) * 3) var(--u) 0; color: var(--dev); background: rgba(4, 6, 10, 0.6); border-left: var(--u) solid var(--dev); pointer-events: auto; cursor: pointer; text-align: left; }
-.front .fdevline .devtag { margin-left: calc(var(--u) * 2); }
+/* the title's things for testing: a small plate off to the side, out of the way */
+.front .fdev { position: absolute; right: calc(var(--u) * 12 + var(--sr)); bottom: calc(var(--u) * 12 + var(--sb)); width: calc(var(--u) * 96); }
+.front .fdevplate { --edge: var(--dev); opacity: 0.85; padding: calc(var(--u) * 3) calc(var(--u) * 5) calc(var(--u) * 4); }
+.front .fdevplate:hover, .front .fdevplate:focus-within { opacity: 1; }
+.front .fdevplate .fhead { color: var(--dev); margin-bottom: var(--u); }
+.front .fdevplate .mrow.dev { box-shadow: none; }
+.front .fdrop, .menu .mdrop { color: var(--muted); margin-left: calc(var(--u) * 2); }
+.front .fdrop:hover, .menu .mdrop:hover { color: var(--text); }
+.front .mrow { grid-template-columns: calc(var(--u) * 8) 1fr auto auto; }
+.menu .mrow { grid-template-columns: calc(var(--u) * 8) 1fr auto auto; column-gap: calc(var(--u) * 3); }
+.menu .mrow.dim { color: var(--disabled); }
+.menu .mrow.empty .muted { color: var(--disabled); }
+.menu .mwarn { color: var(--gold); }
+.menu .mgroup { margin-top: calc(var(--u) * 4); padding-top: calc(var(--u) * 2); border-top: var(--u) solid rgba(227, 154, 59, 0.3); color: var(--dev); letter-spacing: var(--t); text-transform: uppercase; font-size: 0.85em; }
 .front .fguide { max-height: 76vh; overflow-y: auto; }
 .gitem { display: flex; flex-direction: column; padding: calc(var(--u) * 2) 0; border-bottom: var(--u) solid rgba(41, 48, 62, 0.6); white-space: normal; }
 .gitem:last-child { border-bottom: none; }
@@ -562,3 +574,10 @@ button.pclose { min-width: calc(var(--u) * 8); height: calc(var(--u) * 8); line-
 #bearing .bland { margin-top: var(--u); text-align: center; color: var(--muted); white-space: nowrap; }
 @keyframes bearbeat { 50% { opacity: 0.55; } }
 body.nohud #bearing { display: none; }
+@media (max-width: 760px), (pointer: coarse) {
+  .front .fdev { right: calc(var(--u) * 5 + var(--sr)); bottom: calc(var(--u) * 5 + var(--sb)); width: min(calc(var(--u) * 90), 44vw); }
+}
+/* a character's saves: wide enough for a slot's line (its level and where it was made) */
+.front[data-screen="saves"] .fleft { width: min(calc(var(--u) * 180), 60vw); }
+.front[data-screen="saves"] .mrow .ml { white-space: nowrap; }
+.front[data-screen="saves"] .mrow .mdet { overflow: hidden; text-overflow: ellipsis; }

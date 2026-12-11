@@ -176,7 +176,17 @@ async function boot() {
     tasks,
     s: settings, apply: applySettings, audio, input, touch, escape: () => (atlas?.close() ? true : panels?.spiritOpen ? (panels.toggleSpirit(false), true) : fleet?.escape() || panels.escapeDialog()),
     atTitle: () => !!front?.on,
-    save: { export: () => link.control({ t: 'export' }), now: () => link.control({ t: 'save', reply: true }) },
+    save: {
+      export: () => link.control({ t: 'export' }),
+      now: () => link.control({ t: 'save', reply: true }),
+      // the character's own saves (roster.js): only a Story character keeps them
+      kept: () => playing?.mode === 'story',
+      mode: () => playing?.mode || null,
+      list: () => link.control({ t: 'slots' }),
+      keep: (n) => link.control({ t: 'saveSlot', n, label: slotLabel() }),
+      load: (n) => link.control({ t: 'loadSlot', id: playing.id, n }),
+      drop: (n) => link.control({ t: 'dropSlot', id: playing.id, n }),
+    },
     toTitle: () => { $('trouble').hidden = true; link.control({ t: 'menu' }); },
     dev: {
       ships: Object.keys(content.raw.ships.designs).map((id) => strings.ships?.[id]?.name || id),
@@ -188,6 +198,11 @@ async function boot() {
       level: () => link.control({ t: 'dev', what: 'level' }),
     },
   });
+  // A save's line: the level and where you stood, as the map says it.
+  function slotLabel() {
+    const lv = $('xpLvl').textContent.trim(), where = $('miniWhere').textContent.trim();
+    return [lv && `Level ${lv}`, where].filter(Boolean).join(' · ');
+  }
   if (touch) $('menuBtn').textContent = ui.menu;
   else panels.keys($('menuBtn'), [['Esc', ui.menu]]);
   $('menuBtn').onclick = () => menu.toggle();
@@ -883,6 +898,7 @@ async function boot() {
   link.onControl((d) => {
     if (d.t === 'playing') {
       playing = d.entry;
+      menu.slots({ slots: playing.slots || [] });
       tasks.start(playing.mode === 'fly' ? null : playing.id);
       narration.start(playing.mode === 'fly' ? null : playing.id);
       front.hide();
@@ -894,11 +910,16 @@ async function boot() {
       // a clean page for the next character, without the address's way past the menu
       const q = new URLSearchParams(location.search);
       for (const k of ['story', 'test', 'class', 'level', 'fly']) q.delete(k);
+      if (d.story) q.set('story', d.story); // a save loaded: straight back in with it
       location.replace(location.pathname + (q.size ? '?' + q : ''));
     }
     else if (d.t === 'saved') {
       menu.saved(d);
       if (d.ok) panels.note(ui.saved || 'Saved');
+    }
+    else if (d.t === 'slots') {
+      menu.slots(d);
+      if (d.saved) panels.note(`Saved to slot ${d.saved}`);
     }
     else if (d.t === 'export') {
       const a = document.createElement('a');
@@ -925,6 +946,7 @@ async function boot() {
       settings: () => menu.show(),
       blocked: () => menu.open,
       exportChar: (id) => link.control({ t: 'export', id }),
+      loadSlot: (id, n) => link.control({ t: 'loadSlot', id, n }),
       importFile,
     },
   });

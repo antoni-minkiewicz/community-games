@@ -71,3 +71,24 @@ test('a thousand rolls: the same seed gives the same card, and every card is leg
   assert.equal(pinned.ship.hull, 'skiff');
   assert.equal(R.rollTest(classes, looks, 123, { cls: 'outrider' }).cls !== 'outrider', true, 'a spirit that does not answer cannot be pinned');
 });
+
+test('saves: a Story character keeps up to MAX_SLOTS, the first free one by default', () => {
+  const r = R.emptyRoster();
+  const e = R.addStory(r, { name: 'Ash', cls: 'stone' }, 1);
+  assert.equal(R.setSlot(r, e.id, { label: 'Level 2' }, 10), 1);
+  assert.equal(R.setSlot(r, e.id, {}, 11), 2);
+  assert.equal(R.setSlot(r, e.id, { n: 1, label: 'again' }, 12), 1);
+  assert.deepEqual(e.slots, [{ n: 1, at: 12, label: 'again' }, { n: 2, at: 11, label: '' }]);
+  for (let i = 3; i <= R.MAX_SLOTS; i++) R.setSlot(r, e.id, {}, 20 + i);
+  assert.throws(() => R.setSlot(r, e.id, {}, 30), /Every save is used/);
+  assert.throws(() => R.setSlot(r, e.id, { n: R.MAX_SLOTS + 1 }, 30), /no such save/);
+  assert.equal(R.dropSlot(r, e.id, 2), true);
+  assert.equal(R.setSlot(r, e.id, {}, 40), 2);
+  assert.deepEqual(R.slotKeys(e).slice(0, 2), [`slot:${e.id}:1`, `slot:${e.id}:2`]);
+});
+
+test('saves: the test character keeps none', () => {
+  const r = R.emptyRoster();
+  R.setTest(r, { name: 'T', cls: 'stone', look: {}, roll: '0000-0001' }, 1);
+  assert.throws(() => R.setSlot(r, 'test', {}, 2), /Only a Story character/);
+});

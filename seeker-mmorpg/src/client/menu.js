@@ -8,6 +8,7 @@
 
 import { GUIDE } from './guide.js';
 import { GIANTS } from './gfx/horizon.js';
+import { MAX_SLOTS, ago } from '../roster.js';
 
 const KEEP = 'seeker-mmorpg-settings';
 const DEFAULTS = {
@@ -51,8 +52,11 @@ function setFullscreen(on) {
 }
 
 // s: the settings (loadSettings()); apply(s): put them into effect; audio: for the menu's
-// sounds; input: paused while the menu is open; save: { export(), now() }: now() asks for a
-// save, answered through saved({ ok, fly }); touch: a touch screen;
+// sounds; input: paused while the menu is open; save: { export(), now(), kept(), mode(), list(),
+// keep(n), load(n), drop(n) }: now() asks for a save, answered through saved({ ok, fly });
+// kept(): this character keeps saves of their own (Story); list(), keep(n) and drop(n) are
+// answered through slots({ slots, why }); load(n) leaves for the title and comes back in with
+// that save; touch: a touch screen;
 // atTitle(): true while the title and character screens are up, where Esc belongs to them and
 // this menu is only Settings; toTitle(): save and go back to the title.
 // dev: the Dev page's cheats, for trying things out: { ships: [names], spawn(i, level), kit(), wear(part),
@@ -62,15 +66,10 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   const root = el('div', 'menu', document.body);
   const panel = el('div', 'mpanel plate', root);
   let open = false, page = 'main', sel = 0;
+  // the character's own saves, as the worker last told; armed: a row that asks for Enter again
+  let slots = [], slotWhy = '', armed = '';
   const devPick = { ship: 0, level: 0, place: 0 };
   const UP_WORDS = ['None', '1', '2', 'Full'];
-  // The Save row's word: what became of the last save asked for here.
-  let saveWord = '', savedAt = 0;
-  const saveDetail = () => {
-    if (saveWord !== 'Saved') return saveWord;
-    const m = Math.floor((Date.now() - savedAt) / 60000);
-    return m < 1 ? 'Saved just now' : `Saved ${m} min ago`;
-  };
   root.addEventListener('pointerdown', (e) => { if (e.target === root) hide(); });
 
   const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(s)); } catch { /* private window */ } };
@@ -87,8 +86,15 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   }
   const onOff = (label, key, on = 'On', off = 'Off') => ({ label, value: s[key] ? on : off, change: () => { s[key] = !s[key]; changed(); } });
   const pct = (label, key) => ({ label, value: `${Math.round(s[key] * 100)}%`, change: (d) => { s[key] = Math.max(0, Math.min(1, Math.round((s[key] + d * 0.05) * 100) / 100)); changed(); } });
-  const go = (p) => () => { page = p; sel = 0; render(); };
-  const back = { label: 'Back', act: go('main') };
+  const go = (p) => () => { page = p; sel = 0; armed = ''; slotWhy = ''; if (p === 'save' || p === 'load') save.list(); render(); };
+  // where Back goes from each page
+  const SETTINGS = new Set(['video', 'interface', 'sound', 'controls']);
+  const parent = () => (SETTINGS.has(page) && !atTitle() ? 'settings' : page.startsWith('guide-') ? 'guide' : 'main');
+  const back = { label: 'Back', act: () => go(parent())() };
+  // A row that wants Enter twice: the first time it says what will happen.
+  const twice = (key, word, fn) => () => { if (armed === key) { armed = ''; fn(); } else { armed = key; slotWhy = word; } };
+  const slotOf = (n) => slots.find((x) => x.n === n);
+  const slotLine = (x) => [x.label, ago(x.at)].filter(Boolean).join(' · ');
 
   function rows() {
     switch (page) {
@@ -128,31 +134,67 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         ] : []),
         back,
       ];
-      default:
-        if (page.startsWith('guide-')) return [{ label: 'Back', act: go('guide') }];
-        return atTitle() ? [
+      case 'settings': return [
         { label: 'Video', act: go('video') },
         { label: 'Interface', act: go('interface') },
         { label: 'Sound', act: go('sound') },
         { label: 'Controls', act: go('controls') },
-        { label: 'Back', act: hide },
-      ] : [
-        { label: 'Resume', act: hide },
-        { label: 'Save', detail: saveDetail(), act: () => { if (saveWord === 'Saving…') return; saveWord = 'Saving…'; save.now(); } },
-        { label: 'Guide', dev: true, act: go('guide') },
-        { label: 'Video', act: go('video') },
-        { label: 'Interface', act: go('interface') },
-        { label: 'Sound', act: go('sound') },
-        { label: 'Controls', act: go('controls') },
-        { label: 'Export character', act: () => { save.export(); } },
-        ...(dev ? [{ label: 'Dev', act: go('dev') }] : []),
-        { label: 'Main menu', act: () => { hide(); toTitle(); } },
+        back,
       ];
+      case 'save': {
+        const r = [];
+        for (let n = 1; n <= MAX_SLOTS; n++) {
+          const x = slotOf(n);
+          r.push(x
+            ? { label: `Slot ${n}`, detail: armed === 'save' + n ? 'Enter again to save over it' : slotLine(x), act: twice('save' + n, `Save over slot ${n}? What it holds is lost.`, () => { save.keep(n); }) }
+            : { label: `Slot ${n}`, detail: 'Empty', empty: true, act: () => { armed = ''; slotWhy = ''; save.keep(n); } });
+        }
+        r.push(back);
+        return r;
+      }
+      case 'load': {
+        const r = slots.map((x) => ({
+          label: `Slot ${x.n}`, detail: armed === 'load' + x.n ? 'Enter again to load it' : armed === 'drop' + x.n ? 'Del again to delete it' : slotLine(x), slot: x.n,
+          act: twice('load' + x.n, `Load slot ${x.n}? You go back to when you saved it, and what came after is lost.`, () => { hide(); save.load(x.n); }),
+        }));
+        r.push(back);
+        return r;
+      }
+      default: {
+        if (page.startsWith('guide-')) return [back];
+        if (atTitle()) return [
+          { label: 'Video', act: go('video') },
+          { label: 'Interface', act: go('interface') },
+          { label: 'Sound', act: go('sound') },
+          { label: 'Controls', act: go('controls') },
+          { label: 'Back', act: hide },
+        ];
+        const kept = save.kept();
+        return [
+          { label: 'Resume', act: hide },
+          ...(kept ? [
+            { label: 'Save game', detail: slots.length ? `${slots.length} of ${MAX_SLOTS} slots` : '', act: go('save') },
+            { label: 'Load game', detail: slots.length ? '' : 'no saves yet', dim: !slots.length, act: go('load') },
+          ] : []),
+          { label: 'Settings', act: go('settings') },
+          ...(save.mode() !== 'fly' ? [{ label: 'Export character', detail: 'to a file', act: () => { save.export(); } }] : []),
+          { label: 'Main menu', act: () => { hide(); toTitle(); } },
+          { label: 'Guide', dev: true, act: go('guide') },
+          ...(dev ? [{ label: 'Cheats', dev: true, act: go('dev') }] : []),
+        ];
+      }
     }
   }
 
+  const mainNote = () => {
+    const m = save.mode();
+    if (m === 'fly') return 'Nothing is kept in Fly. The world goes on while this is open.';
+    if (m === 'test') return 'Saved as you play. The world goes on while this is open.';
+    return 'Saved as you play. Save game keeps a copy in a slot to come back to. The world goes on while this is open.';
+  };
   const NOTES = {
-    main: 'The world goes on while this is open.',
+    save: 'Choose a slot. Your game also saves itself as you play: a slot is a copy you can go back to.',
+    load: 'Loading a slot takes you back to when you saved it.',
     guide: 'For trying this build: what is in, what to try, and what is still being made.',
     video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly. Mountains in the fog: the tops of far mountains stand clear over the fog as pale shapes, or the fog takes them too.',
     dev: 'Cheats for trying things out. They change this world: a Story character keeps what they do.',
@@ -165,8 +207,10 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   function render() {
     panel.replaceChildren();
     const guide = page.startsWith('guide-') ? GUIDE.find((g) => 'guide-' + g.id === page) : null;
-    panel.classList.toggle('devmode', page === 'guide' || !!guide);
-    const head = el('div', 'mhead', panel, guide ? guide.title : page === 'main' ? (atTitle() ? 'Settings' : 'Menu') : page[0].toUpperCase() + page.slice(1));
+    panel.classList.toggle('devmode', page === 'guide' || page === 'dev' || !!guide);
+    const TITLES = { save: 'Save game', load: 'Load game', dev: 'Cheats' };
+    const head = el('div', 'mhead', panel, guide ? guide.title : page === 'main' ? (atTitle() ? 'Settings' : 'Menu') : TITLES[page] || page[0].toUpperCase() + page.slice(1));
+    if (page === 'dev') el('span', 'devtag', head, 'Dev');
     if (page === 'guide' || guide) el('span', 'devtag', head, 'Dev');
     if (guide) {
       const t = el('div', 'mtext', panel);
@@ -181,16 +225,24 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
     } else if (page === 'controls') {
       const t = el('div', 'mtext', panel);
       for (const [k, v] of KEYS) { const r = el('div', 'krow', t); el('span', 'kc', r, k); el('span', 'muted', r, v); }
-    } else if (NOTES[page] && !(page === 'main' && atTitle())) el('p', 'mtext muted', panel, NOTES[page]);
+    } else if (page === 'main' && !atTitle()) el('p', 'mtext muted', panel, mainNote());
+    else if (NOTES[page] && !(page === 'main' && atTitle())) el('p', 'mtext muted', panel, NOTES[page]);
+    if ((page === 'save' || page === 'load') && slotWhy) el('p', 'mtext mwarn', panel, slotWhy);
+    if (page === 'load' && !slots.length) el('p', 'mtext muted', panel, 'No saves yet. Save game keeps one.');
     const list = rows();
     sel = Math.max(0, Math.min(list.length - 1, sel));
     const box = el('div', 'mrows', panel);
     list.forEach((r, i) => {
-      const row = el('div', 'mrow' + (i === sel ? ' sel' : '') + (r.dev ? ' dev' : ''), box);
+      if (r.dev && !list[i - 1]?.dev) el('div', 'mgroup', box, 'For testing');
+      const row = el('div', 'mrow' + (i === sel ? ' sel' : '') + (r.dev ? ' dev' : '') + (r.dim ? ' dim' : '') + (r.empty ? ' empty' : ''), box);
       el('span', 'dia', row, i === sel ? '◆' : '');
       const ml = el('span', 'ml', row, r.label);
-      if (r.dev) el('span', 'devtag', ml, 'Dev');
       if (r.detail) el('span', 'muted', row, r.detail);
+      if (r.slot) {
+        const x = el('button', 'arr mdrop', row, '×');
+        x.title = 'Delete this save';
+        x.onclick = (e) => { e.stopPropagation(); sel = i; dropArmed(r.slot); render(); };
+      }
       if (r.value !== undefined) {
         const v = el('span', 'mv', row);
         const l = el('button', 'arr', v, '‹');
@@ -199,14 +251,15 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         l.onclick = (e) => { e.stopPropagation(); sel = i; r.change(-1); sound('ui', { h: 21 }); render(); };
         rr.onclick = (e) => { e.stopPropagation(); sel = i; r.change(1); sound('ui', { h: 27 }); render(); };
       }
-      row.onpointerenter = (e) => { if (e.pointerType === 'mouse' && sel !== i) { sel = i; render(); } };
-      row.onclick = () => { sel = i; if (r.act) r.act(); else r.change(1); sound('ui', { h: 30 }); if (open) render(); };
+      row.onpointerenter = (e) => { if (e.pointerType === 'mouse' && sel !== i) { sel = i; if (armed) { armed = ''; slotWhy = ''; } render(); } };
+      row.onclick = () => { sel = i; if (r.dim) { sound('error'); return; } if (r.act) r.act(); else r.change(1); sound('ui', { h: 30 }); if (open) render(); };
     });
   }
 
   function show() {
     if (open) return;
-    open = true; page = 'main'; sel = 0;
+    open = true; page = 'main'; sel = 0; armed = ''; slotWhy = '';
+    if (!atTitle() && save.kept()) save.list();
     input.pause(true);
     document.activeElement?.blur?.();
     root.classList.add('on');
@@ -235,14 +288,16 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
     e.stopImmediatePropagation(); // the title's screens behind it do not hear the keys
     const list = rows(), r = list[sel];
     const c = e.code;
-    if (c === 'Escape' || c === 'Backspace') { e.preventDefault(); if (e.repeat) return; if (page !== 'main') go('main')(); else hide(); return; }
+    if (c === 'Escape' || c === 'Backspace') { e.preventDefault(); if (e.repeat) return; if (page !== 'main') go(parent())(); else hide(); return; }
+    if (c === 'Delete' && r?.slot && !e.repeat) { e.preventDefault(); dropArmed(r.slot); render(); return; }
     if (c === 'KeyF' && !e.repeat) { setFullscreen(!isFullscreen()); return; }
     let d = 0;
     if (c === 'ArrowDown' || c === 'KeyS') d = 1;
     if (c === 'ArrowUp' || c === 'KeyW') d = -1;
-    if (d) { e.preventDefault(); sel = (sel + d + list.length) % list.length; sound('ui', { h: 24 }); render(); return; }
+    if (d) { e.preventDefault(); armed = ''; if (page === 'save' || page === 'load') slotWhy = ''; sel = (sel + d + list.length) % list.length; sound('ui', { h: 24 }); render(); return; }
     if (r?.change && (c === 'ArrowRight' || c === 'KeyD')) { e.preventDefault(); r.change(1); sound('ui', { h: 27 }); render(); return; }
     if (r?.change && (c === 'ArrowLeft' || c === 'KeyA')) { e.preventDefault(); r.change(-1); sound('ui', { h: 21 }); render(); return; }
+    if (r?.dim && !e.repeat && (c === 'Enter' || c === 'Space' || c === 'KeyE')) { e.preventDefault(); sound('error'); return; }
     if (r && !e.repeat && (c === 'Enter' || c === 'Space' || c === 'KeyE')) { e.preventDefault(); if (r.act) r.act(); else r.change(1); sound('ui', { h: 30 }); if (open) render(); }
   });
 
@@ -254,11 +309,20 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
     if (open) render();
   });
 
-  function saved({ ok, fly }) {
-    saveWord = fly ? 'Nothing is kept in Fly' : ok ? 'Saved' : 'Could not save';
-    savedAt = Date.now();
+  function dropArmed(n) {
+    if (armed === 'drop' + n) { armed = ''; slotWhy = ''; save.drop(n); return; }
+    armed = 'drop' + n; slotWhy = `Delete slot ${n} for good? Press Del or × again.`;
+  }
+  // The worker's answer about this character's saves.
+  function setSlots(d) {
+    slots = d.slots || [];
+    if (d.why) slotWhy = d.why;
+    else if (d.saved) { slotWhy = ''; if (open && page === 'save') { page = 'main'; sel = 0; } }
     if (open) render();
   }
 
-  return { saved, show, hide, get open() { return open; }, toggle: () => (open ? hide() : show()) };
+  // A save asked for with now(): the page says so in a note; nothing here to change.
+  function saved() { if (open) render(); }
+
+  return { saved, slots: setSlots, show, hide, get open() { return open; }, toggle: () => (open ? hide() : show()) };
 }

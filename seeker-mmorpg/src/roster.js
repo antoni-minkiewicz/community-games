@@ -5,6 +5,9 @@
 // An entry: { id, mode: 'story' | 'test', name, cls (a class id or null), look, made, played,
 //             and for a test character: roll (its number), pins, level, points }
 // Each Story character's world is kept under 'story:<id>', the one test character's under 'test'.
+// That world is the autosave: written as you play. A Story character also has up to MAX_SLOTS
+// saves of their own, made from the Esc menu, each a copy of the world under 'slot:<id>:<n>',
+// listed in the entry as slots: [{ n, at, label }]. Loading one puts it back as the world.
 //
 // A file to export is the world's save text with one line in front, '#character {...}', which
 // older versions of the game skip when they read it.
@@ -68,6 +71,50 @@ export function setTest(roster, card, now) {
   const entry = { id: 'test', mode: 'test', name: card.name, cls: card.cls, look: card.look, made: now, played: 0, roll: card.roll, pins: card.pins, level: card.level, points: card.points, ship: card.ship };
   roster.chars.push(entry);
   return entry;
+}
+
+// ---------------------------------------------------------------- saves
+
+// How long ago t was, in a few words.
+export function ago(t, now = Date.now()) {
+  if (!t) return 'not played yet';
+  const m = Math.round((now - t) / 60000);
+  if (m < 2) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  return d === 1 ? 'yesterday' : `${d} days ago`;
+}
+
+export const MAX_SLOTS = 6;
+export const slotKey = (entry, n) => `slot:${entry.id}:${n}`;
+export const slotKeys = (entry) => (entry.slots || []).map((x) => slotKey(entry, x.n));
+
+// Keep a save in slot n (1 to MAX_SLOTS), or in the first free one when n is missing or 0.
+// Returns the slot's number. Throws when every slot is used and none was named.
+export function setSlot(roster, id, { n = 0, label = '' } = {}, now = Date.now()) {
+  const e = roster.chars.find((c) => c.id === id);
+  if (!e || e.mode !== 'story') throw new Error('Only a Story character keeps saves.');
+  const slots = e.slots || (e.slots = []);
+  if (!n) {
+    for (let i = 1; i <= MAX_SLOTS && !n; i++) if (!slots.some((x) => x.n === i)) n = i;
+    if (!n) throw new Error(`Every save is used. Choose one to keep this over.`);
+  }
+  if (n < 1 || n > MAX_SLOTS) throw new Error('There is no such save.');
+  const old = slots.findIndex((x) => x.n === n);
+  const rec = { n, at: now, label: String(label).slice(0, 60) };
+  if (old >= 0) slots[old] = rec; else slots.push(rec);
+  slots.sort((a, b) => a.n - b.n);
+  return n;
+}
+
+export function dropSlot(roster, id, n) {
+  const e = roster.chars.find((c) => c.id === id);
+  if (!e?.slots) return false;
+  const was = e.slots.length;
+  e.slots = e.slots.filter((x) => x.n !== n);
+  return e.slots.length < was;
 }
 
 export function remove(roster, id) {
