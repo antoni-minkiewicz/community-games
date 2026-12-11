@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { C, SHIP_DO, SHIP_STATE } from '../protocol.js';
 import { UNIT, dist } from '../sim/motion.js';
 import { canLand, clearSpotNear, crashSite, rampFoot, TICKS_PER_MINUTE } from '../sim/systems/ship.js';
-import { Ship } from './gfx/ship/ship.js';
+import { Ship, SHIP_SCALE } from './gfx/ship/ship.js';
 import { Interior } from './gfx/ship/interior.js';
 import { shipById } from './gfx/ship/designs.js';
 import { damp, clamp, smoothstep, angleDelta } from './gfx/ship/math.js';
@@ -267,7 +267,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     for (const e of ships.values()) {
       if (e.state === SHIP_STATE.FLYING) continue;
       const s = e.ship, dx = (x / UNIT) * M - s.x, dz = (y / UNIT) * M - s.z;
-      const along = dx * Math.sin(s.heading) + dz * Math.cos(s.heading), across = dx * Math.cos(s.heading) - dz * Math.sin(s.heading);
+      const along = (dx * Math.sin(s.heading) + dz * Math.cos(s.heading)) / SHIP_SCALE, across = (dx * Math.cos(s.heading) - dz * Math.sin(s.heading)) / SHIP_SCALE;
       if (along > s.H.zMin + 0.5 && along < s.H.zMax - 0.8 && Math.abs(across) < s.H.section(along)[0] * 0.95) return true;
     }
     return false;
@@ -448,7 +448,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     shake = damp(shake, 0, 3, dt);
     const jolt = (v) => shake > 0.005 && v.set(v.x + (Math.random() - 0.5) * shake, v.y + (Math.random() - 0.5) * shake, v.z + (Math.random() - 0.5) * shake);
     if ((mode === 'seat' || anim) && cam === 'chase') {
-      const [fx, fz] = s.forward(), back = 30 + Math.max(0, s.H.extra) + s.boost * 8;
+      const [fx, fz] = s.forward(), back = 24 + Math.max(0, s.H.extra) * SHIP_SCALE + s.boost * 8;
       tmp.set(s.x - fx * back, s.y + 9, s.z - fz * back);
       tmp2.set(s.x + fx * 60, s.y, s.z + fz * 60);
       jolt(tmp);

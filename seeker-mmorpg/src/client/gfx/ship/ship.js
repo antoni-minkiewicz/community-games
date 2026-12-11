@@ -305,6 +305,10 @@ const LOW = 6; // how far under its usual height the pilot may take it (3 m over
 const HIGH = 70; // and how far over
 const KEEL = 1.5; // the hull's underside, under its middle: lower and it is in the trees
 const SINK = 2.5; // m/s: a hull worn out in the air cannot hold its height
+// The hull seen from outside, at this size of the drawn design (the cabin inside keeps its
+// own size: one walks about it at full scale). The rules' ramp and keel are scaled to match
+// (sim/systems/ship.js, DOOR_*, HALF_LENGTH).
+export const SHIP_SCALE = 0.72;
 
 export class Ship {
   constructor(scene, design) {
@@ -312,6 +316,7 @@ export class Ship {
     this.root = new THREE.Group();
     this.exterior = new THREE.Group();
     this.root.add(this.exterior);
+    this.exterior.scale.setScalar(SHIP_SCALE);
     this.hullMat = shipMaterial({ lift: 0.1 });
     this.sideMat = shipMaterial({ lift: 0.1, side: THREE.DoubleSide });
     this.gearMat = shipMaterial({ lift: 0.1, side: THREE.DoubleSide });
@@ -347,7 +352,10 @@ export class Ship {
       return { g, at: f.at, bob: f.bob ?? 0.15, rate: f.rate ?? 0.25, spin: f.spin ?? 0, axis: f.axis || 'y', phase: f.phase ?? i * 1.7 };
     });
     const Lg = landingGeometry(this.H, design.look, -P.hull.boundingBox.min.y);
+    // the root keeps the cabin floor where the full-size hull had it; the smaller outside is
+    // lowered so its legs still meet the ground
     this.rest = Lg.rest;
+    this.exterior.position.y = -Lg.rest * (1 - SHIP_SCALE);
     this.legs = Lg.legs.map(({ geo, at }) => { const g = new THREE.Group(); g.position.set(at[0], at[1], at[2]); g.add(new THREE.Mesh(geo, this.gearMat)); return g; });
     this.ramp = new THREE.Group();
     this.ramp.position.copy(Lg.hinge);

@@ -21,9 +21,10 @@ import { stopAct } from './gather.js';
 import { forgetMotion, moveMessage } from './move.js';
 
 export const TICKS_PER_MINUTE = 240;
-const DOOR_FORWARD = 503; // the ramp's foot: this far forward of the middle (2.95 m)
-const DOOR_OUT = 785; // and this far out to the right (4.6 m)
-const HALF_LENGTH = 1536; // the hull's keel, each way from the middle, that must be over open ground (9 m)
+// (the drawn hull is 0.72 of its design's size: client/gfx/ship/ship.js, SHIP_SCALE)
+const DOOR_FORWARD = 362; // the ramp's foot: this far forward of the middle (2.1 m)
+const DOOR_OUT = 565; // and this far out to the right (3.3 m)
+const HALF_LENGTH = 1106; // the hull's keel, each way from the middle, that must be over open ground (6.5 m)
 
 const ups = (world) => world.players.fields.find((f) => f[0] === 'shipUp')[1];
 export const upgradeLevel = (world, p, track) => world.players.cols.shipUp[p * ups(world) + track];
