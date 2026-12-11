@@ -1,5 +1,5 @@
 {
-  "pad": { "x": 14, "y": 64, "heading": "east" },
+  "pad": { "at": "settle.pad", "heading": "east" },
   "benchReach": 900,
   "shipReach": 2560,
   "designs": {

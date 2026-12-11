@@ -8,12 +8,12 @@ What could be built next for the interface, after every branch was merged into s
 The land from the map branch is the game's real map; maps/start.map.txt was a stand-in. Today
 the land is behind `?land` because the opening is laid out on the stand-in.
 
-- [ ] Place the opening on the land's marks: the eight spirit spots and their trials
+- [x] Place the opening on the land's marks: the eight spirit spots and their trials
       (spirit.* marks exist for six outdoor and two wreck spots), the vat, the boat, the ship
       pad, the hollow, and the Dev page's places.
-- [ ] Creatures on the land come from its homes. Check that martens and hares are near the
+- [x] Creatures on the land come from its homes. Check that martens and hares are near the
       start, and that thornbacks are out in the hot ground (outside the window today).
-- [ ] Turn the land on by default: drop `?land`, set rules.start to start.landing, make
+- [x] Turn the land on by default: drop `?land`, set rules.start to start.landing, make
       npcs.landSpawns the spawns, and point the tests' `content` at the land.
 
 ## 1. The map (M) and the minimap

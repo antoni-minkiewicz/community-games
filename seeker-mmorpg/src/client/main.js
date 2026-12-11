@@ -4,7 +4,7 @@
 
 import { loadContent } from '../load-content.js';
 import { C, S, ACT, NPC, NPC_BASE, DIALOG, PROTOCOL, WEAR, WEAR_PLACES, NOTE, TRIAL_IS, BARK, SHIP_STATE } from '../protocol.js';
-import { STEP, AB, classLevelOf, classXpFor } from '../sim/content.js';
+import { STEP, AB, SPIRIT, classLevelOf, classXpFor } from '../sim/content.js';
 import { UNIT, SHIFT, dist } from '../sim/motion.js';
 import { connect } from './link.js';
 import { createScene } from './gfx/scene.js';
@@ -18,12 +18,13 @@ import { createMenu, loadSettings } from './menu.js';
 import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
 import { createFleet } from './fleet.js';
-import { createTasks, HOLLOW } from './tasks.js';
+import { createTasks, hollowOf } from './tasks.js';
+import { createNarration } from './narration.js';
 import { createTrail, nearestArea } from './trail.js';
 import { createAtlas } from './atlas.js';
 import { KIND, abilityFacts } from './abilities.js';
 import { dress, portrait } from './gfx/gear/index.js';
-import { testMapName, withTestMap, useLand } from '../test-map.js';
+import { testMapName, withTestMap } from '../test-map.js';
 import { inflateBrowser } from '../sim/land/png.js';
 
 const $ = (id) => document.getElementById(id);
@@ -56,13 +57,22 @@ async function boot() {
     return r;
   };
   const read = withTestMap(async (f) => (await get(f)).text(), new URL('../../', import.meta.url), testMapName(location.search));
-  // ?land plays on the land's window (src/sim/land/), built here as the worker builds it. Off by
-  // default: the opening is still laid out on maps/start.map.txt.
-  const readBytes = useLand(location.search) ? async (f) => new Uint8Array(await (await get(f)).arrayBuffer()) : null;
+  // the land's strip (src/sim/land/), made here a chunk at a time as the worker makes it; a
+  // test map in its place has no land
+  const readBytes = !testMapName(location.search) ? async (f) => new Uint8Array(await (await get(f)).arrayBuffer()) : null;
   const t0 = performance.now();
   const [content, classes, looks] = await Promise.all([loadContent(read, readBytes, inflateBrowser), read('classes.json').then((t) => JSON.parse(t).classes), read('looks.json').then(JSON.parse)]);
   console.info(`content and map in ${Math.round(performance.now() - t0)} ms`);
   const strings = content.raw.strings, ui = strings.ui, map = content.map;
+  const HOLLOW = hollowOf(map);
+  // The vat, from the map: where it stands, in tiles (its middle). It is by the camp.
+  const vatAt = (() => {
+    const name = content.opening?.vat, [sx, sy] = content.rules.start;
+    for (let r = 0; name && r <= 60; r++) for (let y = sy - r; y <= sy + r; y++) for (let x = sx - r; x <= sx + r; x++) {
+      if (Math.max(Math.abs(x - sx), Math.abs(y - sy)) === r && map.propNames[map.propAt(x, y)] === name) return [x + 0.5, y + 0.5];
+    }
+    return null;
+  })();
   document.title = strings.game;
   // The Dev page's places to go to, in tiles: the camp, each spirit's cairn, the creatures,
   // and the hollow that only a ship reaches. The rules set you down on open ground nearest.
@@ -71,15 +81,20 @@ async function boot() {
     const out = [['The fire', ...content.rules.start]];
     const at = (id) => content.spawns.find((s) => s.id === id);
     for (const [id, name] of [['ise', 'Warden Ise'], ['maro', 'Surveyor Maro'], ['tam', 'Tam'], ['fen', 'Fen']]) if (at(id)) out.push([name, at(id).x, at(id).y]);
-    const vat = map.propNames.indexOf('vat');
-    const v = vat > 0 ? map.prop.indexOf(vat) : -1;
-    if (v >= 0) out.push(['The vat', v % map.w, Math.floor(v / map.w)]);
+    if (vatAt) out.push(['The vat', Math.floor(vatAt[0]), Math.floor(vatAt[1])]);
     if (content.ships?.pad) out.push(['The landing pad', tile(content.ships.pad.x), tile(content.ships.pad.y)]);
-    if (content.raw.opening?.arrive) out.push(['The boat', ...content.raw.opening.arrive]);
+    if (content.opening?.arrive) out.push(['The boat', ...content.opening.arrive.map(tile)]);
     content.opening?.spots.forEach((sp, c) => { if (sp) out.push([`${classes[c]?.name || 'A'} cairn`, tile(sp.x), tile(sp.y)]); });
-    if (at('marten')) out.push(['The martens', at('marten').x, at('marten').y]);
-    if (at('thornback')) out.push(['The south valley (thornbacks)', at('thornback').x, at('thornback').y]);
-    out.push(['The hollow (ship only)', ...HOLLOW.at]);
+    // the nearest of each kind of creature (the land's are named by their home)
+    const [sx, sy] = content.rules.start;
+    const nearest = (kind) => content.spawns.filter((s) => !s.trial && s.kind === content.npcKindId[kind])
+      .reduce((b, s) => (!b || Math.hypot(s.x - sx, s.y - sy) < Math.hypot(b.x - sx, b.y - sy) ? s : b), null);
+    for (const [kind, name] of [['marten', 'The martens'], ['thornback', 'The burn (thornbacks)']]) { const s = nearest(kind); if (s) out.push([name, s.x, s.y]); }
+    if (HOLLOW) out.push(['The hollow (ship only)', ...HOLLOW.at]);
+    // the strip's places, by their marks
+    for (const [m, name] of [['wreck.door', 'The wreck\'s door'], ['ferry.quay', 'Ferry\'s quay (Oda)'], ['ford.cairn', 'The ford'], ['village.well', 'The empty village'], ['hull.camp', 'The hull field'], ['kiln.gate', 'Kiln'], ['hut.door', 'The last hut'], ['fogroad.hut', 'The fog road'], ['fogtop.cairn', 'The fog top'], ['watch.gate', 'The Watch']]) {
+      if (map.marks?.[m]) out.push([name, ...map.marks[m]]);
+    }
     return out;
   };
 
@@ -151,6 +166,8 @@ async function boot() {
   const tasks = createTasks({
     onTick: (name, n, of) => { panels.note(`${ui.ticked || 'Done'}: ${name} · ${n} of ${of}`); audio.play('recorded'); },
   });
+  // Lines with no speaker, once per character (narration.js).
+  const narration = createNarration({ say: (text) => panels.narrate(text) });
   const menu = createMenu({
     tasks,
     s: settings, apply: applySettings, audio, input, touch, escape: () => (atlas?.close() ? true : panels?.spiritOpen ? (panels.toggleSpirit(false), true) : fleet?.escape() || panels.escapeDialog()),
@@ -312,12 +329,20 @@ async function boot() {
     }
     return '';
   }
+  // A task your spirit has for you now (systems/quest.js spiritReady, as the page knows it):
+  // its quest, or -1. A column of light stands over its place.
+  function spiritOffer() {
+    if (!klass.cls || !klass.bonded || content.quests.some((x, q) => x.auto && stageOf(q) >= 1 && !questDone(q))) return -1;
+    return content.quests.findIndex((x, q) => x.giver === SPIRIT && x.where && x.cls === klass.cls && stageOf(q) === 0
+      && myLevel() >= x.level && (x.needs < 0 || questDone(x.needs)));
+  }
   function goalOf(q) {
     const st = stageOf(q), quest = content.quests[q];
     if (st < 1 || st > quest.steps.length) return '';
     const step = quest.steps[st - 1];
     let goal = fill(questStrings(q).steps[st - 1]?.goal || '');
     if (step.type === STEP.KILL) goal += ` (${quests.get(q)[1]}/${step.count})`;
+    else if (step.type === STEP.USE && step.hold && quests.get(q)[1]) goal += ` (${ui.holding})`;
     else if (step.type === STEP.BRING) goal += ` (${Math.min(step.count, panels.countItem(step.item))}/${step.count})`;
     return goal;
   }
@@ -354,7 +379,7 @@ async function boot() {
   function trailModel() {
     const ents = [...view.ents.values()];
     const ctx = {
-      ents, words: trailWords, have: (i) => panels.countItem(i), vat: vatAt,
+      ents, words: trailWords, have: (i) => panels.countItem(i), vat: vatAt, me: me ? [me.m.x / UNIT, me.m.y / UNIT] : null,
       spot: (() => { const sp = klass.cls && content.opening?.spots[klass.cls - 1]; return sp ? [sp.x / UNIT, sp.y / UNIT] : null; })(),
     };
     const quests = activeQuests().map((q) => ({ q, name: questStrings(q).name, goal: goalOf(q), target: trail.where(q, stageOf(q), ctx) }));
@@ -388,7 +413,9 @@ async function boot() {
     if (st > content.quests[q].steps.length && (!before || before[0] <= content.quests[q].steps.length)) questDoneAt.set(q, now);
     if (st > content.quests[q].steps.length) tasks.tick(content.quests[q].auto ? 'opening' : 'quest', !joined);
     const quiet = !joined || now - talkedAt < 1500; // the dialogue says it already
-    if (!quiet && before && st > before[0]) {
+    if (joined && before && st > before[0]) questNarration(q, before[0], st);
+    if (content.quests[q].giver === SPIRIT) { if (joined) spiritSays(q, before ? before[0] : 0, st); }
+    else if (!quiet && before && st > before[0]) {
       if (questDone(q)) { panels.note(`${ui.questDone}: ${questStrings(q).name}`); audio.play('recorded'); }
       else {
         const done = questStrings(q).steps[before[0] - 1];
@@ -398,6 +425,69 @@ async function boot() {
       }
     }
     refreshQuests();
+  }
+  // Your spirit's words as its task goes from stage `from` to `to` (no conversation says them):
+  // what it asks as it begins, what it lets slip after a step, its last word; and, going back
+  // a step (the stone gone cold), what was lost.
+  function spiritSays(q, from, to) {
+    const qs = questStrings(q), who = fill('{Spirit}'), n = content.quests[q].steps.length;
+    if (to < from) {
+      const lost = qs.steps[from - 1]?.lost;
+      if (lost) panels.said(who, fill(lost));
+      panels.note(qs.steps[to - 1]?.goal || '');
+      audio.play('lost');
+      return;
+    }
+    if (to === from) return;
+    if (from === 0) {
+      panels.note(`${ui.newQuest}: ${qs.name} · ${qs.steps[0]?.goal || ''}`);
+      audio.play('open');
+      if (qs.offer) panels.said(who, fill(qs.offer));
+    }
+    for (let s = Math.max(1, from); s < to; s++) if (qs.steps[s - 1]?.done) panels.said(who, fill(qs.steps[s - 1].done));
+    if (to > n) {
+      if (qs.done) panels.said(who, fill(qs.done));
+      panels.note(`${ui.questDone}: ${qs.name}. ${rewardText(q)}`.replace(/\. $/, '.'));
+      audio.play('recorded');
+    } else if (from > 0) {
+      panels.note(`${ui.stepDone}: ${qs.steps[from - 1]?.goal || ''}`);
+      audio.play('gate', { i: to });
+    }
+  }
+  // Lines said where you stand, the first time (narration.js): a creature with a "first" line
+  // up close, a shrub while the opening runs, the boat gone, the first steps out of the camp.
+  const fireAt = content.map.marks?.['start.fire'] || content.rules.start;
+  function narrate(px, pz) {
+    if (!joined || klass.trial) return;
+    const N = strings.narration || {};
+    for (const e of view.ents.values()) {
+      if (!e.npc || e.downAt) continue;
+      const id = content.npcKinds[e.npc.kind].id, first = strings.npcs?.[id]?.first;
+      if (first && !narration.has(`first/${id}`) && Math.hypot(e.rx - px, e.ry - pz) <= 4) narration.once(`first/${id}`, first);
+    }
+    const opening = content.quests.findIndex((q) => q.auto);
+    if (opening >= 0 && stageOf(opening) === 1 && content.opening && N.boat) {
+      const [ax, ay] = content.opening.arrive;
+      if (Math.hypot(ax / UNIT - px, ay / UNIT - pz) > 3) narration.once('boat', N.boat);
+    }
+    if (opening >= 0 && stageOf(opening) >= 1 && !questDone(opening) && N.shrub && !narration.has('shrub')) {
+      const tx = Math.floor(px), ty = Math.floor(pz);
+      for (let b = ty - 2; b <= ty + 2; b++) for (let a = tx - 2; a <= tx + 2; a++) {
+        const n = a >= 0 && b >= 0 && a < map.w && b < map.h ? map.nodeAt[b * map.w + a] : -1;
+        if (n >= 0 && content.nodeKinds[map.nodes.kind[n]].id === 'shrub') narration.once('shrub', N.shrub);
+      }
+    }
+    const boat = content.questId['last-boat'];
+    if (boat !== undefined && stageOf(boat) >= 1 && N.leave && Math.hypot(fireAt[0] + 0.5 - px, fireAt[1] + 0.5 - pz) > 16) narration.once('leave', N.leave);
+  }
+  // A step just done that has a line of its own after it (strings.narration.steps:
+  // "quest/step": the line, steps counted from 1).
+  function questNarration(q, from, to) {
+    const lines = strings.narration?.steps || {};
+    for (let s = from; s < to; s++) {
+      const id = `${content.quests[q].id}/${s}`;
+      if (lines[id]) narration.once(id, lines[id], 1800);
+    }
   }
   // What a person says, from the code the host sent, and the answers you may give.
   const asked = new Set(); // 'person/node/answer' chosen this visit, to dim when offered again
@@ -545,6 +635,8 @@ async function boot() {
         const id = content.npcKinds[kind].id;
         const e = view.enter(who, x, y, fx, fy, strings.npcs?.[id]?.name || id, { kind, hp, state });
         if (state !== NPC.FIGHT) e.foe = null;
+        // a creature that rises to fight has a line for the first time it does (the Lodger)
+        if (joined && state === NPC.FIGHT && strings.npcs?.[id]?.wakes) narration.once(`wakes/${id}`, strings.npcs[id].wakes);
         break;
       }
       case S.HIT: {
@@ -598,7 +690,16 @@ async function boot() {
         break;
       }
       case S.GROUND_GONE: removeThing(m[1]); break;
-      case S.PACK: panels.setPack(m[1], m[2], m[3]); refreshQuests(); if (m[2] && content.items[m[2]].id === 'hammer') tasks.tick('hammer', !joined); break;
+      case S.PACK: {
+        panels.setPack(m[1], m[2], m[3]); refreshQuests();
+        if (m[2] && content.items[m[2]].id === 'hammer') tasks.tick('hammer', !joined);
+        // the first of what a node gives, from a node with a line for it (the inspectors' tins)
+        if (joined && m[2] && myAct?.act === ACT.GATHER) {
+          const kind = content.nodeKinds[map.nodes.kind[myAct.target]];
+          if (kind?.item === m[2] && strings.nodes[kind.id]?.first) narration.once(`node/${kind.id}`, strings.nodes[kind.id].first);
+        }
+        break;
+      }
       case S.XP: if (xpSeen.has(m[1]) && m[2] > xpSeen.get(m[1])) audio.play('gate', { i: m[2] });
         xpSeen.set(m[1], m[2]); panels.setXp(m[1], m[2]); break;
       case S.WORN: {
@@ -663,6 +764,13 @@ async function boot() {
         fx.windup(who, Math.max(300, (at - hostNow()) * tickMs));
         break;
       }
+      case S.DIVE: {
+        // it went under and came up elsewhere: the page has its new place from the NPC message
+        const e = view.ents.get(m[1]);
+        const text = e && npcStrings(e).dive;
+        if (text) { e.said = text; e.saidAt = performance.now(); panels.narrate(text); }
+        break;
+      }
       case S.USED: {
         const [, who, a, target] = m;
         if (who === you) popText(target >= NPC_BASE ? target : you, classAbilityText(a)?.name || '');
@@ -674,7 +782,7 @@ async function boot() {
     }
   }
 
-  link = connect({ lag: Number(params.get('lag')) || 0, map: testMapName(location.search), land: useLand(location.search) });
+  link = connect({ lag: Number(params.get('lag')) || 0, map: testMapName(location.search) });
   // Questions to the worker answered in turn: the roster, a character made, back at the menu.
   const waiting = [];
   const ask = (msg) => new Promise((ok) => { waiting.push(ok); link.control(msg); });
@@ -683,6 +791,7 @@ async function boot() {
     if (d.t === 'playing') {
       playing = d.entry;
       tasks.start(playing.mode === 'fly' ? null : playing.id);
+      narration.start(playing.mode === 'fly' ? null : playing.id);
       front.hide();
       input.pause(false);
       audio.mood.title = 0;
@@ -760,8 +869,7 @@ async function boot() {
     for (const t of fleet.targets(x, y)) { const d = dist(x, y, t.x, t.y) - reach; if (d < bd) { bd = d; best = { fleet: t, x: t.x, y: t.y }; } }
     const tx = x >> SHIFT, ty = y >> SHIFT;
     for (let b = ty - 2; b <= ty + 2; b++) for (let a = tx - 2; a <= tx + 2; a++) {
-      if (a < 0 || b < 0 || a >= map.w || b >= map.h) continue;
-      const n = map.nodeAt[b * map.w + a];
+      const n = map.nodeIdAt(a, b);
       if (n < 0 || nodeUntil.has(n)) continue;
       const d = dist(x, y, mid(a), mid(b));
       if (d <= reach && d < bd) { bd = d; best = { node: n, x: mid(a), y: mid(b) }; }
@@ -775,17 +883,19 @@ async function boot() {
     if (t.vat) { send([C.GROW, 0]); return; }
     me.stop(performance.now());
     if (t.npc !== undefined) { waitRelease = input.held(); send([C.ATTACK, 0, t.npc]); return; }
+    // a thing to read: its words, here; the rules have nothing to give for it
+    if (t.node !== undefined && content.nodeKinds[map.nodes.kind[t.node]].read) {
+      const w = nodeWords(t.node);
+      panels.dialog(w.name || '', fill((w.read || []).join('\n\n')), '');
+      dialogWho = -1;
+      return;
+    }
     waitRelease = input.held();
     if (t.node !== undefined) send([C.USE, 0, 0, map.nodes.x[t.node], map.nodes.y[t.node], 0]);
     else send([C.TAKE, 0, t.thing]);
   }
   input.onUse = () => { if (me?.known && fleet.use()) return; use(nearest()); };
-  // The vat, from the map: where it stands, in tiles (its middle).
-  const vatAt = (() => {
-    const name = content.opening?.vat;
-    for (let i = 0; name && i < map.w * map.h; i++) if (map.propNames[map.prop[i]] === name) return [(i % map.w) + 0.5, Math.floor(i / map.w) + 0.5];
-    return null;
-  })();
+
   // An ability from the bar (its slot, from 0): on what you fight, or the nearest creature it
   // reaches, or on yourself.
   function castSlot(i) {
@@ -908,7 +1018,7 @@ async function boot() {
     if (wx || wy) { myAct = null; if (!helped) { helped = true; setTimeout(() => $('help').classList.add('gone'), 4000); } }
     const bx = me.m.x, by = me.m.y;
     me.update(dt, wx, wy, now);
-    if (!aboard && tasks.on && !tasks.done('hollow')) {
+    if (HOLLOW && !aboard && tasks.on && !tasks.done('hollow')) {
       const tx = Math.floor(me.m.x / UNIT), ty = Math.floor(me.m.y / UNIT);
       if (tx >= HOLLOW.x0 && tx <= HOLLOW.x1 && ty >= HOLLOW.y0 && ty <= HOLLOW.y1) tasks.tick('hollow');
     }
@@ -958,6 +1068,7 @@ async function boot() {
     const t = hostNow();
     for (const [n, until] of nodeUntil) { const ready = t >= until; scene.setNode(n, ready); if (ready) nodeUntil.delete(n); }
 
+    if (!aboard && frames % 15 === 0) narrate(px, pz);
     const target = myAct === null && !aboard ? nearest() : null;
     if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.fleet ? 0.5 : target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
     const hintFor = (t) => (t.fleet ? t.fleet.label : t.vat ? ui.grow : t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${nodeWords(t.node).verb || ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
@@ -988,6 +1099,8 @@ async function boot() {
       atlas.update({ x: px, y: pz, yaw: input.yaw, ents: tm.ents, quests, tracked: f ?? -2, givers: help ? tm.givers : [], mark });
       const goal = f === -1 ? { x: mark[0], y: mark[1], name: ui.yourMark } : quests.find((q) => q.q === f)?.target;
       scene.beacon(goal && !goal.areas && !klass.trial ? goal.x : null, goal ? goal.y : 0);
+      const so = spiritOffer(), sw = so >= 0 ? content.quests[so].where : null;
+      scene.spiritLight(sw ? sw[0] + 0.5 : null, sw ? sw[1] + 0.5 : 0);
       if (!goal || klass.trial) panels.setWay(null, '');
       else {
         const near = goal.areas ? nearestArea(goal.areas, px, pz) : null;

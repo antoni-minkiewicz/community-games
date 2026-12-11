@@ -3,6 +3,7 @@
 # the land at their spacing.
 @anchor 10 9
 @mark fogroad.hut 10 9
+@mark fogroad.cairn 11 19
 ---
 _______--___________
 _______--___________

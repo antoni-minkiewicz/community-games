@@ -259,12 +259,14 @@ test('two people near each other stop for an exchange, line by line, and the wor
   const lines = heard(chs).filter((m) => m[0] === S.BARK && m[3] === BARK.EXCHANGE);
   assert.ok(lines.length >= 6, `people talked among themselves (${lines.length} lines)`);
   // every line is said by the right one of the two, in order
-  let cur = null;
+  // (two pairs may talk at once, so each exchange is followed on its own)
+  const at = new Map(); // exchange -> the line it is on
   for (const [, who, line, , e] of lines) {
     const ex = content.exchanges[e];
     const kind = content.spawns[who - NPC_BASE].kind;
     assert.equal(kind, ex.lines[line] === 0 ? ex.a : ex.b, `${ex.id} line ${line} by the right person`);
-    if (line === 0) cur = e; else assert.equal(cur, e, 'lines of one exchange follow each other');
+    if (line !== 0) assert.equal(at.get(e), line - 1, 'lines of one exchange follow each other');
+    at.set(e, line);
   }
   for (let n = 0; n < world.npcs.count; n++) if (N.chatWith[n]) assert.equal(N.chatWith[N.chatWith[n] - 1] - 1, n, 'a pair is a pair');
   // and a save in the middle of it all carries on the same

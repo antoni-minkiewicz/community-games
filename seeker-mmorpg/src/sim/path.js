@@ -24,13 +24,16 @@ export function canStep(map, x, y, d) {
 
 // The shortest path from (sx, sy) to the first tile at Chebyshev distance r from (tx, ty):
 // r = 0 is that tile, r = 1 is beside it. Returns [x0, y0, x1, y1, ...] starting with the
-// start tile, or null. Written plainly for speed: it runs for every click.
-export function flood(map, sx, sy, tx, ty, r = 0, maxLen = 128) {
+// start tile, or null; with `closest`, a goal it cannot reach gives the path to the tile it
+// found nearest the goal instead (across a river, to the near bank). Written plainly for
+// speed: it runs for every click.
+export function flood(map, sx, sy, tx, ty, r = 0, maxLen = 128, closest = false) {
   const goal = (x, y) => Math.max(Math.abs(x - tx), Math.abs(y - ty)) === r;
   if (goal(sx, sy)) return [sx, sy];
   if (++gen > 0x7ffffff0) { seen.fill(0); gen = 1; }
-  const W = map.w, H = map.h, B = map.blocked;
+  const B = map.blockedAt;
   const ox = sx - HALF, oy = sy - HALF;
+  let best = -1, bestD = (sx - tx) * (sx - tx) + (sy - ty) * (sy - ty);
   let head = 0, tail = 0;
   const s = HALF + HALF * WIN;
   seen[s] = gen;
@@ -40,10 +43,10 @@ export function flood(map, sx, sy, tx, ty, r = 0, maxLen = 128) {
     const li = queue[head++];
     const lx = li & (WIN - 1), ly = li >> 7;
     const x = lx + ox, y = ly + oy;
-    const mi = y * W + x;
+    if (closest) { const d = (x - tx) * (x - tx) + (y - ty) * (y - ty); if (d < bestD) { bestD = d; best = li; } }
     // which of the four straight neighbours are open
-    const w = x > 0 && !B[mi - 1], e = x < W - 1 && !B[mi + 1];
-    const n = y > 0 && !B[mi - W], so = y < H - 1 && !B[mi + W];
+    const w = !B(x - 1, y), e = !B(x + 1, y);
+    const n = !B(x, y - 1), so = !B(x, y + 1);
     for (let d = 0; d < 8; d++) {
       const dx = DX[d], dy = DY[d];
       let open;
@@ -52,10 +55,10 @@ export function flood(map, sx, sy, tx, ty, r = 0, maxLen = 128) {
         case 1: open = e; break;
         case 2: open = so; break;
         case 3: open = n; break;
-        case 4: open = so && w && !B[mi + W - 1]; break;
-        case 5: open = so && e && !B[mi + W + 1]; break;
-        case 6: open = n && w && !B[mi - W - 1]; break;
-        default: open = n && e && !B[mi - W + 1];
+        case 4: open = so && w && !B(x - 1, y + 1); break;
+        case 5: open = so && e && !B(x + 1, y + 1); break;
+        case 6: open = n && w && !B(x - 1, y - 1); break;
+        default: open = n && e && !B(x + 1, y - 1);
       }
       if (!open) continue;
       const nlx = lx + dx, nly = ly + dy;
@@ -69,7 +72,7 @@ export function flood(map, sx, sy, tx, ty, r = 0, maxLen = 128) {
       queue[tail++] = ni;
     }
   }
-  return null;
+  return best >= 0 ? trace(best, ox, oy, maxLen) : null;
 }
 
 function trace(li, ox, oy, maxLen) {
@@ -94,7 +97,7 @@ export function nearestInArea(map, label, tx, ty, radius = 16) {
     for (let y = ty - r; y <= ty + r; y++) {
       for (let x = tx - r; x <= tx + r; x++) {
         if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r) continue;
-        if (!walkable(map, x, y) || map.label[y * map.w + x] !== label) continue;
+        if (map.areaAt(x, y) !== label || !label) continue;
         const d = (x - tx) * (x - tx) + (y - ty) * (y - ty);
         if (d < bestD) { bestD = d; best = [x, y]; }
       }
@@ -105,14 +108,14 @@ export function nearestInArea(map, label, tx, ty, radius = 16) {
 
 // Walking to a clicked tile: snapped to the nearest tile that can be reached.
 export function pathTo(map, sx, sy, tx, ty, maxLen = 128) {
-  const label = map.label[sy * map.w + sx];
+  const label = map.areaAt(sx, sy);
   let gx = tx, gy = ty;
-  if (!walkable(map, tx, ty) || map.label[ty * map.w + tx] !== label) {
+  if (map.areaAt(tx, ty) !== label || !label) {
     const near = label ? nearestInArea(map, label, tx, ty) : null;
     if (!near) return null;
     [gx, gy] = near;
   }
-  return flood(map, sx, sy, gx, gy, 0, maxLen);
+  return flood(map, sx, sy, gx, gy, 0, maxLen, true);
 }
 
 // Walking to stand next to something (a node): any tile one step from it.

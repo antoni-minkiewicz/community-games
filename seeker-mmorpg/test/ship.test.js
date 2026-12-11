@@ -7,6 +7,18 @@ import { addItem } from '../src/sim/systems/pack.js';
 import { rampFoot, canLand, crashSite, wearNow, giveShips, spawnShip, setWear, TICKS_PER_MINUTE } from '../src/sim/systems/ship.js';
 
 const mid = (t) => t * UNIT + UNIT / 2;
+const map = content.map;
+const [START_X, START_Y] = content.rules.start;
+// the bench, at the west end of the pad
+const BENCH = (() => {
+  const [px, py] = map.marks['settle.pad'];
+  for (let y = py - 20; y <= py + 20; y++) for (let x = px - 20; x <= px + 20; x++) if (map.propNames[map.propAt(x, y)] === 'bench') return [x, y];
+  throw new Error('no bench by the pad');
+})();
+// the trees that ring the hollow: forest no ship comes down on
+const FOREST = [map.marks['hollow.nw'][0] - 2, map.marks['hollow.nw'][1] - 2];
+// open ground near the camp, away from the pad, where a ship facing east comes down
+let OPEN = null;
 const told = (ch, p, kind) => (ch.player.get(p) || []).filter((m) => m[0] === kind);
 const notes = (ch, p) => told(ch, p, S.NOTE).map((m) => m[1]);
 const item = (id) => content.itemId[id];
@@ -16,8 +28,15 @@ function setup() {
   const p = enterWorld(world, newChanges(), 'ana', 'Ana');
   // by the bench, at the west end of the pad
   const P = world.players.cols;
-  P.x[p] = mid(5); P.y[p] = mid(65);
+  P.x[p] = mid(BENCH[0]); P.y[p] = mid(BENCH[1] + 1);
   rebuild(world);
+  if (!OPEN) {
+    const [px, py] = map.marks['settle.pad'];
+    for (let r = 4; r < 80 && !OPEN; r++) for (let y = START_Y - r; y <= START_Y + r && !OPEN; y++) for (let x = START_X - r; x <= START_X + r; x++) {
+      if (Math.max(Math.abs(x - START_X), Math.abs(y - START_Y)) !== r || Math.hypot(x - px, y - py) < 20) continue;
+      if (canLand(world, mid(x), mid(y), 1024, 0)) { OPEN = [x, y]; break; }
+    }
+  }
   return { world, p, P };
 }
 const give = (world, p, stuff) => { for (const [id, n] of Object.entries(stuff)) addItem(world, newChanges(), p, item(id), n); };
@@ -53,7 +72,7 @@ test('the skiff, a first ship, is built from a handful of salvage and flies', ()
 test('away from the bench nothing is built', () => {
   const { world, p, P } = setup();
   give(world, p, { plate: 6, wire: 4, cell: 1 });
-  P.x[p] = mid(31); P.y[p] = mid(47); rebuild(world);
+  P.x[p] = mid(START_X); P.y[p] = mid(START_Y); rebuild(world);
   assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, SEED), p), [NOTE.NOT_HERE]);
 });
 
@@ -76,10 +95,10 @@ test('boarding, flying, landing elsewhere: the hull wears with the minutes flown
   assert.equal(P.aboard[p], SHIP_STATE.FLYING);
   for (let i = 0; i < TICKS_PER_MINUTE * 2; i++) step(world, []);
   // the forest will not take it
-  assert.deepEqual(notes(ship(world, p, SHIP_DO.LAND, mid(8), mid(5), 1024, 0), p), [NOTE.CANNOT_LAND]);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.LAND, mid(FOREST[0]), mid(FOREST[1]), 1024, 0), p), [NOTE.CANNOT_LAND]);
   assert.equal(P.aboard[p], SHIP_STATE.FLYING);
   // the camp's open ground will
-  const x = mid(40), y = mid(67);
+  const x = mid(OPEN[0]), y = mid(OPEN[1]);
   assert.ok(canLand(world, x, y, 1024, 0));
   ship(world, p, SHIP_DO.LAND, x, y, 1024, 0);
   assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
@@ -148,7 +167,7 @@ test('Fly from the title: every ship owned, the one chosen upgraded, its pilot a
 
 test('Dev: a ship spawned beside you stands on clear ground; you board, fly, land, leave it', () => {
   const { world, p, P } = setup();
-  P.x[p] = mid(31); P.y[p] = mid(47); rebuild(world); // away from the pad
+  P.x[p] = mid(START_X); P.y[p] = mid(START_Y); rebuild(world); // away from the pad
   const ch = newChanges();
   assert.equal(spawnShip(world, ch, p, 2, 1, world.tick), true);
   assert.deepEqual(notes(ch, p), [NOTE.SPAWNED]);
@@ -193,7 +212,7 @@ test('scraping the trees wears the hull, but never brings the ship down by itsel
   assert.equal(P.wear[p], content.ships.most - 1);
   assert.equal(P.aboard[p], SHIP_STATE.FLYING);
   // only in the air
-  ship(world, p, SHIP_DO.LAND, mid(40), mid(67), 1024, 0);
+  ship(world, p, SHIP_DO.LAND, mid(OPEN[0]), mid(OPEN[1]), 1024, 0);
   const before = P.wear[p];
   ship(world, p, SHIP_DO.STRIKE, 50);
   assert.equal(P.wear[p], before);
@@ -204,17 +223,17 @@ test('a crash out over the forest sets the ship down on the nearest open ground,
   ship(world, p, SHIP_DO.BOARD);
   ship(world, p, SHIP_DO.TAKEOFF);
   // far out past the map's west edge, heading west
-  const site = crashSite(world, mid(-60), mid(48), -1024, 0);
+  const site = crashSite(world, mid(-60), mid(START_Y), -1024, 0);
   assert.ok(canLand(world, ...site));
   assert.ok(site[0] > 0, 'on the map');
   // where it went down, there is no ground to come down on
-  assert.deepEqual(notes(ship(world, p, SHIP_DO.CRASH, mid(8), mid(5), 1024, 0), p), [NOTE.CANNOT_LAND]);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.CRASH, mid(FOREST[0]), mid(FOREST[1]), 1024, 0), p), [NOTE.CANNOT_LAND]);
   ship(world, p, SHIP_DO.CRASH, ...site);
   assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
   assert.equal(P.wear[p], content.ships.most);
   assert.deepEqual([P.sx[p], P.sy[p]], [site[0], site[1]]);
   assert.deepEqual(notes(ship(world, p, SHIP_DO.TAKEOFF), p), [NOTE.WORN], 'stranded until mended');
   // over the clearing, it comes down about where it was
-  const near = crashSite(world, mid(40), mid(67), 1024, 0);
-  assert.deepEqual(near, [mid(40), mid(67), 1024, 0]);
+  const near = crashSite(world, mid(OPEN[0]), mid(OPEN[1]), 1024, 0);
+  assert.deepEqual(near, [mid(OPEN[0]), mid(OPEN[1]), 1024, 0]);
 });

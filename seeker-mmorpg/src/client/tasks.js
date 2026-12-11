@@ -5,10 +5,14 @@
 
 const KEEP = 'seeker-mmorpg-tasks';
 
-// The hollow: a clearing in the pines south-west of the camp with no way in on foot, only by
-// ship (content/maps/start.map.txt, the sealed locker 'l' in it). In tiles: where to set a
-// visitor down, and the open ground inside.
-export const HOLLOW = { at: [11, 77], x0: 4, y0: 74, x1: 18, y1: 80 };
+// The hollow: a clearing in the pines north of the camp with no way in on foot, only by ship
+// (content/places/hollow.map.txt, the sealed locker 'l' in it). In map tiles, from its marks:
+// where a ship sets down, and the open ground inside. Null on a map without it.
+export function hollowOf(map) {
+  const m = map.marks || {};
+  if (!m['hollow.middle'] || !m['hollow.nw'] || !m['hollow.se']) return null;
+  return { at: m['hollow.middle'], x0: m['hollow.nw'][0], y0: m['hollow.nw'][1], x1: m['hollow.se'][0], y1: m['hollow.se'][1] };
+}
 
 // The camp's people with something to say, for "talk to everyone".
 export const PEOPLE = ['olun', 'ise', 'maro', 'fen', 'tam'];
@@ -20,10 +24,10 @@ export const TASKS = [
   ['hammer', 'Find Tam\'s hammer', 'Ask Tam about it first. Someone else has it.'],
   ['quest', 'Finish a quest', 'Ise and Maro have work, once the opening is done.'],
   ['level', 'Reach level 5 with your spirit', 'Creatures give your spirit experience. Thornbacks give the most.'],
-  ['fall', 'Fall, and wake by the fire', 'The thornbacks in the south valley will see to it.'],
+  ['fall', 'Fall, and wake by the fire', 'The thornbacks on the burn of the scar, north of the wreck, will see to it.'],
   ['build', 'Build a ship', 'At the bench by the landing pad, from salvage. The Dev page has a kit.'],
   ['fly', 'Take a ship into the air', 'Board it by the ramp, then take off.'],
-  ['hollow', 'Land in the hollow', 'South-west of the camp, a clearing in the pines has no way in on foot.'],
+  ['hollow', 'Land in the hollow', 'North of the camp, a clearing in the pines has no way in on foot.'],
   ['locker', 'Open the sealed locker', 'Someone left it in the hollow. It holds better gear than the debris.'],
 ];
 

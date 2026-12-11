@@ -25,6 +25,7 @@ export function playerFields(content) {
     ['healAt'], // the tick the next point of health comes back, 0 for none due
     ['quest', Math.max(1, content.quests.length)], // per quest: 0 not begun, s + 1 on step s, steps + 1 done
     ['questN', Math.max(1, content.quests.length)], // per quest: how far into a step that counts
+    ['questAt'], // the tick the step being held or kept up last began or was kept (systems/quest.js)
     // the ship (systems/ship.js): 0 for none, else the design flown + 1; the designs built,
     // a bit each; where it stands and which way it faces; how worn its hull is; its upgrades;
     // where its owner is (SHIP_STATE: 2 aboard, 3 flying); the tick it took off
@@ -67,6 +68,7 @@ export const NPC_FIELDS = [
   ['greetAt'], // the tick it may next greet someone passing
   ['chat'], ['chatLine'], ['chatWith'], // an exchange it leads (+ 1), the line it is on, with whom (+ 1)
   ['blows'], ['heavyAt'], // a heavy blow (npc.js): blows struck since the last, and the tick one being wound up lands
+  ['dived'], // it has gone under once this life (npc.js), 1
 ];
 
 export const GROUND_FIELDS = [['place'], ['x'], ['y'], ['level'], ['item'], ['amt'], ['goneAt']];
@@ -212,7 +214,7 @@ export function settle(world) {
   for (const p of rows(world.players)) {
     if (!hits(map, P.x[p], P.y[p], world.content.rules.radius)) continue;
     const [sx, sy] = world.content.rules.start;
-    const label = map.label[sy * map.w + sx];
+    const label = map.areaAt(sx, sy);
     const near = nearestInArea(map, label, P.x[p] >> SHIFT, P.y[p] >> SHIFT, 48) || [sx, sy];
     P.x[p] = near[0] * UNIT + UNIT / 2; P.y[p] = near[1] * UNIT + UNIT / 2;
     P.hx[p] = 0; P.hy[p] = 0; P.wOn[p] = 0; P.wx[p] = 0; P.wy[p] = 0;
@@ -221,8 +223,10 @@ export function settle(world) {
   // the same for the people and creatures: home, and start again
   const N = world.npcs.cols;
   for (const n of rows(world.npcs)) {
-    if (!hits(map, N.x[n], N.y[n], world.content.rules.radius)) continue;
-    [N.x[n], N.y[n]] = npcHome(world, n);
+    const [hx, hy] = npcHome(world, n);
+    // at home is where it was made to stand (and on the land, a home far off is left unmade)
+    if ((N.x[n] === hx && N.y[n] === hy) || !hits(map, N.x[n], N.y[n], world.content.rules.radius)) continue;
+    [N.x[n], N.y[n]] = [hx, hy];
     N.wOn[n] = 0; N.wx[n] = 0; N.wy[n] = 0; N.state[n] = N.state[n] === NPC.DEAD ? NPC.DEAD : NPC.IDLE; N.target[n] = 0;
   }
 }

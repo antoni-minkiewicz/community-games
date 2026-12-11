@@ -20,7 +20,7 @@ import { rand } from '../rng.js';
 import { kindOf, npcAlive, listen } from './npc.js';
 import { countItem, removeItems, give } from './pack.js';
 import { addXp, skillLevel } from './fight.js';
-import { stageOf, advanceQuest, questToOffer } from './quest.js';
+import { stageOf, advanceQuest, acceptQuest, questToOffer } from './quest.js';
 
 const WHAT_CHAT = 40;
 const OFFERED = -2, NO_NODE = -1;
@@ -143,7 +143,7 @@ export function choose(world, ch, p, who, opt, tick) {
   if (P.talkQ[p]) {
     const q = P.talkQ[p] - 1;
     if (opt === 0 && questToOffer(world, p, world.content.spawns[n].kind) === q) {
-      advanceQuest(world, ch, p, q, tick);
+      acceptQuest(world, ch, p, q, tick);
       reply(world, ch, p, n, DIALOG.ACCEPT, q, 0);
     } else if (opt === 1) {
       reply(world, ch, p, n, DIALOG.DECLINE, q, 0);

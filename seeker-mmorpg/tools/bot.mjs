@@ -13,8 +13,19 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
   let s = (seed * 2654435761) >>> 0 || 1;
   const r = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   const map = content.map;
-  const N = map.nodes.x.length;
   const mid = (t) => t * UNIT + UNIT / 2;
+  // the nodes by chunk, to make for one nearby (the land has thousands, most of them far off)
+  const CH = content.rules.chunk, byChunk = new Map();
+  for (let n = 0; n < map.nodes.x.length; n++) {
+    const k = ((map.nodes.y[n] / CH) | 0) * 4096 + ((map.nodes.x[n] / CH) | 0);
+    if (!byChunk.has(k)) byChunk.set(k, []);
+    byChunk.get(k).push(n);
+  }
+  const nearby = (x, y) => {
+    const cx = (x / UNIT / CH) | 0, cy = (y / UNIT / CH) | 0, out = [];
+    for (let j = cy - 1; j <= cy + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) out.push(...(byChunk.get(j * 4096 + i) || []));
+    return out;
+  };
   // a heading toward a far point, scaled down to what the rules take (at most 4096 a side)
   const toward = (dx, dy) => { const k = Math.max(1, Math.abs(dx) / 4096, Math.abs(dy) / 4096); return [Math.round(dx / k), Math.round(dy / k)]; };
   let seq = 0;
@@ -50,10 +61,11 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
         [C.CHOOSE, seq, 'x', 0], [C.CHOOSE, seq, NPC_BASE, -1], [C.CHOOSE, seq, NPC_BASE, 1.5], [C.CHOOSE, seq, NPC_BASE + 9999, 0]];
       return junk[(r() * junk.length) | 0];
     }
-    if (u < 0.4) { // make for the nearest of three nodes
-      let n = (r() * N) | 0;
+    const close = u < 0.4 ? nearby(x, y) : [];
+    if (close.length) { // make for the nearest of three nodes in the chunks around
+      let n = close[(r() * close.length) | 0];
       const d = (k) => Math.abs(mid(map.nodes.x[k]) - x) + Math.abs(mid(map.nodes.y[k]) - y);
-      for (let i = 0; i < 2; i++) { const k = (r() * N) | 0; if (d(k) < d(n)) n = k; }
+      for (let i = 0; i < 2; i++) { const k = close[(r() * close.length) | 0]; if (d(k) < d(n)) n = k; }
       target = n; stopped = false;
       return [C.GO, seq, 0, x, y, 0, ...toward(mid(map.nodes.x[n]) - x, mid(map.nodes.y[n]) - y)];
     }

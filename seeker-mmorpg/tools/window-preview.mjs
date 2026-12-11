@@ -7,14 +7,14 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { encodePng } from '../src/sim/land/png.js';
 import { buildWindow } from '../src/sim/land/window.js';
-import { landFromDisk, startRawContentFromDisk } from '../src/node-content.js';
+import { landFromDisk, rawContentFromDisk } from '../src/node-content.js';
 import { PAL } from '../src/client/gfx/palette.js';
 
 const args = process.argv.slice(2).map(Number);
 const k = args[0] || 2;
 const t0 = performance.now();
 const land = await landFromDisk();
-const raw = await startRawContentFromDisk();
+const raw = await rawContentFromDisk();
 const legend = raw.legend;
 const rect = args.length >= 5 ? { x: args[1], y: args[2], w: args[3], h: args[4] } : land.plan.window;
 const t1 = performance.now();
@@ -34,7 +34,7 @@ for (const [c, d] of Object.entries(legend.chars)) {
 const W = map.w * k, H = map.h * k, px = new Uint8Array(W * H * 3);
 const put = (x, y, [r, g, b]) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const o = (y * W + x) * 3; px[o] = r; px[o + 1] = g; px[o + 2] = b; };
 for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
-  const c = colour[map.chars[y].charCodeAt(x)];
+  const c = colour[map.lines[y].charCodeAt(x)];
   for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) put(x * k + dx, y * k + dy, c);
 }
 const HOME = { hare: [230, 220, 200], marten: [240, 170, 40] };

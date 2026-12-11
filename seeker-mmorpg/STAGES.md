@@ -97,13 +97,31 @@ and `exchanges`. The rules are in `src/sim/systems/dialogue.js`.
 **Counting crates** (walk to the wreck's door and its store, fell the Lodger, a boss that winds
 up a heavy claw you can step out of or Brace, speak to the light at the wreck's heart) and
 Olun's **The last boat** (walk to the quay, meet Oda). Quest steps can now name a map mark
-(`{ "go": "wreck.door" }`), and the same names stand in the old start map
-(`content/maps/start.marks.json`) and in the land's place stamps, so the quests carry over when
-the land becomes the map. Rewards can give class experience and set flags. The quest helper
+(`{ "go": "wreck.door" }`): the land's place stamps hold them, and the old camp, now a test map,
+has its own (`test/maps/camp.marks.json`). Rewards can give class experience and set flags. The quest helper
 (arrow, beam, quest marks on the maps) turns off and on with G or in Interface settings.
-Not yet: Quest 7 (each spirit's first task), the wreck's salvage heaps and things to read, the
-Lodger diving at half health and its hard front, crabs that wake with it, health that grows
-with a group.
+**The wreck's store (stage-1, 2026-12-11).** Three heaps of the inspectors' tins to salvage
+(a `{ "have": item }` step: done when the pack holds them), then the light, then the tins to
+Fen. A page, a ledger and a small machine to read with E (nodes with `"read": true`; the
+words are the page's, the rules give nothing). The Lodger's shell lets half a blow through
+from in front (`front`), it goes under at half health and comes up elsewhere in the store
+(`dive`), and the crabs wake with it (`wakesWith`). A quest can hand something over as you take
+it on (`onAccept`): Olun's rain hat. One-time lines with no speaker (the boat gone, the first
+shrub, marten and crab, the water lifting, berries on the fire, leaving the camp) are the
+page's, kept per character in the browser (`src/client/narration.js`, `strings.narration`).
+**Your spirit's first task (stage-1, 2026-12-11).** Quest 7, one per spirit, from class level 5,
+given by the spirit itself: a column of light stands over its place, and coming to it begins the
+task (`"giver": "spirit"`, `"class"`, `"level"`, `"where"`). The Stone: Brace in each of three
+gaps of the ring and stand there eight beats (`{ "use": "brace", "at", "hold": 8 }`). The Tide:
+a warm stone from the tide pool to where the three travellers slept, with Mend at least every
+four beats or it goes cold and you fetch another (`gives`, `takes`, `"keep": { "use", "every" }`).
+The gun: from the gun deck, Reckon facing Ferry's quay, the fog road's first cairn and the
+wreck's bow (`"face"`). The Fog: walk out from the fire until the camp is gone, Withdraw there,
+and come back (`{ "away": mark, "far" }`). The spirit's words come between the steps; the
+reward is experience and three substrate, and the flag `first-task`.
+Not yet: Tam setting the posts back (he stays at the camp, and the fallen posts are not drawn),
+the fog thickening as the camp goes, the Lodger's health growing with a group, the visor and
+the Codex, Olun's coal, and the lines that depend on your class or chosen past.
 
 ## Stage 2: two players over Tailscale
 

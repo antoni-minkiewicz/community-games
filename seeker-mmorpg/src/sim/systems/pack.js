@@ -13,6 +13,7 @@ import { addRow, removeRow } from '../table.js';
 import { schedule, DUE, chunkKeyAt, chunkOfPlayer } from '../world.js';
 import { levelOf } from '../content.js';
 import { inReach, motionOf, STANDING, STOPPING } from './move.js';
+import { questHave } from './quest.js';
 
 const WORN_N = WEAR_PLACES.length;
 
@@ -84,6 +85,7 @@ export function addItem(world, ch, p, item, amt) {
   P.packItem[base + slot] = item;
   P.packAmt[base + slot] += amt;
   tell(ch, p, [S.PACK, slot, item, P.packAmt[base + slot]]);
+  questHave(world, ch, p, item); // a quest step may ask only that they carry it
   return true;
 }
 

@@ -121,13 +121,13 @@ function strollSpot(world, n, tick) {
   const k = kindOf(world, n);
   const map = world.content.map;
   const sp = world.content.spawns[n];
-  const home = map.label[sp.y * map.w + sp.x];
+  const home = map.areaAt(sp.x, sp.y);
   const who = NPC_BASE + n;
   for (let i = 0; i < 4; i++) {
     const r = rand(world.seed, tick, who, WHAT_WANDER * 16 + i);
     const tx = sp.x + ((r & 0xff) % (2 * k.wander + 1)) - k.wander;
     const ty = sp.y + (((r >>> 8) & 0xff) % (2 * k.wander + 1)) - k.wander;
-    if (!walkable(map, tx, ty) || map.label[ty * map.w + tx] !== home) continue;
+    if (map.areaAt(tx, ty) !== home || !home) continue;
     const x = tx * UNIT + 64 + ((r >>> 16) & 127), y = ty * UNIT + 64 + ((r >>> 24) & 127);
     if (hits(map, x, y, world.content.rules.radius)) continue;
     return [x, y];
@@ -159,11 +159,69 @@ function nearestPlayer(world, n, range) {
 
 export function startFight(world, ch, n, p, tick) {
   const N = world.npcs.cols;
+  const was = N.state[n];
   N.state[n] = NPC.FIGHT;
   N.target[n] = p + 1;
   if (N.swingAt[n] < tick + 2) N.swingAt[n] = tick + 2;
   emit(ch, chunkOfNpc(world, n), npcMessage(world, n));
   wake(world, n, tick + 1);
+  if (was !== NPC.FIGHT) rouse(world, ch, n, p, tick);
+}
+
+const ROUSE = 8 * UNIT; // those that wake with it, this close, wake when it does
+
+// It woke to fight: those of its home that wake with its kind come for the same player.
+function rouse(world, ch, n, p, tick) {
+  const N = world.npcs.cols;
+  const kind = world.content.spawns[n].kind;
+  for (let i = 0; i < world.content.spawns.length; i++) {
+    if (i === n || !npcAlive(world, i) || kindOf(world, i).wakesWith !== kind) continue;
+    if (N.state[i] !== NPC.IDLE && N.state[i] !== NPC.WANDER) continue;
+    if (dist(N.x[n], N.y[n], N.x[i], N.y[i]) > ROUSE) continue;
+    stand(world, ch, i, tick);
+    startFight(world, ch, i, p, tick);
+  }
+}
+
+// A blow from player p, softened by a hard front: a creature with one takes only part of
+// what lands from in front of it (its shell turns it); from the side or behind, all of it.
+export function throughFront(world, n, p, dmg) {
+  const k = kindOf(world, n);
+  if (!k.front || dmg <= 0) return dmg;
+  const N = world.npcs.cols, P = world.players.cols;
+  const d = dist(N.x[n], N.y[n], P.x[p], P.y[p]);
+  if (d && ((P.x[p] - N.x[n]) * N.fx[n] + (P.y[p] - N.y[n]) * N.fy[n]) / d < FRONT) return dmg;
+  return Math.max(1, Math.round((dmg * k.front) / 100));
+}
+
+const WHAT_DIVE = 39;
+
+// Struck and still standing. One that dives goes under at half its health, once a life, and
+// comes up somewhere else near home, out of reach for two beats.
+export function struck(world, ch, n, p, tick) {
+  const N = world.npcs.cols, P = world.players.cols, k = kindOf(world, n);
+  if (!k.dive || N.dived[n] || N.hurt[n] * 2 < k.hp) return;
+  const map = world.content.map, sp = world.content.spawns[n];
+  const area = map.areaAt(sp.x, sp.y);
+  let to = null;
+  for (let i = 0; i < 16 && !to; i++) {
+    const r = rand(world.seed, tick, NPC_BASE + n, WHAT_DIVE * 16 + i);
+    const tx = sp.x + ((r & 0xff) % 9) - 4, ty = sp.y + (((r >>> 8) & 0xff) % 9) - 4;
+    if (!walkable(map, tx, ty) || map.areaAt(tx, ty) !== area) continue;
+    const x = tx * UNIT + UNIT / 2, y = ty * UNIT + UNIT / 2;
+    if (hits(map, x, y, world.content.rules.radius)) continue;
+    if (i < 12 && dist(x, y, P.x[p], P.y[p]) < 3 * UNIT) continue; // somewhere else, not underfoot
+    to = [x, y];
+  }
+  if (!to) return;
+  N.dived[n] = 1; N.heavyAt[n] = 0; N.blows[n] = 0;
+  placeNpc(world, ch, n, to[0], to[1]);
+  face(N, n, P.x[p], P.y[p]);
+  emit(ch, chunkOfNpc(world, n), [S.DIVE, NPC_BASE + n, to[0], to[1]]);
+  emit(ch, chunkOfNpc(world, n), npcMessage(world, n));
+  const back = tick + 2 * world.content.rules.beat;
+  N.swingAt[n] = back;
+  wake(world, n, back);
 }
 
 // Struck by a player: it turns on them, unless it is already fighting someone still there.
@@ -388,6 +446,20 @@ function sociable(world, ch, n, tick) {
   return startChat(world, ch, n, tick);
 }
 
+// Is any player within AWAKE chunks of it? A creature with nobody near stands still: on the
+// land it would otherwise walk ground nobody has made yet (land/landmap.js makes chunks as
+// asked). The people, who are few and live by the camp, go about their day regardless.
+const AWAKE = 4;
+function anyoneNear(world, n) {
+  const key = chunkOfNpc(world, n);
+  const cy = (key >> 8) & 255, cx = key & 255;
+  for (let y = cy - AWAKE; y <= cy + AWAKE; y++) for (let x = cx - AWAKE; x <= cx + AWAKE; x++) {
+    if (x < 0 || y < 0 || x > 255 || y > 255) continue;
+    if (world.inChunk.get(y * 256 + x)?.size) return true;
+  }
+  return false;
+}
+
 function think(world, ch, n, tick) {
   const N = world.npcs.cols;
   const k = kindOf(world, n);
@@ -400,7 +472,7 @@ function think(world, ch, n, tick) {
   if (k.barks && roll(world.seed, tick, who, WHAT_BARK, k.talk ? 5000 : 9000)) {
     emit(ch, chunkOfNpc(world, n), [S.BARK, who, rand(world.seed, tick, who, WHAT_BARK + 1) % k.barks, BARK.SELF, -1]);
   }
-  if (k.wander && roll(world.seed, tick, who, WHAT_GO, k.aggro ? 14000 : k.talk ? 24000 : 40000)) {
+  if (k.wander && roll(world.seed, tick, who, WHAT_GO, k.aggro ? 14000 : k.talk ? 24000 : 40000) && (k.talk || anyoneNear(world, n))) {
     const spot = strollSpot(world, n, tick);
     if (spot) {
       N.state[n] = NPC.WANDER;
@@ -424,7 +496,7 @@ export function dueNpc(world, ch, n, tick) {
       if (!walk(world, ch, n)) { wake(world, n, tick + 1); return; }
       const [hx, hy] = npcHome(world, n);
       if (dist(N.x[n], N.y[n], hx, hy) > UNIT) placeNpc(world, ch, n, hx, hy); // stuck on the way: home at once
-      N.state[n] = NPC.IDLE; N.hurt[n] = 0;
+      N.state[n] = NPC.IDLE; N.hurt[n] = 0; N.dived[n] = 0;
       emit(ch, chunkOfNpc(world, n), npcMessage(world, n));
       wake(world, n, tick + 20);
       return;
@@ -451,7 +523,7 @@ export function killNpc(world, ch, n, p, tick) {
   });
   unindexNpc(world, n, key);
   N.state[n] = NPC.DEAD; N.target[n] = 0; N.hurt[n] = 0; N.wOn[n] = 0; N.wx[n] = 0; N.wy[n] = 0;
-  N.blows[n] = 0; N.heavyAt[n] = 0;
+  N.blows[n] = 0; N.heavyAt[n] = 0; N.dived[n] = 0;
   if (!world.content.spawns[n].trial) wake(world, n, tick + Math.max(1, k.respawn));
   questKill(world, ch, p, world.content.spawns[n].kind);
   addClassXp(world, ch, p, k.xp);

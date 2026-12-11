@@ -3,7 +3,8 @@ import { PAL } from './palette.js';
 import { worldMaterial } from './materials.js';
 
 // Stand-ins: every prop the scene has no model for, drawn as a plain shape of the right
-// size and colour until it gets one. The sizes come from legend.props:
+// size and colour until it gets one (gfx/terrain.js places them). The sizes come from
+// legend.props:
 //   { "<prop>": { "h": meters, "w": meters, "shape": "conifer" | "broadleaf" | "stump" |
 //                 "bush" | "tuft" | "rock" | "thing", "color": a palette name } }
 // A prop missing there is drawn as a grey thing a metre high. One instanced mesh per prop,
@@ -44,67 +45,12 @@ const SHAPES = {
 };
 const UNKNOWN = { h: 1, w: 0.8, shape: 'thing', color: 'stone4' };
 
-// map: the parsed map; props: legend.props; skip: prop names the scene draws itself;
-// groundY(x, z): the ground's height in meters under a point in tiles; M: meters in a tile.
-export function createStandins(map, props = {}, skip = [], groundY, M) {
-  const group = new THREE.Group(), spots = new Map();
-  for (let i = 0; i < map.w * map.h; i++) {
-    const name = map.propNames[map.prop[i]];
-    if (!name || skip.includes(name)) continue;
-    if (!spots.has(name)) spots.set(name, []);
-    spots.get(name).push(i);
-  }
-  const geos = {}, solid = worldMaterial(), tall = worldMaterial({ sway: true, rime: 0.3 });
-  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
-  for (const [name, list] of spots) {
-    const def = { ...UNKNOWN, ...props[name] }, shape = SHAPES[def.shape] ? def.shape : 'thing';
-    const geo = geos[shape] || (geos[shape] = SHAPES[shape]());
-    const mesh = new THREE.InstancedMesh(geo, shape === 'conifer' || shape === 'broadleaf' ? tall : solid, list.length);
-    const base = PAL[def.color] ?? PAL[UNKNOWN.color];
-    list.forEach((i, n) => {
-      const x = i % map.w, y = (i / map.w) | 0, r = hash(x * 3 + 1, y * 5 + 2), r2 = hash(y + 11, x - 7);
-      const px = x + 0.5 + (r - 0.5) * 0.3, pz = y + 0.5 + (r2 - 0.5) * 0.3;
-      P.set(px * M, groundY(px, pz) - (def.h > 4 ? 0.3 : 0.05), pz * M);
-      Q.setFromAxisAngle(UP, r * 6.283);
-      const w = def.w * (0.85 + 0.3 * r2);
-      S.set(w, def.h * (0.85 + 0.3 * hash(x, y + 3)), w);
-      mesh.setMatrixAt(n, M4.compose(P, Q, S));
-      mesh.setColorAt(n, c.setHex(base).multiplyScalar(0.88 + 0.22 * hash(x + 5, y)));
-    });
-    mesh.computeBoundingSphere();
-    mesh.name = 'standin:' + name;
-    group.add(mesh);
-  }
-  return group;
-}
-
-// Raised tiles that are built, not rock (hull, wall: h > 0 and not wild): one box a tile wide
-// and h meters tall on each, its top a little uneven, one instanced mesh per kind of tile.
-// tileDefs: legend.tiles by the map's tile ids; wildTile: which of them the scene draws as
-// rising wild ground instead.
-export function createBlocks(map, tileDefs, wildTile, groundY, M) {
-  const group = new THREE.Group(), spots = new Map();
-  for (let i = 0; i < map.w * map.h; i++) {
-    const t = map.tile[i];
-    if (wildTile[t] || !((tileDefs[t].h || 0) > 0)) continue;
-    if (!spots.has(t)) spots.set(t, []);
-    spots.get(t).push(i);
-  }
-  if (!spots.size) return group;
-  const geo = join([[new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), 1]]), mat = worldMaterial();
-  const M4 = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), c = new THREE.Color();
-  for (const [t, list] of spots) {
-    const def = tileDefs[t], mesh = new THREE.InstancedMesh(geo, mat, list.length), base = PAL[def.color] ?? PAL.stone2;
-    list.forEach((i, n) => {
-      const x = i % map.w, y = (i / map.w) | 0;
-      P.set((x + 0.5) * M, groundY(x + 0.5, y + 0.5) - 0.2, (y + 0.5) * M);
-      S.set(M, def.h * (0.94 + 0.12 * hash(x * 7 + 3, y * 3 - 1)) + 0.2, M);
-      mesh.setMatrixAt(n, M4.compose(P, Q, S));
-      mesh.setColorAt(n, c.setHex(base).multiplyScalar(0.9 + 0.18 * hash(x + 2, y + 9)));
-    });
-    mesh.computeBoundingSphere();
-    mesh.name = 'block:' + map.tileNames[t];
-    group.add(mesh);
-  }
-  return group;
+// The shared geometry of a shape, made once.
+const made = {};
+export const standinGeometry = (shape) => made[shape] || (made[shape] = (SHAPES[shape] || SHAPES.thing)());
+// A prop's size, shape and colour from legend.props, or a grey thing a metre high.
+export function standinDef(props = {}, name) {
+  const def = { ...UNKNOWN, ...props[name] };
+  if (!SHAPES[def.shape]) def.shape = 'thing';
+  return def;
 }

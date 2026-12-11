@@ -1,7 +1,7 @@
 // The quest trail: where each quest you are on sends you next, for the maps and the arrow.
 // A step leads to a person (to talk to, or to bring something to), to a spot (your spirit's,
 // the vat, a mark of the map), or to an area: where the creatures to fight live, or where what is to be brought
-// grows or is carried. Everything is in tiles, as the map is.
+// (or only carried) grows or is carried. Everything is in tiles, as the map is.
 //
 // where(q, stage, ctx) answers { kind: 'person' | 'spot' | 'area', name, x, y, areas, npc }
 // or null; ctx is what the page knows now: { ents, have(item), spot, vat, words }. A person
@@ -80,6 +80,15 @@ export function createTrail(content) {
     return h ? [h[0], h[1]] : null;
   }
 
+  // A point a little past `far` (in 1/256 tiles) from a mark, on the side of the quest's own
+  // place (the fog line, for the walk out of the camp).
+  function outFrom(quest, at, far) {
+    const [mx, my] = [at[0] + 0.5, at[1] + 0.5];
+    const to = quest.where ? [quest.where[0] + 0.5 - mx, quest.where[1] + 0.5 - my] : [0, -1];
+    const d = Math.hypot(to[0], to[1]) || 1, r = far / 256 + 2;
+    return [mx + (to[0] * r) / d, my + (to[1] * r) / d];
+  }
+
   function where(q, stage, ctx) {
     const quest = content.quests[q];
     if (!quest || stage < 1 || stage > quest.steps.length) return null;
@@ -92,9 +101,27 @@ export function createTrail(content) {
       // fall through: your spirit's spot
       case STEP.TRIAL: return spot(ctx.spot, words.spot);
       case STEP.GROW: return spot(ctx.vat, words.vat);
+      // an ability to use: first where it is to be used, then (standing there) what to face;
+      // one to use far from somewhere, out there
+      case STEP.USE: {
+        const name = words.mark?.(q, stage) || step.mark || '';
+        const at = step.at && [step.at[0] + 0.5, step.at[1] + 0.5];
+        if (at && (!ctx.me || Math.hypot(ctx.me[0] - at[0], ctx.me[1] - at[1]) > step.near / 256)) return spot(at, name);
+        if (step.face) return spot([step.face[0] + 0.5, step.face[1] + 0.5], name);
+        if (step.away && ctx.me && Math.hypot(ctx.me[0] - step.away[0] - 0.5, ctx.me[1] - step.away[1] - 0.5) < step.far / 256) return spot(outFrom(quest, step.away, step.far), name);
+        return at ? spot(at, name) : null;
+      }
+      case STEP.AWAY: return step.at ? spot(outFrom(quest, step.at, step.far), words.mark?.(q, stage) || step.mark) : null;
       case STEP.KILL: {
         const areas = creatureAreas(step.npc);
         return areas.length ? { kind: 'area', npc: step.npc, name: words.npc(step.npc), areas, x: areas[0].x, y: areas[0].y } : null;
+      }
+      case STEP.HAVE: {
+        const from = sources(step.item);
+        const areas = from.flatMap((s) => (s.node ? nodeAreas(s.node) : creatureAreas(s.npc)));
+        if (!areas.length) return null;
+        const s0 = from[0];
+        return { kind: 'area', item: step.item, name: `${words.item(step.item)} · ${s0.node ? words.node(s0.node) : words.npc(s0.npc)}`, areas, x: areas[0].x, y: areas[0].y };
       }
       case STEP.BRING: {
         if (ctx.have(step.item) >= step.count) return person(step.npc);

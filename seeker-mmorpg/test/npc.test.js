@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { content, startContent } from './helpers.js';
+import { content, campContent } from './helpers.js';
 import { createWorld, step, enterWorld, newChanges, hashWorld, toSave, fromSave, packSave, unpackSave, advance, C, S, NPC, NPC_BASE, DIALOG } from '../src/sim/index.js';
 import { rebuild, npcHome } from '../src/sim/world.js';
 import { hits, dist, UNIT } from '../src/sim/motion.js';
 import { walkable } from '../src/sim/map.js';
+import { SPIRIT } from '../src/sim/content.js';
 import { createHost } from '../src/host/host.js';
 
 const spawnOf = (id, c = content) => c.spawns.findIndex((s) => s.id === id);
@@ -43,16 +44,21 @@ const run = (world, ticks, intents = () => [], until = null) => {
 };
 const told = (chs, p, kind) => chs.flatMap((ch) => (ch.player.get(p) || []).filter((m) => m[0] === kind));
 
-test('every spawn stands on open ground that can be walked to from the camp', () => {
+// (That every creature's home can be walked to from the landing is made sure of when the
+// strip's index is made: tools/strip-index.mjs leaves out the homes it cannot reach.)
+test('every spawn stands on open ground, and the people stand near the camp', () => {
   const map = content.map;
   const [sx, sy] = content.rules.start;
-  const camp = map.label[sy * map.w + sx];
   for (const sp of content.spawns) {
+    if (sp.trial) continue;
     assert.ok(walkable(map, sp.x, sp.y), `${sp.id} stands on open ground`);
-    assert.equal(map.label[sp.y * map.w + sp.x], camp, `${sp.id} can be reached from the camp`);
     assert.ok(!hits(map, mid(sp.x), mid(sp.y), content.rules.radius), `${sp.id} is not inside anything`);
   }
-  for (const q of content.quests) assert.ok(content.npcKinds[q.giver].talk, `${q.id}'s giver can be talked to`);
+  for (const id of ['olun', 'ise', 'maro', 'fen', 'tam']) {
+    const sp = content.spawns[spawnOf(id)];
+    assert.ok(Math.hypot(sp.x - sx, sp.y - sy) < 40, `${id} stands near the camp`);
+  }
+  for (const q of content.quests) assert.ok(q.giver === SPIRIT || content.npcKinds[q.giver].talk, `${q.id}'s giver can be talked to`);
 });
 
 test('people and creatures wander near home, never into anything, and a watcher can follow them', () => {
@@ -117,11 +123,12 @@ test('a marten fought to the end drops its pelt, gives experience, and comes bac
   assert.equal(N.hurt[n], 0, 'whole again');
 });
 
-// Thornbacks live in the hot ground, outside the land's window: this one is on the old map.
+// Thornbacks live on the burn of the scar, in the hot ground; this one is the nearest.
 test('a thornback comes for whoever is near; standing still against it, you wake by the fire', () => {
-  const content = startContent;
   const { world, p } = setup(11, content);
-  const n = spawnOf('thornback', content);
+  const [sx0, sy0] = content.rules.start;
+  const n = content.spawns.map((s, i) => [i, s]).filter(([, s]) => s.kind === content.npcKindId.thornback)
+    .sort((a, b) => Math.hypot(a[1].x - sx0, a[1].y - sy0) - Math.hypot(b[1].x - sx0, b[1].y - sy0))[0][0];
   const P = world.players.cols;
   putAt(world, p, ...besideNpc(world, n));
   const chs = run(world, 600);
