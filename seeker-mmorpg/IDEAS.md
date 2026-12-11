@@ -106,6 +106,9 @@ Classes: everyone bonds with one of eight spirits, and each class sits between t
 First ideas for the classes, their skill trees and levels 1 to 50 are in
 [plans/classes.md](plans/classes.md).
 
+Feel: what would make the moments land (going up a level, sounds, kills, day and night),
+ranked by what each gives for its cost, is in [plans/feel.md](plans/feel.md).
+
 Items: families of things, what drops and what is made, coin, storage. First ideas are in
 [plans/items.md](plans/items.md).
 

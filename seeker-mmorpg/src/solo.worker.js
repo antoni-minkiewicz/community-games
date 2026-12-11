@@ -186,6 +186,7 @@ const handlers = {
     else if (d.what === 'ship') host.spawnShip(session.p, d.design | 0, d.level | 0);
     else if (d.what === 'wear') host.setWear(session.p, Number(d.part) || 0);
     else if (d.what === 'go') host.goTo(session.p, d.x, d.y);
+    else if (d.what === 'level') host.levelUp(session.p);
   },
   delete: async (d) => {
     const e = roster.chars.find((c) => c.id === d.id);

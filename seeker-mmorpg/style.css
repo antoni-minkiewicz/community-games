@@ -300,13 +300,45 @@ body.rolled-pack #pack { width: auto; min-width: calc(var(--u) * 50); }
 .ab u { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(4, 6, 10, 0.7); pointer-events: none; }
 .ab.off { opacity: 0.45; }
 @media (hover: hover) { .ab:hover { border-color: var(--muted); } }
-body:has(#bar:not([hidden])) #mid { bottom: calc(var(--gap) + var(--sb) + var(--u) * 40); }
-body:has(#bar:not([hidden])) #dialog { bottom: calc(var(--gap) + var(--sb) + var(--u) * 62); }
+body:has(#bar:not([hidden])) #mid { bottom: calc(var(--gap) + var(--sb) + var(--u) * 50); }
+/* new on the bar: a slow cold pulse at the edge, for a while after a level */
+.ab.fresh { border-color: var(--glow); animation: fresh 1.2s steps(4) infinite alternate; }
+@keyframes fresh { from { box-shadow: inset 0 0 0 var(--u) rgba(145, 203, 222, 0.15); } to { box-shadow: inset 0 0 0 var(--u) rgba(214, 237, 245, 0.7); } }
+
+/* ---------------------------------------------------------------- experience, under the bar (panels.js setXpBar) */
+#xp { position: relative; align-self: center; width: max(100%, min(calc(var(--u) * 190), calc(100vw - var(--gap) * 2))); display: flex; align-items: center; gap: calc(var(--u) * 2); height: calc(var(--u) * 7); pointer-events: auto; cursor: pointer; }
+#xpLvl { min-width: calc(var(--u) * 7); height: calc(var(--u) * 7); line-height: calc(var(--u) * 7); text-align: center; color: var(--gold); background: var(--panel); clip-path: var(--cut1); font-size: calc(var(--px) * 0.9); }
+#xpTrack { position: relative; flex: 1; height: calc(var(--u) * 4); background: var(--panel); clip-path: var(--cut1); overflow: hidden; }
+#xpFill { position: absolute; left: 0; top: var(--u); bottom: var(--u); width: 0; background: #8e8466; transition: width 0.6s steps(8); }
+#xpFill.snap { transition: none; }
+#xpFill.lit { animation: xplit 0.9s steps(4); }
+@keyframes xplit { from { background: var(--glow2); } to { background: #8e8466; } }
+#xpNotch { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(10, 1fr); pointer-events: none; }
+#xpNotch i { border-right: var(--u) solid rgba(4, 6, 10, 0.92); }
+#xpGain { position: absolute; right: 0; bottom: calc(100% + var(--u)); color: var(--gold); opacity: 0; pointer-events: none; font-size: calc(var(--px) * 0.9); }
+#xpGain.on { animation: xpgain 1.6s steps(8) forwards; }
+@keyframes xpgain { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(calc(var(--u) * -4)); } }
+@media (hover: hover) { #xp:hover #xpTrack, #xp:hover #xpLvl { box-shadow: inset 0 0 0 var(--u) var(--line); } }
+
+/* ---------------------------------------------------------------- going up a level: the card (panels.js levelUp) */
+#levelUp { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 3; background: var(--panel); clip-path: var(--cut2); padding: calc(var(--u) * 3) calc(var(--u) * 10) calc(var(--u) * 5); display: flex; flex-direction: column; align-items: center; gap: var(--u); pointer-events: none; text-align: center; white-space: nowrap; opacity: 0; }
+#levelUp.on { animation: levelup 5.6s steps(28) forwards; }
+@keyframes levelup { 0% { opacity: 0; margin-top: calc(var(--u) * 6); } 8% { opacity: 1; margin-top: 0; } 82% { opacity: 1; } 100% { opacity: 0; } }
+#luLevel { font-weight: normal; font-size: calc(var(--px) * 2.4); line-height: calc(var(--lh) * 2.2); color: var(--glow2); letter-spacing: calc(var(--t) * 1.5); text-transform: uppercase; text-shadow: calc(var(--t) * 2) calc(var(--t) * 2) 0 #000; }
+#luName { color: var(--gold); letter-spacing: calc(var(--t) * 0.5); }
+#luLines { display: flex; flex-direction: column; align-items: center; gap: var(--u); margin-top: calc(var(--u) * 2); }
+#luLines .lu { display: flex; align-items: center; gap: calc(var(--u) * 2); }
+#luLines .lu .kc { margin: 0; }
+#luLines .lu.lu-spirit { color: var(--glow2); }
+#luLines .lu.lu-tech { color: #eea27f; }
+#luLines .lu.lu-slot { color: var(--text); }
+#luLines .lu.lu-hp { color: var(--pos); }
+body:has(#bar:not([hidden])) #dialog { bottom: calc(var(--gap) + var(--sb) + var(--u) * 72); }
 #labels .pop.cast { color: var(--glow2); letter-spacing: calc(var(--t) * 0.5); }
 #labels div i.thread { color: var(--glow); }
 
 /* ---------------------------------------------------------------- the interface hidden (H): only the menu's button stays */
-body.nohud #labels, body.nohud #left, body.nohud #hangar, body.nohud #dialog, body.nohud .map, body.nohud #atlas, body.nohud #chat, body.nohud #pack, body.nohud #char, body.nohud #tip, body.nohud #spirit, body.nohud #packToggle, body.nohud #mid, body.nohud #jump, body.nohud #bar { display: none !important; }
+body.nohud #labels, body.nohud #left, body.nohud #hangar, body.nohud #dialog, body.nohud .map, body.nohud #atlas, body.nohud #chat, body.nohud #pack, body.nohud #char, body.nohud #tip, body.nohud #spirit, body.nohud #packToggle, body.nohud #mid, body.nohud #jump, body.nohud #bar, body.nohud #levelUp { display: none !important; }
 body.nohud #menuBtn { opacity: 0.4; }
 
 /* ---------------------------------------------------------------- the Esc menu (Low Pass's) */
@@ -350,14 +382,15 @@ body.nohud #menuBtn { opacity: 0.4; }
   #bar { bottom: calc(var(--gap) + var(--sb) + var(--u) * 18); }
   .ab { width: calc(var(--u) * 24); height: calc(var(--u) * 20); }
   .meter { width: calc(var(--u) * 36); }
-  body:has(#bar:not([hidden])) #mid { bottom: calc(var(--gap) + var(--sb) + var(--u) * 56); }
-  body:has(#bar:not([hidden])) #dialog { bottom: calc(var(--gap) + var(--sb) + var(--u) * 76); }
+  body:has(#bar:not([hidden])) #mid { bottom: calc(var(--gap) + var(--sb) + var(--u) * 66); }
+  body:has(#bar:not([hidden])) #dialog { bottom: calc(var(--gap) + var(--sb) + var(--u) * 86); }
+  #levelUp { top: 14%; }
 }
 
 /* ---------------------------------------------------------------- the way in: title, characters, test (front.js)
    The Esc menu's rows on plates at the left, the chosen row's words on a plate at the right,
    buttons along the bottom, and the character standing free in the middle. */
-body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packToggle, body.atfront #mid, body.atfront #jump, body.atfront #labels, body.atfront #fps, body.atfront #left, body.atfront #hangar, body.atfront #dialog, body.atfront #char, body.atfront #tip, body.atfront #spirit, body.atfront #bar { display: none !important; }
+body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packToggle, body.atfront #mid, body.atfront #jump, body.atfront #labels, body.atfront #fps, body.atfront #left, body.atfront #hangar, body.atfront #dialog, body.atfront #char, body.atfront #tip, body.atfront #spirit, body.atfront #bar, body.atfront #levelUp { display: none !important; }
 .front { position: fixed; inset: 0; z-index: 4; display: none; pointer-events: none; }
 .front.on { display: block; }
 .front .plate { --edge: #6b6258; pointer-events: auto; }

@@ -529,6 +529,26 @@ export function createFx(scene, h) {
     else land(tmp, tall);
   }
 
+  // Someone went up a level: the spirit's light rises through them. A ring opens on the
+  // ground, a shell swells and lets go, and for a breath and a half motes climb from their
+  // feet past their head, cold light with a little of the gold in it; then a last ring.
+  function rise(w) {
+    const tall = at(w, tmp);
+    if (!tall) return;
+    ring(w, { r0: 0.3, r1: 2.6, ms: 900, col: C.glow, op: 0.8, wide: true });
+    later(260, () => ring(w, { r0: 0.2, r1: 1.6, ms: 1100, col: C.salt, op: 0.6 }));
+    shell(w, { ms: 700, col: C.cold, op: 0.16, s0: 0.5, s1: 1.15 });
+    spray(tmp.x, tmp.y + tall * 0.5, tmp.z, 26, C.cold, { sp: 2.6, life: 900, size: 0.14, drag: 2.5, up: 1 });
+    aura(w, 1500, 35, (v, tl) => {
+      const a = Math.random() * Math.PI * 2, r = 0.25 + Math.random() * 0.35;
+      const hex = Math.random() < 0.25 ? C.salt : Math.random() < 0.5 ? C.glow : C.cold;
+      mote(v.x + Math.cos(a) * r * M * 0.5, v.y + Math.random() * 0.3, v.z + Math.sin(a) * r * M * 0.5,
+        -Math.cos(a) * 0.15, 1.2 + Math.random() * 1.4, -Math.sin(a) * 0.15,
+        1100 + Math.random() * 500, 0.1 + Math.random() * 0.08, -1.8, 0.4, hex);
+    });
+    later(1500, () => ring(w, { r0: 1.4, r1: 0.4, ms: 700, col: C.glow, op: 0.5 }));
+  }
+
   // ------------------------------------------------------------ each frame
   const arr = motes.instanceMatrix.array, carr = motes.instanceColor.array;
   // dt in ms; where you stand, in tiles
@@ -570,5 +590,5 @@ export function createFx(scene, h) {
     motes.instanceColor.needsUpdate = true;
   }
 
-  return { used, hit, update, bolt, ring, shell, spray, EFFECTS };
+  return { used, hit, rise, update, bolt, ring, shell, spray, EFFECTS };
 }

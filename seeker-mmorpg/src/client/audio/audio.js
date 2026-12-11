@@ -1047,6 +1047,14 @@ export class Audio {
         // a low, warm chord, swelling slowly
         [10, 12, 13].forEach((d, i) => this.note(pitch(d), { wave: 'warm', when: t + 0.15 + i * 0.3, attack: 1.4, hold: 1.2, release: 8, gain: 0.026, linear: true, cutoff: 900, pan: (i - 1) * 0.35, verb: 1.1 }));
         break;
+      case 'level':
+        // a level gained: the ground takes a breath, then a slow chord climbs out of the hall
+        // and settles a fifth higher than it began; low and wide, nothing struck
+        this.note(R, { wave: 'sub', attack: 0.4, hold: 0.8, release: 4, gain: 0.07, linear: true, cutoff: 200 });
+        [[0, 0, -0.5], [5, 0.22, 0.5], [10, 0.44, -0.2], [12, 0.7, 0.2], [17, 1.0, 0]].forEach(([d, dt, pan]) => this.note(pitch(d), { wave: 'warm', when: t + dt, attack: 0.35, hold: 0.9, release: 5, gain: 0.026, linear: true, cutoff: 1500, pan, verb: 1.1 }));
+        [12, 17].forEach((d, i) => this.note(pitch(d, 1), { wave: 'choir', when: t + 0.9 + i * 0.3, attack: 1.4, hold: 1, release: 7, gain: 0.016, linear: true, cutoff: 1400, pan: i ? 0.4 : -0.4, verb: 1.3 }));
+        this.hiss({ type: 'bandpass', freq: 300, q: 1, to: 1600, attack: 1.1, hold: 0.2, release: 2.5, gain: 0.035, pink: true, verb: 0.8 });
+        break;
       case 'gate':
         this.note(pitch(10 + ((o.i || 0) % 5)), { wave: 'soft', attack: 0.5, release: 6, gain: 0.034, linear: true, cutoff: 900, verb: 1.1 });
         break;

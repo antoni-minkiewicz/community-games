@@ -118,6 +118,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         { label: 'Upgrades', value: UP_WORDS[devPick.level], change: (d) => { devPick.level = Math.max(0, Math.min(3, devPick.level + d)); } },
         { label: 'Spawn ship beside me', act: () => { hide(); dev.spawn(devPick.ship, devPick.level); } },
         { label: 'Salvage kit', act: () => { dev.kit(); } },
+        { label: 'Gain a level', act: () => { hide(); dev.level(); } },
         { label: 'Wear the hull out', act: () => { hide(); dev.wear(1); } },
         { label: 'Hull nearly worn', act: () => { hide(); dev.wear(0.9); } },
         { label: 'Mend the hull', act: () => { hide(); dev.wear(0); } },
