@@ -19,6 +19,7 @@
 
 import { makeChunk, CHUNK, CHUNK_VERSION } from './chunk.js';
 import { hashString } from '../table.js';
+import { withSwim } from '../map.js';
 
 export const KEEP_CHUNKS = 4096; // about 4 MB of chunks held at most
 
@@ -92,7 +93,7 @@ export function buildLandMap(land, legend, nodeKindId, rect = land.plan.strip) {
   const marks = {};
   for (const [name, [x, y]] of Object.entries(land.marks)) if (x >= ox && y >= oy && x < ox + w && y < oy + h) marks[name] = [x - ox, y - oy];
 
-  return {
+  return withSwim({
     w, h, ox, oy, tileNames, propNames, nodes, marks, land, legend,
     homes: index.homes.map(([kind, x, y, id]) => ({ kind, x, y, id })),
     blockedAt: (x, y) => B[ch(x, y)],
@@ -105,7 +106,7 @@ export function buildLandMap(land, legend, nodeKindId, rect = land.plan.strip) {
     areaAt: (x, y) => (B[ch(x, y)] ? 0 : 1),
     chars: (cx, cy) => (cx >= 0 && cy >= 0 && cx < CW && cy < CH ? chunk(cx, cy) : OUT),
     held: () => ({ held: held.size, made }),
-  };
+  }, legend);
 }
 
 // The index: every node in the rectangle, and every creature home that can be walked to from

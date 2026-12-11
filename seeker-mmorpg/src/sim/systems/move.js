@@ -6,7 +6,7 @@
 import { S } from '../kinds.js';
 import { emit, tell } from '../changes.js';
 import { schedule, DUE, chunkOfPlayer, indexPlayer, unindexPlayer } from '../world.js';
-import { advance, norm, hits, dist, GAVE_UP, RESTING } from '../motion.js';
+import { advance, norm, hits, dist, GAVE_UP, RESTING, SHIFT } from '../motion.js';
 import { stopAct } from './gather.js';
 
 const m = { x: 0, y: 0, fx: 0, fy: 0, hx: 0, hy: 0, wOn: 0, wx: 0, wy: 0 };
@@ -54,7 +54,7 @@ export function go(world, ch, p, x, y, hx, hy, tick) {
   const rules = world.content.rules;
   const dx = x - P.x[p], dy = y - P.y[p];
   if (Math.abs(dx) > rules.moveSlack || Math.abs(dy) > rules.moveSlack || dx * dx + dy * dy > rules.moveSlack * rules.moveSlack
-    || hits(world.content.map, x, y, rules.radius)) {
+    || hits(world.content.map.swim, x, y, rules.radius)) {
     halt(world, ch, p, tick);
     return false;
   }
@@ -84,7 +84,9 @@ export function stepMover(world, ch, p, tick) {
   m.x = P.x[p]; m.y = P.y[p]; m.fx = P.fx[p]; m.fy = P.fy[p];
   m.hx = P.hx[p]; m.hy = P.hy[p]; m.wOn = P.wOn[p]; m.wx = P.wx[p]; m.wy = P.wy[p];
   const before = chunkOfPlayer(world, p);
-  const out = advance(world.content.map, rules.speed, rules.radius, m);
+  const map = world.content.map;
+  const speed = map.wetAt(m.x >> SHIFT, m.y >> SHIFT) ? rules.swimSpeed : rules.speed;
+  const out = advance(map.swim, speed, rules.radius, m);
   P.x[p] = m.x; P.y[p] = m.y; P.fx[p] = m.fx; P.fy[p] = m.fy;
   P.hx[p] = m.hx; P.hy[p] = m.hy; P.wOn[p] = m.wOn; P.wx[p] = m.wx; P.wy[p] = m.wy;
   const after = chunkOfPlayer(world, p);

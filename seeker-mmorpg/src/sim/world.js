@@ -217,7 +217,7 @@ export function settle(world) {
   const map = world.content.map;
   const P = world.players.cols;
   for (const p of rows(world.players)) {
-    if (!hits(map, P.x[p], P.y[p], world.content.rules.radius)) continue;
+    if (!hits(map.swim, P.x[p], P.y[p], world.content.rules.radius)) continue;
     const [sx, sy] = world.content.rules.start;
     const label = map.areaAt(sx, sy);
     const near = nearestInArea(map, label, P.x[p] >> SHIFT, P.y[p] >> SHIFT, 48) || [sx, sy];

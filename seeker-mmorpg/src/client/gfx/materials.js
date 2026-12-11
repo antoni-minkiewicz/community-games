@@ -27,6 +27,9 @@ export const U = {
   // the whole picture a little lifted: the dusk is kept, but one can see by it (scene.js
   // lifts it a little more in the air, where the land is far below and the fog between)
   uExposure: { value: EXPOSURE },
+  // see-through: xyz what the camera follows (the player's chest, metres), w 1 to cut away
+  // what stands between the camera and it, 0 not (scene.js aim() sets it)
+  uSee: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
 
 export const COMMON = /* glsl */ `
@@ -35,6 +38,7 @@ uniform vec3 uSunDir, uSunColor, uSkyColor, uGroundColor, uRimColor, uCamPos;
 uniform float uLevels, uExposure;
 uniform vec4 uPointPos[${MAX_LIGHTS}];
 uniform vec3 uPointColor[${MAX_LIGHTS}];
+uniform vec4 uSee;
 
 float bayer4(vec2 p) {
   ivec2 q = ivec2(mod(p, 4.0));
@@ -65,6 +69,25 @@ vec3 lightAt(vec3 pos, vec3 n, vec3 v) {
   }
   c += uRimColor * pow(1.0 - max(dot(n, v), 0.0), 3.0);
   return c;
+}
+
+// See-through: anything built or grown between the camera and the player is cut away in a
+// cone that widens toward the player (with a dithered edge), so from behind you see all the
+// player can see, walls and trunks included. Only what is nearer the camera than the player.
+void seeThrough(vec3 p) {
+  if (uSee.w <= 0.0) return;
+  vec3 ray = uSee.xyz - uCamPos;
+  float len = length(ray);
+  if (len < 0.5) return;
+  vec3 dir = ray / len;
+  float s = dot(p - uCamPos, dir);
+  if (s <= 0.0 || s > len - 0.45) return;
+  // the player's own spot (their shadow, what lies at their feet) is left alone
+  if (length(p.xz - uSee.xz) < 0.55 && p.y < uSee.y + 0.8) return;
+  float off = length(p - uCamPos - dir * s);
+  float r = mix(0.5, 1.7, s / len);
+  float fade = 1.0 - smoothstep(len - 1.0, len - 0.45, s); // softer just in front of the player
+  if ((r - off) / 0.45 * fade > bayer4(gl_FragCoord.xy)) discard;
 }
 
 // the fog, a layer with a top (gfx/fog.js): fogAmount, fogColor, applyFog
@@ -114,6 +137,9 @@ varying float vLocalY;
 uniform float uOpacity, uRime;
 uniform vec3 uTint;
 void main() {
+#ifndef NO_SEE
+  seeThrough(vWorld);
+#endif
   vec3 cr = cross(dFdx(vWorld), dFdy(vWorld));
   float cl = length(cr);
   vec3 v = normalize(uCamPos - vWorld);
@@ -137,7 +163,8 @@ void main() {
 export function worldMaterial(opts = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...U, uOpacity: { value: opts.opacity ?? 1 }, uTint: { value: new THREE.Color(opts.tint ?? 0xffffff) }, uRime: { value: opts.rime ?? 0 } },
-    defines: opts.sway ? { SWAY: '' } : {},
+    // see: false for what is never cut away between the camera and the player (creatures, shadows)
+    defines: { ...(opts.sway ? { SWAY: '' } : {}), ...(opts.see === false ? { NO_SEE: '' } : {}) },
     vertexShader: WORLD_VERT,
     fragmentShader: WORLD_FRAG,
     vertexColors: true,
@@ -322,6 +349,7 @@ varying vec3 vLocal;
 varying float vEmis;
 uniform float uLift, uFogAmount, uEmisBoost, uPulse, uWear, uOpacity;
 void main() {
+  seeThrough(vWorld);
   vec3 v = normalize(uCamPos - vWorld);
   vec3 cr = cross(dFdx(vWorld), dFdy(vWorld));
   float cl = length(cr);

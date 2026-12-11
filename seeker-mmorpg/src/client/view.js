@@ -6,7 +6,7 @@
 import { advance, UNIT } from '../sim/motion.js';
 
 export function createView(content) {
-  const map = content.map, speed = content.rules.speed, R = content.rules.radius;
+  const map = content.map, speed = content.rules.speed, swimSpeed = content.rules.swimSpeed, R = content.rules.radius;
   const ents = new Map();
   const isMoving = (m) => m.wOn || m.hx || m.hy;
 
@@ -45,7 +45,11 @@ export function createView(content) {
         if (K - e.mTick > 200) e.mTick = K - 1; // came back after a long rest
         while (e.mTick < K) {
           e.px = e.m.x; e.py = e.m.y;
-          if (isMoving(e.m)) advance(map, e.speed, R, e.m);
+          // a player swims (slower) where a creature cannot go
+          if (isMoving(e.m)) {
+            if (e.npc) advance(map, e.speed, R, e.m);
+            else advance(map.swim, map.wetAt(e.m.x >> 8, e.m.y >> 8) ? swimSpeed : e.speed, R, e.m);
+          }
           e.mTick++;
         }
         const f = Math.max(0, Math.min(1, tau - (e.mTick - 1)));

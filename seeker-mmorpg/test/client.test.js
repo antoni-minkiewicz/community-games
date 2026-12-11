@@ -37,7 +37,7 @@ function play(ms, lag, steer, restMs = 2500) {
     if (!me) continue;
     const [wx, wy] = now < ms ? steer(now) : [0, 0];
     me.update(FRAME, wx, wy, now);
-    assert.ok(!hits(content.map, me.m.x, me.m.y, content.rules.radius), 'the page never puts you inside anything');
+    assert.ok(!hits(content.map.swim, me.m.x, me.m.y, content.rules.radius), 'the page never puts you inside anything (open water is swum)');
   }
   view.update(lastTick + 2, FRAME);
   const P = host.world.players.cols;
