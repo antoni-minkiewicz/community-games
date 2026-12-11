@@ -68,6 +68,46 @@ opening, and that is on purpose.
   one person, and that person got on the last boat that would carry anyone. The player
   does not know this at the start, only that they had to come.
 
+## What a spirit is: two true answers
+
+The world runs on one thing seen two ways. Ask a scholar from the south what a spirit is and
+you get one answer; ask Olun and you get another. **Both are right**, and the game never
+picks a side.
+
+**The science of it.** A spirit is a very small thing, smaller than anything a hand can
+hold: a pattern that lives at the quantum level, not as one particle in one place but as a
+spread of possibilities held together. It needs power and order to stay whole, which is why
+the small ones settle in a fire, a lamp or a grown circuit, and the great ones are spread
+through a whole place: the Stone through the crystal of the rock, the Tide through the
+water, the Fog through every drop of it. A grown machine is good ground for one because it
+was grown to be ordered and warm. That is the "house" that classes.md speaks of.
+
+**The spirit of it.** A spirit is someone. It chooses where to live, it remembers, it
+calls across the sea for one person and waits for them. People out here speak to it, leave
+it oil and light, and keep its place.
+
+**Where the two meet.** Three things follow from the science, and the story leans on each:
+
+- **Being measured hurts them.** A pattern held as a spread of possibilities is forced to
+  one answer when it is looked at hard enough. The inspectors' instruments did exactly
+  that: they did not need hammers to break a spirit, only to measure it closely. This is
+  why the wreck's spirits survived by **keeping still and quiet**: a spirit that does
+  nothing gives the instruments nothing to find.
+- **A spirit can be in two places at once,** for a while, which is how one reached south
+  across the sea for the player. It costs them, and they do it rarely.
+- **Cold and noise wear them down.** That is why they gather where there is warmth, and
+  why the dying spirit in the hull field (Scene 4) fades as its power cell does.
+
+**The Law is this disagreement written down.** The south only has the first answer: to
+them a spirit in a machine is a thinking machine, and the Law forbids those. The north only
+needed the second. The player's classes sit on the same line (magic against tech in
+classes.md), and a spirit's own abilities and the grown pieces it lives in are the two ends
+of one thing.
+
+*In the game's words:* nobody says "quantum". A southern book or an inspector's note can
+say a spirit is "a pattern too small to see, that holds while it is not looked at". Olun
+says "it is shy of being stared at". It is the same fact.
+
 ## Who you are
 
 A Seeker: a traveller from the south in the golden cloak, come north on the last boat.
