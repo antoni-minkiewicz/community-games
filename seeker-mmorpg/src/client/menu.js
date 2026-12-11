@@ -1,0 +1,192 @@
+// The Esc menu, after Low Pass's pause menu (lowpass/src/ui/menu.js): rows of one width, the
+// chosen one lit and marked with a diamond, a choice among values as one row ( ‹ value › ).
+// Everything by keyboard, pointer or touch. The world does not stop while it is open: others
+// go on walking; you only stand still.
+//
+// The settings are kept in this browser (localStorage) and applied through apply().
+// Keys: Esc opens and closes it, F switches full screen, H hides the interface.
+
+const KEEP = 'seeker-mmorpg-settings';
+const DEFAULTS = {
+  pixels: 'auto', fov: 52, bright: 1, cap: 0, fps: false,
+  hud: 0.75, hudOn: true, look: 1,
+  master: 0.85, music: 0.85, sfx: 0.8, ambience: 0.5,
+};
+const PIXELS = [['auto', 'Auto'], ['sharp', 'Sharp'], ['fine', 'Fine'], ['standard', 'Standard'], ['chunky', 'Chunky']];
+const HUD = [[0.6, 'Smallest'], [0.75, 'Small'], [1, 'Medium'], [1.25, 'Large'], [1.5, 'Largest']];
+const FOV = [45, 52, 60, 70, 80, 90];
+const CAP = [[0, 'Off'], [60, '60'], [30, '30']];
+const LOOK = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+const el = (tag, cls, parent, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent?.append(e);
+  return e;
+};
+
+export function loadSettings() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEEP)) || {}; } catch { /* none kept */ }
+  return { ...DEFAULTS, ...saved };
+}
+
+const canFullscreen = () => {
+  const d = document.documentElement;
+  return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!(d.requestFullscreen || d.webkitRequestFullscreen);
+};
+const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function setFullscreen(on) {
+  const d = document.documentElement;
+  try {
+    let p = null;
+    if (on && !isFullscreen()) p = d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen();
+    else if (!on && isFullscreen()) p = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen();
+    p?.catch?.(() => {});
+  } catch { /* not allowed here */ }
+}
+
+// s: the settings (loadSettings()); apply(s): put them into effect; audio: for the menu's
+// sounds; input: paused while the menu is open; save: { export(), import() }; touch: a touch screen.
+export function createMenu({ s, apply, audio, input, save, touch }) {
+  const root = el('div', 'menu', document.body);
+  const panel = el('div', 'mpanel plate', root);
+  let open = false, page = 'main', sel = 0;
+  root.addEventListener('pointerdown', (e) => { if (e.target === root) hide(); });
+
+  const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(s)); } catch { /* private window */ } };
+  const changed = () => { apply(s); keep(); };
+  const sound = (name, o) => { if (audio.ctx) audio.play(name, o); };
+
+  // A row with a value: steps through list (values, or [value, word] pairs) by d.
+  function choice(label, key, list, word = (v) => String(v)) {
+    const vals = list.map((x) => (Array.isArray(x) ? x[0] : x));
+    const words = list.map((x) => (Array.isArray(x) ? x[1] : word(x)));
+    let i = vals.indexOf(s[key]);
+    if (i < 0) i = vals.reduce((b, v, j) => (Math.abs(v - s[key]) < Math.abs(vals[b] - s[key]) ? j : b), 0);
+    return { label, value: words[i], change: (d) => { s[key] = vals[Math.max(0, Math.min(vals.length - 1, i + d))]; changed(); } };
+  }
+  const onOff = (label, key, on = 'On', off = 'Off') => ({ label, value: s[key] ? on : off, change: () => { s[key] = !s[key]; changed(); } });
+  const pct = (label, key) => ({ label, value: `${Math.round(s[key] * 100)}%`, change: (d) => { s[key] = Math.max(0, Math.min(1, Math.round((s[key] + d * 0.05) * 100) / 100)); changed(); } });
+  const go = (p) => () => { page = p; sel = 0; render(); };
+  const back = { label: 'Back', act: go('main') };
+
+  function rows() {
+    switch (page) {
+      case 'video': return [
+        ...(canFullscreen() ? [{ label: 'Full screen', value: isFullscreen() ? 'On' : 'Off', change: () => setFullscreen(!isFullscreen()) }] : []),
+        choice('Pixels', 'pixels', PIXELS),
+        choice('Field of view', 'fov', FOV, (v) => `${v}°`),
+        { label: 'Brightness', value: `${Math.round(s.bright * 100)}%`, change: (d) => { s.bright = Math.max(0.6, Math.min(1.6, Math.round((s.bright + d * 0.1) * 10) / 10)); changed(); } },
+        choice('Frame rate limit', 'cap', CAP),
+        onOff('Show frame rate', 'fps'),
+        { label: 'Reset video', act: () => { for (const k of ['pixels', 'fov', 'bright', 'cap', 'fps']) s[k] = DEFAULTS[k]; changed(); render(); } },
+        back,
+      ];
+      case 'interface': return [
+        choice('Interface size', 'hud', HUD),
+        onOff('Interface', 'hudOn', 'Shown', 'Hidden'),
+        choice('Look speed', 'look', LOOK, (v) => `${Math.round(v * 100)}%`),
+        back,
+      ];
+      case 'sound': return [pct('Master', 'master'), pct('Music', 'music'), pct('Effects', 'sfx'), pct('Ambience', 'ambience'), back];
+      case 'controls': return [back];
+      default: return [
+        { label: 'Resume', act: hide },
+        { label: 'Video', act: go('video') },
+        { label: 'Interface', act: go('interface') },
+        { label: 'Sound', act: go('sound') },
+        { label: 'Controls', act: go('controls') },
+        { label: 'Export save', act: () => { save.export(); } },
+        { label: 'Import save', act: () => { hide(); save.import(); } },
+      ];
+    }
+  }
+
+  const NOTES = {
+    main: 'The world goes on while this is open.',
+    video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly.',
+    interface: 'Interface size is the size of the panels and text. H hides the interface, and shows it again.',
+  };
+  const KEYS = touch
+    ? [['Left thumb', 'move'], ['Drag', 'look'], ['Pinch', 'come closer or step back'], ['Tap', 'pick or take what you tap, when it is near'], ['Jump', 'jump'], ['Menu', 'this menu']]
+    : [['W A S D', 'move (W is away from the camera)'], ['Space', 'jump'], ['E', 'pick or take what is nearest'], ['Enter', 'talk'], ['Drag', 'look around'], ['Wheel', 'come closer or step back, all the way to your own eyes'], ['Click', 'pick or take what you click, when it is near'], ['F', 'full screen'], ['H', 'hide the interface'], ['Esc', 'this menu']];
+
+  function render() {
+    panel.replaceChildren();
+    el('div', 'mhead', panel, page === 'main' ? 'Menu' : page[0].toUpperCase() + page.slice(1));
+    if (page === 'controls') {
+      const t = el('div', 'mtext', panel);
+      for (const [k, v] of KEYS) { const r = el('div', 'krow', t); el('span', 'kc', r, k); el('span', 'muted', r, v); }
+    } else if (NOTES[page]) el('p', 'mtext muted', panel, NOTES[page]);
+    const list = rows();
+    sel = Math.max(0, Math.min(list.length - 1, sel));
+    const box = el('div', 'mrows', panel);
+    list.forEach((r, i) => {
+      const row = el('div', 'mrow' + (i === sel ? ' sel' : ''), box);
+      el('span', 'dia', row, i === sel ? '◆' : '');
+      el('span', 'ml', row, r.label);
+      if (r.value !== undefined) {
+        const v = el('span', 'mv', row);
+        const l = el('button', 'arr', v, '‹');
+        el('span', 'val', v, r.value);
+        const rr = el('button', 'arr', v, '›');
+        l.onclick = (e) => { e.stopPropagation(); sel = i; r.change(-1); sound('ui', { h: 21 }); render(); };
+        rr.onclick = (e) => { e.stopPropagation(); sel = i; r.change(1); sound('ui', { h: 27 }); render(); };
+      }
+      row.onpointerenter = (e) => { if (e.pointerType === 'mouse' && sel !== i) { sel = i; render(); } };
+      row.onclick = () => { sel = i; if (r.act) r.act(); else r.change(1); sound('ui', { h: 30 }); if (open) render(); };
+    });
+  }
+
+  function show() {
+    if (open) return;
+    open = true; page = 'main'; sel = 0;
+    input.pause(true);
+    document.activeElement?.blur?.();
+    root.classList.add('on');
+    sound('open');
+    render();
+  }
+  function hide() {
+    if (!open) return;
+    open = false;
+    input.pause(false);
+    root.classList.remove('on');
+    sound('close');
+  }
+
+  const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
+  window.addEventListener('keydown', (e) => {
+    if (typing() || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!open) {
+      if (e.repeat) return;
+      if (e.code === 'Escape') { e.preventDefault(); show(); }
+      else if (e.code === 'KeyF') { e.preventDefault(); setFullscreen(!isFullscreen()); }
+      else if (e.code === 'KeyH') { e.preventDefault(); s.hudOn = !s.hudOn; changed(); }
+      return;
+    }
+    const list = rows(), r = list[sel];
+    const c = e.code;
+    if (c === 'Escape' || c === 'Backspace') { e.preventDefault(); if (e.repeat) return; if (page !== 'main') go('main')(); else hide(); return; }
+    if (c === 'KeyF' && !e.repeat) { setFullscreen(!isFullscreen()); return; }
+    let d = 0;
+    if (c === 'ArrowDown' || c === 'KeyS') d = 1;
+    if (c === 'ArrowUp' || c === 'KeyW') d = -1;
+    if (d) { e.preventDefault(); sel = (sel + d + list.length) % list.length; sound('ui', { h: 24 }); render(); return; }
+    if (r?.change && (c === 'ArrowRight' || c === 'KeyD')) { e.preventDefault(); r.change(1); sound('ui', { h: 27 }); render(); return; }
+    if (r?.change && (c === 'ArrowLeft' || c === 'KeyA')) { e.preventDefault(); r.change(-1); sound('ui', { h: 21 }); render(); return; }
+    if (r && !e.repeat && (c === 'Enter' || c === 'Space' || c === 'KeyE')) { e.preventDefault(); if (r.act) r.act(); else r.change(1); sound('ui', { h: 30 }); if (open) render(); }
+  });
+
+  // In full screen, Chrome can let a quick Esc reach the page (holding Esc still leaves full
+  // screen), so Esc opens the menu there too.
+  document.addEventListener('fullscreenchange', () => {
+    if (isFullscreen()) navigator.keyboard?.lock?.(['Escape']).catch(() => {});
+    else navigator.keyboard?.unlock?.();
+    if (open) render();
+  });
+
+  return { show, hide, get open() { return open; }, toggle: () => (open ? hide() : show()) };
+}

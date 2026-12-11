@@ -1,17 +1,18 @@
 // Keys, mouse and touch. WASD or the arrows to move (W is away from the camera), drag to turn
-// the camera, wheel or pinch to come closer, E to use, Space to jump. On a touch screen the lower left of
+// the camera, wheel or pinch to come closer, E to use, Space to jump
+// (Esc, F and H belong to the menu: menu.js). On a touch screen the lower left of
 // the screen is a stick and the rest turns the camera.
 
 const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 
 export function createInput(canvas, stick) {
   const keys = new Set();
-  const st = { yaw: 0.5, pitch: 0.42, dist: 7, onUse: null, onJump: null, onClick: null, onChat: null, onKey: null };
+  const st = { yaw: 0.5, pitch: 0.42, dist: 7, onUse: null, onJump: null, onClick: null, onChat: null, onKey: null, look: 1, paused: false };
   let sx = 0, sy = 0; // the stick, each -1 to 1
   const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
 
   window.addEventListener('keydown', (e) => {
-    if (typing() || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (st.paused || typing() || e.metaKey || e.ctrlKey || e.altKey) return;
     if (MOVE[e.code]) { keys.add(e.code); e.preventDefault(); return; }
     if (e.repeat) return;
     if (e.code === 'KeyE') { e.preventDefault(); st.onUse?.(); }
@@ -57,8 +58,8 @@ export function createInput(canvas, stick) {
       pinch = d;
       return;
     }
-    st.yaw -= dx * 0.0055;
-    st.pitch = Math.max(-0.5, Math.min(1.45, st.pitch + dy * 0.0045));
+    st.yaw -= dx * 0.0055 * st.look;
+    st.pitch = Math.max(-0.5, Math.min(1.45, st.pitch + dy * 0.0045 * st.look));
   });
   const up = (e) => {
     const p = pts.get(e.pointerId);
@@ -79,12 +80,15 @@ export function createInput(canvas, stick) {
 
   // The direction asked for, on the ground (x east, y south), or [0, 0].
   st.want = () => {
+    if (st.paused) return [0, 0];
     let r = sx, f = -sy;
     if (!typing()) for (const k of keys) { r += MOVE[k][0]; f += MOVE[k][1]; }
     if (!r && !f) return [0, 0];
     const s = Math.sin(st.yaw), c = Math.cos(st.yaw);
     return [-s * f + c * r, -c * f - s * r];
   };
+  // the menu opens: let go of everything held
+  st.pause = (on) => { st.paused = on; keys.clear(); };
   st.held = () => keys.size > 0 || sx !== 0 || sy !== 0;
   return st;
 }

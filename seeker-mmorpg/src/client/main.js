@@ -11,6 +11,7 @@ import { createInput } from './input.js';
 import { createPanels } from './panels.js';
 import { createMe } from './me.js';
 import { createView } from './view.js';
+import { createMenu, loadSettings } from './menu.js';
 import { Audio } from './audio/audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -65,12 +66,32 @@ async function boot() {
     onDrop: (slot) => send([C.DROP, 0, slot]),
     onSay: (text) => send([C.SAY, 0, text]),
   });
-  for (const [id, key] of [['packTitle', 'backpack'], ['packToggle', 'backpack'], ['drop', 'drop'], ['export', 'export'], ['import', 'import'], ['troubleClose', 'close'], ['jump', 'jump']]) $(id).textContent = ui[key];
+  for (const [id, key] of [['packTitle', 'backpack'], ['packToggle', 'backpack'], ['drop', 'drop'], ['troubleClose', 'close'], ['jump', 'jump']]) $(id).textContent = ui[key];
   $('say').placeholder = ui.talk;
   const touch = matchMedia('(pointer: coarse)').matches;
   if (touch) $('help').textContent = ui.helpTouch;
   else panels.keys($('help'), ui.keys);
   $('troubleClose').onclick = () => { $('trouble').hidden = true; };
+
+  // ---------------------------------------------------------------- the menu and its settings
+  const settings = loadSettings();
+  const applySettings = (st) => {
+    scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov });
+    $('world').style.filter = st.bright === 1 ? '' : `brightness(${st.bright})`;
+    document.body.classList.toggle('nohud', !st.hudOn);
+    $('fps').hidden = !st.fps;
+    input.look = st.look;
+    Object.assign(audio.vol, { master: st.master, music: st.music, sfx: st.sfx, ambience: st.ambience });
+    audio.applyVolumes();
+  };
+  applySettings(settings);
+  const menu = createMenu({
+    s: settings, apply: applySettings, audio, input, touch,
+    save: { export: () => link.control({ t: 'export' }), import: () => $('file').click() },
+  });
+  if (touch) $('menuBtn').textContent = ui.menu;
+  else panels.keys($('menuBtn'), [['Esc', ui.menu]]);
+  $('menuBtn').onclick = () => menu.toggle();
 
   // ---------------------------------------------------------------- what the page knows
   let you = -1, tickMs = 250, me = null, myFig = null, myFace = 0, myAct = null, waitRelease = false;
@@ -159,8 +180,6 @@ async function boot() {
     }
   });
   link.onNews((text) => { if (!dead) for (const m of JSON.parse(text)) on(m); });
-  $('export').onclick = () => link.control({ t: 'export' });
-  $('import').onclick = () => $('file').click();
   $('file').onchange = async () => { const f = $('file').files[0]; if (f) link.control({ t: 'import', text: await f.text() }); $('file').value = ''; };
   const saveNow = () => link.control({ t: 'save' });
   window.addEventListener('pagehide', saveNow);
@@ -245,11 +264,17 @@ async function boot() {
 
   // ---------------------------------------------------------------- every frame
   let last = performance.now(), frames = 0, helped = false;
+  let fpsAt = last, fpsN = 0;
   function frame(now) {
     if (dead) return;
     requestAnimationFrame(frame);
+    // a frame-rate limit: skip this frame if it comes too soon (a little early is let through,
+    // as screens' frames do not land exactly)
+    if (settings.cap && now - last < 1000 / settings.cap - 2) return;
     const dt = Math.min(100, now - last);
     last = now;
+    fpsN++;
+    if (now - fpsAt >= 500) { if (settings.fps) $('fps').textContent = `${Math.round((fpsN * 1000) / (now - fpsAt))} fps`; fpsAt = now; fpsN = 0; }
     if (!me?.known) return;
 
     if (waitRelease && !input.held()) waitRelease = false;
@@ -294,7 +319,7 @@ async function boot() {
   }
   requestAnimationFrame(frame);
 
-  if (params.has('debug')) window.game = { content, view, scene, input, audio, get me() { return me; }, hostNow, things, nodeUntil, send };
+  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, get me() { return me; }, hostNow, things, nodeUntil, send };
 }
 
 boot().catch((e) => {

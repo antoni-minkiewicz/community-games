@@ -420,5 +420,11 @@ export function createScene(canvas, content) {
     pixel.adapt(dt, time);
   }
 
-  return { groundY, setNode, mark, figure, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render };
+  // the menu's video settings: { pixels, hud, cap } for the pixel renderer, fov in degrees
+  function settings({ fov, ...px }) {
+    if (fov && fov !== camera.fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    pixel.set(px);
+  }
+
+  return { groundY, setNode, mark, figure, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings };
 }
