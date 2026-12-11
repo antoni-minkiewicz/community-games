@@ -39,11 +39,12 @@ export function compileContent(raw) {
   const map = parseMap(raw.map, raw.legend, nodeKindId);
   const { npcKinds, npcKindId, spawns } = compileNpcs(raw, itemId);
   const { quests, questId } = compileQuests(raw, itemId, skillId, npcKindId);
+  const ships = compileShips(raw, itemId);
   for (const k of npcKinds) if (k) k.gives = quests.map((q, i) => (q.giver === npcKindId[k.id] ? i : -1)).filter((i) => i >= 0);
   const r = raw.rules;
   return {
     raw,
-    items, itemId, skills, skillId, nodeKinds, nodeKindId, map, npcKinds, npcKindId, spawns, quests, questId,
+    items, itemId, skills, skillId, nodeKinds, nodeKindId, map, npcKinds, npcKindId, spawns, quests, questId, ships,
     rules: {
       speed: r.speed | 0,
       radius: r.radius | 0,
@@ -127,6 +128,34 @@ function compileQuests(raw, itemId, skillId, npcKindId) {
     });
   }
   return { quests, questId };
+}
+
+// Ships: the designs one may build and what each costs, the upgrades by track and level, how
+// fast a hull wears in flight and what mends it, where a new ship stands. Costs are lists
+// of [item, count]. How each design flies is for the page (the rules never fly it).
+export const UPGRADES = ['engine', 'wings', 'hull'];
+function compileShips(raw, itemId) {
+  const S = raw.ships;
+  if (!S) return null;
+  const cost = (where, c) => Object.entries(c || {}).map(([i, n]) => {
+    if (!itemId[i]) throw new Error(`${where} needs "${i}", which is not an item`);
+    return [itemId[i], n | 0];
+  });
+  const designs = Object.entries(S.designs).map(([id, d]) => ({ id, cost: cost(`ship "${id}"`, d.cost) }));
+  const dirs = { east: [1024, 0], west: [-1024, 0], south: [0, 1024], north: [0, -1024] };
+  return {
+    designs,
+    designId: Object.fromEntries(designs.map((d, i) => [d.id, i])),
+    upgrades: UPGRADES.map((t) => (S.upgrades[t] || []).map((c, l) => cost(`the ${t} upgrade ${l + 1}`, c))),
+    pad: { x: S.pad.x * 256 + 128, y: S.pad.y * 256 + 128, f: dirs[S.pad.heading] || dirs.east },
+    benchReach: S.benchReach | 0,
+    shipReach: S.shipReach | 0,
+    most: S.wear.most | 0,
+    perMinute: S.wear.perMinute | 0,
+    hullEases: S.wear.hullEases | 0,
+    repair: cost('mending', { sealant: S.repair.sealant, plate: S.repair.plate }),
+    mends: S.repair.mends | 0,
+  };
 }
 
 // Experience needed for each level, 1 to 99, in whole numbers.

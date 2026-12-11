@@ -11,7 +11,7 @@
 import { saveTable, loadTable } from './table.js';
 import { createWorld, rebuild, settle, NPC_FIELDS } from './world.js';
 
-export const FORMAT = 3;
+export const FORMAT = 4;
 
 // Each migration turns a parsed save of format n into one of format n + 1.
 // { world: [records], players: { key: [records] } }
@@ -43,6 +43,8 @@ const MIGRATIONS = {
   },
   // 2 -> 3: people and creatures, health, quests. All new; nothing old changes shape.
   2: (s) => s,
+  // 3 -> 4: ships. All new; nothing old changes shape.
+  3: (s) => s,
 };
 
 export function stableStringify(v) {
