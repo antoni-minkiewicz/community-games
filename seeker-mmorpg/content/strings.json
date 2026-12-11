@@ -447,6 +447,7 @@
     "oneIn": "1 in {n}",
     "reward": "Reward",
     "goodbye": "Goodbye",
+    "next": "Next",
     "board": "Board",
     "shipBench": "The ship's bench",
     "benchHelp": "Build a ship from what the wreck left, choose which to fly, upgrade it and mend its hull.",

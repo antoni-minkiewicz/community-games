@@ -22,7 +22,7 @@ const DOLL = { left: ['head', 'coat', 'back', 'hands'], right: ['belt', 'legs', 
 
 const ROLLED = 'seeker-mmorpg-rolled';
 
-export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequip, onEat, onCast, onTrack, portrait }) {
+export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequip, onEat, onCast, onTrack, portrait, onBlip }) {
   const strings = content.raw.strings, ui = strings.ui;
   const n = content.rules.slots, main = content.rules.packSlots;
   const pack = new Array(n).fill(null); // [item, amount]
@@ -585,15 +585,72 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
   // it: those two sit apart, under the topics, and Esc takes the first of them there is. One
   // can always leave: with no 'bye' among the answers, Goodbye only closes the box. A topic
   // already asked is dimmed (asked: true), so what is new stands out.
+  //
+  // What is said comes a page at a time (a sentence or a few short ones), typed out as it is
+  // spoken: Space, E, Enter or a click shows the rest of the page, then the next. Your own
+  // answer is said the same way (youSay), and their reply follows it. The answers show on the
+  // last page. A last word (end) has no answers: its Goodbye closes the box, and onClose runs.
   let dialogOpen = false, picks = [], backPick = null, byePick = null;
+  let turns = [], pageAt = 0, waiting = false, shown = 0, typeTimer = 0, lastAnswers = [], lastGoal = '', endClose = null;
+  const TYPE_MS = 18; // a letter
   const kcap = (k) => { const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; return c; };
-  function dialog(name, text, goal, answers = []) {
-    $('dialogName').textContent = name;
-    $('dialogText').textContent = text;
-    $('dialogGoal').textContent = goal || '';
-    $('dialogGoal').hidden = !goal;
-    const list = $('dialogAnswers');
+  // a text cut into pages: by paragraph, then sentences gathered up to about `max` letters
+  function pagesOf(text, max = 150) {
+    const out = [];
+    for (const para of String(text || '').split(/\n\s*\n/)) {
+      const sentences = para.match(/[^.!?…]+(?:[.!?…]+["'”’)\]]*|$)\s*/g) || [para];
+      let cur = '';
+      for (const t of sentences) {
+        if (cur.trim() && (cur + t).trim().length > max) { out.push(cur.trim()); cur = ''; }
+        cur += t;
+      }
+      if (cur.trim()) out.push(cur.trim());
+    }
+    return out.length ? out : ['…'];
+  }
+  const turnsOf = (name, text, you = false) => pagesOf(text).map((t) => ({ name, text: t, you }));
+  const onLast = () => pageAt >= turns.length - 1 && !waiting;
+  const typing = () => shown < (turns[pageAt]?.text.length || 0);
+  function typeOn() {
+    clearTimeout(typeTimer);
+    const page = turns[pageAt];
+    if (!page) return;
+    const el = $('dialogText');
+    if (shown >= page.text.length) { el.textContent = page.text; drawFoot(); return; }
+    // a letter at a time, a little longer at the end of a clause
+    const c = page.text[shown];
+    shown++;
+    el.textContent = page.text.slice(0, shown);
+    if (/[a-z0-9]/i.test(c) && (shown % 4 === 1)) onBlip?.(page);
+    typeTimer = setTimeout(typeOn, /[,;:—]/.test(c) ? TYPE_MS * 8 : /[.!?…]/.test(c) ? TYPE_MS * 14 : TYPE_MS);
+  }
+  function drawPage() {
+    const page = turns[pageAt];
+    $('dialogName').textContent = page.name;
+    $('dialog').classList.toggle('you', !!page.you);
+    shown = 0;
+    $('dialogText').textContent = '';
+    drawFoot();
+    typeOn();
+  }
+  // the foot: Next while there is more to read, else the answers and the way out
+  function drawFoot() {
+    const last = onLast() && !typing();
+    const goal = $('dialogGoal'), list = $('dialogAnswers'), nb = $('dialogNext');
+    goal.textContent = last ? lastGoal : '';
+    goal.hidden = !(last && lastGoal);
     list.textContent = '';
+    picks = [];
+    nb.hidden = last;
+    if (!last) {
+      const t = document.createElement('span');
+      t.textContent = waiting && pageAt >= turns.length - 1 && !typing() ? '…' : `${strings.ui.next || 'Next'}  ${pageAt + 1}/${turns.length}`;
+      nb.replaceChildren(kcap('Space'), t);
+      $('dialogBack').hidden = true;
+      $('dialogClose').hidden = true;
+      return;
+    }
+    const answers = lastAnswers;
     const topics = answers.filter((a) => (a.kind || 'topic') === 'topic');
     const back = answers.find((a) => a.kind === 'back'), bye = answers.find((a) => a.kind === 'bye');
     picks = topics.map((a) => a.pick);
@@ -612,19 +669,62 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     byePick = bye ? bye.pick : () => closeDialog();
     const bb = $('dialogBack'), cb = $('dialogClose');
     bb.hidden = !back;
+    cb.hidden = false;
     if (back) { const t = document.createElement('span'); t.textContent = back.text; bb.replaceChildren(kcap('Esc'), t); }
     const bt = document.createElement('span'); bt.textContent = bye?.text || strings.ui.goodbye;
-    cb.replaceChildren(...(back ? [] : [kcap('Esc')]), bt);
+    cb.replaceChildren(...(back ? [] : [kcap(topics.length ? 'Esc' : 'Space')]), bt);
+  }
+  // They speak. After an answer of yours (youSay), what they say follows your words.
+  function dialog(name, text, goal, answers = [], { end = false, onClose = null } = {}) {
+    const theirs = turnsOf(name, text);
+    if (waiting) { turns = turns.concat(theirs); waiting = false; }
+    else { turns = theirs; pageAt = 0; }
+    lastAnswers = answers; lastGoal = goal || '';
+    endClose = end ? onClose || (() => {}) : null;
+    const fresh = !dialogOpen || turns === theirs;
     $('dialog').hidden = false;
     dialogOpen = true;
+    if (fresh) drawPage(); else if (!typing()) drawFoot();
   }
+  // Your answer, said before theirs comes.
+  function youSay(name, text) {
+    clearTimeout(typeTimer);
+    turns = turnsOf(name, text, true); pageAt = 0; waiting = true;
+    lastAnswers = []; lastGoal = '';
+    drawPage();
+  }
+  // Space, E, Enter or a click: the rest of the page, or the next one. False when it has nothing to do.
+  function next() {
+    if (!dialogOpen) return false;
+    if (typing()) { shown = turns[pageAt].text.length; typeOn(); return true; }
+    if (pageAt < turns.length - 1) { pageAt++; drawPage(); return true; }
+    if (waiting) return true;
+    // on the last page: a last word closes; otherwise the only answer there is, if just one
+    if (endClose) { closeDialog(); return true; }
+    if (!picks.length && byePick) { byePick(); return true; }
+    return false;
+  }
+  $('dialogNext').addEventListener('click', () => next());
+  $('dialogText').addEventListener('click', () => next());
   $('dialogBack').addEventListener('click', () => backPick?.());
-  $('dialogClose').addEventListener('click', () => byePick?.());
-  function closeDialog() { $('dialog').hidden = true; dialogOpen = false; picks = []; backPick = byePick = null; }
-  // the answer with this number (from 1), if the dialogue is open and has one
-  function answer(i) { if (dialogOpen && picks[i - 1]) { picks[i - 1](); return true; } return false; }
+  $('dialogClose').addEventListener('click', () => (endClose ? closeDialog() : byePick?.()));
+  function closeDialog() {
+    clearTimeout(typeTimer);
+    const after = endClose;
+    $('dialog').hidden = true; dialogOpen = false; picks = []; backPick = byePick = null;
+    turns = []; pageAt = 0; waiting = false; endClose = null;
+    after?.();
+  }
+  // the answer with this number (from 1), if the dialogue is open and has one. While there is
+  // more to read the number keys are kept from doing anything else.
+  function answer(i) {
+    if (!dialogOpen) return false;
+    if (!onLast() || typing()) return true;
+    if (picks[i - 1]) { picks[i - 1](); return true; }
+    return false;
+  }
   // Esc in a conversation: back to what was talked of before, or goodbye. False when none is open.
-  function escapeDialog() { if (!dialogOpen) return false; (backPick || byePick)(); return true; }
+  function escapeDialog() { if (!dialogOpen) return false; if (waiting) return true; if (endClose) closeDialog(); else (backPick || byePick || closeDialog)(); return true; }
   $('packToggle').addEventListener('click', () => document.body.classList.toggle('pack-open'));
 
   // ---------------------------------------------------------------- notes and talk
@@ -648,7 +748,7 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     if (name) { const b = document.createElement('b'); b.textContent = name + ': '; c.append(b); }
     c.append(text);
     c.classList.add('on');
-    captionTimer = setTimeout(caption, 4000 + text.length * 45);
+    captionTimer = setTimeout(caption, 4000 + text.length * 70);
   }
   function narrate(text, name = '') {
     const lines = (Array.isArray(text) ? text : [text]).filter(Boolean);
@@ -698,7 +798,7 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     },
     togglePack, toggleChar,
     countItem(it) { let c = 0; for (const s of pack) if (s && s[0] === it) c += s[1]; return c; },
-    setXp, setHp, setQuests, dialog, closeDialog, answer, escapeDialog, setClass, setBar, barState, setXpBar, xpGain, levelUp, levelLine, freshen, setMeters, roll, setSpirit, toggleSpirit, get spiritOpen() { return spiritOpen(); }, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, narrate, setWay,
+    setXp, setHp, setQuests, dialog, youSay, dialogNext: next, closeDialog, answer, escapeDialog, setClass, setBar, barState, setXpBar, xpGain, levelUp, levelLine, freshen, setMeters, roll, setSpirit, toggleSpirit, get spiritOpen() { return spiritOpen(); }, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, narrate, setWay,
     // the keys, each as a key cap beside its word: [[key, word], ...]
     keys(e, list) { e.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },

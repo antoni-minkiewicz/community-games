@@ -14,7 +14,7 @@ const KEEP = 'seeker-mmorpg-settings';
 const DEFAULTS = {
   pixels: 'auto', fov: 52, bright: 1, cap: 0, fps: false, giants: GIANTS,
   hud: 0.75, hudOn: true, look: 1, helper: true,
-  master: 0.85, music: 0.85, sfx: 0.8, ambience: 0.5,
+  master: 0.85, music: 0.85, sfx: 0.8, ambience: 0.5, voices: true,
 };
 const PIXELS = [['auto', 'Auto'], ['sharp', 'Sharp'], ['fine', 'Fine'], ['standard', 'Standard'], ['chunky', 'Chunky']];
 const HUD = [[0.6, 'Smallest'], [0.75, 'Small'], [1, 'Medium'], [1.25, 'Large'], [1.5, 'Largest']];
@@ -116,7 +116,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         choice('Look speed', 'look', LOOK, (v) => `${Math.round(v * 100)}%`),
         back,
       ];
-      case 'sound': return [pct('Master', 'master'), pct('Music', 'music'), pct('Effects', 'sfx'), pct('Ambience', 'ambience'), back];
+      case 'sound': return [pct('Master', 'master'), pct('Music', 'music'), pct('Effects', 'sfx'), pct('Ambience', 'ambience'), onOff('Voices', 'voices', 'On', 'Muted'), back];
       case 'controls': return [back];
       case 'guide': return [...GUIDE.map((g) => ({ label: g.title, detail: g.tasks && tasks?.on ? `${tasks.count()} of ${tasks.total} done` : g.sub, act: go('guide-' + g.id) })), back];
       case 'dev': return [
