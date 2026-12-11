@@ -6,7 +6,7 @@
 // 3. Return the changes.
 //
 // intents: [[player, kind, ...args]]. Per player: the latest "go", one main intent (the last
-// wins) and a few free ones (say, move, drop). The order players are handled in rotates with the tick.
+// wins) and a few free ones (say, move, drop, jump). The order players are handled in rotates with the tick.
 
 import { C, S, GOAL, NOTE, ACT } from './kinds.js';
 import { newChanges, emit, tell } from './changes.js';
@@ -17,9 +17,9 @@ import { SHIFT } from './motion.js';
 import { go, stepMover, moving, forgetMotion, moveMessage } from './systems/move.js';
 import { useNode, nodeInReach, begin, attempt, stopAct } from './systems/gather.js';
 import { moveSlots, dropSlot, take, pickUp, removeGround, groundMessage } from './systems/pack.js';
-import { say } from './systems/talk.js';
+import { say, jump } from './systems/talk.js';
 
-const FREE = new Set([C.SAY, C.MOVE, C.DROP]);
+const FREE = new Set([C.SAY, C.MOVE, C.DROP, C.JUMP]);
 const MAX_FREE = 4;
 
 export function step(world, intents, ch = newChanges()) {
@@ -141,6 +141,10 @@ function handle(world, ch, p, it, T) {
     }
     case C.SAY: {
       say(world, ch, p, it[2]);
+      return;
+    }
+    case C.JUMP: {
+      jump(world, ch, p);
       return;
     }
     default:

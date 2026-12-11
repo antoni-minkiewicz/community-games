@@ -1,5 +1,6 @@
-// The interface, as ordinary page elements: the backpack, the skill, the talk, short notes
-// from the host, the small map. Text stays sharp and a phone gets real buttons.
+// The interface, as ordinary page elements: the backpack (with the skill it serves at its
+// head), the talk, short notes from the host, the small map. Text stays sharp and a phone
+// gets real buttons. The look is Low Pass's (style.css).
 
 import { levelOf } from '../sim/content.js';
 import { PAL, ICON, css } from './gfx/palette.js';
@@ -56,14 +57,21 @@ export function createPanels(content, { onDrop, onSay }) {
   $('packToggle').addEventListener('click', () => document.body.classList.toggle('pack-open'));
 
   // ---------------------------------------------------------------- the skill
+  // Its name and level at the backpack's head, and the way to the next level as ten steps.
+  const track = $('skillTrack');
+  const steps = Array.from({ length: 10 }, () => track.appendChild(document.createElement('i')));
+  const levels = new Map(); // skill -> the level last shown
   function setXp(skill, total) {
     const id = content.skills[skill].id;
     const lvl = levelOf(content.levels, total);
     const a = content.levels[lvl], b = content.levels[lvl + 1] ?? a + 1;
-    $('skillName').textContent = `${strings.skills[id]?.name || id} ${lvl}`;
-    $('skillBar').style.width = Math.max(0, Math.min(100, ((total - a) / (b - a)) * 100)) + '%';
+    const name = strings.skills[id]?.name || id;
+    $('skillName').textContent = `${name} ${lvl}`;
+    const k = Math.floor(Math.max(0, Math.min(1, (total - a) / (b - a))) * 10);
+    steps.forEach((el, i) => el.classList.toggle('on', i < k));
+    if (levels.has(skill) && lvl > levels.get(skill)) note(`${name} ${lvl}`);
+    levels.set(skill, lvl);
   }
-  setXp(0, 0);
 
   // ---------------------------------------------------------------- notes and talk
   let noteTimer = 0;
@@ -116,8 +124,20 @@ export function createPanels(content, { onDrop, onSay }) {
   return {
     setPack(slot, item, amt) { pack[slot] = item ? [item, amt] : null; drawSlot(slot); if (slot === chosen) choose(item ? slot : -1); },
     setXp, note, said, drawMini,
+    // the keys, each as a key cap beside its word: [[key, word], ...]
+    keys(el, list) { el.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },
-    hint(text) { const el = $('hint'); if (el.textContent !== text) el.textContent = text; el.hidden = !text; },
+    // what E would do now, with its key cap (none on a touch screen: the hint is the button)
+    hint(text, key) {
+      const el = $('hint'), k = (key || '') + '\u0000' + text;
+      if (el.dataset.k !== k) {
+        el.dataset.k = k;
+        el.replaceChildren();
+        if (key) { const c = document.createElement('span'); c.className = 'kc'; c.textContent = key; el.append(c); }
+        el.append(text);
+      }
+      el.hidden = !text;
+    },
     trouble(text, fatal) { $('troubleText').textContent = text; $('trouble').hidden = false; $('troubleClose').hidden = !!fatal; },
   };
 }

@@ -39,6 +39,7 @@ export function createWorld(content, seed = 1) {
     due: new Map(),
     inChunk: new Map(),
     playerByKey: new Map(),
+    jumpedAt: new Map(), // row -> the tick of the last hop (not saved: only for the picture)
   };
   return world;
 }
@@ -144,7 +145,7 @@ export function copyWorld(world) {
     ground: copyTable(world.ground),
     nodeReady: world.nodeReady.slice(),
     nodeLeft: world.nodeLeft.slice(),
-    due: new Map(), inChunk: new Map(), playerByKey: new Map(),
+    due: new Map(), inChunk: new Map(), playerByKey: new Map(), jumpedAt: new Map(),
   };
   rebuild(c);
   return c;

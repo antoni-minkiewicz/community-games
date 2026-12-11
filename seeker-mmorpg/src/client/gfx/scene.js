@@ -15,9 +15,10 @@ import { PAL } from './palette.js';
 import { U, worldMaterial, glowMaterial, skyMesh, paint, MAX_LIGHTS } from './materials.js';
 import { createPixelRenderer } from './pixel.js';
 import { treeGeometries } from './trees.js';
+import { Seeker, GOLD, NEUTRAL, pose as pose0, mixPose, walkPose, pickPose, hopPose } from './seeker.js';
 
 export const M = 1.5; // meters in a tile
-const PAD = 380; // how far the land goes past the map, in tiles (about 570 m: past the fog)
+const PAD = 270; // how far the land goes past the map, in tiles (about 405 m: past the fog)
 
 const hash = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -293,52 +294,58 @@ export function createScene(canvas, content) {
   }
 
   // ------------------------------------------------------------ figures (1.6 m)
-  // Yours is the Seeker's muted gold: the only yellowish thing in view. Others are the
-  // Codex's neutral figure.
-  const box = (w, h, d, color, x, y, z, glow) => {
-    const m = new THREE.Mesh(glow ? new THREE.BoxGeometry(w, h, d) : paint(new THREE.BoxGeometry(w, h, d), color), glow ? glowMaterial(color, { fog: 0.5 }) : solid);
-    m.position.set(x, y, z);
-    return m;
-  };
-  const shadowGeom = paint(new THREE.CircleGeometry(0.36, 12).rotateX(-Math.PI / 2), 0x0c1014);
-  const shadowMat = worldMaterial({ transparent: true, opacity: 0.35, depthWrite: false });
+  // Low Pass's Seeker (gfx/seeker.js): yours in the muted gold, the only yellowish thing
+  // in view; others in the Codex's neutral figure. Posed on the 12 fps grid, as the
+  // Seeker's own animations are; only where it stands moves every frame.
+  const SCALE = 1.6 / 1.75, STEP = 1000 / 12, HOP_MS = 620, HOP_M = 0.62, CYCLE = 1.9; // meters per two steps
+  const shadowGeom = paint(new THREE.CircleGeometry(0.34, 12).rotateX(-Math.PI / 2), 0x05060a);
+  const shadowMat = worldMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
   function figure(self) {
-    const C = self ? { body: 0xb9a87b, dark: 0x6b6258, head: 0x2d2e33, eye: 0xf5fafd } : { body: 0x5e6970, dark: 0x282e3c, head: 0x7e8991, eye: 0x010202 };
-    const g = new THREE.Group(), body = new THREE.Group();
-    body.add(box(0.4, 0.52, 0.24, C.body, 0, 0.8, 0));
-    body.add(box(0.44, 0.16, 0.28, C.dark, 0, 0.6, 0));
-    const head = box(0.28, 0.28, 0.28, C.head, 0, 1.21, 0);
-    head.add(box(0.18, 0.05, 0.02, C.eye, 0, 0.01, 0.145, self));
-    body.add(head);
-    const limb = (w, h, color, x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); p.add(box(w, h, w, color, 0, -h / 2, 0)); body.add(p); return p; };
-    const legs = [limb(0.15, 0.52, C.dark, -0.1, 0.54), limb(0.15, 0.52, C.dark, 0.1, 0.54)];
-    const arms = [limb(0.12, 0.46, C.body, -0.27, 1.04), limb(0.12, 0.46, C.body, 0.27, 1.04)];
-    body.scale.setScalar(1.6 / 1.35);
+    const g = new THREE.Group();
+    const rig = new Seeker(g, self ? GOLD : NEUTRAL, self ? 0.4 : 0.15);
+    rig.root.scale.setScalar(SCALE);
     const shadow = new THREE.Mesh(shadowGeom, shadowMat);
     shadow.position.y = 0.04;
-    g.add(body, shadow);
+    g.add(shadow);
     scene.add(g);
-    return { g, body, legs, arms, head, phase: 0, turn: 0, stride: 0, stepped: false };
+    return { g, rig, shadow, o: pose0(), phase: 0, turn: 0, stride: 0, stepped: false, acc: STEP, hopAt: -1e9, landed: false };
   }
+  const tmpPose = pose0(), tmpWalk = pose0();
+  function hop(f, time) { if (time - f.hopAt > HOP_MS) f.hopAt = time; }
+  // How high a figure is off the ground at this moment, in meters.
+  const hopHeight = (f, time) => { const t = (time - f.hopAt) / HOP_MS; return t > 0 && t < 1 ? 4 * HOP_M * t * (1 - t) : 0; };
   // x, z in tiles. face: the direction it looks, in radians. moved: tiles covered this frame.
   function pose(f, x, z, face, moved, acting, time, dt) {
-    f.g.position.set(x * M, groundY(x, z), z * M);
+    const ht = hopHeight(f, time), ground = groundY(x, z);
+    f.g.position.set(x * M, ground, z * M);
+    f.rig.root.position.y = ht;
+    f.shadow.scale.setScalar(1 - ht * 0.6);
     let d = face - f.turn;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     f.turn += d * Math.min(1, dt * 0.014);
-    f.body.rotation.y = f.turn;
+    f.rig.root.rotation.y = f.turn;
     const going = moved > 0.0005 ? 1 : 0;
     f.stride += (going - f.stride) * Math.min(1, dt * 0.012);
-    const before = Math.floor(f.phase / Math.PI);
-    f.phase += moved * M * 3.4;
-    f.stepped = f.stride > 0.5 && Math.floor(f.phase / Math.PI) !== before;
-    const sw = Math.sin(f.phase) * 0.75 * f.stride;
-    f.legs[0].rotation.x = sw; f.legs[1].rotation.x = -sw;
-    const pick = acting ? Math.sin(time * 0.009) : 0;
-    f.arms[0].rotation.x = acting ? -1.15 + pick * 0.35 : -sw * 0.8;
-    f.arms[1].rotation.x = acting ? -1.15 - pick * 0.35 : sw * 0.8;
-    f.body.rotation.x = acting ? 0.32 : 0.1 * f.stride;
-    f.body.position.y = Math.abs(Math.sin(f.phase)) * 0.05 * f.stride;
+    const before = Math.floor(f.phase * 2);
+    f.phase += (moved * M) / CYCLE;
+    f.stepped = f.stride > 0.5 && ht === 0 && Math.floor(f.phase * 2) !== before;
+    const t = (time - f.hopAt) / HOP_MS;
+    f.landed = !f.inAir ? false : t >= 1;
+    f.inAir = t > 0 && t < 1;
+    f.acc += dt;
+    if (f.acc < STEP) return;
+    f.acc %= STEP;
+    // the pose, on the 12 fps grid
+    const o = Object.assign(tmpPose, pose0());
+    const breathe = Math.sin(time * 0.0021);
+    o.chestRx += breathe * 0.015; o.hipY += breathe * 0.004;
+    if (acting) pickPose(o, time / 1000);
+    else if (f.stride > 0.02) {
+      walkPose(Object.assign(tmpWalk, pose0()), f.phase % 1);
+      Object.assign(o, mixPose(o, tmpWalk, f.stride));
+    }
+    if (f.inAir) Object.assign(o, mixPose(o, hopPose(Object.assign(tmpWalk, o), t), 0.85));
+    f.rig.apply(o, STEP / 1000);
   }
   function drop(f) { scene.remove(f.g); }
 
@@ -363,8 +370,9 @@ export function createScene(canvas, content) {
     if (list) for (const t of list) if (Math.hypot(x - t.x, z - t.z) * M < t.r) return true;
     return false;
   };
-  function aim(x, z, yaw, pitch, dist, dt) {
-    const px = x * M, pz = z * M, ty = groundY(x, z) + 1.45;
+  // lift: how high the player is off the ground (a hop); the camera follows half of it
+  function aim(x, z, yaw, pitch, dist, dt, lift = 0) {
+    const px = x * M, pz = z * M, ty = groundY(x, z) + 1.45 + lift * (dist < 0.7 ? 1 : 0.5);
     const cp = Math.cos(pitch), sp = Math.sin(pitch), sy = Math.sin(yaw), cy = Math.cos(yaw);
     if (dist < 0.7) {
       camera.position.set(px, ty + 0.1, pz);
@@ -404,7 +412,7 @@ export function createScene(canvas, content) {
     const near = fires.slice().sort((a, b) => a.distanceToSquared(camera.position) - b.distanceToSquared(camera.position));
     for (let i = 0; i < MAX_LIGHTS; i++) {
       const p = near[i];
-      if (p) { U.uPointPos.value[i].set(p.x, p.y, p.z, 11); U.uPointColor.value[i].setHex(PAL.ember).multiplyScalar(0.9 * flick); }
+      if (p) { U.uPointPos.value[i].set(p.x, p.y, p.z, 15); U.uPointColor.value[i].setHex(PAL.ember).multiplyScalar(1.1 * flick); }
       else U.uPointPos.value[i].set(0, -999, 0, 0);
     }
     for (const m of things) { m.rotation.y = time * 0.0016 + m.userData.seed; m.position.y = m.userData.y + Math.sin(time * 0.003 + m.userData.seed) * 0.08; }
@@ -412,5 +420,5 @@ export function createScene(canvas, content) {
     pixel.adapt(dt, time);
   }
 
-  return { groundY, setNode, mark, figure, pose, drop, thing, removeThing, aim, toScreen, render };
+  return { groundY, setNode, mark, figure, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render };
 }

@@ -56,7 +56,7 @@ async function boot() {
   // Low Pass's music and wind: started by the first key or touch, as browsers ask.
   const audio = new Audio();
   if (params.has('mute')) audio.unlock = () => {};
-  const wake = () => { audio.unlock(); audio.mood.title = 0; audio.mood.fog = 0.8; };
+  const wake = () => { audio.unlock(); audio.mood.title = 0; audio.mood.fog = 1; audio.mood.night = 0.6; };
   window.addEventListener('keydown', wake);
   window.addEventListener('pointerdown', wake);
   let seq = 0;
@@ -65,9 +65,11 @@ async function boot() {
     onDrop: (slot) => send([C.DROP, 0, slot]),
     onSay: (text) => send([C.SAY, 0, text]),
   });
-  for (const [id, key] of [['packTitle', 'backpack'], ['packToggle', 'backpack'], ['drop', 'drop'], ['export', 'export'], ['import', 'import'], ['troubleClose', 'close']]) $(id).textContent = ui[key];
+  for (const [id, key] of [['packTitle', 'backpack'], ['packToggle', 'backpack'], ['drop', 'drop'], ['export', 'export'], ['import', 'import'], ['troubleClose', 'close'], ['jump', 'jump']]) $(id).textContent = ui[key];
   $('say').placeholder = ui.talk;
-  $('help').textContent = matchMedia('(pointer: coarse)').matches ? ui.helpTouch : ui.help;
+  const touch = matchMedia('(pointer: coarse)').matches;
+  if (touch) $('help').textContent = ui.helpTouch;
+  else panels.keys($('help'), ui.keys);
   $('troubleClose').onclick = () => { $('trouble').hidden = true; };
 
   // ---------------------------------------------------------------- what the page knows
@@ -132,6 +134,7 @@ async function boot() {
       case S.PACK: panels.setPack(m[1], m[2], m[3]); break;
       case S.XP: if (xpSeen.has(m[1]) && m[2] > xpSeen.get(m[1])) audio.play('gate', { i: m[2] });
         xpSeen.set(m[1], m[2]); panels.setXp(m[1], m[2]); break;
+      case S.JUMPED: { const f = m[1] === you ? null : figs.get(m[1]); if (f) scene.hop(f, performance.now()); break; }
       case S.SAID: {
         const e = m[1] === you ? mine : view.ents.get(m[1]);
         panels.said(m[1] === you ? strings.you : e?.name || '?', m[2]);
@@ -191,6 +194,15 @@ async function boot() {
     else send([C.TAKE, 0, t.thing]);
   }
   input.onUse = () => use(nearest());
+  // A hop: yours at once, and the host tells those nearby. It changes nothing in the game.
+  const jump = () => {
+    if (!me?.known || scene.hopHeight(myFig, performance.now()) > 0) return;
+    scene.hop(myFig, performance.now());
+    audio.foley.step({ gain: 0.5 });
+    send([C.JUMP, 0]);
+  };
+  input.onJump = jump;
+  $('jump').onclick = jump;
   $('hint').onclick = () => use(nearest());
   input.onChat = () => panels.focusSay();
   // A click on a shrub or a thing on the ground: use it if it is within reach.
@@ -249,10 +261,11 @@ async function boot() {
     const px = (me.m.x + ox) / UNIT, pz = (me.m.y + oy) / UNIT;
     if (myAct !== null) myFace = Math.atan2(map.nodes.x[myAct] + 0.5 - px, map.nodes.y[myAct] + 0.5 - pz);
     else if (me.moving) myFace = Math.atan2(me.m.hx, me.m.hy);
-    const first = scene.aim(px, pz, input.yaw, input.pitch, input.dist, dt);
+    const first = scene.aim(px, pz, input.yaw, input.pitch, input.dist, dt, scene.hopHeight(myFig, now));
     myFig.g.visible = !first;
     scene.pose(myFig, px, pz, myFace, Math.hypot(me.m.x - bx, me.m.y - by) / UNIT, myAct !== null, now, dt);
     if (myFig.stepped) audio.foley.step({ gain: 0.7 });
+    if (myFig.landed) audio.foley.step({ gain: 1 });
     label(you, mine, px, pz, now);
 
     view.update(hostNow() - 1, dt);
@@ -272,7 +285,7 @@ async function boot() {
 
     const target = myAct === null ? nearest() : null;
     if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
-    panels.hint(myAct !== null ? ui.picking : target ? (target.node !== undefined ? `E · ${ui.pick} ${nodeName(target.node)}` : `E · ${ui.take} ${itemName(target.item)}`) : '');
+    panels.hint(myAct !== null ? ui.picking : target ? (target.node !== undefined ? `${ui.pick} ${nodeName(target.node)}` : `${ui.take} ${itemName(target.item)}`) : '', myAct === null && !touch ? 'E' : '');
 
     const meshes = [];
     for (const g of things.values()) meshes.push(g.mesh);

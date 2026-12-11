@@ -27,6 +27,10 @@ export function createPixelRenderer(canvas) {
     const devW = Math.max(1, Math.round(vw * dpr)), devH = Math.max(1, Math.round(vh * dpr));
     const tall = Number(new URLSearchParams(location.search).get('pixels')) || TALL;
     let scale = Math.max(1, Math.round(Math.min(devH / tall, devW / (tall * 0.62))));
+    // the interface's pixel (--u in style.css): one world pixel on screen, as it is before
+    // a slow device makes the world's pixels bigger, and never under two CSS pixels
+    const u = Math.max(2, Math.round(scale / dpr));
+    if (u !== st.uiUnit) { st.uiUnit = u; document.documentElement.style.setProperty('--u', u + 'px'); }
     scale = Math.max(1, Math.min(12, scale + st.bias));
     const w = Math.ceil(devW / scale), h = Math.ceil(devH / scale), css = scale / dpr;
     if (w !== st.width || h !== st.height || css !== st.css) {
