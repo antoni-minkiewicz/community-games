@@ -106,6 +106,9 @@ Classes: everyone bonds with one of eight spirits, and each class sits between t
 First ideas for the classes, their skill trees and levels 1 to 50 are in
 [plans/classes.md](plans/classes.md).
 
+Items: families of things, what drops and what is made, coin, storage. First ideas are in
+[plans/items.md](plans/items.md).
+
 SEEKER NET: other games let a holder bring their seeker along by typing an address (read only,
 nothing signed). That could be a companion or a cosmetic here. It must never be power.
 
