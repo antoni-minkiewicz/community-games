@@ -34,6 +34,10 @@ const THIN = 0.035; // aloft, what is left of the layer over the ground fog
 const GROUND_FOG = [6, 26]; // metres: the ground fog's depth, clear air and fog country
 const FOG_FIELD = [100, 225]; // fog.png values over which it goes from one to the other
 const CLIMB = [2, 32]; // metres over the ground: the eye leaves the one layer for the two fogs
+// flying (air, 0 to 1, eased in by the scene): whatever the height, the two fogs and no wall, and
+// all of it thinner, so the pilot sees the land out to the horizon (a small craft low among the
+// trunks too)
+const AIR_THIN = 0.4; // the fog's thickness, flying, of what it is on foot
 
 // The land's own line, when the content has it (scene.js): the fog and the giants follow it.
 export function setFogTop(top) {
@@ -162,14 +166,15 @@ export function createGroundFog({ land = null, ox = 0, oy = 0, M = 1.5 } = {}) {
     FOG_U.uFogThin.value = THIN;
   }
   const here = [0, 0];
-  function update(cam, ground) {
+  function update(cam, ground, air = 0) {
     wrap?.update(cam.x, cam.z);
     if (land) fieldAt(cam.x, cam.z, here); else here[0] = here[1] = 0;
-    const g = Math.max(ground, here[0]), up = cam.y - g, lift = smooth(CLIMB[0], CLIMB[1], up);
-    // the wall holds on foot, and for as long as the eye is deep in the ground fog
-    const wall = Math.max(1 - lift, smooth(0, 20, here[1] - up));
+    const g = Math.max(ground, here[0]), up = cam.y - g, lift = Math.max(air, smooth(CLIMB[0], CLIMB[1], up));
+    // the wall holds on foot, and for as long as the eye is deep in the ground fog (never flying)
+    const wall = Math.max(1 - lift, smooth(0, 20, here[1] - up)) * (1 - air);
     FOG_U.uFogEye.value.set(g, here[1], wall, land ? lift : 0);
     FOG_U.uFogHaze.value = HAZE + (HAZE_AIR - HAZE) * lift;
+    FOG_U.uFogDensity.value = DENSITY * (1 - (1 - AIR_THIN) * air);
   }
   return { update, fieldAt };
 }

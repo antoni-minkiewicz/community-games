@@ -186,12 +186,15 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
         ];
       }
       case 'fly': return [
-        ...designs.map((id, i) => ({ label: data.shipWords?.[id]?.name || id, ship: i, act: () => goFly(i) })),
+        // the big ships first, then the small craft that fly under the trees, each under its heading
+        ...[false, true].flatMap((under) => designs.map((id, i) => [id, i]).filter(([id]) => !!data.ships.designs[id].small === under)
+          .map(([id, i]) => ({ label: data.shipWords?.[id]?.name || id, ship: i, group: under ? SMALL_GROUP : BIG_GROUP, act: () => goFly(i) }))),
         { label: 'Upgrades', value: upLabel(flight.level), change: (d) => { flight.level = (flight.level + d + most + 1) % (most + 1); } },
       ];
       default: return [];
     }
   }
+  const BIG_GROUP = 'Big ships', SMALL_GROUP = 'Small craft';
   const upLabel = (l) => (l === 0 ? 'None' : l === most ? 'Full' : `${l} of ${most}`);
   function goFly(i = flight.design) {
     flight.design = i;
@@ -217,7 +220,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     armed = '';
     if (s === 'list') { const i = storyChars(roster).findIndex((c) => c.id === (savesOf?.id || roster.last)); sel = Math.max(0, i); }
     if (s === 'test' && !test.card) reroll(test.seed);
-    if (s === 'fly') sel = flight.design;
+    if (s === 'fly') sel = Math.max(0, rows().findIndex((r) => r.ship === flight.design));
     sound('ui', { h: 30 });
     draw(true);
   }
@@ -335,6 +338,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (screen === 'delete') drawDelete(plate);
     const box = el('div', 'mrows', plate);
     list.forEach((r, i) => {
+      if (r.group && r.group !== list[i - 1]?.group) el('div', 'mgroup', box, r.group);
       const row = el('div', 'mrow' + (i === sel ? ' sel' : '') + (r.make && i ? ' fadd' : '') + (r.dim ? ' dim' : '') + (r.dev ? ' dev' : ''), r.dev && devRows ? devRows : box);
       el('span', 'dia', row, i === sel ? '◆' : '');
       if (r.field) { drawField(row, i, i === sel, refocus); return; }

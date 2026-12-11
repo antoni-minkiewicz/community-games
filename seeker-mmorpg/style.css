@@ -155,6 +155,7 @@ body:has(#fps:not([hidden])) #left { top: calc(var(--gap) + var(--st) + var(--lh
 #hangar h2 { margin: calc(var(--u) * 4) 0 var(--u); font: inherit; letter-spacing: var(--t); text-transform: uppercase; color: var(--muted); border-bottom: var(--u) solid var(--line); }
 #hangar .hrow { display: flex; justify-content: space-between; align-items: center; gap: calc(var(--u) * 4); padding: var(--u) 0; }
 #hangar .hrow b { font-weight: normal; }
+#hangar .hgroup { margin: calc(var(--u) * 3) 0 0; color: var(--gold); font-size: 0.85em; letter-spacing: var(--t); text-transform: uppercase; }
 #hangar .muted { color: var(--muted); }
 #hangar .cost { color: var(--text); }
 #hangar .cost .short { color: var(--hp); }
@@ -285,6 +286,16 @@ body.pack-shut #pack { display: none; }
 #hint { pointer-events: auto; background: var(--soft); clip-path: var(--cut1); padding: calc(var(--u) * 2) calc(var(--u) * 5); }
 #help { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 4); color: var(--muted); transition: opacity 1.5s; }
 #help.gone { opacity: 0; }
+/* flying (fleet.js): the speed, the throttle under it, and the keys in light grey */
+#flight { display: flex; flex-direction: column; align-items: center; gap: var(--u); }
+#flight[hidden] { display: none; }
+#flight .fspeed { display: flex; gap: calc(var(--u) * 3); align-items: baseline; background: var(--soft); clip-path: var(--cut1); padding: 0 calc(var(--u) * 4); letter-spacing: calc(var(--t) * 0.5); }
+#flight .fspeed b { font-weight: normal; color: var(--text); min-width: calc(var(--u) * 26); text-align: right; }
+#flight .fspeed span { color: var(--muted); }
+#flight .fspeed span:empty { display: none; }
+#flight .track { width: calc(var(--u) * 50); margin: 0; }
+#flight .fkeys { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 4); color: #b4b9c2; opacity: 0.8; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
+#flight .fkeys .kc { color: #b4b9c2; background: rgba(27, 32, 41, 0.7); }
 
 /* ---------------------------------------------------------------- touch */
 #stick { position: fixed; width: calc(var(--u) * 34); height: calc(var(--u) * 34); margin: calc(var(--u) * -17) 0 0 calc(var(--u) * -17); border-radius: 50%; border: var(--u) solid rgba(240, 242, 232, 0.3); display: none; pointer-events: none; }
@@ -439,6 +450,8 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .front .mrow.fadd { margin-top: var(--u); padding-top: var(--u); border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
 .front .dia { color: var(--gold); }
 .front .mdet { color: var(--muted); white-space: nowrap; }
+.front .mgroup { margin: calc(var(--u) * 3) 0 var(--u) calc(var(--u) * 8); color: var(--gold); font-size: 0.85em; letter-spacing: var(--t); text-transform: uppercase; }
+.front .mgroup:first-child { margin-top: 0; }
 .front .mrow.sel .mdet { color: var(--text); }
 .front .mv { display: flex; gap: calc(var(--u) * 2); align-items: center; }
 .front .mv .val { min-width: calc(var(--u) * 34); text-align: center; color: var(--text); }
@@ -473,8 +486,11 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .front[data-screen="title"] .fleft .fplate { background: none; border-color: transparent; clip-path: none; padding-left: 0; }
 .front[data-screen="title"] .fleft .fplate .mrow { min-height: calc(var(--lh) * 1.25); }
 .front[data-screen="title"] .ffoot { display: none; }
-#modeLine { position: fixed; left: 50%; top: calc(var(--gap) + var(--st)); transform: translateX(-50%); color: var(--muted); pointer-events: none; z-index: 3; }
-#assist { position: fixed; left: 50%; top: calc(var(--gap) * 2 + var(--st) + var(--u) * 6); transform: translateX(-50%); background: var(--soft); clip-path: var(--cut1); padding: 0 calc(var(--u) * 4); letter-spacing: calc(var(--t) * 0.5); pointer-events: none; z-index: 3; }
+/* low on the screen with the rest that is said, clear of the bearing strip up top */
+#modeLine { color: var(--muted); }
+#modeLine[hidden] { display: none; }
+/* the height mode, flying: with the speed low on the screen, clear of the bearing strip up top */
+#assist { background: var(--soft); clip-path: var(--cut1); padding: 0 calc(var(--u) * 4); letter-spacing: calc(var(--t) * 0.5); }
 #assist.manual { color: var(--gold); }
 #assist[hidden] { display: none; }
 

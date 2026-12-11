@@ -498,11 +498,16 @@
     "trunk": "The hull glances off a trunk.",
     "stepOut": "Step out",
     "keysPerch": [["E", "take off"], ["L", "step out"], ["Drag", "look"]],
-    "keysPerchFlying": [["A D", "steer"], ["W", "boost"], ["Space Shift", "higher, lower"], ["L", "land"], ["C", "camera"], ["Drag", "look"]],
+    "keysPerchFlying": [["A D", "steer"], ["W S", "faster, slower"], ["Space Shift", "higher, lower"], ["L", "land"], ["C", "camera"], ["Drag", "look"]],
     "assistOn": "Height assist on. The ship keeps itself over the trees.",
     "assistOff": "Height assist off. The ship holds the height you give it: Space and Shift. Mind the trees.",
     "assistBadgeOn": "Height assist on · H for manual",
     "assistBadgeOff": "Manual height · Space Shift · H for assist",
+    "flightKeys": [["Space", "increase elevation"], ["Shift", "drop elevation"], ["W", "faster"], ["S", "slower, to a hover"]],
+    "hovering": "hovering",
+    "bigShips": "Big ships",
+    "smallShips": "Small craft",
+    "boosting": "boost",
     "crashed": "The ship came down hard and dragged itself to open ground. The hull is worn out: mend it before you fly again.",
     "crashLost": "The ship pulls itself up out of the trees.",
     "keysSeat": [
@@ -511,8 +516,8 @@
         "steer"
       ],
       [
-        "W",
-        "boost"
+        "W S",
+        "faster, slower"
       ],
       [
         "Space Shift",
