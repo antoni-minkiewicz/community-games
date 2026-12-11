@@ -131,6 +131,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     say(ui.shipUp);
   }
   function landed() {
+    anim = null; // down and done: the chase camera lets go, and the cabin is drawn again
     const e = own();
     if (e) { e.ship.setRamp(0); e.ship.setGear(1); }
     setMode('cabin');

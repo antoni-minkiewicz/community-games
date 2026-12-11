@@ -4,7 +4,7 @@ import { content } from './helpers.js';
 import { createWorld, step, enterWorld, newChanges, toSave, fromSave, C, S, NOTE, SHIP_DO, SHIP_STATE, UNIT } from '../src/sim/index.js';
 import { rebuild } from '../src/sim/world.js';
 import { addItem } from '../src/sim/systems/pack.js';
-import { rampFoot, canLand, wearNow, giveShips, TICKS_PER_MINUTE } from '../src/sim/systems/ship.js';
+import { rampFoot, canLand, wearNow, giveShips, spawnShip, setWear, TICKS_PER_MINUTE } from '../src/sim/systems/ship.js';
 
 const mid = (t) => t * UNIT + UNIT / 2;
 const told = (ch, p, kind) => (ch.player.get(p) || []).filter((m) => m[0] === kind);
@@ -131,4 +131,40 @@ test('Fly from the title: every ship owned, the one chosen upgraded, its pilot a
   assert.equal(giveShips(world, newChanges(), p, 99, 0, world.tick), false, 'no such design');
   ship(world, p, SHIP_DO.TAKEOFF);
   assert.equal(P.aboard[p], SHIP_STATE.FLYING);
+});
+
+test('Dev: a ship spawned beside you stands on clear ground; you board, fly, land, leave it', () => {
+  const { world, p, P } = setup();
+  P.x[p] = mid(31); P.y[p] = mid(47); rebuild(world); // away from the pad
+  const ch = newChanges();
+  assert.equal(spawnShip(world, ch, p, 2, 1, world.tick), true);
+  assert.deepEqual(notes(ch, p), [NOTE.SPAWNED]);
+  assert.equal(P.ship[p], 3);
+  assert.equal(P.aboard[p], 0, 'still on foot');
+  assert.ok(canLand(world, P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]));
+  assert.ok(Math.hypot(P.sx[p] - P.x[p], P.sy[p] - P.y[p]) < 41 * UNIT, 'near you');
+  assert.deepEqual(told(ch, p, S.HANGAR).at(-1).slice(4, 7), [1, 1, 1]);
+  [P.x[p], P.y[p]] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]); rebuild(world);
+  ship(world, p, SHIP_DO.BOARD);
+  assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
+  assert.equal(spawnShip(world, newChanges(), p, 0, 0, world.tick), false, 'not while aboard');
+  ship(world, p, SHIP_DO.TAKEOFF);
+  ship(world, p, SHIP_DO.LAND, P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]);
+  assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
+  ship(world, p, SHIP_DO.LEAVE);
+  assert.equal(P.aboard[p], 0);
+});
+
+test('Dev: the hull set worn out grounds the ship; mended, it flies again', () => {
+  const { world, p, P } = withShip();
+  ship(world, p, SHIP_DO.BOARD);
+  setWear(world, newChanges(), p, 1);
+  assert.equal(P.wear[p], content.ships.most);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.TAKEOFF), p), [NOTE.WORN]);
+  setWear(world, newChanges(), p, 0);
+  ship(world, p, SHIP_DO.TAKEOFF);
+  assert.equal(P.aboard[p], SHIP_STATE.FLYING);
+  // set in the air, it counts from now
+  setWear(world, newChanges(), p, 0.5);
+  assert.equal(wearNow(world, p, world.tick), content.ships.most / 2);
 });

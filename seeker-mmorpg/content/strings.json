@@ -211,7 +211,9 @@
     "20": "You have built that one already.",
     "21": "That is not something to wear.",
     "22": "Empty that pocket first.",
-    "23": "That will not go there."
+    "23": "That will not go there.",
+    "24": "Dev: the ship stands beside you.",
+    "25": "Dev: the hull is set."
   },
   "you": "You",
   "ui": {

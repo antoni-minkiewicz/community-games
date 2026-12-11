@@ -272,3 +272,46 @@ export function giveShips(world, ch, p, design, level, tick) {
   told(world, ch, p);
   return true;
 }
+
+// ---------------------------------------------------------------- dev cheats (the Esc menu's Dev page)
+
+// A ship of this design set down on clear ground near the player, owned, chosen, each upgrade
+// track at `level`, the hull whole; the player stays on foot beside it. Not while aboard.
+export function spawnShip(world, ch, p, design, level, tick) {
+  const P = world.players.cols, sh = world.content.ships;
+  const bad = (code) => { tell(ch, p, [S.NOTE, code]); return false; };
+  if (!sh || !sh.designs[design]) return false;
+  if (P.aboard[p]) return bad(NOTE.NOT_HERE);
+  // rings outward from the player; for each spot, the four headings, the ramp's foot facing them
+  const HEADS = [[1024, 0], [0, 1024], [-1024, 0], [0, -1024]];
+  let at = null;
+  for (let r = 6 * UNIT; r <= 40 * UNIT && !at; r += UNIT) {
+    for (let k = 0; k < 24 && !at; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const x = P.x[p] + Math.round(Math.cos(a) * r), y = P.y[p] + Math.round(Math.sin(a) * r);
+      for (const [fx, fy] of HEADS) if (canLand(world, x, y, fx, fy)) { at = [x, y, fx, fy]; break; }
+    }
+  }
+  if (!at) return bad(NOTE.CANNOT_LAND);
+  const before = P.ship[p] ? chunkKeyAt(world.content, 0, P.sx[p], P.sy[p]) : null;
+  P.shipOwn[p] |= 1 << design;
+  P.ship[p] = design + 1;
+  sh.upgrades.forEach((track, t) => { P.shipUp[p * ups(world) + t] = Math.max(0, Math.min(track.length, level | 0)); });
+  P.wear[p] = 0; P.flewAt[p] = 0;
+  [P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]] = at;
+  if (before !== null && before !== chunkKeyAt(world.content, 0, at[0], at[1])) emit(ch, before, [S.SHIP, p, P.ship[p] - 1, at[0], at[1], at[2], at[3], SHIP_STATE.NONE]);
+  told(world, ch, p);
+  tell(ch, p, [S.NOTE, NOTE.SPAWNED]);
+  return true;
+}
+
+// Set the hull's wear to `part` of the most (0 whole, 1 worn out), in the air or on the ground.
+export function setWear(world, ch, p, part) {
+  const P = world.players.cols, sh = world.content.ships;
+  if (!sh || !P.ship[p]) { tell(ch, p, [S.NOTE, NOTE.NO_SHIP]); return false; }
+  P.wear[p] = Math.max(0, Math.min(sh.most, Math.round(sh.most * part)));
+  if (P.aboard[p] === SHIP_STATE.FLYING) P.flewAt[p] = world.tick;
+  told(world, ch, p);
+  tell(ch, p, [S.NOTE, NOTE.HULL_SET]);
+  return true;
+}

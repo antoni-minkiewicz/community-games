@@ -10,6 +10,7 @@
 //   { t: 'rollGo', card }                      make the test character from a roll, replacing the last
 //   { t: 'play', id }                          load that world, start the host, join; answer 'playing'
 //   { t: 'fly', design, level }                a throwaway world aboard that ship; answer 'playing'
+//   { t: 'dev', what, ... }                    the Esc menu's Dev page: 'kit', 'ship' (design, level), 'wear' (part)
 //   { t: 'menu' }                              save, stop the host; answer 'atMenu'
 //   { t: 'delete', id }                        remove a character and its world
 //   { t: 'export', id }                        answer 'export' with the file and its name
@@ -166,6 +167,13 @@ const handlers = {
   kit: async () => {
     if (!host || !session) return;
     for (const [id, n] of [['plate', 60], ['wire', 40], ['sealant', 20], ['cell', 16], ['pelt', 8], ['spine', 8]]) host.gift(session.p, content.itemId[id], n);
+  },
+  // the Esc menu's Dev page
+  dev: async (d) => {
+    if (!host || !session) return;
+    if (d.what === 'kit') await handlers.kit();
+    else if (d.what === 'ship') host.spawnShip(session.p, d.design | 0, d.level | 0);
+    else if (d.what === 'wear') host.setWear(session.p, Number(d.part) || 0);
   },
   delete: async (d) => {
     const e = roster.chars.find((c) => c.id === d.id);

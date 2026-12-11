@@ -108,6 +108,12 @@ async function boot() {
     atTitle: () => !!front?.on,
     save: { export: () => link.control({ t: 'export' }) },
     toTitle: () => { $('trouble').hidden = true; link.control({ t: 'menu' }); },
+    dev: {
+      ships: Object.keys(content.raw.ships.designs).map((id) => strings.ships?.[id]?.name || id),
+      spawn: (design, level) => link.control({ t: 'dev', what: 'ship', design, level }),
+      kit: () => link.control({ t: 'dev', what: 'kit' }),
+      wear: (part) => link.control({ t: 'dev', what: 'wear', part }),
+    },
   });
   if (touch) $('menuBtn').textContent = ui.menu;
   else panels.keys($('menuBtn'), [['Esc', ui.menu]]);

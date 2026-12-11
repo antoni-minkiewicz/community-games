@@ -55,7 +55,7 @@ export const NPC = { IDLE: 0, WANDER: 1, FIGHT: 2, RETURN: 3, DEAD: 4 };
 export const GOAL = { NONE: 0, GATHER: 1, PICKUP: 2, FIGHT: 3 };
 export const NOTE = { CANNOT_REACH: 1, PACK_FULL: 2, NOTHING_LEFT: 3, BAD: 4, LEVEL: 5, DOWN: 6, NOT_HURT: 7, CANNOT_EAT: 8, TOO_FAR: 9,
   NEED_MORE: 10, NO_SHIP: 11, WORN: 12, CANNOT_LAND: 13, BUILT: 14, UPGRADED: 15, MENDED: 16, TOP: 17, NOT_HERE: 18, WHOLE: 19, OWNED: 20,
-  CANNOT_WEAR: 21, POCKET_FULL: 22, WONT_FIT: 23 };
+  CANNOT_WEAR: 21, POCKET_FULL: 22, WONT_FIT: 23, SPAWNED: 24, HULL_SET: 25 };
 
 // The places on the body, in the order a character's "worn" field keeps them. A pack on the
 // back and a belt each open a pocket: extra slots after the backpack's own (see pack.js).

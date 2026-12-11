@@ -16,7 +16,7 @@ import { viewOf, distribute } from './areas.js';
 const MAX_FREE = 4;
 
 import { addItem } from '../sim/systems/pack.js';
-import { giveShips } from '../sim/systems/ship.js';
+import { giveShips, spawnShip, setWear } from '../sim/systems/ship.js';
 
 export function createHost({ world, now = () => 0, tickMs = 250, recorder = null }) {
   const sessions = new Set();
@@ -89,6 +89,18 @@ export function createHost({ world, now = () => 0, tickMs = 250, recorder = null
     // `level` on each track, and the player aboard it on the pad.
     giveShips(p, design, level) {
       const ok = giveShips(world, pending, p, design, level, world.tick);
+      host.dirty = true;
+      return ok;
+    },
+
+    // The Esc menu's Dev page (solo only): a ship set down beside the player, the hull worn to a part.
+    spawnShip(p, design, level) {
+      const ok = spawnShip(world, pending, p, design, level, world.tick);
+      host.dirty = true;
+      return ok;
+    },
+    setWear(p, part) {
+      const ok = setWear(world, pending, p, part);
       host.dirty = true;
       return ok;
     },

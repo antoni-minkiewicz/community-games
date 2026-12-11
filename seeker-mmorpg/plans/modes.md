@@ -302,6 +302,13 @@ roster, owns every ship, puts the chosen one on the pad with its pilot inside, a
 at once into the seat. Main menu in the Esc menu comes back to the title. The rules side is
 `giveShips` in `sim/systems/ship.js`, reached only through the solo worker's `fly` message.
 
+**Dev (built 2026-12-11).** A row in the Esc menu while playing, with cheats for trying things:
+spawn any ship (with its upgrades at a level) on clear ground beside you, a salvage kit, and the
+hull worn out, nearly worn or mended. They are solo only (the worker's `dev` message) and they
+change the world they are used in, Story included. The rules side is `spawnShip` and `setWear`.
+There is no crashing yet: a hull worn out in the air only halves the ship's speed, and a worn
+hull will not take off.
+
 ## What goes where
 
 ```

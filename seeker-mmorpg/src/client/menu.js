@@ -51,10 +51,13 @@ function setFullscreen(on) {
 // sounds; input: paused while the menu is open; save: { export() }; touch: a touch screen;
 // atTitle(): true while the title and character screens are up, where Esc belongs to them and
 // this menu is only Settings; toTitle(): save and go back to the title.
-export function createMenu({ s, apply, audio, input, save, touch, escape, atTitle = () => false, toTitle = () => {} }) {
+// dev: the Dev page's cheats, for trying things out: { ships: [names], spawn(i, level), kit(), wear(part) }.
+export function createMenu({ s, apply, audio, input, save, touch, escape, atTitle = () => false, toTitle = () => {}, dev = null }) {
   const root = el('div', 'menu', document.body);
   const panel = el('div', 'mpanel plate', root);
   let open = false, page = 'main', sel = 0;
+  const devPick = { ship: 0, level: 0 };
+  const UP_WORDS = ['None', '1', '2', 'Full'];
   root.addEventListener('pointerdown', (e) => { if (e.target === root) hide(); });
 
   const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(s)); } catch { /* private window */ } };
@@ -94,6 +97,16 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
       ];
       case 'sound': return [pct('Master', 'master'), pct('Music', 'music'), pct('Effects', 'sfx'), pct('Ambience', 'ambience'), back];
       case 'controls': return [back];
+      case 'dev': return [
+        { label: 'Ship', value: dev.ships[devPick.ship], change: (d) => { devPick.ship = (devPick.ship + d + dev.ships.length) % dev.ships.length; } },
+        { label: 'Upgrades', value: UP_WORDS[devPick.level], change: (d) => { devPick.level = Math.max(0, Math.min(3, devPick.level + d)); } },
+        { label: 'Spawn ship beside me', act: () => { hide(); dev.spawn(devPick.ship, devPick.level); } },
+        { label: 'Salvage kit', act: () => { dev.kit(); } },
+        { label: 'Wear the hull out', act: () => { hide(); dev.wear(1); } },
+        { label: 'Hull nearly worn', act: () => { hide(); dev.wear(0.9); } },
+        { label: 'Mend the hull', act: () => { hide(); dev.wear(0); } },
+        back,
+      ];
       default: return atTitle() ? [
         { label: 'Video', act: go('video') },
         { label: 'Interface', act: go('interface') },
@@ -107,6 +120,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         { label: 'Sound', act: go('sound') },
         { label: 'Controls', act: go('controls') },
         { label: 'Export character', act: () => { save.export(); } },
+        ...(dev ? [{ label: 'Dev', act: go('dev') }] : []),
         { label: 'Main menu', act: () => { hide(); toTitle(); } },
       ];
     }
@@ -115,6 +129,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   const NOTES = {
     main: 'The world goes on while this is open.',
     video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly.',
+    dev: 'Cheats for trying things out. They change this world: a Story character keeps what they do.',
     interface: 'Interface size is the size of the panels and text. H hides the interface, and shows it again.',
   };
   const KEYS = touch
