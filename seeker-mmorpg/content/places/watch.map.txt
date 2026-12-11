@@ -5,6 +5,7 @@
 @mark watch.beacon 31 27
 @mark watch.gate 20 76
 @mark watch.far 24 9
+# The offering stone (j) beside the camp fire: leave a thing on it and it is gone.
 ---
 #########x_______________i_____ixx##########
 #########xx____________________xx###########
@@ -82,7 +83,7 @@
 ##########xssssss++++m....msssssssssxx######
 ##########xxsssss++++m....msssssssssxx######
 ##########xsssssss+++mmmmmmssssssssx########
-##########xxssssss++++ssissssissixx#########
+##########xxssssss++++ssijsssissixx#########
 ##########xxssssss++++sfssssssissssx########
 #########mmmmmmmmmm+++mmmmmmmmmmmmm#########
 #########xsssssssss--+sssssssssssssx########

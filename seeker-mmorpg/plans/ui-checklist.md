@@ -25,7 +25,9 @@ quests and a legend.
       96 x 96, so look at fit, zoom limits and how quickly it draws. It was only tested on the
       stand-in.
 - [ ] Place names from the land's marks (Ferry, the wreck, the settlement) on the large map.
-- [ ] Ground not yet seen is greyed out, so the map fills in as you walk.
+- [x] Ground not yet seen is greyed out, so the map fills in as you walk. (sim/seen.js: kept
+      with the character in the save; you see further where the fog is thin, so the climb
+      out of it fills in a wide piece. Place names show once their place is seen.)
 - [ ] The marks along the edge of the minimap for quests point the way.
 - [ ] Esc and the close button behave the same as on the other plates.
 

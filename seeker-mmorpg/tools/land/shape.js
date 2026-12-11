@@ -62,27 +62,37 @@ export function shapeGround(plan, sketchText) {
       h[i] = h[i] > 2 ? Math.max(h[i] - cut, Math.min(h[i], 2)) : h[i];
     });
   }
-  // level places: towns want flat ground
+  // level places: towns want gentle ground. The land round a place is drawn towards its
+  // height `h`, most near the middle (`core`, a share of `r`), but keeps `tilt` of the lie
+  // of the land round it and `rough` of its own small ups and downs, so it is a gentle
+  // shelf on the hillside and not a table.
+  const fl = plan.shape.flatten || {};
   for (const f of plan.shape.flats) {
     const cx = f.x / T, cy = f.y / T, r = f.r / T, sq = f.ry ? f.r / f.ry : 1; // ry: an oval
+    const core = f.core ?? fl.core ?? 0.45, tilt = f.tilt ?? fl.tilt ?? 0, rough = f.rough ?? fl.rough ?? 0;
+    const lie = tilt || rough ? blur(h, N, Math.max(2, Math.round(r / 2))) : h;
+    const mid = lie[Math.floor(cy) * N + Math.floor(cx)];
     box([[cx, cy]], r, N, (x, y) => {
       const d = Math.hypot(x + 0.5 - cx, (y + 0.5 - cy) * sq);
-      const k = smooth(r, r * 0.45, d);
+      const k = smooth(r, r * core, d);
       const i = y * N + x;
-      h[i] = lerp(h[i], f.h, k);
+      h[i] = lerp(h[i], f.h + tilt * (lie[i] - mid) + rough * (h[i] - lie[i]), k);
     });
   }
   return { N, h, base, ice };
 }
 
 // Hard beds in the mountains. Where the ground is steeper than `bench` (metres up per metre
-// across, over a few cells), the height in each `step` metres is gathered into one riser,
-// so a long steep slope becomes benches no steeper than `bench`, which can be walked,
-// broken by bands of cliff along the contours. The beds dip and wander (`wander` steps, by
-// noise `scale` cells across), and where `fade` noise is low a band thins to a ramp, so
-// there are ways up. Only on ground the sketch puts over `from` metres, fully from `full`.
-// At any one cell the new height rises with the old, so hardly a hollow is made, and the
-// water's routing fills what is.
+// across, over a few cells), part of the height in each `step` metres is gathered into one
+// riser, so a long steep slope becomes benches, which can be walked, broken by bands of
+// cliff along the contours. No riser is taller than `face` metres, so a band of cliff stays
+// narrow, unless the ground is so steep that it must be. The beds dip and wander (`wander`
+// steps, by noise `scale` cells across), and where `fade` noise is low a band thins to a
+// ramp, so there are ways up; but on ground too steep to walk a riser keeps at least enough
+// of each step that the ground between the faces is no steeper than `walk`, so a
+// mountainside is faces and ledges, not one cliff. Only on ground the sketch puts over
+// `from` metres, fully from `full`. At any one cell the new height rises with the old, so
+// hardly a hollow is made, and the water's routing fills what is.
 export function terrace(h, base, N, seed, o, cellMetres) {
   const sm = blur(h, N, o.reach || 3);
   for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
@@ -91,7 +101,9 @@ export function terrace(h, base, N, seed, o, cellMetres) {
     const grade = Math.hypot(sm[i + 1] - sm[i - 1], sm[i + N] - sm[i - N]) / (2 * cellMetres);
     if (grade <= o.bench) continue;
     const fade = clamp(0.5 + o.fade * fbm(seed + 702, x, y, o.scale * 0.6, 3), 0, 1);
-    const c = Math.min(o.most, 1 - o.bench / grade) * a * fade; // the share of each step in its riser
+    const want = Math.min(o.most, 1 - o.bench / grade, (o.face || Infinity) / o.step);
+    const least = o.walk ? clamp(1 - o.walk / grade, 0, o.most) : 0;
+    const c = Math.max(least, want * fade) * a; // the share of each step in its riser
     if (c <= 0) continue;
     const w = clamp((o.riser * cellMetres * grade) / o.step, 0.04, 0.5); // the riser, as a share of the step
     const phase = o.wander * fbm(seed + 701, x, y, o.scale, 3);

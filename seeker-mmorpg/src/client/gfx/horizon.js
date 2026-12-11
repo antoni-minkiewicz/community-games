@@ -8,12 +8,14 @@ import { PAL } from './palette.js';
 // rest (pixel.js), with its own depth range, so 25 km of land costs the near world no depth
 // precision.
 //
-// Giants: land higher than GIANT_H shows through the fog as pale flat shapes, a little paler
-// for each kilometre, that never vanish (land.md, "Feeling small"). Whether the fog should
-// take the mountains as it takes everything else is undecided: it is the menu's "Mountains
-// in the fog" setting (video), and GIANTS is its default.
+// Giants (land.md, "Feeling small"): what stands above the fog's top shows through the fog as
+// a pale flat shape, a little paler for each kilometre, and never vanishes; what is below it
+// the fog takes. So from the shore the far mountains' tops stand clear over the fog sea and
+// their feet are lost in it; from above the fog they are seen as they are, hazed by distance.
+// Whether the fog should take the mountains too is undecided: it is the menu's "Mountains in
+// the fog" setting (video), and GIANTS is its default: the one place to change it.
 export const GIANTS = true;
-export const GIANT_H = 350; // meters above the sea
+export const GIANT_OVER = 0; // where a giant begins, in metres over the fog's top (gfx/fog.js)
 // the shapes are the sky behind them taken this far towards a pale haze: near, and far away
 const GIANT_NEAR = 0.22, GIANT_FAR = 0.42, GIANT_TONE = PAL.sky;
 const SKY_MID = 0x353d4f; // the sky's uMid (materials.js, skyMesh)
@@ -34,7 +36,7 @@ void main() {
 `;
 const FRAG = /* glsl */ `
 ${COMMON}
-uniform float uGiants, uGiantH;
+uniform float uGiants, uGiantOver;
 uniform float uGiantNear, uGiantFar;
 uniform vec3 uGiantTone, uSkyMid;
 varying vec3 vColor;
@@ -45,29 +47,37 @@ void main() {
   vec3 v = normalize(uCamPos - vWorld);
   vec3 n = cl > 1e-12 ? cr / cl : v;
   if (dot(n, v) < 0.0) n = -n;
-  // in the fog, the land takes the sky's own colour along the same line (as skyMesh draws it
-  // near the horizon), so that where the fog has it all, it is not there
+  // in the fog, the land takes the colour of what is behind it along the same line: the sky
+  // near the horizon (as skyMesh draws it), or the fog's own colour looking down on its top,
+  // so that where the fog has it all, it is not there
   vec3 d = -v;
-  vec3 sky = mix(uFogColor, uSkyMid, smoothstep(0.04, 0.38, d.y));
+  vec3 sky = mix(fogColor(vWorld), uSkyMid, smoothstep(0.04, 0.38, d.y));
   float sd = max(dot(d, uSunDir), 0.0);
   sky += uSunColor * (pow(sd, 10.0) * 0.28 + pow(sd, 80.0) * 0.35);
-  vec3 col = mix(vColor * lightAt(vWorld, n, v), sky, fogAmount(vWorld));
+  vec3 lit = vColor * lightAt(vWorld, n, v);
+  float f = fogAmount(vWorld);
+  vec3 col = mix(lit, sky, f);
   if (uGiants > 0.5) {
-    // over the line, the land is a pale shape, dithered in across a band of 80 m
-    float over = clamp((vWorld.y - uGiantH) / 80.0 + 0.5, 0.0, 1.0);
+    // over the line, what the fog would take goes to a pale shape instead, dithered in
+    // across a band of 80 m
+    float over = clamp((vWorld.y - uFogTop - uGiantOver) / 80.0 + 0.5, 0.0, 1.0);
     float km = length(vWorld.xz - uCamPos.xz) / 1000.0;
     vec3 pale = mix(sky, uGiantTone, mix(uGiantNear, uGiantFar, 1.0 - exp(-km * 0.09)));
-    pale *= 0.95 + 0.07 * smoothstep(0.1, 0.5, dot(n, uSunDir)); // only a hint of its facets
-    if (over > bayer4(gl_FragCoord.xy)) col = pale;
+    // only a hint of its facets, and of the snow on it
+    pale *= (0.93 + 0.1 * smoothstep(0.1, 0.5, dot(n, uSunDir))) * (0.9 + 0.22 * dot(vColor, vec3(0.333)));
+    if (over > bayer4(gl_FragCoord.xy)) col = mix(lit, pale, f);
   }
   gl_FragColor = vec4(finalize(col), 1.0);
 }
 `;
 
+// The far land's colour, by the land's own lines (plan.json, climate): moss and pines low
+// down, bare stone past the tree line and on steep ground, snow from 1 450 m (higher where
+// it is steep, and none on a cliff).
 function landColor(h, slope) {
   if (h < 0) return PAL.tundra2;
-  if (h > 900 + slope * 300) return PAL.snow2;
-  if (slope > 0.5 || h > 500) return PAL.stone3;
+  if (h > 1450 + slope * 500 && slope < 1.1) return h > 2100 ? PAL.snow3 : PAL.snow2;
+  if (slope > 0.6 || h > 1000) return h > 1000 ? PAL.stone4 : PAL.stone3;
   return h < 30 ? PAL.tundra3 : PAL.tundra1;
 }
 
@@ -98,7 +108,7 @@ export function createHorizon({ heights, size, cellTiles = 64, originX = 0, orig
   g.setIndex(index);
   g.computeBoundingSphere();
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...U, uHole: { value: new THREE.Vector3(0, 0, hole) }, uGiants: { value: giants ? 1 : 0 }, uGiantH: { value: GIANT_H }, uGiantNear: { value: GIANT_NEAR }, uGiantFar: { value: GIANT_FAR }, uGiantTone: { value: new THREE.Color(GIANT_TONE) }, uSkyMid: { value: new THREE.Color(SKY_MID) } },
+    uniforms: { ...U, uHole: { value: new THREE.Vector3(0, 0, hole) }, uGiants: { value: giants ? 1 : 0 }, uGiantOver: { value: GIANT_OVER }, uGiantNear: { value: GIANT_NEAR }, uGiantFar: { value: GIANT_FAR }, uGiantTone: { value: new THREE.Color(GIANT_TONE) }, uSkyMid: { value: new THREE.Color(SKY_MID) } },
     vertexShader: VERT, fragmentShader: FRAG, vertexColors: true,
   });
   const land = new THREE.Mesh(g, mat);

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seeker MMORPG: the props, as the land draws them</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #101418; overflow: hidden; }
+  canvas { display: block; }
+  #names { position: absolute; left: 10px; bottom: 8px; color: #c8ccd0; font: 13px/1.4 Georgia, serif; }
+</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="world"></canvas>
+<div id="names"></div>
+<!--
+  Every prop that has no model of its own in terrain.js, drawn the way the land draws it
+  (gfx/standins.js: the same size, shape, material and tint), a few of each on flat ground
+  at dusk. ?only=birch,fern shows just those; ?near brings the camera close; ?pixels=480 is
+  finer. For looking at a model while making it, and for before-and-after pictures.
+-->
+<script type="module" src="props.js"></script>
+</body>
+</html>

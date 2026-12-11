@@ -3,7 +3,9 @@
 
 import { fbm, smooth as smoothstep } from './grid.js';
 
-export function classify(land, plan) {
+// `pine` is growth.json's fog pine row: its fog_min and wet_min (0 to 255, as fog.png and
+// wet.png hold them) are where fog pine ground starts, so the ground and the table agree.
+export function classify(land, plan, pine) {
   const { N, h, ice, river, heat, wet, fog, air, seaDist, scarDist, slope } = land;
   const T = plan.cell, c = plan.climate, sea = plan.sea, seed = plan.seed;
   const id = Object.fromEntries(plan.groundNames.map((n, i) => [n, i]));
@@ -38,7 +40,7 @@ export function classify(land, plan) {
     else if (e > c.treeLine - 60 + 60 * n1) k = 'tree line';
     else if (wet[i] > c.marshWet && sl < 0.035 && e < 80) k = 'marsh';
     else if (n1 + 0.5 * n2 > 0.55 && e < 500) k = 'moss'; // clearings
-    else if (fog[i] > c.pineFog && wet[i] > 0.3) k = 'fog pines';
+    else if (Math.round(fog[i] * 255) >= pine.fog_min && Math.round(wet[i] * 255) >= pine.wet_min) k = 'fog pines';
     else k = 'open pines';
     g[i] = id[k];
   }

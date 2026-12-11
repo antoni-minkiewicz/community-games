@@ -155,7 +155,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   const NOTES = {
     main: 'The world goes on while this is open.',
     guide: 'For trying this build: what is in, what to try, and what is still being made.',
-    video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly. Mountains in the fog: far mountains show through the fog as pale shapes, or the fog takes them too.',
+    video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly. Mountains in the fog: the tops of far mountains stand clear over the fog as pale shapes, or the fog takes them too.',
     dev: 'Cheats for trying things out. They change this world: a Story character keeps what they do.',
     interface: 'Interface size is the size of the panels and text. Text: Clear sets what is said and described in a smooth font, easier to read; Pixel keeps all of it in pixels. H hides the interface, and shows it again. Quest helper: the arrow, the beam and the quest marks on the maps that lead you to what a quest wants. G turns it on and off.',
   };

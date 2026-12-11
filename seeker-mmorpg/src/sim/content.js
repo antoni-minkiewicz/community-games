@@ -59,6 +59,7 @@ export function compileContent(raw) {
   // map) has no opening.
   const opening = compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map);
   const ships = compileShips(raw, itemId, map);
+  const camps = compileCamps(raw, map);
   for (const k of npcKinds) if (k) k.gives = quests.map((q, i) => (q.giver === npcKindId[k.id] ? i : -1)).filter((i) => i >= 0);
   const { flags, flagId, exchanges } = compileDialogue(raw, { itemId, skillId, npcKindId, npcKinds, questId, quests });
   const r = raw.rules;
@@ -81,7 +82,7 @@ export function compileContent(raw) {
   return {
     raw,
     items, itemId, skills, skillId, nodeKinds, nodeKindId, map, npcKinds, npcKindId, spawns, quests, questId, ships,
-    classes, classId, abilityMax, opening,
+    classes, classId, abilityMax, opening, camps,
     flags, flagId, exchanges,
     rules: {
       speed: r.speed | 0,
@@ -227,6 +228,7 @@ function compileNpcs(raw, itemId, map) {
       respawn: k.respawn | 0,
       xp: k.xp | 0,
       wander: k.wander | 0, // tiles from home it strolls
+      shy: k.shy | 0, // tiles: it moves off from a player this close (a hare, a heron)
       speed: k.speed | 0,
       drops: (k.drops || []).map((d) => {
         if (!itemId[d.item]) throw new Error(`npc "${id}" drops "${d.item}", which is not in items.json`);
@@ -428,6 +430,36 @@ function compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map) {
     bondItems: Object.entries(o.bonded?.items || {}).map(([i, n]) => { if (!itemId[i]) throw new Error(`the opening gives "${i}", which is not an item`); return [itemId[i], n | 0]; }),
     spots,
   };
+}
+
+// Camps (camps.json): a fire, a rest, and where you wake. Each stands at a mark; its fire is
+// the fire prop nearest that mark, where you wake the open tile nearest the fire, and its
+// offering stone the one beside the fire. A map without the marks (a test map) has none.
+//   { id, x, y (the fire's middle, in units), wake: [x, y] (a tile), stone: [x, y] (a tile) or null }
+function compileCamps(raw, map) {
+  const c = raw.camps;
+  if (!c || !map.marks) return { list: [], campId: {}, reach: 0, offer: 0 };
+  const near = (x0, y0, r, ok) => {
+    for (let d = 0; d <= r; d++) for (let y = y0 - d; y <= y0 + d; y++) for (let x = x0 - d; x <= x0 + d; x++) {
+      if (Math.max(Math.abs(x - x0), Math.abs(y - y0)) === d && ok(x, y)) return [x, y];
+    }
+    return null;
+  };
+  const prop = (name) => (x, y) => map.propNames[map.propAt(x, y)] === name;
+  const list = [];
+  for (const k of c.camps || []) {
+    const at = map.marks[k.at];
+    if (!at) {
+      if (raw.land && !raw.land.marks[k.at]) throw new Error(`camps.json puts "${k.id}" at the mark "${k.at}", which is not in the land`);
+      continue;
+    }
+    const fire = near(at[0], at[1], 8, prop('fire'));
+    if (!fire) throw new Error(`camp "${k.id}" has no fire within 8 tiles of ${k.at}`);
+    const wake = near(fire[0], fire[1], 3, (x, y) => walkable(map, x, y) && !map.solidAt(x - 1, y) && !map.solidAt(x + 1, y) && !map.solidAt(x, y - 1) && !map.solidAt(x, y + 1));
+    if (!wake) throw new Error(`camp "${k.id}" has no open ground by its fire to wake on`);
+    list.push({ id: k.id, mark: k.at, x: fire[0] * 256 + 128, y: fire[1] * 256 + 128, wake, stone: near(fire[0], fire[1], 4, prop('offering stone')) });
+  }
+  return { list, campId: Object.fromEntries(list.map((k, i) => [k.id, i])), reach: (c.reach | 0 || 4) * 256, offer: c.offer | 0 || 480 };
 }
 
 // Where a new ship stands: the mark it names, or [x, y]; a map without marks (a test map)

@@ -1,12 +1,13 @@
 // Fighting, health and food. A player strikes the creature they chose once a beat while it
 // stays within reach; it strikes back on its own beat (npc.js). Health that is lost comes back
-// a point at a time on a stored tick. At no health you wake by the camp fire with all of it,
-// and keep what you carry: what death should cost is still an open question in IDEAS.md.
+// a point at a time on a stored tick. At no health you wake by the fire you last rested at
+// (systems/camp.js), or at the start, with all of it, and keep what you carry: what death
+// should cost is still an open question in IDEAS.md.
 
 import { S, ACT, GOAL, NOTE, NPC_BASE } from '../kinds.js';
 import { emit, tell } from '../changes.js';
 import { schedule, DUE, chunkOfPlayer, chunkOfNpc, indexPlayer, unindexPlayer } from '../world.js';
-import { dist, norm, UNIT } from '../motion.js';
+import { dist, norm } from '../motion.js';
 import { roll, between } from '../rng.js';
 import { levelOf } from '../content.js';
 import { motionOf, forgetMotion, moveMessage, STANDING, STOPPING } from './move.js';
@@ -15,6 +16,7 @@ import { kindOf, npcAlive, provoke, killNpc, npcHpLeft, throughFront, struck } f
 import { hitOf, slotCount } from './pack.js';
 import { classMaxHp, plainReach, queuedBeat, classOf, active } from './class.js';
 import { trialHeld, trialStruck } from './trial.js';
+import { wakePoint } from './camp.js';
 
 const WHAT_HIT = 20, WHAT_DMG = 21;
 
@@ -142,7 +144,7 @@ export function hurtPlayer(world, ch, p, dmg, tick) {
   tell(ch, p, hpMessage(world, p));
 }
 
-// Out of health: they fall where they stand and wake by the camp fire, whole.
+// Out of health: they fall where they stand and wake by the fire they last rested at, whole.
 export function knockDown(world, ch, p, tick) {
   const P = world.players.cols;
   if (trialHeld(world, ch, p, tick)) return; // in a trial the spirit holds you up
@@ -152,8 +154,7 @@ export function knockDown(world, ch, p, tick) {
   P.hurt[p] = 0; P.healAt[p] = 0;
   const before = chunkOfPlayer(world, p);
   emit(ch, before, [S.DOWN, p]);
-  const [sx, sy] = world.content.rules.start;
-  P.x[p] = sx * UNIT + UNIT / 2; P.y[p] = sy * UNIT + UNIT / 2;
+  [P.x[p], P.y[p]] = wakePoint(world, p);
   const after = chunkOfPlayer(world, p);
   if (before !== after) {
     unindexPlayer(world, p, before);

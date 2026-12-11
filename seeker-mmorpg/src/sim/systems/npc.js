@@ -2,6 +2,7 @@
 // else: one standing about costs nothing until that tick comes. Then it thinks once:
 //
 //   idle    -> stroll to a spot near home, say something, or (if it hunts) look for a player.
+//              A shy creature moves off from a player who comes close, and strolls back later
 //              A person who talks turns to watch a player close by and greets them, and
 //              stops for a few words with someone they know when they stand near
 //   wander  -> walk the stroll a tick at a time, then idle a while
@@ -26,7 +27,7 @@ import { questKill } from './quest.js';
 import { blowChance, softenBlow, addClassXp, poison } from './class.js';
 
 const WHAT_WANDER = 30, WHAT_PAUSE = 31, WHAT_BARK = 32, WHAT_HIT = 33, WHAT_DMG = 34, WHAT_DROP = 35, WHAT_GO = 36;
-const WHAT_GREET = 37, WHAT_CHAT = 38;
+const WHAT_GREET = 37, WHAT_CHAT = 38, WHAT_FLEE = 39;
 const NOTICE = 3 * UNIT; // a person turns to a player this close
 const GREET_EVERY = 240; // ticks between greetings from one person
 const CHAT_NEAR = 7 * UNIT; // two people this close may stop to talk
@@ -130,6 +131,27 @@ function strollSpot(world, n, tick) {
     if (map.areaAt(tx, ty) !== home || !home) continue;
     const x = tx * UNIT + 64 + ((r >>> 16) & 127), y = ty * UNIT + 64 + ((r >>> 24) & 127);
     if (hits(map, x, y, world.content.rules.radius)) continue;
+    return [x, y];
+  }
+  return null;
+}
+
+// A spot away from player p: straight away from them, or off to one side, a few tiles past
+// how near it lets anyone come, and never far from home.
+function fleeSpot(world, n, p, tick) {
+  const N = world.npcs.cols, P = world.players.cols;
+  const k = kindOf(world, n);
+  const map = world.content.map;
+  const [hx, hy] = npcHome(world, n);
+  let [ax, ay] = norm(N.x[n] - P.x[p], N.y[n] - P.y[p]);
+  if (!ax && !ay) ax = 1024;
+  const far = (k.shy + 3) * UNIT, most = Math.max(k.wander * 2, k.shy + 4) * UNIT;
+  const side = rand(world.seed, tick, NPC_BASE + n, WHAT_FLEE) & 1 ? 1 : -1;
+  // straight away, then half turned to one side and the other, then square to it
+  for (const [c, s] of [[1024, 0], [724, 724 * side], [724, -724 * side], [0, 1024 * side], [0, -1024 * side]]) {
+    const dx = (ax * c - ay * s) >> 10, dy = (ax * s + ay * c) >> 10;
+    const x = N.x[n] + ((dx * far) >> 10), y = N.y[n] + ((dy * far) >> 10);
+    if (dist(x, y, hx, hy) > most || hits(map, x, y, world.content.rules.radius)) continue;
     return [x, y];
   }
   return null;
@@ -468,6 +490,18 @@ function think(world, ch, n, tick) {
     const p = nearestPlayer(world, n, k.aggro * UNIT);
     if (p >= 0) { startFight(world, ch, n, p, tick); return; }
   }
+  const watchful = k.shy && anyoneNear(world, n);
+  if (watchful) {
+    const p = nearestPlayer(world, n, k.shy * UNIT);
+    const spot = p >= 0 ? fleeSpot(world, n, p, tick) : null;
+    if (spot) {
+      N.state[n] = NPC.WANDER;
+      setCourse(world, ch, n, spot[0], spot[1], tick);
+      walk(world, ch, n);
+      wake(world, n, tick + 1);
+      return;
+    }
+  }
   if (k.talk && sociable(world, ch, n, tick)) return;
   if (k.barks && roll(world.seed, tick, who, WHAT_BARK, k.talk ? 5000 : 9000)) {
     emit(ch, chunkOfNpc(world, n), [S.BARK, who, rand(world.seed, tick, who, WHAT_BARK + 1) % k.barks, BARK.SELF, -1]);
@@ -482,7 +516,7 @@ function think(world, ch, n, tick) {
       return;
     }
   }
-  wake(world, n, tick + (k.aggro ? 6 : k.talk ? between(world.seed, tick, who, WHAT_PAUSE, 10, 36) : between(world.seed, tick, who, WHAT_PAUSE, 20, 70)));
+  wake(world, n, tick + (k.aggro || watchful ? 6 : k.talk ? between(world.seed, tick, who, WHAT_PAUSE, 10, 36) : between(world.seed, tick, who, WHAT_PAUSE, 20, 70)));
 }
 
 export function dueNpc(world, ch, n, tick) {

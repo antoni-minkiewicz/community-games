@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ground view</title>
+<!--
+  The near land alone (gfx/terrain.js), from a point, to look at how the ground is drawn:
+  water, shores, cliffs. Serve the game (npm run serve) and open
+    tools/ground-view.html?at=x,z&to=x,z&up=6&toh=0&t=10&pixels=300
+  at, to: the eye and what it looks at, in map tiles; up, toh: metres above the ground there;
+  t: the time in seconds (still, for pictures; leave it out to see the water move).
+  The page sets document.title to "ready" once the chunks round the eye are made.
+-->
+<style>html, body { margin: 0; background: #000; overflow: hidden; } canvas { display: block; }</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="world"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { loadContent } from '../src/load-content.js';
+import { inflateBrowser } from '../src/sim/land/png.js';
+import { U, skyMesh } from '../src/client/gfx/materials.js';
+import { createPixelRenderer } from '../src/client/gfx/pixel.js';
+import { createTerrain } from '../src/client/gfx/terrain.js';
+
+const M = 1.5;
+const q = new URLSearchParams(location.search);
+const pair = (k, d) => (q.get(k) || d).split(',').map(Number);
+const get = async (f) => { const r = await fetch(new URL('../content/' + f, import.meta.url)); if (!r.ok) throw new Error(f); return r; };
+const content = await loadContent(async (f) => (await get(f)).text(), async (f) => new Uint8Array(await (await get(f)).arrayBuffer()), inflateBrowser);
+const canvas = document.getElementById('world');
+canvas.style.imageRendering = 'pixelated';
+const pixel = createPixelRenderer(canvas);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 2500);
+const back = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(52, 1, 50, 60000) };
+pixel.onResize = (w, h) => { camera.aspect = w / h; camera.updateProjectionMatrix(); };
+pixel.resize();
+const sky = skyMesh();
+back.scene.add(sky);
+const terrain = createTerrain({ map: content.map, legend: content.raw.legend, nodeKinds: content.nodeKinds, scene, M });
+const [ax, az] = pair('at', content.rules.start.join(','));
+const [bx, bz] = pair('to', `${ax},${az - 20}`);
+const up = Number(q.get('up') ?? 6), toh = Number(q.get('toh') ?? 0);
+const still = q.has('t') ? Number(q.get('t')) : null;
+camera.position.set(ax * M, terrain.groundY(ax, az) + up, az * M);
+let frames = 0;
+const times = [];
+function frame(now) {
+  camera.lookAt(bx * M, terrain.groundY(bx, bz) + toh, bz * M);
+  U.uTime.value = still ?? now / 1000;
+  U.uCamPos.value.copy(camera.position);
+  sky.position.copy(camera.position);
+  terrain.update(camera.position);
+  const t0 = performance.now();
+  pixel.render(scene, camera, back);
+  times.push(performance.now() - t0);
+  if (terrain.pending(ax * M, az * M) === 0 && ++frames === 30) {
+    document.title = 'ready';
+    if (q.has('bench')) return bench();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+// ?bench: once ready, draws the same frame 300 times, waiting for the GPU each time, and
+// writes the median time in ms into the page (read it with --dump-dom)
+function bench() {
+  const gl = pixel.renderer.getContext(), ms = [];
+  for (let i = 0; i < 300; i++) {
+    const t0 = performance.now();
+    pixel.render(scene, camera, back);
+    gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    ms.push(performance.now() - t0);
+  }
+  ms.sort((a, b) => a - b);
+  const info = pixel.renderer.info.render;
+  document.body.insertAdjacentHTML('beforeend', `<pre id="bench">median ${ms[150].toFixed(2)} ms, p90 ${ms[270].toFixed(2)} ms, ${pixel.width} x ${pixel.height}, ${info.calls} calls, ${info.triangles} triangles</pre>`);
+}
+window.drawMs = () => { const s = times.slice(-120).sort((a, b) => a - b); return s[s.length >> 1]; };
+</script>
+</body>
+</html>

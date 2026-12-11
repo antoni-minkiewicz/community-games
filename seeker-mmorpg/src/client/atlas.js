@@ -5,14 +5,17 @@
 // lie of the land, with the trees, stones and shrubs as small shapes; far out, the land's own
 // fields draw the whole strip at once, with its rivers and roads, and its places are named. Over it: you, the people, the creatures, and
 // the quest trail (trail.js), with the followed quest in gold and an arrow at the small map's
-// edge when it is out of sight. On the large map a click sets your own mark, which the arrow
+// edge when it is out of sight. Ground you have not seen is greyed out and hatched, and fills
+// in as you walk (sim/seen.js); a place's name shows once you have seen it. On the large map a click sets your own mark, which the arrow
 // then follows; a click on a quest's place follows that quest.
 //
-// update(state) each frame with { x, y, yaw, ents, quests, tracked, givers, mark }:
+// update(state) each frame with { x, y, yaw, ents, quests, tracked, givers, mark }; setSeen(text)
+// with what the host says you have seen (S.SEEN), resetSeen() for another character:
 //   quests: [{ q, name, goal, target, done }]   tracked: a quest, or -1 for your mark
 //   givers: [{ x, y }] who has a quest for you    mark: [x, y] or null
 
 import { PAL, css } from './gfx/palette.js';
+import { createSeen, markSeen, sightAt, unpackSeen, joinSeen, isSeen, SEEN_CELL } from '../sim/seen.js';
 
 const DARK = '#04060a', GOLD = '#b9a87b', GOLD_HI = '#e6d6a6', GLOW = '#91cbde', GLOW2 = '#d6edf5';
 const MINI = 60; // the small map's pixels a side
@@ -224,6 +227,46 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
     return missing;
   }
 
+  // ---------------------------------------------------------------- what you have seen
+  // The cells you have seen, joined from the host's record and your own steps. Over the ground,
+  // the rest is greyed and hatched, in the view's own pixels: the seen cells' edge is blended
+  // across a cell and dithered, so the known ground has a ragged, drawn edge and not squares.
+  let seen = createSeen(W, H);
+  const UNSEEN = [13, 16, 22, 222], HATCH = [27, 32, 42, 222];
+  const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const veils = new Map(); // a canvas per view, kept while nothing changes
+  function veil(g, name, ox, oy, k, w, h) {
+    let v = veils.get(name);
+    const key = `${ox},${oy},${k},${w},${h},${seen.count}`;
+    if (!v || v.key !== key) {
+      if (!v || v.c.width !== w || v.c.height !== h) {
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        v = { c, g: c.getContext('2d'), key: '' };
+        veils.set(name, v);
+      }
+      const img = v.g.createImageData(w, h), d = img.data, { cols, rows, bits } = seen;
+      const cell = (i, j) => { i = i < 0 ? 0 : i >= cols ? cols - 1 : i; j = j < 0 ? 0 : j >= rows ? rows - 1 : j; const n = j * cols + i; return (bits[n >> 3] >> (n & 7)) & 1; };
+      const X0 = Math.max(0, Math.floor(ox)), X1 = Math.min(w, Math.ceil(ox + W * k)), Y0 = Math.max(0, Math.floor(oy)), Y1 = Math.min(h, Math.ceil(oy + H * k));
+      for (let Y = Y0; Y < Y1; Y++) {
+        const v0 = ((Y + 0.5 - oy) / k) / SEEN_CELL - 0.5, j = Math.floor(v0), fv = v0 - j;
+        for (let X = X0; X < X1; X++) {
+          const u0 = ((X + 0.5 - ox) / k) / SEEN_CELL - 0.5, i = Math.floor(u0), fu = u0 - i;
+          const a = cell(i, j), b = cell(i + 1, j), c = cell(i, j + 1), e = cell(i + 1, j + 1);
+          let t = a + b + c + e;
+          if (t === 4) continue;
+          if (t) { t = (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + e * fu) * fv; t = (t - 0.5) * 2.2 + 0.5; }
+          if (t > (B4[(Y & 3) * 4 + (X & 3)] + 0.5) / 16) continue;
+          const col = (X - Y) & 3 ? UNSEEN : HATCH, o = (Y * w + X) * 4;
+          d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = col[3];
+        }
+      }
+      v.g.putImageData(img, 0, 0);
+      v.key = key;
+    }
+    g.drawImage(v.c, 0, 0);
+  }
+  const seenAt = (x, y) => isSeen(seen, x, y);
+
   // ---------------------------------------------------------------- drawing, in pixels
   // small pictures: '#' the dark edge, 'o' the colour, '.' nothing
   const DIAMOND = ['...#...', '..#o#..', '.#ooo#.', '#ooooo#', '.#ooo#.', '..#o#..', '...#...'];
@@ -315,6 +358,7 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
     g.fillStyle = DARK; g.fillRect(0, 0, MINI, MINI);
     const ox = Math.round(MINI / 2 - state.x * k), oy = Math.round(MINI / 2 - state.y * k);
     ground(g, ox, oy, k, MINI, MINI, 30);
+    veil(g, 'mini', ox, oy, k, MINI, MINI);
     overlay(g, ox, oy, k, false);
     // the followed place, when it is out of sight: an arrow at the edge, pointing to it
     const t = trackedTarget();
@@ -398,6 +442,7 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
     g.fillStyle = '#0b0d13';
     for (let y = 0; y < big.height; y += 2) for (let x = (y >> 1) % 2 * 2; x < big.width; x += 4) g.fillRect(x, y, 1, 1);
     pending = ground(g, ox, oy, k, big.width, big.height, 8);
+    veil(g, 'big', ox, oy, k, big.width, big.height);
     g.strokeStyle = '#29303e'; g.lineWidth = 1; g.strokeRect(ox - 0.5, oy - 0.5, W * k + 1, H * k + 1);
     overlay(g, ox, oy, k, true);
     drawTags(ox, oy, k);
@@ -412,10 +457,10 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
       list.push(['npc', e.name, e.rx, e.ry]);
     }
     // the strip's places, by their marks, once the map is far enough out to want them
-    if (k <= 1) for (const [m, name] of places) if (map.marks?.[m]) list.push(['place', name, map.marks[m][0] + 0.5, map.marks[m][1] + 0.5]);
+    if (k <= 1) for (const [m, name] of places) if (map.marks?.[m] && seenAt(map.marks[m][0] + 0.5, map.marks[m][1] + 0.5)) list.push(['place', name, map.marks[m][0] + 0.5, map.marks[m][1] + 0.5]);
     if (tracked) list.unshift(['goal', tracked.name, tracked.x, tracked.y]);
     if (hover) list.unshift(['hover', hover.name, hover.x, hover.y]);
-    const key = list.map((t) => t.join(',')).join('|') + ox + ',' + oy + ',' + k;
+    const key = list.map((t) => t.join(',')).join('|') + ox + ',' + oy + ',' + k + ',' + seen.count;
     if (tags.dataset.k === key) return;
     tags.dataset.k = key;
     // a name that would lie over one already placed is left out (the hover and the goal first)
@@ -534,9 +579,14 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
   return {
     update(s) {
       state = s;
+      markSeen(seen, s.x, s.y, sightAt(map, s.x, s.y));
       if (frames++ % 6 === 0) drawMini();
       if (isOpen && (frames % 2 === 0 || pending)) { drawBig(); drawSide(); }
     },
+    // what the host has kept of what you have seen (S.SEEN), joined to your own
+    setSeen(text) { const got = unpackSeen(text, W, H); if (got) joinSeen(seen, got); },
+    resetSeen() { seen = createSeen(W, H); },
+    get seen() { return seen; },
     open, close, toggle, drawMini,
     get isOpen() { return isOpen; },
   };

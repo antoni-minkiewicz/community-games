@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { join } from 'node:path';
 import { encodePng } from '../../src/sim/land/png.js';
+import { parseStamp } from '../../src/sim/land/stamp.js';
 import { blur, distanceTo, toLine, clamp, smooth } from './grid.js';
 import { shapeGround, box, terrace } from './shape.js';
 import { route, gather, erode, wandering } from './erode.js';
@@ -61,7 +62,10 @@ export function buildLand(root, log = () => {}) {
   const main = nearestMouth(rivers, site[plan.rivers.mainAt]);
   const valley = plan.shape.valleys.find((v) => v.name === plan.rivers.main);
   for (const v of rivers) if (sameStem(v, main, rivers, valley)) v.name = plan.rivers.main;
-  for (const p of pins) if (p.flat) level(h, N, T, site[p.name], p.flat, land.river, sea);
+  for (const p of pins) if (p.flat) {
+    const st = parseStamp(readFileSync(join(root, 'content/places', p.stamp + '.map.txt'), 'utf8'), p.stamp);
+    level(h, N, T, site[p.name], st, p.flat, land.river, sea, plan.shape.flatten.blend);
+  }
 
   // 4. the fall: a furrow cut straight to the bay, burnt either side
   const sp = fall.scar.pts.map(([x, y]) => [x / T, y / T]);
@@ -77,15 +81,19 @@ export function buildLand(root, log = () => {}) {
   land.air = air;
   land.heat = heatField(h, N, plan);
   land.fog = fogField(h, N, plan, land);
+  // the water gathered, spread over a few cells: on long even slopes (the low coast most of
+  // all) it runs down in rows one cell apart, and taken cell by cell those rows would stripe
+  // the wet, and the pines that follow it
   const qMax = Math.log(1 + q.reduce((a, b) => Math.max(a, b), 0));
+  const runoff = blur(Float64Array.from(q, (v) => Math.log(1 + v) / qMax), N, 2);
   const near = blur(land.river, N, 2);
   land.wet = new Float64Array(N * N);
   for (let i = 0; i < N * N; i++)
-    land.wet[i] = h[i] < sea ? 1 : clamp(0.55 * rain[i] + 0.35 * Math.log(1 + q[i]) / qMax + 0.6 * near[i] + 0.15 * land.fog[i], 0, 1);
+    land.wet[i] = h[i] < sea ? 1 : clamp(0.55 * rain[i] + 0.35 * runoff[i] + 0.6 * near[i] + 0.15 * land.fog[i], 0, 1);
   land.slope = slopeField(h, N, T * plan.tileMetres);
 
-  // 6. what grows
-  const ground = classify(land, plan);
+  // 6. what grows; the fog pines where growth.json's fog pine row lets them grow
+  const ground = classify(land, plan, JSON.parse(read('growth.json')).fogpine);
   land.ground = ground;
   log('ground classed');
 
@@ -165,14 +173,25 @@ function onScar(s, pts, region, N, T) {
   s.region = region[Math.floor(s.y / T) * N + Math.floor(s.x / T)];
 }
 
-// A place on level ground: the land within r tiles is drawn to the height at its middle.
-function level(h, N, T, s, r, river, sea) {
-  const cx = s.x / T, cy = s.y / T, rc = r / T, i0 = Math.floor(cy) * N + Math.floor(cx);
-  const to = Math.max(h[i0], sea + 1);
-  box([[cx, cy]], rc * 1.6, N, (x, y) => {
+// A place on level ground: its stamp's rectangle and `r` tiles round it are drawn to one
+// height, the mean of the land under the stamp, and past that the ground eases back into
+// the lie of the land over `blend` tiles, so the place sits on a small shelf of its own
+// size and not on a table.
+function level(h, N, T, s, st, r, river, sea, blend) {
+  const x0 = (s.x - st.anchor[0] - r) / T, y0 = (s.y - st.anchor[1] - r) / T;
+  const x1 = (s.x - st.anchor[0] + st.w + r) / T, y1 = (s.y - st.anchor[1] + st.h + r) / T;
+  const out = blend / T;
+  let sum = 0, n = 0;
+  for (let y = Math.floor(y0); y < Math.ceil(y1); y++) for (let x = Math.floor(x0); x < Math.ceil(x1); x++) {
+    const i = y * N + x;
+    if (h[i] >= sea && !river[i]) { sum += h[i]; n++; }
+  }
+  const to = Math.max(n ? sum / n : h[Math.floor(s.y / T) * N + Math.floor(s.x / T)], sea + 1);
+  box([[x0, y0], [x1, y1]], out, N, (x, y) => {
     const i = y * N + x;
     if (h[i] < sea || river[i]) return;
-    const k = smooth(rc * 1.6, rc * 0.8, Math.hypot(x + 0.5 - cx, y + 0.5 - cy));
+    const d = Math.hypot(Math.max(x0 - x - 0.5, 0, x + 0.5 - x1), Math.max(y0 - y - 0.5, 0, y + 0.5 - y1));
+    const k = smooth(out, 0, d);
     h[i] = Math.max(sea + 0.5, h[i] + (to - h[i]) * k);
   });
 }

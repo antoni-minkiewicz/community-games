@@ -8,7 +8,8 @@
 // The world's first line also names the land the map was cut from (content.landId). A save
 // made on another land, or on the old start map (no name), cannot trust its positions: the
 // characters wake at the start, and the people, creatures, used nodes and things on the
-// ground start fresh.
+// ground start fresh, except that a character who rested at a camp that is still there wakes
+// by its fire.
 //
 //   toSave(world)         -> { world: text, players: { key: text } }
 //   fromSave(content, s)  -> world
@@ -17,8 +18,9 @@ import { saveTable, loadTable } from './table.js';
 import { createWorld, rebuild, settle, NPC_FIELDS } from './world.js';
 import { WEAR_PLACES, NPC } from './kinds.js';
 import { UNIT } from './motion.js';
+import { packSeen, unpackSeen } from './seen.js';
 
-export const FORMAT = 6;
+export const FORMAT = 7;
 
 // Each migration turns a parsed save of format n into one of format n + 1.
 // { world: [records], players: { key: [records] } }
@@ -72,6 +74,8 @@ const MIGRATIONS = {
   },
   // 5 -> 6: conversations. What people remember of you, and who stops to chat. All new.
   5: (s) => s,
+  // 6 -> 7: camps. The camp a character last rested at, by its id. All new.
+  6: (s) => s,
 };
 
 export function stableStringify(v) {
@@ -120,8 +124,12 @@ export function toSave(world) {
       delete rec.questN;
     }
     if (rec.flag) rec.flag = world.content.flags.filter((f, i) => rec.flag[i]);
+    if (rec.camp) rec.camp = world.content.camps.list[rec.camp - 1]?.id || 0;
+    if (!rec.camp) delete rec.camp;
     delete rec.talkN; delete rec.talkNode; delete rec.talkQ;
-    players[key] = lines([{ format: FORMAT, key, name: world.names[rec.row] || key }, { player: rec }]);
+    // what they have seen of the map (seen.js), as a line of its own
+    const seen = world.seen[rec.row]?.count ? [{ seen: packSeen(world.seen[rec.row]) }] : [];
+    players[key] = lines([{ format: FORMAT, key, name: world.names[rec.row] || key }, { player: rec }, ...seen]);
   }
   return { world: lines(recs), players };
 }
@@ -195,15 +203,20 @@ export function fromSave(content, save) {
       const known = new Set(rec.flag);
       rec.flag = content.flags.map((f) => (known.has(f) ? 1 : 0));
     }
+    // the camp they rested at, by its id: one no longer in the content is forgotten
+    if (rec.camp !== undefined) rec.camp = typeof rec.camp === 'string' && content.camps?.campId[rec.camp] !== undefined ? content.camps.campId[rec.camp] + 1 : 0;
     if (rec.healAt && rec.healAt < world.tick) rec.healAt = world.tick;
     if (rec.beatAt && rec.beatAt < world.tick) rec.beatAt = world.tick;
-    if (moved) { // another land: wake at the start, standing
-      const [sx, sy] = content.rules.start;
+    if (moved) { // another land: wake by the fire they rested at, or at the start, standing
+      const [sx, sy] = content.camps?.list[(rec.camp | 0) - 1]?.wake || content.rules.start;
       Object.assign(rec, { x: sx * UNIT + UNIT / 2, y: sy * UNIT + UNIT / 2, place: 0, rides: 0, hx: 0, hy: 0, wOn: 0, wx: 0, wy: 0, goal: 0, goalT: 0, act: 0, actTarget: 0, actSince: 0, nextAt: 0 });
     }
     if (rec.row < P.count && P.alive[rec.row]) rec.row = firstFree(P);
     loadTable(P, [rec]);
     world.keys[rec.row] = key;
+    // what they had seen, unless the land is another one or the map another size
+    const seen = recs.find((r) => r.seen !== undefined)?.seen;
+    world.seen[rec.row] = (!moved && seen && unpackSeen(seen, map.w, map.h)) || null;
     world.names[rec.row] = head.name || key;
   }
   settle(world);

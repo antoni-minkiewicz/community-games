@@ -5,6 +5,7 @@
 @anchor 10 96
 @mark hull.heart 24 13
 @mark hull.camp 10 96
+# The offering stone (j) beside the camp fire: leave a thing on it and it is gone.
 ---
 ______aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_____
 ______aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_____
@@ -104,7 +105,7 @@ ____C.c....c.aaaaCtttttttttttttCaaaKa_______
 ____.........aaaaCtttttttttttttCaaaaa_______
 ____........aaaaattttttttttttttCaaaaaaK_____
 ____.....f...aaaaCtttttttttttttCaaaK________
-____.........aaaaCtttttttttttttCaaaaaa______
+____.......j.aaaaCtttttttttttttCaaaaaa______
 ____.........aaaaCtttttttttttttCaaaaaa______
 ____....-....aaaaCtttttttttttttCaaaaa_______
 _______-aaaaaaaaaaCtttttttttttCaaaaaa_______

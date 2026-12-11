@@ -259,12 +259,12 @@ export function giveKit(world, p) {
 
 // ---------------------------------------------------------------- the ground
 
-export function putOnGround(world, ch, place, x, y, level, item, amt, tick) {
+export function putOnGround(world, ch, place, x, y, level, item, amt, tick, lasts = world.content.rules.groundTicks) {
   const G = world.ground.cols;
   const g = addRow(world.ground);
   G.place[g] = place; G.x[g] = x; G.y[g] = y; G.level[g] = level;
   G.item[g] = item; G.amt[g] = amt;
-  G.goneAt[g] = tick + world.content.rules.groundTicks;
+  G.goneAt[g] = tick + lasts;
   schedule(world, G.goneAt[g], DUE.GROUND, g);
   emit(ch, chunkKeyAt(world.content, place, x, y), groundMessage(world, g));
   return g;
