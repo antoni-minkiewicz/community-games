@@ -109,6 +109,17 @@ body:has(#fps:not([hidden])) #left { top: calc(var(--gap) + var(--st) + var(--lh
 #hangar .pips i.on { background: var(--gold); }
 #hangar .hullbar { width: calc(var(--u) * 60); margin: var(--u) 0; }
 #hangar .hullbar.low i.on { background: var(--hp); }
+#hangar .hview { position: relative; margin: calc(var(--u) * 2) 0 0; border: var(--u) solid var(--line); background: var(--empty); }
+#hangar .hview canvas { display: block; width: 100%; height: calc(var(--u) * 96); image-rendering: pixelated; cursor: grab; touch-action: none; }
+#hangar .hview canvas:active { cursor: grabbing; }
+#hangar .hviewbar { position: absolute; left: calc(var(--u) * 3); right: calc(var(--u) * 3); top: calc(var(--u) * 2); display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+#hangar .hviewbar .hpick { color: var(--glow); letter-spacing: var(--u); text-transform: uppercase; }
+#hangar .hviews { display: flex; gap: var(--u); pointer-events: auto; }
+#hangar .hviews .btn.on { color: var(--glow2); --edge: var(--glow); }
+#hangar .hhint { position: absolute; left: calc(var(--u) * 3); bottom: calc(var(--u) * 2); color: var(--muted); pointer-events: none; }
+#hangar .hrow.pick { cursor: pointer; padding-left: calc(var(--u) * 2); margin-left: calc(var(--u) * -2); border-left: var(--u) solid transparent; }
+#hangar .hrow.pick:hover { border-left-color: var(--line); }
+#hangar .hrow.pick.sel { border-left-color: var(--glow); }
 
 /* ---------------------------------------------------------------- talking with someone */
 #dialog { position: fixed; left: 50%; bottom: calc(var(--gap) + var(--sb) + var(--u) * 26); transform: translateX(-50%); width: min(calc(var(--u) * 150), calc(100vw - var(--gap) * 2)); padding: calc(var(--u) * 4) calc(var(--u) * 6); z-index: 2; }

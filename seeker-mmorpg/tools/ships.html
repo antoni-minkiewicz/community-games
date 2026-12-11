@@ -68,6 +68,7 @@ import { SHIPS } from '../src/client/gfx/ship/designs.js';
 import { Ship } from '../src/client/gfx/ship/ship.js';
 import { Interior } from '../src/client/gfx/ship/interior.js';
 import { clamp, damp } from '../src/client/gfx/ship/math.js';
+import { cutAbove, shipBox } from '../src/client/gfx/ship/preview.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -96,22 +97,9 @@ const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), pm); head.pos
 person.add(body, head);
 scene.add(person);
 
-// ------------------------------------------------------------------ the roof cut
-// Every ship shader knows where its fragment is in the world (vWorld): above the cut, it is
-// dropped, so the cabin shows from outside like a model with its lid off.
+// the roof cut (preview.js): above CUT.value the ship's shaders draw nothing
 const CUT = { value: 1e9 };
-function patch(root) {
-  root.traverse((o) => {
-    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-    for (const m of ms) {
-      if (!m.isShaderMaterial || m.userData.cut || !/varying vec3 vWorld;/.test(m.fragmentShader)) continue;
-      m.userData.cut = true;
-      m.uniforms.uCutY = CUT;
-      m.fragmentShader = m.fragmentShader.replace(/void main\(\)\s*\{/, 'uniform float uCutY;\nvoid main() {\n  if (vWorld.y > uCutY) discard;');
-      m.needsUpdate = true;
-    }
-  });
-}
+const patch = (root) => cutAbove(root, CUT);
 
 // ------------------------------------------------------------------ the ship
 let ship = null, interior = null;
@@ -127,9 +115,7 @@ function build(id) {
   place();
   patch(ship.root);
   // the hull's extent, for the orbit
-  ship.exterior.updateMatrixWorld(true);
-  const box = new THREE.Box3();
-  ship.exterior.traverse((o) => { if (o.isMesh && o.geometry) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
+  const box = shipBox(ship);
   state.box = box;
   person.position.set(-(ship.span || 3) - 1.6, 0, 3);
   $('name').textContent = design.name;

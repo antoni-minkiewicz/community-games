@@ -19,6 +19,7 @@ import { canLand, crashSite, rampFoot, TICKS_PER_MINUTE } from '../sim/systems/s
 import { Ship } from './gfx/ship/ship.js';
 import { Interior } from './gfx/ship/interior.js';
 import { shipById } from './gfx/ship/designs.js';
+import { createShipPreview } from './gfx/ship/preview.js';
 import { damp, clamp, smoothstep, angleDelta } from './gfx/ship/math.js';
 
 const EYE = 1.58; // eye height inside, meters
@@ -255,6 +256,26 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   function makeHangar() {
     const el = document.getElementById('hangar');
     let atBench = false;
+    // The panel: its head, then the picked ship on a stand to turn round (outside, or its
+    // cabin with the roof off), then the list. A row picks its ship for the stand.
+    el.innerHTML = `<div class="htop"></div><div class="hview"><canvas></canvas><div class="hviewbar"><span class="hpick"></span>`
+      + `<span class="hviews"><button class="btn ghost" data-do="view:outside">${ui.shipOutside}</button><button class="btn ghost" data-do="view:cabin">${ui.shipCabin}</button></span></div>`
+      + `<div class="hhint">${ui.dragToTurn}</div></div><div class="hlist"></div>`;
+    const top = el.querySelector('.htop'), list = el.querySelector('.hlist');
+    const u = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 3;
+    let preview = null, picked = -1;
+    function pick(i) {
+      if (i === picked) return;
+      picked = i;
+      const d = sh.designs[i], S = strings.ships?.[d.id] || {};
+      preview.show(shipById(d.id), S.name || d.id);
+      el.querySelector('.hpick').textContent = S.name || d.id;
+      for (const r of list.querySelectorAll('[data-pick]')) r.classList.toggle('sel', Number(r.dataset.pick) === i);
+    }
+    function showView(v) {
+      preview.setView(v);
+      for (const b of el.querySelectorAll('[data-do^="view:"]')) b.classList.toggle('on', b.dataset.do === `view:${v}`);
+    }
     const itemName = (i) => strings.items[content.items[i].id]?.name || '';
     const costText = (cost) => cost.map(([i, n]) => {
       const have = panels.countItem(i);
@@ -263,9 +284,9 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     const btn = (label, on, ok = true) => `<button class="btn" data-do="${on}" ${ok ? '' : 'disabled'}>${label}</button>`;
     const pay = (cost) => cost.every(([i, n]) => panels.countItem(i) >= n);
     function render() {
+      top.innerHTML = `<div class="hhead"><b>${ui.shipBench}</b><button class="btn ghost" data-do="close">${ui.close}</button></div>`
+        + `<p class="hnote">${atBench ? ui.benchHelp : ui.benchHelpAboard}</p>`;
       const H = [];
-      H.push(`<div class="hhead"><b>${ui.shipBench}</b><button class="btn ghost" data-do="close">${ui.close}</button></div>`);
-      H.push(`<p class="hnote">${atBench ? ui.benchHelp : ui.benchHelpAboard}</p>`);
       // the ships
       H.push(`<h2>${ui.ships}</h2>`);
       sh.designs.forEach((d, i) => {
@@ -274,7 +295,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
         if (cur) act = `<span class="cur">${ui.yours}</span>`;
         else if (have) act = btn(ui.flyThis, `choose:${i}`, atBench && !mine.aboard);
         else act = btn(ui.build, `build:${i}`, atBench && !mine.aboard && pay(d.cost));
-        H.push(`<div class="hrow"><div><b>${S.name || d.id}</b> <span class="muted">${S.line || ''}</span>${have ? '' : `<div class="cost">${costText(d.cost)}</div>`}</div>${act}</div>`);
+        H.push(`<div class="hrow pick${i === picked ? ' sel' : ''}" data-pick="${i}"><div><b>${S.name || d.id}</b> <span class="muted">${S.line || ''}</span>${have ? '' : `<div class="cost">${costText(d.cost)}</div>`}</div>${act}</div>`);
       });
       if (mine.design >= 0) {
         // the upgrades
@@ -289,22 +310,35 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
         const steps = Array.from({ length: 10 }, (_, i) => `<i class="${i < Math.ceil(whole / 10) ? 'on' : ''}"></i>`).join('');
         H.push(`<h2>${ui.hull}</h2><div class="hrow"><div><div class="track hullbar ${whole < 30 ? 'low' : ''}">${steps}</div><span class="muted">${whole}% · ${ui.mendHelp}</span><div class="cost">${costText(sh.repair)}</div></div>${btn(ui.mend, 'mend', w > 0 && pay(sh.repair) && mine.aboard !== SHIP_STATE.FLYING)}</div>`);
       }
-      el.innerHTML = H.join('');
+      list.innerHTML = H.join('');
     }
     el.addEventListener('click', (ev) => {
       const b = ev.target.closest('button');
-      if (!b || b.disabled) return;
+      if (!b) {
+        const r = ev.target.closest('[data-pick]');
+        if (r) { audio.play('ui'); pick(Number(r.dataset.pick)); }
+        return;
+      }
+      if (b.disabled) return;
       const [what, n] = b.dataset.do.split(':');
       if (what === 'close') { close(); return; }
+      if (what === 'view') { audio.play('ui'); showView(n); return; }
       audio.play('ui');
       if (what === 'build') send([C.SHIP, 0, SHIP_DO.BUILD, Number(n)]);
       else if (what === 'choose') send([C.SHIP, 0, SHIP_DO.CHOOSE, Number(n)]);
       else if (what === 'up') send([C.SHIP, 0, SHIP_DO.UPGRADE, Number(n)]);
       else if (what === 'mend') send([C.SHIP, 0, SHIP_DO.REPAIR]);
     });
-    function close() { el.hidden = true; }
+    function close() { el.hidden = true; preview?.stop(); }
     return {
-      open(b) { atBench = b; render(); el.hidden = false; },
+      open(b) {
+        atBench = b; render(); el.hidden = false;
+        if (!preview) { preview = createShipPreview(el.querySelector('.hview canvas'), { px: u() }); showView('outside'); }
+        // the stand shows the ship you fly, or the first one
+        picked = -1;
+        pick(Math.max(0, mine.design));
+        preview.start();
+      },
       close,
       get on() { return !el.hidden; },
       refresh() { if (!el.hidden) render(); },
