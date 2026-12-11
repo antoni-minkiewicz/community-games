@@ -5,7 +5,7 @@
 //
 // From the page:
 //   { t: 'list' }                              answer with the roster
-//   { t: 'create', name, cls, look }           a new Story character; answer 'created'
+//   { t: 'create', name, cls, look, past }         a new Story character; answer 'created'
 //   { t: 'setClass', id, cls }                 give a character made before classes its class
 //   { t: 'rollGo', card }                      make the test character from a roll, replacing the last
 //   { t: 'play', id }                          load that world, start the host, join; answer 'playing'
@@ -208,7 +208,7 @@ const handlers = {
       return;
     }
     if (head.mode === 'test') throw new Error('That is a Test character. It can be opened in Test, not in Story.');
-    const e = R.addStory(roster, { name: R.freeName(head.name || nameInSave(file.text) || 'Wanderer', roster), cls: head.cls, look: head.look }, now());
+    const e = R.addStory(roster, { name: R.freeName(head.name || nameInSave(file.text) || 'Wanderer', roster), cls: head.cls, look: head.look, past: head.past }, now());
     await put([['roster', roster], [R.worldKey(e), file.text]]);
     postMessage({ t: 'created', id: e.id });
   },

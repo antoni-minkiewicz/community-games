@@ -621,7 +621,7 @@ the spirit lets slip. These are the "class's own tasks every few levels" from mo
 | Level | 5 |
 | Time | 5 minutes |
 | What it is for, in the story | The spirit asks for something small and useless, to see whether you will do a thing that pays nothing. Each lets one true thing slip |
-| What it teaches | Your level 4 ability, used outside a fight |
+| What it teaches | An ability you already have, used outside a fight. (Only the Fog's task uses the level 4 one, Withdraw. The other three use Brace, Mend and Reckon from the trial. To make all four teach the level 4 ability they would need Grind, Ebb and Set) |
 | Fighting | None |
 | Boss | No |
 | Reward | Class experience 400. 3 substrate. Nothing else, on purpose |

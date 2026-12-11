@@ -243,8 +243,9 @@ The script keeps to that. Everyone else is done without a new standing figure:
 - **The hidden truths** (lore.md, section 4) are the writer's proposals. Truths 3 and 4
   (a Survey ship that read itself to death, and its Seeker alive beyond the gate) say the
   most, and should be looked at first.
-- **Check against the Seeker Codex.** The upstream lore page was read. The Codex guide
-  itself (`seeker-codex`) was not.
+- **Checked against the Seeker Codex** on 2026-12-11, lore page and guide both. No stated
+  fact of canon is contradicted. Eight things do not fit yet, and five errors are still
+  open: see [lore.md](lore.md), section 6.
 - **The Law is not Theorem's**, in this draft. That is a choice, and the other way round
   would be a different story.
 - **Whether the Lamp Moth and the Lame Wolf may live.** Both can leave alive. A boss you

@@ -315,7 +315,7 @@ by a boat drawn up on the stones.
 
 Hale sits mending a net nobody will use.
 
-> **Hale:** Thirty people here, the year the ship came down. Nine last spring. When the
+> **Hale:** Thirty people here, the year the ship came down. Twelve last spring. When the
 > boats stopped, the rest went up the river to Kiln, where it is warm. I stayed. Someone
 > should be here when the boats come back. Keep to the cairns in the fog, if you go. They
 > are lit for a reason.

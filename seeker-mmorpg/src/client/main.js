@@ -504,7 +504,7 @@ async function boot() {
         if (m[1] !== PROTOCOL) { panels.trouble('This page and the game it reached are different versions. Reload the page.', true); return; }
         tickMs = m[4]; you = m[5]; asked.clear();
         me = createMe(content, tickMs, send, fleet.blocked);
-        myFig = scene.figure(true, playing?.look);
+        myFig = scene.figure(true, playing?.look, playing?.cls);
         wearOn(m[5], myFig);
         fleet.setYou(you);
         clock(m[3]);
