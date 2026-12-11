@@ -377,10 +377,13 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
   }
 
   // ---------------------------------------------------------------- talking with someone
-  // answers: [{ text, pick }]. With none, only goodbye.
-  let dialogOpen = false, picks = [];
-  $('dialogClose').textContent = strings.ui.goodbye;
-  $('dialogClose').addEventListener('click', () => closeDialog());
+  // answers: [{ text, pick, kind, asked }]. kind 'topic' (the default) is something to say or
+  // ask, numbered 1 to 9; 'back' returns to what was being talked about before, and 'bye' ends
+  // it: those two sit apart, under the topics, and Esc takes the first of them there is. One
+  // can always leave: with no 'bye' among the answers, Goodbye only closes the box. A topic
+  // already asked is dimmed (asked: true), so what is new stands out.
+  let dialogOpen = false, picks = [], backPick = null, byePick = null;
+  const kcap = (k) => { const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; return c; };
   function dialog(name, text, goal, answers = []) {
     $('dialogName').textContent = name;
     $('dialogText').textContent = text;
@@ -388,24 +391,37 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     $('dialogGoal').hidden = !goal;
     const list = $('dialogAnswers');
     list.textContent = '';
-    picks = answers.map((a) => a.pick);
-    answers.forEach((a, i) => {
+    const topics = answers.filter((a) => (a.kind || 'topic') === 'topic');
+    const back = answers.find((a) => a.kind === 'back'), bye = answers.find((a) => a.kind === 'bye');
+    picks = topics.map((a) => a.pick);
+    topics.forEach((a, i) => {
       const li = document.createElement('li');
       const b = document.createElement('button');
-      b.className = 'btn';
+      b.className = 'btn' + (a.asked ? ' asked' : '');
       const n = document.createElement('i'); n.textContent = i < 9 ? String(i + 1) : '';
-      b.append(n, a.text);
+      const t = document.createElement('span'); t.textContent = a.text;
+      b.append(n, t);
       b.addEventListener('click', () => a.pick());
       li.append(b);
       list.append(li);
     });
-    $('dialogClose').hidden = answers.length > 0;
+    backPick = back ? back.pick : null;
+    byePick = bye ? bye.pick : () => closeDialog();
+    const bb = $('dialogBack'), cb = $('dialogClose');
+    bb.hidden = !back;
+    if (back) { const t = document.createElement('span'); t.textContent = back.text; bb.replaceChildren(kcap('Esc'), t); }
+    const bt = document.createElement('span'); bt.textContent = bye?.text || strings.ui.goodbye;
+    cb.replaceChildren(...(back ? [] : [kcap('Esc')]), bt);
     $('dialog').hidden = false;
     dialogOpen = true;
   }
-  function closeDialog() { $('dialog').hidden = true; dialogOpen = false; picks = []; }
+  $('dialogBack').addEventListener('click', () => backPick?.());
+  $('dialogClose').addEventListener('click', () => byePick?.());
+  function closeDialog() { $('dialog').hidden = true; dialogOpen = false; picks = []; backPick = byePick = null; }
   // the answer with this number (from 1), if the dialogue is open and has one
   function answer(i) { if (dialogOpen && picks[i - 1]) { picks[i - 1](); return true; } return false; }
+  // Esc in a conversation: back to what was talked of before, or goodbye. False when none is open.
+  function escapeDialog() { if (!dialogOpen) return false; (backPick || byePick)(); return true; }
   $('packToggle').addEventListener('click', () => document.body.classList.toggle('pack-open'));
 
   // ---------------------------------------------------------------- notes and talk
@@ -485,7 +501,7 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     },
     togglePack, toggleChar,
     countItem(it) { let c = 0; for (const s of pack) if (s && s[0] === it) c += s[1]; return c; },
-    setXp, setHp, setQuests, dialog, closeDialog, answer, setClass, setBar, barState, setMeters, roll, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
+    setXp, setHp, setQuests, dialog, closeDialog, answer, escapeDialog, setClass, setBar, barState, setMeters, roll, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
     // the keys, each as a key cap beside its word: [[key, word], ...]
     keys(e, list) { e.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },

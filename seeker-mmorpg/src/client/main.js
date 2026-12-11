@@ -117,6 +117,7 @@ async function boot() {
     scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov });
     $('world').style.filter = st.bright === 1 ? '' : `brightness(${st.bright})`;
     document.body.classList.toggle('nohud', !st.hudOn);
+    document.body.classList.toggle('pixeltext', st.text === 'pixel');
     $('fps').hidden = !st.fps;
     input.look = st.look;
     Object.assign(audio.vol, { master: st.master, music: st.music, sfx: st.sfx, ambience: st.ambience });
@@ -129,7 +130,7 @@ async function boot() {
   });
   const menu = createMenu({
     tasks,
-    s: settings, apply: applySettings, audio, input, touch, escape: () => fleet?.escape(),
+    s: settings, apply: applySettings, audio, input, touch, escape: () => fleet?.escape() || panels.escapeDialog(),
     atTitle: () => !!front?.on,
     save: { export: () => link.control({ t: 'export' }) },
     toTitle: () => { $('trouble').hidden = true; link.control({ t: 'menu' }); },
@@ -303,6 +304,7 @@ async function boot() {
     refreshQuests();
   }
   // What a person says, from the code the host sent, and the answers you may give.
+  const asked = new Set(); // 'person/node/answer' chosen this visit, to dim when offered again
   function speak(m) {
     const [, who, what, q, s, line, node, ...opts] = m;
     if (what === DIALOG.END) { panels.closeDialog(); dialogWho = -1; return; }
@@ -357,7 +359,11 @@ async function boot() {
         const o = nd.options[i];
         if (!o) continue;
         const said = ds[nd.id]?.ask?.[o.id] ?? ui.answers?.[o.id] ?? o.id;
-        answers.push({ text: said, pick: pick(i, said) });
+        // going back and leaving sit apart from the topics; a topic asked before is dimmed
+        const kind = o.id === 'back' ? 'back' : o.id === 'bye' ? 'bye' : 'topic';
+        const seen = `${k.id}/${nd.id}/${o.id}`;
+        const go = pick(i, said);
+        answers.push({ text: said, kind, asked: kind === 'topic' && asked.has(seen), pick: kind === 'topic' ? () => { asked.add(seen); go(); } : go });
       }
     }
     panels.dialog(e.name, text, goal, answers);
@@ -416,7 +422,7 @@ async function boot() {
     switch (m[0]) {
       case S.WELCOME:
         if (m[1] !== PROTOCOL) { panels.trouble('This page and the game it reached are different versions. Reload the page.', true); return; }
-        tickMs = m[4]; you = m[5];
+        tickMs = m[4]; you = m[5]; asked.clear();
         me = createMe(content, tickMs, send, fleet.blocked);
         myFig = scene.figure(true, playing?.look);
         wearOn(m[5], myFig);
@@ -701,7 +707,7 @@ async function boot() {
   const ROLL_KEYS = { KeyT: 'chat', KeyJ: 'quests', KeyK: 'skills' };
   input.onKey = (code) => {
     if (fleet.key(code)) return;
-    if (code === 'Escape') panels.closeDialog();
+    if (code === 'Backspace' && panels.dialogOpen) panels.escapeDialog();
     else if (/^(Digit|Numpad)[1-9]$/.test(code) && panels.answer(Number(code.slice(-1)))) return;
     else if (/^Digit[1-8]$/.test(code)) castSlot(Number(code.slice(5)) - 1);
     else if (code === 'KeyB' || code === 'KeyI') panels.togglePack();
