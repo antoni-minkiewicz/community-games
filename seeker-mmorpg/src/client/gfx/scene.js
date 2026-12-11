@@ -319,7 +319,7 @@ export function createScene(canvas, content) {
   function drop(f) { f.g.removeFromParent(); f.mat?.dispose(); }
 
   // ------------------------------------------------------------ the character menus' room
-  // (gfx/studio.js) A figure is moved into it; while it is on, the world is not drawn at all.
+  // (gfx/studio.js) A figure is moved into it; on a frame it is on, the world is not drawn at all.
   const room = createStudio();
   let inRoom = false;
   const roomAt = new THREE.Vector3();
@@ -420,7 +420,8 @@ export function createScene(canvas, content) {
     const dt = lastTime ? time - lastTime : 16;
     lastTime = time;
     U.uTime.value = time / 1000;
-    if (inRoom) { renderRoom(time, dt); return; }
+    // the menus ask for the room each frame (front.js), so it can never be left on in play
+    if (inRoom) { inRoom = false; renderRoom(time, dt); return; }
     U.uCamPos.value.copy(camera.position);
     // high over the land (flying), the picture is lifted a little more, eased in and out
     const above = camera.position.y - groundY(camera.position.x / M, camera.position.z / M);
