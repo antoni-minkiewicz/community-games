@@ -4,7 +4,7 @@ import { content } from './helpers.js';
 import { createWorld, step, enterWorld, newChanges, toSave, fromSave, C, S, NOTE, SHIP_DO, SHIP_STATE, UNIT } from '../src/sim/index.js';
 import { rebuild } from '../src/sim/world.js';
 import { addItem } from '../src/sim/systems/pack.js';
-import { rampFoot, canLand, wearNow, giveShips, spawnShip, setWear, TICKS_PER_MINUTE } from '../src/sim/systems/ship.js';
+import { rampFoot, canLand, crashSite, wearNow, giveShips, spawnShip, setWear, TICKS_PER_MINUTE } from '../src/sim/systems/ship.js';
 
 const mid = (t) => t * UNIT + UNIT / 2;
 const told = (ch, p, kind) => (ch.player.get(p) || []).filter((m) => m[0] === kind);
@@ -167,4 +167,41 @@ test('Dev: the hull set worn out grounds the ship; mended, it flies again', () =
   // set in the air, it counts from now
   setWear(world, newChanges(), p, 0.5);
   assert.equal(wearNow(world, p, world.tick), content.ships.most / 2);
+});
+
+test('scraping the trees wears the hull, but never brings the ship down by itself', () => {
+  const { world, p, P } = withShip();
+  ship(world, p, SHIP_DO.BOARD);
+  ship(world, p, SHIP_DO.TAKEOFF);
+  ship(world, p, SHIP_DO.STRIKE, 80);
+  assert.equal(P.wear[p], 80);
+  // one strike wears at most so much, and the hull is left a breath short of gone
+  for (let i = 0; i < 10; i++) ship(world, p, SHIP_DO.STRIKE, 9999);
+  assert.equal(P.wear[p], content.ships.most - 1);
+  assert.equal(P.aboard[p], SHIP_STATE.FLYING);
+  // only in the air
+  ship(world, p, SHIP_DO.LAND, mid(40), mid(67), 1024, 0);
+  const before = P.wear[p];
+  ship(world, p, SHIP_DO.STRIKE, 50);
+  assert.equal(P.wear[p], before);
+});
+
+test('a crash out over the forest sets the ship down on the nearest open ground, worn out', () => {
+  const { world, p, P } = withShip();
+  ship(world, p, SHIP_DO.BOARD);
+  ship(world, p, SHIP_DO.TAKEOFF);
+  // far out past the map's west edge, heading west
+  const site = crashSite(world, mid(-60), mid(48), -1024, 0);
+  assert.ok(canLand(world, ...site));
+  assert.ok(site[0] > 0, 'on the map');
+  // where it went down, there is no ground to come down on
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.CRASH, mid(8), mid(5), 1024, 0), p), [NOTE.CANNOT_LAND]);
+  ship(world, p, SHIP_DO.CRASH, ...site);
+  assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
+  assert.equal(P.wear[p], content.ships.most);
+  assert.deepEqual([P.sx[p], P.sy[p]], [site[0], site[1]]);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.TAKEOFF), p), [NOTE.WORN], 'stranded until mended');
+  // over the clearing, it comes down about where it was
+  const near = crashSite(world, mid(40), mid(67), 1024, 0);
+  assert.deepEqual(near, [mid(40), mid(67), 1024, 0]);
 });

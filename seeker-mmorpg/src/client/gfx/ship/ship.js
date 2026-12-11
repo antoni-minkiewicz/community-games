@@ -293,6 +293,10 @@ export function exteriorParts(design) {
 
 const CLEARANCE = 9; // over the treetops ahead
 const CLIMB = 0.45; // the steepest it climbs (a ridge ahead is seen this far off)
+const LOW = 6; // how far under its usual height the pilot may take it (3 m over the trees)
+const HIGH = 70; // and how far over
+const KEEL = 1.5; // the hull's underside, under its middle: lower and it is in the trees
+const SINK = 2.5; // m/s: a hull worn out in the air cannot hold its height
 
 export class Ship {
   constructor(scene, design) {
@@ -366,11 +370,15 @@ export class Ship {
   forward() { return [Math.sin(this.heading), Math.cos(this.heading)]; }
 
   // The height it keeps: over the canopy ahead (canopy(x, z) in meters), climbing a ridge
-  // early, plus the height the pilot asked for.
+  // early, plus the height the pilot asked for. Taken under its usual height the ship looks
+  // less far ahead (at the lowest, a quarter as far): the pilot flies it by eye down there,
+  // and a ridge or the forest's edge comes up fast.
   target(canopy) {
     const [fx, fz] = this.forward();
+    const reach = this.lift >= 0 ? 1 : 0.25 + 0.75 * Math.max(0, 1 + this.lift / LOW);
     let top = -Infinity;
-    for (const d of [0, 20, 40, 70, 110, 160, 220]) {
+    for (const step of [0, 20, 40, 70, 110, 160, 220]) {
+      const d = step * reach;
       const w = 1 - d / 300, c = canopy(this.x + fx * d, this.z + fz * d);
       top = Math.max(top, c - (1 - w) * 14, c - d * CLIMB);
     }
@@ -378,13 +386,18 @@ export class Ship {
   }
 
   // Fly for dt seconds. steer -1 (left) to 1 (right); boosting: W held; climb: -1, 0, 1.
-  // fly: { speed, boost, turn } (upgrades counted); canopy(x, z): the treetops, in meters.
+  // fly: { speed, boost, turn, failing } (upgrades counted; failing: the hull is worn out);
+  // canopy(x, z): the treetops, in meters. Returns how deep it went into the trees (meters,
+  // 0 if it did not touch them); it is put back on top of them.
   fly(dt, steer, boosting, climb, fly, canopy) {
     this._t += dt;
     this.boost = damp(this.boost, boosting ? 1 : 0, boosting ? 1.4 : 0.9, dt);
     const want = fly.speed * (1 + fly.boost * this.boost);
     this.speed = damp(this.speed, want, 1.2, dt);
-    this.lift = clamp(this.lift + climb * dt * 9, 0, 70);
+    // a failing hull sinks whatever the pilot asks; holding Space only slows it
+    if (fly.failing) this.lift -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * 9;
+    else this.lift = clamp(this.lift + climb * dt * 9, -LOW, HIGH);
+    this.lift = Math.min(this.lift, HIGH);
     // heading grows toward +x, which is to the left when facing +z: steering right turns it down
     this.yawRate = damp(this.yawRate, -clamp(steer, -1, 1) * fly.turn, 2.0, dt);
     this.heading += this.yawRate * dt;
@@ -398,10 +411,12 @@ export class Ship {
     this.vy += (err * k * k - 2 * k * this.vy) * dt;
     this.vy = clamp(this.vy, -9, Math.max(12, this.speed * 0.6));
     this.y += this.vy * dt;
-    // never into the trees under it
-    const floor = canopy(this.x, this.z) + 3;
-    if (this.y < floor) { this.y = floor; this.vy = Math.max(this.vy, 0); }
+    // into the trees under it? Then back on top of them, bounced up
+    const floor = canopy(this.x, this.z) + KEEL;
+    let depth = 0;
+    if (this.y < floor) { depth = floor - this.y; this.y = floor; this.vy = Math.max(this.vy, 0) + Math.min(6, depth * 2); }
     this.pitch = damp(this.pitch, clamp(-this.vy / Math.max(6, this.speed), -0.25, 0.3), 1.6, dt);
+    return depth;
   }
 
   // Place the model; time in seconds.

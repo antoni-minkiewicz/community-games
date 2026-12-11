@@ -61,6 +61,8 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #menuBtn { padding: 0 calc(var(--u) * 2) 0 var(--u); }
 #menuBtn .kc { margin-right: calc(var(--u) * 2); }
 #menuBtn > span { display: inline-flex; align-items: center; }
+#veil { position: fixed; inset: 0; background: #04060a; opacity: 0; pointer-events: none; transition: opacity 0.7s steps(5); }
+#veil.on { opacity: 1; }
 #fps { position: fixed; left: calc(var(--gap) + var(--sl)); top: calc(var(--gap) + var(--st)); color: var(--muted); pointer-events: none; z-index: 4; }
 #labels div.npc { color: var(--gold); }
 #labels div.foe { color: var(--foe); }

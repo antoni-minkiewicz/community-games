@@ -213,6 +213,7 @@ function compileShips(raw, itemId) {
     most: S.wear.most | 0,
     perMinute: S.wear.perMinute | 0,
     hullEases: S.wear.hullEases | 0,
+    strikeMost: (S.wear.strikeMost ?? 300) | 0,
     repair: cost('mending', { sealant: S.repair.sealant, plate: S.repair.plate }),
     mends: S.repair.mends | 0,
   };
