@@ -2,6 +2,11 @@
 
 Levels 5 to 8. About 40 minutes. Three people, one empty village, a line of lamps.
 
+Revised on 2026-12-11 after the check against canon ([lore.md](lore.md), section 6): the
+creatures have their own bodies under the old names, Alder's lamp is found out and dry,
+the Lamp Moth's health is in measures, and nobody reproaches either choice about the lamp.
+Lines marked *(revised)* changed for that.
+
 **What this part is about.** People leaving. Ferry had thirty people and has two. The
 village past the ford has none. You see the fog *do* something for the first time, you
 learn to keep to the lamps, and at the last cairn the fog opens for a moment and shows you
@@ -48,7 +53,7 @@ looks at the water more than at you. She is not sad. She is working a problem.
 | You ask | Oda |
 | --- | --- |
 | You did not turn? | I have rowed this mouth since I could lift an oar. I know when I turn. The water turned. Or the quay did. I have stopped caring which. |
-| What was the ferry for? | The river, up to Kiln, and the ships' boats when they lay off. I carried crates in and plate out. I carried an inspector once who was sick the whole way and blamed my rowing. |
+| What was the ferry for? | The river, up to Kiln, and the Office's ships' boats when they lay off. I carried crates in and plate out. I carried the court's inspector once, who was sick the whole way and blamed my rowing. *(revised)* |
 | A boat brought me in. | So I hear. A small one, one man, and he does not land. I have stood here four mornings to see him. I have never seen him. I see who gets off. |
 | Where did everyone go? | Up the river, where it is warm. Ask Hale. He kept the count. I only kept the boat. |
 | *(Cantor)* The Tide knows you. | I should hope so. I have been on it every day of my life. It has never said a word to me, and I have never needed one. Say good morning to it from me. |
@@ -128,7 +133,7 @@ If you ask "What turned you?":
 | People | Oda |
 | Fighting | None |
 | Boss | No. (You have met the one crab that fights) |
-| Reward | Pouch belt. Foraging 300. Class experience 400. Two cooked crabs (food, heals 5) |
+| Reward | Pouch belt. Foraging 300. Class experience 400. Two cooked crabs (food, each heals about a quarter of your health) |
 | New | Yes. Needs the crab, and "crab" as a food |
 
 **Text**
@@ -139,7 +144,9 @@ If you ask "What turned you?":
   at them. They have been run at."
 - Accept: "Six." Accepted: "Pale ones. Leave the small ones. Leave anything bigger than
   your head. Those you do not want." Declined: "Hale's pot, then. It is mostly kelp."
-- Step 1, *Catch 6 crabs on the flat*. Remind: "Six. Slowly."
+- Step 1, *Catch 6 crabs on the flat*. Remind: "Six. Slowly." The first one you lift,
+  one line: *Plates, laid on in rings like a tree's, and still wet at the edge where it
+  was building. It has no front that you can find.*
 - Done: "That will do. Sit. *(She cooks them on the quay fire.)* Take the belt as well, it
   has pouches, and you carry food like someone who has never been hungry."
 
@@ -156,8 +163,8 @@ a net nobody will use, and he knows it.
 
 **First meeting**
 
-> Sit down, you are in my light. *(You are not.)* Thirty people here, the year the ship
-> came down. Twelve last spring. When the boats stopped, the rest went up the river to Kiln,
+> Sit down, you are in my light. *(You are not.)* Thirty people here, the year the
+> Office's ship came down. *(revised)* Twelve last spring. When the boats stopped, the rest went up the river to Kiln,
 > where it is warm. I stayed. Someone should be here when the boats come back.
 
 **Each time after**: "Still mending. It is a long net."
@@ -195,7 +202,9 @@ a net nobody will use, and he knows it.
   line, for the floats. Reed, from the river edge, for the cord. Four of each. Then sit
   with me while I work it in. I talk better with my hands full."
 - Accept: "Four of each." Accepted: "Dark kelp, not the pale. The reed where the heron
-  stands. He will go up when you come. He comes back." Declined: "Then I will talk to the
+  stands. Three legs and no hurry. He will go up when you come. He comes back. Do not
+  look at him long. Nobody here does. He stands the way the glass stood, on the quay,
+  on ship days." *(revised)* Declined: "Then I will talk to the
   net. It listens well enough."
 - Step 1, *Gather 4 kelp and 4 reed*.
 - Step 2, *Sit with Hale*. You sit on the bench (E). He works. A line every ten seconds
@@ -284,7 +293,11 @@ lower the bucket again (E), one line: *It goes down a long way.*
 
 ## The fog road
 
-The pines close in and the fog with them. The road runs as a line of cairns, each in
+The pines close in and the fog with them: dark scaled columns, with needle fronds that
+comb the water out of the air, so that it is always dripping under them and never
+raining. Things move between the trunks, long and low, on more legs than you would
+give them, in coats of fine thread that are heavy with fog water. People call them
+martens. The road runs as a line of cairns, each in
 sight of the next, each with a lamp on a pole. The first eight are lit. Off the line you
 cannot see your own hands, and the game says so: *You have left the line.* Walk back
 toward the last lamp you saw and you find it. Go on and you come out, some minutes later,
@@ -310,7 +323,7 @@ Alder kept the far end.
 | --- | --- |
 | How far do you dare? | Eight cairns. At the ninth I could not see the eighth behind me, and I do not go where I cannot see a lamp. Nobody in my family has, and we are all still here. We were. |
 | Why lamps? | Because a lit lamp is lived in. A small one moves in, a week after you first light it, and after that the fog goes round it. An unlit pole is only a pole. I do not know why. My grandmother did not know why. She knew the oil. |
-| The village by the ford. | Gone in one night. I had all their oil on my step in the morning, and a goat tied to the rail. I have the goat still. It is not a clever goat. |
+| The village by the ford. | Gone in one night. I had all their oil on my step in the morning, and a goat tied to the rail. I have the goat still. You hear it before you see it, the shell rings when it walks. It is not a clever goat. *(revised)* |
 | → Did you see them go? | I saw lights going up the line, a long row, past my hut and on. I counted eleven. I shouted. One of the small ones waved. |
 | Tell me about your brother. | Alder. Younger. He talks to the lamps, by name, and says they answer, and I tell him it is the wick. He would not have let four go out. Not while he could stand. |
 | What is the light on the mountain? | The beacon at the Watch. It is for ships, to find the pass from the sea. There are no ships. It turns all the same. |
@@ -333,13 +346,14 @@ Alder kept the far end.
 | New | Yes. Needs lamps that can be lit, lamp oil, the dark, and Scene 3 |
 
 **The Lamp Moth.** The small ones are harmless and eat lights (they are in kinetic
-bounce's cave). This one is as wide as a door, pale, and soft as ash. It has been drinking
-the far lamps one a night. It does not want you. It wants what you light.
+bounce's cave). This one is as wide as a door, pale, and soft as ash. Its wings are not
+scaled. They are a skin of the same pale thread the martens wear, and they hold a
+little of every light it has drunk. It has been drinking the far lamps one a night. It does not want you. It wants what you light.
 
 | | |
 | --- | --- |
-| Health | About 70 |
-| Hits for | 5, with its wings, when you are between it and a lamp |
+| Health | 4 measures. A measure is the health of a plain creature of your level (classes.md: 80 at level 1) |
+| Hits for | Half a plain creature's blow, with its wings, when you are between it and a lamp |
 | In the dark | Nearly every blow misses it. You hear it and cannot find it |
 | By a lit lamp | It comes down to drink, slowly, and can be hit. It drinks a lamp dry in 12 beats. Then the lamp is out and it is in the dark again |
 | The one thing to learn | Fight it at a lamp. Relight when it has drunk. You have Sorrel's 4 oil for 4 lamps, so every relight costs you a lamp at the end unless you took the 2 from the well |
@@ -357,7 +371,7 @@ think it meant harm. I do not think it meant.*
 - Name: **Lamps**
 - Offer: "Four are out, at the far end, and I will not go past the eighth. You are not
   from here. You do not know enough to be afraid in the right places. Take my can. Four
-  lamps, four measures. Light each one and wait until it catches before you walk on."
+  lamps, four fills. Light each one and wait until it catches before you walk on."
 - Accept: "I will light them." Accepted: "If you find him. *(She stops.)* If you find
   anything of his. Bring it back. Keep to the lamps." Declined: "No. I would not either.
   I have not."
@@ -368,10 +382,16 @@ think it meant harm. I do not think it meant.*
 - Step 3, *Light the last lamp*. At the twelfth cairn the pole is bare of flame and there
   is something pale folded round the top of it. It opens.
 - Step 4, *Keep the lamps lit*. (The fight.)
-- Step 5, *Look round the last cairn*. A pole. A lamp. On the ground, a hand lamp, still
-  alight, and a can of oil with the stopper in. No pack. No marks of a fall. *Nobody.*
+- Step 5, *Look round the last cairn*. A pole. A lamp. On the ground, a hand lamp, out,
+  and a can of oil with the stopper in. No pack. No marks of a fall. *Nobody.*
+  *(revised: the lamp was lit, which the moth would not have left)*
 
-  Picking up the hand lamp: *It is warm. It has been burning for eight days on nothing.*
+  Picking up the hand lamp: *It is cold, and dry to the bottom. The moth had this one
+  first.*
+
+  You may light it from his can (E), or carry it dark. If you light it: *It catches at
+  the first spark, as a lamp does that someone is still in.* Nothing records which you
+  did, except that Sorrel sees it.
 
 ### Scene 3: The line of lamps
 
@@ -401,8 +421,8 @@ One line, low on the screen, no speaker:
 
 | You say | What happens |
 | --- | --- |
-| **His lamp. Here.** | *(She takes it in both hands. It is still lit.)* "That is his. He would not put it down. He would not." *(A long time.)* "It is burning on nothing. Then he is not gone, is he. A lamp does not stay lived in for nobody." She hangs it over her door. Flag `lamp-given`. **Nothing is given to you for this.** |
-| **Nothing.** | "No. No, I did not think so." She looks at you a little too long. You keep the hand lamp (other hand, "An old lamp that has not gone out. Creatures see it too"). Flag `lamp-kept`. |
+| **His lamp. Here.** | *(She takes it in both hands.)* "That is his. He would not put it down. He would not." *(A long time.)* If you lit it: "It caught for you? Eight days dry, and it caught. Then something stayed in it. A lamp does not stay lived in for nobody." If you did not, she lights it herself, and it catches at the first spark, and she says the same. She hangs it over her door. Flag `lamp-given`. **Nothing is given to you for this.** *(revised)* |
+| **His lamp. I would carry it up the road he took.** | *(She looks at it, not at you.)* "Up. Yes. That is where he went with it, or meant to." *(A while.)* "Then it goes on. I would have hung it on a hook and looked at it. That is no better. Take his can as well, it knows that oil." You keep the hand lamp (other hand, "An old hand lamp. It catches at the first spark. Creatures see it too"). Flag `lamp-kept`. *(revised)* |
 
 Then, either way, the quest's own reward, for the lighting: "Take these. He wore them out
 at the knees every year, kneeling at the poles. These are the new pair."
@@ -425,25 +445,39 @@ There is no right answer, and nothing records which you gave.
 
 | If | Sorrel |
 | --- | --- |
-| `lamp-given`, any time after | It is still alight. I have not put oil in it. I look at it and I do not look at it, if you see what I mean. |
-| `lamp-kept`, when you carry it past her | *(She watches the lamp in your hand until you are past.)* Keep to the lamps. |
+| `lamp-given`, any time after | It is the thirteenth lamp. I fill it last. I look at it and I do not look at it, if you see what I mean. *(revised)* |
+| `lamp-kept`, when you carry it past her | *(She looks at the lamp in your hand.)* It is lit. Good. It has been further than I have. Keep to the lamps. *(revised)* |
 | After Part 4, if Aun has told you about Alder | He sat by the gate two nights. *(She nods slowly.)* That is him. He would wait for a door. Thank you for carrying that down. It is not good news. It is news. |
 
 Sorrel's hut is a camp. This is the end of Part 2.
 
 ---
 
-## Maro's Codex, for this part
+## The Codex, for this part
 
-Entries appear at the camp's vat when you have met the thing. Two or three sentences,
-ending on a quiet turn, as the Codex is written elsewhere on this planet.
+*(revised)* Your visor reads a creature or a growing thing the first time you look at it
+closely (lore.md, "You, the Seeker"). The entry gives the old name first, then what the
+thing is. Maro's own entries for the same things appear at the camp's vat, and his are
+the ones that end on a quiet turn. Reading harms none of these.
 
-- **Shore crab.** *Pale, quick, no larger than a hand. It runs from anything that runs.
-  Oda says they have been run at.*
-- **Heron.** *It stands in the reeds until you are sure it is a post. Then it is in the
-  air and you are sure it was never there.*
-- **Fog marten, in the dark.** *The same animal as by the camp. By a lit lamp it minds its
-  business. Past the last lamp it does not. I have written "the lamp" in the column for
-  cause, and I do not like it there.*
-- **Cairn lamp.** *Oil, a wick, a glass. My visor reads the oil, the wick and the glass,
+- **Shore crab.** Visor: *Crab, so called. A plated animal that lays its shell down in
+  rings from the sea's mineral, and does not stop.* Maro: *Pale, quick, no larger than a
+  hand. It runs from anything that runs. Oda says they have been run at.*
+- **Heron.** Visor: *Heron, so called. A wader on three legs. It holds still for hours
+  and feeds by warmth.* Maro: *It stands in the reeds until you are sure it is a post, or
+  an instrument. Then it is in the air and you are sure it was never there.*
+- **Kelp, reed.** Visor: *So called. Pale, wet, soft. No nearer name is on record.*
+- **Fog pine.** Visor: *Pine, so called. A scaled column of dense fibre. The fronds take
+  water from the fog.*
+- **Fog marten, in the dark.** Visor: *Marten, so called. Six legs. The coat is a mat of
+  living thread and holds water.* Maro: *The same animal as by the camp. By a lit lamp it
+  minds its business. Past the last lamp it does not. I have written "the lamp" in the
+  column for cause, and I do not like it there.*
+- **Lamp moth.** Visor: *Moth of the lamp kind. It eats light. This one is larger than
+  the record allows.* Maro's entry is under the quest.
+- **Goat.** Visor: *Goat, so called. A small kept climber in a spiralled shell. The shell
+  rings.*
+
+- **Cairn lamp.** Visor, at a lit one: *no entry*. If Sorrel is near, she stops talking
+  until you look away. The game says nothing about it. Maro: *Oil, a wick, a glass. My visor reads the oil, the wick and the glass,
   and then one thing more, and then, if I keep looking, not.*

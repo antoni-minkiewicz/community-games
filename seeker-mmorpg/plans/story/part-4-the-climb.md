@@ -1,7 +1,13 @@
 # Part 4: The climb, the fog top and the Watch
 
-Levels 12 to 15. About 40 minutes. Two people who live here, a few who are passing, and
-the scene the strip is built for.
+Levels 12 to 15. About 40 minutes. Two who live here, a few who are passing, and the
+scene the strip is built for.
+
+Revised on 2026-12-11 to follow [lore.md](lore.md): Ketil is not human, the rams and
+wolves have the planet's bodies under their old names, the beacon is one of the Survey's
+relays, the Exiled speaks through the far gate, and nobody explains the gold light.
+Health is written in **measures**: one measure is the health of a plain creature of your
+level (classes.md). The trees opened at Kiln at level 12, just before this part.
 
 **What this part is about.** You come out above the fog. Everything you have walked
 through for three hours is under a white floor, and for the first time you can see how
@@ -19,6 +25,7 @@ that should not be there.
 | 4 | *(met)* The Vagrant | Nobody | 13 | 3 min | None |
 | 5 | Wolves at the wall | Aun | 13 to 15 | 10 min | **Boss: the Lame Wolf** |
 | 6 | The far gate (ends) | Ine (Part 3) | 14 to 15 | 6 min | None |
+| | *(met, inside quest 6)* The Exiled | Nobody | 14 | 3 min | None |
 
 **The cold.** Above the tree line, away from a fire and without a warm coat, you lose a
 little health each beat. Marl's hide coat stops it. So does standing by the yak.
@@ -30,17 +37,29 @@ little health each beat. Marl's hide coat stops it. So does standing by the yak.
 Above Kiln the road climbs through low, bent pines, then heather and scree. The fog is
 below you for a while, and then above you again, lying on the mountain's shoulder like a
 second, higher sea. Ketil's hut is the highest roof under it (`hut.door`, a camp). A few
-rams stand about, looking at nothing.
+rams stand about, facing nothing: spiralled shells as high as your hip, on four careful
+legs, with a white fibre growing out between the plates. *(revised)*
+
+From higher up, bells. Nobody has hung any. It is the goats, and the sound is their own
+shells.
+
+The low pines here are short scaled columns, bent flat. The juniper is a dark mound set
+with hard blue beads.
 
 ## Ketil, herder
 
 Wanders by the hut in a heavy coat, with a staff. Has lived up here alone for as long as
 anyone knows. Speaks to rams more than to people, and it shows.
 
+*(revised)* He is tall, and grey in the face and hands, and when you speak he turns his
+head a little later than a person would. There are four long fingers on each hand. Nobody
+below has ever mentioned any of this. The script does not either: these are things to
+see, and no line names what he is.
+
 **First meeting**
 
-> Another one. *(He counts on his fingers.)* That is nine up this season, and one and a
-> half down.
+> Another one. *(He counts on his fingers. It takes both hands, four to a hand.)* That is
+> eight up this season, and three and a half down. *(revised)*
 >
 > The fog has a top. Did nobody tell you? Go up in daylight, and keep moving when you are
 > in it. It is thickest just below the top. It always is.
@@ -50,11 +69,13 @@ stands."
 
 | You ask | Ketil |
 | --- | --- |
-| One and a half down? | A woman and two children, three days ago. That is the one. And a man from the fog road with no lamp, who came down as far as that rock, looked at my hut, and went back up. That is the half. |
+| Three and a half down? | A woman and two children, three days ago. That is the three. And a man from the fog road with no lamp, who came down as far as that rock, looked at my hut, and went back up. That is the half. *(revised)* |
+| And the eight? | Six from the quay, two of them carried. The man with no lamp. You. *(He looks at his hands again, to be sure.)* Eight. *(revised)* |
 | What is the fog like, at the top? | Like the top of milk. You come up through it and your head is out and your feet are not. Below, everything. Above, nothing. It is the only place I know where you can see how much there is. |
 | Why do you live here? | Rams. *(He seems to think that is a full answer. After a while:)* And I do not like being looked at. Down there everything looks at you. The furnaces. The lamps. Up here only the rams do, and they do not mean it. |
-| Has the fog changed? | It is higher. A hand a week, on that rock. When I was a boy the hut stood in the sun all summer. Now I am under it by noon. It is not weather. Weather goes away. |
-| Is it safe above the snow? | On the road. Off it, there are wolves, pale ones, in pairs. And an old one with a bad leg who has more sense than the rest together. They do not come down. They have the wall to look at. |
+| Has the fog changed? | It is higher. A hand a week, on that rock. *(He holds up a hand. It is a long hand.)* When they built this hut it stood in the sun all summer. I watched them build it. Now I am under it by noon. It is not weather. Weather goes away. *(revised)* |
+| Have you always been up here? | Longer than the hut. Longer than the road, if you want it exactly, and nobody does. There were more of us. They went over the pass when the towns came. I had rams. *(revised)* |
+| Is it safe above the snow? | On the road. Off it, there are wolves, pale ones, in pairs. No eyes. They do not need them: they go to whatever is warm and whatever hums, and you are both. And an old one with a bad leg who has more sense than the rest together. They do not come down. They have the wall to turn toward, and the lamp. *(revised)* |
 
 ## Quest 1: Strays
 
@@ -69,7 +90,7 @@ stands."
 | People | Ketil |
 | Fighting | None, if you do it right. A struck ram fights, wins or loses, and then will not follow anyone that day |
 | Boss | No |
-| Reward | 4 ram cheeses (new food, heals 8). Foraging 600. Class experience 2 000 |
+| Reward | 4 ram cheeses (new food, heals a tenth of a measure). Foraging 600. Class experience 2 000 |
 | New | Yes. Needs the ram, juniper to gather, and a "lead" step: a creature that follows what you hold |
 
 **Text**
@@ -78,8 +99,8 @@ stands."
 - Offer: "Three of mine are up on the scree and will not come down. They can smell the
   wolves and they are being stupid about it, which for a ram is saying something. Bring
   them in. Do not hit them. I should not have to say that. I have had to say that."
-- Accept: "How?" Accepted: "Juniper. The low dark bush. Break a sprig and hold it where
-  they can see. Walk. Do not run, they will think you know something. They will follow
+- Accept: "How?" Accepted: "Juniper. The low dark mound with the blue beads. Break a sprig
+  and hold it where they can see. Walk. Do not run, they will think you know something. They will follow
   the sprig. They are not following you. Do not take it to heart." Declined: "Then they
   will come down when they are hungry. Or they will not."
 - Step 1, *Break a sprig of juniper*.
@@ -87,8 +108,9 @@ stands."
   at you. Then, with great suspicion, at the sprig.*
 - If you strike one: *That was not what you were asked.* Ketil, later: "You hit one. It
   told me. Not in words. It is standing with its back to the hut."
-- Done: "Three. Good. *(He checks each one's feet.)* Here. Cheese. It is the only thing I
-  make and I do not make it well."
+- Done: "Three. Good. *(He checks each one's feet, and runs a comb once between the
+  plates of the last. It comes out white.)* Here. Cheese. It is the only thing I make and
+  I do not make it well." *(revised)*
 
 ## Quest 2: The two families
 
@@ -134,7 +156,10 @@ stands."
 | --- | --- |
 | **Hand your coat up through the hatch.** | You are in the fog coat you landed in. Above the tree line you lose health again until you have another. *(A small hand takes it. Nothing is said for a while.)* **Edda:** "...That is a good coat. That is a coat somebody made." She does not say thank you. She says, later: "Siv has stopped shaking." Flag `coat-given`. Marl will make you another for four hides, at the price of four hides. |
 | **Go down to Marl for the coats on the shelf.** | Eight minutes down and eight back. Marl hands three over the counter and, for once, has nothing clever to say. **Edda**, when you bring them: "From the potter? Marl never gave anything away. Not once." *(A pause.)* "Three. He counted us." Flag `coats-fetched`. |
-| **Do neither.** | Nothing happens. Ketil keeps putting cheese through the hatch. If you pass again: **A child's voice:** "Is that the one with the gold coat?" **Edda:** "Hush." |
+| **Do neither.** | You have a mountain to climb and one coat. Nothing happens. Ketil keeps putting cheese through the hatch, and by evening he has nailed a ram's combings over the gaps in the loft wall. If you pass again: **Edda:** "Go on up. We have a roof. Tell Nell." *(revised)* |
+
+*(revised)* None of the three is the right one. Nobody in the part speaks of the coat
+again except Edda and Marl, and each only says what it did to their own day.
 
 - Step 3, *Find Holt, Nell and Wren at the Watch*. Edda: "If you are going up. Tell Nell I
   am not sorry. Tell her I am, a little. Tell her we are at the hut and it has a roof."
@@ -221,9 +246,9 @@ Soundings. Those marked *S, changed* swap ice for fog.
 > Everyone below is waiting for a ship. Everyone above is waiting for a gate. You're the
 > only one I've met this season who is walking.
 >
-> There's one past the gate who wore your colour and took it off. I played for them once.
-> They didn't ask for a song. They asked me to stop for a bit, so they could hear the
-> quiet. I liked them. *(Truth 4.)*
+> I played for someone once who didn't ask for a song. They asked me to stop for a bit,
+> so they could hear the quiet. I liked them. *(Truth 4. Revised: it no longer says where
+> they are or what they wore.)*
 
 **If you ask for a song** (they sing directions, as in Soundings, and here it costs
 nothing):
@@ -258,6 +283,10 @@ a thread of smoke from under the white: Kiln's one chimney. Ahead, close now, th
 the Watch, and on its tower the beacon, turning.
 
 No words. One sound: the wind.
+
+**If you carry the light from the hull** (`heart-taken`, and it is still lit), it speaks
+once here, after the wind, and then never again: *"...So that is the top."* It asked
+about the road up, in Part 3. Nothing follows from it. *(revised)*
 
 **If it is night**, the sky over the fog has a slow green curtain in it that brightens and
 fades. Nobody on the shore has seen it in a season. Aun, if asked: "That? It breathes. It
@@ -317,14 +346,16 @@ tower stair himself and talks as he climbs. You follow.
 | Did anyone go through, before it shut? | Eleven, the last night. Up the fog road, with lamps, all together, a child at the back. I held the gate for them. I thought nothing of it. In the morning the bar was down on the far side and I have not seen it lifted since. |
 | A lamp keeper came this way. Alder. | Eight days ago. No lamp. He asked for the gate. I told him. He sat by it two nights with his back against it, like a man waiting for a door he knows. On the third morning he was not there, and the gate was still shut. I do not know how. I have looked for a way. I keep a wall. I know where its holes are. |
 | What do you think of the Law? | I think it was written at sea level. *(He looks down at the fog.)* My lamp has turned by itself for forty years. I trim it and I fill it. I have never once turned it. My mother told me not to mention that to anyone off a ship, and I never have. You are not off a ship. You are off a boat. |
+| Who pays for the oil? | The Office did. The Survey. The lamp is one of theirs: a relay, on their sheets, with a number. They paid my mother to keep it, and then me. The pay stopped some years ago. Nobody wrote to say so. I kept on. It did not seem to be the lamp's fault. I still send the reports down. *(revised)* |
+| There is someone at the far gate. | *(If you have met the Exiled.)* ...Is there. *(A long time.)* I have shouted at that gate for a season. I shouted. Perhaps that was it. *(revised)* |
 | Is anything else up here? | Wolves. And, higher, things that were watching this pass before there was a wall in it. Older watchers than me. They do not light lamps and they do not come down, and I do not go up. That is the whole of what I know, and it is more than I would like. *(The one line that points at the Guardians. It says no more.)* |
 
 **What he says about the hull**
 
 | If | Aun |
 | --- | --- |
-| `heart-left` | They say there is a light in the valley that a Seeker walked away from. I keep a light. I know what that costs the one who walks away. It costs nothing you can show anyone. That is why it counts. |
-| `heart-taken` | They say a light went out in the valley, and all the small ones with it. *(He turns the wick a hair.)* I am not your judge. I am a man with a lamp. But I will tell you that I counted my own, after I heard, and I have not stopped counting. |
+| `heart-left` | They say there is a light in the valley still, where it has always been, and a Seeker who walked on past it. I have kept one lamp in one place all my life. I could not tell you it is the better way. It is the one I know. *(revised)* |
+| `heart-taken` | They say a Seeker is carrying a light up the mountain. *(He looks at your pack, and then does not.)* My mother's lamp has never left this tower. I have wondered, some nights, what it would have made of the road. Stand it where it can see out, if it still sees. *(revised)* |
 
 ## Quest 5: Wolves at the wall
 
@@ -334,29 +365,31 @@ tower stair himself and talks as he climbs. You follow.
 | Where | The snow outside the Watch's near gate |
 | Level | 13 to 15 |
 | Time | 10 minutes |
-| What it is for, in the story | The Watch has three families' worth of people in it for the first time in years, and the wolves know. It is the hardest fight of the opening, and the only one where the place itself is your best weapon |
+| What it is for, in the story | The Watch has three families' worth of people in it for the first time in years, and it has never been so warm. The wolves turn to it. It is the hardest fight of the opening, and the only one where the place itself is your best weapon |
 | What it teaches | Using ground. Fighting something that thinks. That a group is easier |
 | People | Aun |
-| Fighting | Two pairs of pale wolves. Each is worth two thornbacks and attacks first within 8 tiles |
+| Fighting | Two pairs of pale wolves. Each has a measure and a half of health and attacks first within 8 tiles |
 | **Boss** | **The Lame Wolf**, below |
 | Reward | Quarry maul. Fighting 1 000. Class experience 4 000 |
 | New | Yes. Needs the wolf |
 
-**The Lame Wolf.** Old, pale as the snow, one hind leg that does not bend. She does not
-fight unless she has to. She stands on a rise forty paces off and decides who the others
-go for.
+**The Lame Wolf.** Old, pale as the snow, one hind leg that does not bend. Like all of
+them she has no eyes: a smooth pale brow, and a head that turns toward warmth. She does
+not fight unless she has to. She stands on a rise forty paces off and decides who the
+others go for. They come to the wall because the Watch is the warmest thing on the
+mountain, and to the tower because the beacon hums. *(revised)*
 
 | | |
 | --- | --- |
-| Health | About 260. Each of her four wolves has about 32 and hits for 6 |
-| Hits for | 12, when cornered |
+| Health | 8 measures. Each of her four wolves has a measure and a half, and hits as a plain creature of your level does *(revised: was on the built game's scale)* |
+| Hits for | Twice that, when cornered |
 | What she does | Every 16 beats she calls, and all four wolves turn on one of you. The call is a sound and a mark over that player's head |
 | The one thing to learn | Put stone behind you. With your back to the Watch's wall only two can reach you. In the open, four can |
 | While she lives | A fallen wolf gets up again after 40 beats. So the pairs are not the fight. She is |
 | When you go for her | She is slow. The pairs come back to stand in front of her. That is your opening on them, and then on her |
 | At a quarter health | She stops calling, turns, and walks up the mountain. The pairs follow. You can let her go. If you strike her then she turns and fights to the end, and she is at her most dangerous |
 | It counts as done | Either way |
-| She leaves | Nothing, if she walks. If you kill her: a white pelt, which nobody at the Watch will take from you |
+| She leaves | Nothing, if she walks, and she is back next season. If you kill her: a white pelt, a thick mat of pale thread, and the pairs do not come to the wall again *(revised: both ways have a reason, and nobody at the Watch speaks against either)* |
 | In a group | Meant for two or three. Alone at level 15, with food and the wall, it can be done |
 
 **Codex, afterwards** *(Maro's entry; one of two, by what you did)*
@@ -365,8 +398,9 @@ go for.
 the sensible thing. I have surveyed people for six years and I would not say that of many
 of them.*
 
-*If she did not:* *An old wolf with a bad leg, leading four. She had turned to go. The
-pelt is very fine. I have entered its measurements and nothing else.*
+*If she did not:* *An old wolf with a bad leg, leading four. Since she fell the pairs have
+not come back to the wall, and a child there goes out of doors. The pelt has no place for
+eyes in it and never had. I have entered its measurements.* *(revised)*
 
 **Text**
 
@@ -381,12 +415,13 @@ pelt is very fine. I have entered its measurements and nothing else.*
 - Step 1, *Go out by the near gate at dusk*.
 - Step 2, *Drive the wolves from the wall*. Aun, from the tower, on the horn and then by
   voice: "Two on your left!" "She is calling! It is you!" "The wall! Get to the wall!"
-- When she turns to go: *She looks at you. Then at the wall. Then she is walking, and it
-  is the walk of something that has decided.*
+- When she turns to go: *She turns her head to you. Then to the wall. Then she is walking,
+  and it is the walk of something that has decided.* *(revised)*
 - Step 3, *Speak to Aun*.
 - Done, if she walked: "She went up. I saw. She will not be back this season, she is not
-  a fool. Take the maul." Done, if you killed her: "...It is done, then. Take the maul."
-  *(He does not look at the pelt.)*
+  a fool. Next season is next season. Take the maul." Done, if you killed her: "It is
+  done, then. The others will not come without her to tell them how. Take the maul."
+  *(revised)*
 
 Afterwards, Wren, at the window: "Can I go out now?" **Holt:** "As far as the gate."
 **Wren:** "Which gate?"
@@ -400,24 +435,31 @@ Afterwards, Wren, at the window: "Can I go out now?" **Holt:** "As far as the ga
 | Level | 14 to 15 |
 | Time | 6 minutes |
 | What it is for, in the story | The end of the opening. You ask why the gate is shut. Nobody knows. Then something answers a different question |
-| People | Aun. Wren, heard from below |
+| People | Aun. Wren, heard from below. The Exiled, heard through the gate |
 | Fighting | None |
 | Boss | No |
 | Reward | Class experience 3 000. No item. The story's next question |
 | Needs | "Oil for the beacon" done, and night |
-| Sets | `other-beacon` |
+| Sets | `other-beacon`. `exiled-met`, if you stay to talk |
 | New | Yes. Needs night, and Scene 7 |
 
 **Text**
 
 - Step 2, *Look at the far gate*. Use it (`watch.far`).
 
-  > *Oak, banded with iron, twice your height. No handle on this side. No hinge on this
-  > side.*
+  > *Oak, banded with iron, twice your height. Nothing that grows up here makes a plank
+  > that wide: it was shipped from the low country, and carried. No handle on this side.
+  > No hinge on this side.* *(revised)*
   >
   > *You put your hand on it. It is warm. Nothing in this street is warm.*
   >
   > *Low down, where someone sat against it, the snow has not settled.*
+  >
+  > *It is warm low down on the other side, too. Someone is sitting against it now.*
+  > *(revised)*
+
+  The Exiled speaks here. See "The Exiled", below. You can talk, or walk away: the quest
+  does not wait on it.
 
 - Step 3, *Ask Aun why the gate is shut*.
 
@@ -427,13 +469,51 @@ Afterwards, Wren, at the window: "Can I go out now?" **Holt:** "As far as the ga
   >
   > **Aun:** *(A long time.)* I have had a season to think about that, and nights to do it
   > in. The sea closed. The same day, the gate closed. I do not believe in two things
-  > happening on one day. I think whoever shut the sea asked them to shut the gate. And I
-  > think they knew who was asking, and I do not. *(Truth 5.)*
+  > happening on one day. That is all I have. It is not an answer. *(Truth 5. Revised: he
+  > says what he saw, and not what it means.)*
   >
   > **Aun:** Come up tonight. I will show you where the other light was. You can tell the
   > cantor you saw the place.
 
 - Step 4, *Climb the tower after dark*.
+
+## The Exiled (met, not a quest)
+
+A canon traveller. Canon gives a name and a drawn figure and nothing else, so every line
+here is ours (see [lore.md](lore.md), "The travellers"). Here they are never seen: a
+voice through the far gate's timbers, low down, close to the wood. Not one of the
+fourteen. Met once, with no quest and no reward. Talking sets `exiled-met` and nothing
+reads it in this strip.
+
+**When you take your hand from the gate**, lines one at a time, with no name over them:
+
+> Don't knock. They hear knocking.
+>
+> Talk, if you like. Talking they take for wind.
+>
+> You're warm. I can tell through the wood. The last one on your side was cold right
+> through.
+
+| You ask | The voice |
+| --- | --- |
+| Who are you? | Nobody they'll have indoors. They said out. This is out. It used to be a long way further, out. Then the bar came down and here I was, with a town at my back and a gate at my front. So I sit by it. Somebody ought to be nearest the door. |
+| What did you do? | *(A short laugh.)* You're the first to ask in a season. I'll keep it a while yet. It's the only thing I brought with me. |
+| Will you open the gate? | No. |
+| → Could you? | *(Nothing, for a while.)* It's a heavy bar. |
+| Why is it shut? | They didn't tell me. They'd stopped telling me things by then. |
+| Who is in there? | People. Fires. Somebody learning the horn, badly. I'm not going to count them for you. I know what counting is for. |
+| Who lights the far beacon? | Not me. I'm not let up there. *(A pause.)* Ask me something else. |
+| A lamp keeper sat here. Alder. | Somebody sat there two nights. Back to back with me, and a gate between. He didn't talk much. Nor did I, then. I've got better at it since. |
+| → Where did he go? | Ask me something else. |
+
+**As you leave:**
+
+> Come again tomorrow, if you're still that side. I'll be this side.
+
+They say nothing about who shut the gate or why, nothing about a light, and nothing
+about anyone who wears gold *(truths 4 and 5 stay hidden)*. They are not sad. They are
+glad of the company, and it shows in how long each answer runs. During Scene 7 they are
+silent.
 
 ### Scene 7: The other beacon
 
@@ -504,10 +584,10 @@ The land stays open. People below have lines for what you saw.
 
 | Who | Line |
 | --- | --- |
-| Ine | *(She listens to the whole of it. Then she turns to the fire and is quiet a while.)* It says it knows that colour. It says there was one of you on the ship, before it was a wreck, who used to take the glass off. It says it thought that one was dead. It says it is very glad to be wrong, and that it has not been glad twice in one season since before I came. |
+| Ine | *(She listens to the whole of it. Then she turns to the fire and is quiet a while.)* It says nothing. *(She waits.)* It has never said nothing before. *(Revised: the furnace no longer explains the light. Truth 4 stays hidden.)* |
 | Bren | A gold light. Huh. *(He feeds the fire.)* It burned brighter, about the middle of last night. I thought it was the pine. |
 | Marl | So there's someone past the gate. Good. Somebody to sell to. What do they need? You didn't ask. Nobody ever asks. |
-| Ketil | I saw it. I see everything from here, that is the trouble with here. *(He is looking north.)* That is ten up this season. And something looking down. |
+| Ketil | I saw it. I see everything from here, that is the trouble with here. *(He is looking north, and his head got there slowly.)* Still eight up this season. And something looking down. *(revised)* |
 | Sorrel, Hale, Olun, Maro | See Part 2 and Part 1 |
 
 **A word for Sorrel** (not in the log; you either think of it or you do not). If Aun told
@@ -518,13 +598,22 @@ answer is in Part 2. Nothing is given for it.
 
 ## Maro's Codex, for this part
 
-- **Ram.** *Heavy, horned, and of the settled opinion that you are not there. Strike one
-  and it revises the opinion.*
-- **Pale wolf.** *Always two. I have not one reading of a wolf alone. I asked the herder
-  why and he said, "Would you?"*
+Each entry gives the old name first, then what the thing is. *(revised)*
+
+- **Ram.** *A climber in a spiralled shell. What is called the horn is the shell's front
+  turn, and what is called the wool is a fibre that grows between the plates. Heavy, and
+  of the settled opinion that you are not there. Strike one and it revises the opinion.*
+- **Goat.** *The same kind, smaller, kept. The bell is the shell.*
+- **Juniper.** *A low dark mound. The berries are hard blue beads and do not crush.*
+- **Pale wolf.** *No eyes, and no place for them. It turns to heat, and to anything that
+  hums, which on this mountain is the beacon. Always two. I have not one reading of a
+  wolf alone. I asked the herder why and he said, "Would you?"*
+- **The herder.** *No entry. I began one in my first year. He watched me do it, and I
+  stopped.*
 - **The fog, from above.** *I am told it has a top. I have asked for the height of it
   three times and been given three numbers, each higher than the last.*
-- **The beacon at the Watch.** *Oil, a wick, a lens, a table that turns. The watchman
+- **The beacon at the Watch.** *A relay, on the Office's sheets, with a number. Oil, a
+  wick, a lens, a table that turns. The watchman
   writes that he trims it and fills it. He does not write that he turns it. I have read
   his reports for six years and I have only now seen what is not in them.*
 - **A gold light.** *No entry. I have left the page.*

@@ -1,7 +1,9 @@
 # The opening story, written out
 
-Status: a full first draft, written on 2026-12-11. Prose only. Nothing is built and
-nothing is approved. Every name and line is a proposal.
+Status: a full first draft, written on 2026-12-11 and revised the same day after it was
+checked against The Seeker's canon. Prose only. Nothing is built and nothing is approved.
+Every name and line is a proposal, except the four decisions listed under "What the
+revision decided".
 
 [story-opening.md](../story-opening.md) is the outline: the premise, the cast, the order
 of scenes. This folder is the script that outline asked for: every person's
@@ -16,7 +18,8 @@ the lore the writing produced along the way.
 | [part-3-the-hot-ground.md](part-3-the-hot-ground.md) | Levels 8 to 12. The hull field, the choice, Kiln, the trees. Boss: the Nest Mother |
 | [part-4-the-climb.md](part-4-the-climb.md) | Levels 12 to 15. The last hut, above the fog, the Watch. Boss: the Lame Wolf |
 
-About 29 000 words: 26 quests, 14 people, 6 spirits that speak, 4 bosses, 7 scenes.
+About 29 000 words before the revision: 26 quests, 14 people, 4 travellers met once, 6
+spirits that speak, 4 bosses, 7 scenes.
 
 ## What was decided before writing
 
@@ -29,6 +32,35 @@ Asked of the user on 2026-12-11:
 - **Scope:** all four parts.
 - **Lore:** stand on what The Seeker and the other games already say, and write down
   whatever new lore the story makes.
+
+## What the revision decided
+
+The check against canon ([lore.md](lore.md), section 6) found eight things that did not
+fit. On 2026-12-11 the user decided four and left the rest to the writer.
+
+Asked of the user:
+
+- **The life of the strip:** old names, strange bodies. A ram is still called a ram, and
+  is a shelled climber. Nothing is renamed.
+- **Who answers to whom:** the Survey Office is Theorem's arm on this planet, under the
+  licence of the low country's court. The glass is Survey-made. The Law is the court's.
+- **The travellers:** the Collector, the Monk and the Exiled are each met once, like the
+  Vagrant. The fourteen stay.
+- **Who is not human:** left to the writer. Tam and Ketil.
+
+The writer's, and open to being overruled:
+
+- Maro, Fen, Aun and Tam are tied to the Survey, and Olun to the court.
+- A class's name is only the title of someone who carries that bond. Ise is a warden
+  (the Stone), Ine a cantor (the Tide), and Bren is now "furnace keeper".
+- Every giving scene has a reason on both sides and nobody reproaches either.
+- Each hidden truth has things to notice and nobody who explains it.
+- The player is spoken to as a Seeker: the Office's favour, the visor's Codex entries,
+  and one line for the past they chose in the menu.
+- Boss health is written in measures (classes.md), the trees open at level 12, and five
+  small errors are fixed.
+
+Changed lines in the part files are marked *(revised)*.
 
 ## How to read a quest card
 
@@ -62,7 +94,7 @@ marked *(changed)* replace a built line, and the change is listed below. Lines m
 | 1 | The first watch | Ise | 2 | 8 | | Watch token, satchel |
 | 1 | Tam's hammer | Tam | 2 | 3 | | 4 berries |
 | 1 | What the fog keeps | Maro | 2 | 8 | | Oilskin coat |
-| 1 | Thorns in the south | Ise | 3 | 8 | | Sabre |
+| 1 | Thorns up the scar | Ise | 3 | 8 | | Sabre |
 | 1 | Counting crates | Fen | 3 | 12 | The Lodger | Goggles, hatch lid, ration tins |
 | 1 | Your spirit's first task (one of four) | Your spirit | 5 | 5 | | 3 substrate |
 | 1 | The last boat | Olun | 4 | 3 | | Rain hat |
@@ -79,7 +111,7 @@ marked *(changed)* replace a built line, and the change is listed below. Lines m
 | 3 | Ferry's people | Hale | 10 | 5 | | **None, on purpose** |
 | 3 | Clay | Marl | 10 | 6 | | Your choice of three |
 | 3 | A coat for the climb | Marl | 11 | 7 | | Hide coat |
-| 3, 4 | The far gate | Ine | 10 | 7 | | The ending |
+| 3, 4 | The far gate | Ine | 12 | 7 | | The ending |
 | 4 | Strays | Ketil | 12 | 7 | | Ram cheese |
 | 4 | The two families | Ketil | 12 | 8 | | Experience only |
 | 4 | Oil for the beacon | Ketil | 12 | 10 | | Experience only |
@@ -91,12 +123,16 @@ cut first if it runs long.
 
 ## The four bosses
 
-| Part | Boss | Where | What it is | The one thing to learn |
-| --- | --- | --- | --- | --- |
-| 1 | **The Lodger** | The wreck's flooded store | A crab that did not stop growing | Do not stand under the claw |
-| 2 | **The Lamp Moth** | The last cairn | A great moth that drinks the lamps | Fight it at a lit lamp, not in the dark |
-| 3 | **The Nest Mother** | The largest hull piece | The first thing the ship's spilled bed grew | Draw her off the bed that mends her |
-| 4 | **The Lame Wolf** | The Watch's wall | An old wolf that directs four others | Put stone behind you. And let her go |
+| Part | Boss | Where | What it is | Health | The one thing to learn |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **The Lodger** | The wreck's flooded store | A crab that did not stop growing | 4 measures | Do not stand under the claw |
+| 2 | **The Lamp Moth** | The last cairn | A great moth that drinks the lamps | 4 measures | Fight it at a lit lamp, not in the dark |
+| 3 | **The Nest Mother** | The largest hull piece | The first thing the ship's spilled bed grew | 6 measures | Draw her off the bed that mends her |
+| 4 | **The Lame Wolf** | The Watch's wall | An old wolf that directs four others | 8 measures, and a measure and a half for each of the four | Put stone behind you. And let her go, or do not |
+
+A **measure** is the health of a plain creature of your level (classes.md: 80 at level
+1), so a boss grows with the class rules. The four numbers are guesses until a fight can
+be played.
 
 None of them is a villain. Each is an animal in a place it has a right to be. Two of the
 four do not have to die: the Lamp Moth rises out of the fog, and the Lame Wolf walks away
@@ -126,7 +162,7 @@ class experience and things. Every item on stage-1 has a place except two old to
 | Felt wrap, soft boots, flint knife, rope belt | You start with them |
 | Watch token, satchel | The first watch |
 | Oilskin coat | What the fog keeps |
-| Sabre | Thorns in the south |
+| Sabre | Thorns up the scar |
 | Goggles, hatch lid, ration tins | Counting crates |
 | Rain hat | The last boat |
 | Boat hook | Oda's line |
@@ -150,21 +186,26 @@ a price. Nothing else needs to change.
 
 From The Seeker's own lore: when a work lets someone give, "Nothing pays it back in
 secret: no currency, stat boost, discount, or virtue meter". The script keeps to it in
-five places. In each, the kind choice gives the player nothing.
+five places. In each, what is given up is not paid back.
+
+Since the revision the script also keeps canon's other half: neither path is "obviously
+right", there are no "moral lectures", and those who receive do not "exist to test the
+giver". After a choice, people say what changed for them. Nobody says what the player
+should have done, and each choice has a reason on both sides.
 
 | Where | What you can give up | What you get |
 | --- | --- | --- |
 | The Tide's first task | Time, to leave a warm stone for people who will not come back | Nothing beyond the task's experience, which every class's task pays |
-| Lamps | Alder's hand lamp, to Sorrel | Nothing. Keeping it gives you a useful item |
-| Listen for it | A power cell | Nothing. Taking it gives you the most valuable thing on the strip |
+| Lamps | Alder's hand lamp, to Sorrel | Nothing. Keeping it gives you a useful item, and a reason: you would carry it up the road he took |
+| Listen for it | A power cell | Nothing. The light in it is fading either way. Left, it fades in its house. Taken, it comes with you, sees the road up, which it asked about, and you have the most valuable thing on the strip |
 | Ferry's people | Five minutes, to carry a word | Nothing at all. The only quest with no reward |
-| The two families | Your own coat, or sixteen minutes on the road | Nothing. Giving the coat costs you health on the climb |
+| The two families | Your own coat, or sixteen minutes on the road | Nothing. Giving the coat costs you health on the climb. Doing neither has a reason too: one coat, and a mountain to climb |
 
 The world remembers each (a flag, a line or two). It never pays.
 
 ## Story flags
 
-The outline's flags stand. The script adds these.
+The outline's flags stand. The script adds these. The last rows came with the revision.
 
 | Flag | Set by | Read by |
 | --- | --- | --- |
@@ -176,6 +217,9 @@ The outline's flags stand. The script adds these.
 | `coat-given`, `coats-fetched` | The two families | Edda, Marl |
 | `families-found` | The two families | The next strip |
 | `wolf-walked`, `wolf-killed` | Wolves at the wall | Aun, Maro's Codex |
+| `heart-left`, `heart-taken` | Listen for it | Olun, Fen, the light in the wreck, Dov, Bren, Marl, Ine, the Monk, Aun. With `heart-taken` the light speaks three times from your pack, the last above the fog |
+| `exiled-met` | The Exiled, at the far gate | Aun |
+| `past-surveyor`, `past-keeper`, `past-archivist`, `past-pilgrim`, `past-novice` | The opening menu's Past step | Maro, Olun, the Collector, Ine, the Monk. One line each, and nothing is given |
 
 ## What the script changes in lines already built
 
@@ -234,9 +278,12 @@ The script keeps to that. Everyone else is done without a new standing figure:
   the Watch are **voices behind doors and a shape at a window**. That fits a place where
   "nobody wants to be seen", and costs no looks. Their names come from the names offered
   on branch `map`.
-- **The Vagrant and the yak are the exception**: two new figures, met once. They are
-  canon travellers and the story's one direct tie to The Seeker's own cast. If two
-  figures are too many, the lute can stay and the Vagrant can be only heard.
+- **The canon travellers are the exception.** The Vagrant and the yak are two new
+  figures, met once on the climb. The Collector (the hull field) and the Monk (Kiln, in a
+  cold furnace) are one figure each, met once. The Exiled is a voice through the far gate
+  and costs no figure. They are the story's direct tie to The Seeker's own cast, and
+  canon gives each a drawn figure to work from. If four new figures are too many, the
+  Monk can be a shape in a furnace mouth and the Vagrant only heard.
 
 ## Open
 
@@ -244,10 +291,15 @@ The script keeps to that. Everyone else is done without a new standing figure:
   (a Survey ship that read itself to death, and its Seeker alive beyond the gate) say the
   most, and should be looked at first.
 - **Checked against the Seeker Codex** on 2026-12-11, lore page and guide both. No stated
-  fact of canon is contradicted. Eight things do not fit yet, and five errors are still
-  open: see [lore.md](lore.md), section 6.
-- **The Law is not Theorem's**, in this draft. That is a choice, and the other way round
-  would be a different story.
+  fact of canon is contradicted. The eight things that did not fit each have a decision
+  now, and the five open errors are fixed: see [lore.md](lore.md), section 6.
+- **The Law is not Theorem's.** Decided. But the glass that enforces it is.
+- **Who asked the bed for Tam** (lore.md, truth 9) is not decided, and the opening does
+  not need it to be.
+- **What Ketil's kind is.** Nothing is said, on purpose. It must not be confused with
+  the Guardians, which we do not touch.
+- **The built text** in `content/strings.json` still has the old creature descriptions
+  and "Snow hare". Nothing built was changed for the story.
 - **Whether the Lamp Moth and the Lame Wolf may live.** Both can leave alive. A boss you
   do not kill is unusual for the genre, and suits this one.
 - **Group play.** Each boss table says how it grows with players. The choices (the cell,

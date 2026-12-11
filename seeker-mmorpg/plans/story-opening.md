@@ -4,6 +4,12 @@ Status: a first draft of the story, written on 2026-12-11. Prose only: nothing b
 nothing approved. Every name, line and quest here is a proposal. The Codex wins over all
 of it.
 
+**Revised on 2026-12-11** after the check against canon: the script and
+[story/lore.md](story/lore.md) carry the changes in full, and this outline was brought
+into line where it said something that is no longer true (the wreck's owner, Bren's
+title, the level of Scene 5, the cast table, the travellers). Where it is silent, the
+script is right.
+
 **The script is in [story/](story/README.md)**: every conversation, every quest with its
 text, the four bosses, and the lore the writing produced. This file stays as the outline.
 Where the two differ, the script is the newer one.
@@ -51,7 +57,8 @@ opening, and that is on purpose.
 - **The wreck.** About thirty years ago a great ship came down out of the sky and ploughed
   a furrow inland from the sea to the hot ground. The furrow is the scar. The forest either
   side burned, and young birch grows there now. The hull lies in pieces along it, the
-  largest piece in the bay by the camp. Nobody knows whose ship it was.
+  largest piece in the bay by the camp. It was the Survey Office's ship, and everybody
+  knows that. Nobody knows why it fell. The Office says weather.
 - **The supply ships.** Boats came north across the warm sea every season with crates,
   and took salvage back. A season ago, when the fog came down thick, they stopped.
 
@@ -104,7 +111,7 @@ it oil and light, and keep its place.
 
 **The Law is this disagreement written down.** The south only has the first answer: to
 them a spirit in a machine is a thinking machine, and the Law forbids those. The north only
-needed the second. The player's classes sit on the same line (magic against tech in
+needed the second. The player's classes sit on the same line (attunement against the instrument in
 classes.md), and a spirit's own abilities and the grown pieces it lives in are the two ends
 of one thing.
 
@@ -134,19 +141,28 @@ Fourteen people on the whole strip, as strip.md says, plus the boatman and the s
 | --- | --- | --- |
 | The boat | **The boatman** | No name. Brings you in and will not step ashore. Gone by the time you look back |
 | The camp | **Olun**, keeper | Keeps the fire. Bonded with the Vent spirit long ago and has bargained his life to its fire. Knows more than he says, and says it slowly |
-| The camp | **Ise**, warden | Keeps the watch and the ring of posts. Practical, kind in a hard way. Suspects the inspectors, and is glad they stopped coming, and will not say so |
-| The camp | **Maro**, surveyor | Measures everything, writes it in the Codex, and does not want to believe in spirits. His visor reads more of them every week |
-| The camp | **Fen**, hand | Carries crates, counts them, and knows to the day how long the camp can wait for a ship |
-| The camp | **Tam**, hand | Mends posts, loses hammers, cheerful. The one person on the strip who is not afraid |
+| The camp | **Ise**, warden | Keeps the watch and the ring of posts. Bonded with the Stone, quietly. Practical, kind in a hard way. Suspects the inspectors, and is glad they stopped coming, and will not say so |
+| The camp | **Maro**, surveyor | The Survey Office's man at its post. Measures everything, writes it in the Codex, and does not want to believe in spirits. His visor reads more of them every week |
+| The camp | **Fen**, storeman | The post's storeman, and still keeps the Office's ledger. Carries crates, counts them, and knows to the day how long the camp can wait for a ship |
+| The camp | **Tam**, hand | Mends posts, loses hammers, cheerful. The one person on the strip who is not afraid. Not human, and nobody says so (lore.md, truth 9) |
 | Ferry | **Oda**, ferry keeper | Her boat does not sail into the fog. She tried once, and came back to the same quay |
 | Ferry | **Hale**, net mender | Old, seated, stays. Tells you who left Ferry and why: they went inland when the ships stopped |
 | The fog road | **Sorrel**, cairn keeper | Keeps the lamps on the cairns. Lost the next cairn's keeper, her brother, to the fog |
 | The hull field | **Dov**, salvager | Strips the hull pieces for a living. Sold to the inspectors. Not proud of it, not sorry either |
-| Kiln | **Bren**, stoker | Keeps one furnace lit because the spirit in it asked him to. The others went out |
+| Kiln | **Bren**, furnace keeper | Keeps one furnace lit because the spirit in it asked him to. The others went out |
 | Kiln | **Marl**, potter | Trades. Practical, funny, the only one who talks about money |
 | Kiln | **Ine**, cantor | Speaks for the furnace spirit. Bonded with the Tide spirit long ago and walked inland anyway |
-| The last hut | **Ketil**, herder | Lives alone above the trees with a few rams. Tells you the fog has a top |
-| The Watch | **Aun**, watchman | Keeps the beacon in the pass. The far gate is shut from the other side |
+| The last hut | **Ketil**, herder | Lives alone above the trees with a few rams. Not human: his kind were on the high ground before the towns. Tells you the fog has a top |
+| The Watch | **Aun**, watchman | Keeps the beacon in the pass, which is one of the Survey's relays. The pay stopped and he kept on. The far gate is shut from the other side |
+
+**The travellers** (canon's four, each met once, no quest, not among the fourteen)
+
+| Where | Who | In the story |
+| --- | --- | --- |
+| The hull field | **The Collector** | Has one of everything and wants the next. The path of more, as a person |
+| Kiln | **The Monk** | Sits in a cold furnace and owns a bowl. The path of less, as a person |
+| The climb | **The Vagrant** and the yak | Had a visor once. Sings a direction |
+| The far gate | **The Exiled** | A voice through the timbers. Put out as far as the gate, and no further |
 
 **The spirits that speak**
 
@@ -453,10 +469,12 @@ ago and walked inland anyway. She speaks for the furnace spirit.
 > **Ine:** It says you have been in the wreck. It says the light there is awake. It has not
 > been glad about anything in a season. It is glad about that.
 
-### Scene 5: The trees (at level 10, at Kiln)
+### Scene 5: The trees (at level 12, at Kiln)
 
-The trees open at level 10 (classes.md). Kiln is where the player reaches level 10 on a
-normal pace, so the choice of tree is staged here, at the furnace, with Ine.
+The trees open at level 12 (classes.md), which is the end of Part 3, so the choice of
+tree is the last thing that happens at Kiln before the climb. It is staged at the
+furnace, with Ine. The two trees are canon's two paths, toward more and toward less, and
+nobody in the scene says so.
 
 You stand in front of the furnace. The camera closes in on the fire. Ine says: *"It
 will show you both ways. You choose. It does not."* Your own spirit speaks from the fire,
@@ -617,8 +635,8 @@ camera stays far enough back to keep them that way.
 
 - **The truth about the fog and the gold light.** Left unanswered on purpose. It needs
   deciding before the second strip, and it must be checked against the Codex.
-- **Whose ship the wreck was.** The crew tag hints that it had a crew. The opening never
-  says more.
+- **Why the wreck fell.** Everybody knows it was the Survey Office's ship. The opening
+  never says more than "weather" (lore.md, truth 3).
 - **Whether the inspectors appear.** In this draft they are only talked about. A ship
   that gets through the fog, late in a later strip, would be the obvious way to bring
   them in.

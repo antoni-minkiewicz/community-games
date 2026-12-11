@@ -305,7 +305,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       }
     }
 
-    if (screen === 'create' && made.step === 0 && !made.only) el('p', 'fpre', plate, 'Theorem sends its Seekers out alone. On this shore something chose you before Theorem did.');
+    if (screen === 'create' && made.step === 0 && !made.only) el('p', 'fpre', plate, 'Theorem sends its Seekers out alone. Its Survey asked one thing of you: the post on the north shore has been silent a season. Something else asked first.');
     if (screen === 'create' && made.step === 2) el('p', 'fpre', plate, 'Before the visor and the gold cloak, you were someone. What were you?');
     if (screen === 'delete') drawDelete(plate);
     const box = el('div', 'mrows', plate);
@@ -475,10 +475,10 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       const k = Math.max(1, Math.round((c.health / most8) * 8));
       for (let i = 0; i < 8; i++) el('i', i < k ? 'h' : '', bar);
     }
-    const mt = stat('Magic');
+    const mt = stat('Attunement');
     const bar = el('span', 'fbar', mt);
     for (let i = 0; i < 8; i++) el('i', i < c.magic ? 'm' : i < c.magic + c.tech ? 't' : '', bar);
-    el('span', 'muted', mt, 'Tech');
+    el('span', 'muted', mt, 'Instrument');
     el('span', null, stat('Outside fights'), c.outside);
 
     if (!c.answers) {

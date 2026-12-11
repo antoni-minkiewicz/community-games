@@ -5,7 +5,7 @@ Status: built out on 2026-12-11 as part of classes milestone 1. No code yet. The
 every number here is at level 1 and has not been played.
 
 **Spirit:** the Fog spirit, at the fog line where the settlement ends.
-**Magic / tech:** 7 / 1, the furthest toward magic.
+**Attunement / instrument:** 7 / 1, the furthest toward attunement.
 **In a fight:** stands back and says what will happen. Then it happens.
 
 | | |
@@ -13,12 +13,31 @@ every number here is at level 1 and has not been played.
 | Health | 90 |
 | Bond | 100, comes back 7 a beat |
 | Heat | cools 1 a beat, so the one tech piece is used once in a fight |
-| Slots | S S T at level 1, then S at 4, 8, 14, 22 and 30 |
+| Slots | S S T at level 1, then S at 4, 8, 10, 16 and 24 |
 | Outside fights | Feels a strange place before it can be seen |
 
 **An Omen**, in this file, is any lasting thing of yours on an enemy: Omen itself, Hollow,
 Marked from your Second Sight, and standing in your Ill Wind or your Fog Bank. An enemy can
 carry five at most.
+
+## In the lore
+
+Added in the revision of 2026-12-11. Detail in [../classes-lore.md](../classes-lore.md).
+
+- **The calling.** The Fog keeps things from being looked at. It wanted someone who knows
+  how to look beside a thing.
+- **Its house on you.** The smoke-grey glass down the front. There is fog in it, and it
+  does not clear.
+- **Attunement and the instrument.** 7 / 1, the furthest toward attunement. An Augur has
+  almost put the instrument down. Their visor is always a little fogged, and reads less
+  than anyone's.
+- **Against Theorem.** The Fog closed the sea to hide this land from a glass. A Seeker's
+  work is to record it. An Augur is a Seeker who serves the thing that hides.
+- **The two paths.** Omen is the path of more: seeing further along what will happen, in
+  more of them at once. Unmaking is the path of less: "you see how a thing is held
+  together, and you stop holding."
+- **Who else carries it.** The boatman, perhaps. Nobody has asked him, because he does not
+  step ashore.
 
 ## The trial
 
@@ -44,12 +63,12 @@ harm that is already on its way.
 | 4 | Withdraw | S | 10 Bond | 1 | 8 | self | The fog takes you. You are 8 paces back, and creatures lose you for a beat |
 | 6 | Foresight | S | 10 Bond | 1 | 6 | 14 | You see one enemy's next action. For 4 beats: its next attack on you misses, and your next hit on it lands for full effect |
 | 8 | Hollow | S | 15 Bond | 1 | 4 | 14 | The target deals 20% less for 8 beats |
-| 14 | Fog Bank | S | 25 Bond | 1 | 14 | 12 | Thick fog within 5 paces of a spot, for 6 beats. Enemies in it can only choose targets within 3 paces of themselves |
-| 22 | Second Sight | S | 20 Bond | 1 | 20 | self | For 6 beats you see everything hidden within 10 paces, and every enemy there is Marked |
-| 30 | Unmake | S | 30 Bond | 2 | 8 | 14 | One blow of 45, and 20% more for each Omen of yours on the target |
-| 38 | Lantern | T | +40 Heat | 1 | 30 | 8 | A grown lantern set on the ground for 12 beats. Omens on enemies within 6 paces of it do not count down |
-| 46 | Foretold | S | none | 0 | 40 | 14 | Name one enemy. If it falls within 6 beats, your Bond is full and every wait is over |
-| 50 | **The Fog Comes In** | S | 60 Bond | 2 | once | 30 | The spirit covers the field for 10 beats. Enemies can only choose targets within 3 paces, take 6 every beat, and every Omen on one of them spreads to all of them |
+| 10 | Fog Bank | S | 25 Bond | 1 | 14 | 12 | Thick fog within 5 paces of a spot, for 6 beats. Enemies in it can only choose targets within 3 paces of themselves |
+| 16 | Second Sight | S | 20 Bond | 1 | 20 | self | For 6 beats you see everything hidden within 10 paces, and every enemy there is Marked |
+| 24 | Unmake | S | 30 Bond | 2 | 8 | 14 | One blow of 45, and 20% more for each Omen of yours on the target |
+| 32 | Lantern | T | +40 Heat | 1 | 30 | 8 | A grown lantern set on the ground for 12 beats. Omens on enemies within 6 paces of it do not count down |
+| 40 | Foretold | S | none | 0 | 40 | 14 | Name one enemy. If it falls within 6 beats, your Bond is full and every wait is over |
+| 48 | **The Fog Comes In** | S | 60 Bond | 2 | once | 30 | The spirit covers the field for 10 beats. Enemies can only choose targets within 3 paces, take 6 every beat, and every Omen on one of them spreads to all of them |
 
 Changed from the second pass: Omen moved from level 4 to level 1, so that the Augur starts
 with the plain attack and one spirit ability like everyone else. **Withdraw** is new at level
@@ -57,15 +76,15 @@ with the plain attack and one spirit ability like everyone else. **Withdraw** is
 
 Censer and Lantern share the one tech slot. That is a choice made at the settlement.
 
-## Tree: Omen (slow ruin that spreads)
+## Tree: Omen (slow ruin that spreads). The path of more
 
 | Tier | Level | Ability | | Cost | Takes | Wait | Reach | What it does |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 10 | **Ill Wind** | S | 20 Bond | 1 | 8 | 12 | For 6 beats, every enemy within 4 paces of a spot takes 5 a beat |
-| 2 | 18 | **Passing** | S | 20 Bond | 1 | 6 | 14 | Copies your Omens from one enemy to up to three within 4 paces of it, with the time they have left |
-| 3 | 26 | **Tally** | S | 25 Bond | 1 | 8 | 14 | Every Omen on the target that hurts each beat does three beats of harm at once, and keeps its time |
-| 4 | 34 | **Dread** | S | 25 Bond | 1 | 16 | 14 | One enemy flees for 3 beats and comes back Staggered. A large creature does not flee and is only Staggered |
-| 5 | 42 | **Long Night** | S | 50 Bond | 1 | 60 | self | For 10 beats your Omens do not count down, and each beat each of them passes to one more enemy within 4 paces |
+| 1 | 12 | **Ill Wind** | S | 20 Bond | 1 | 8 | 12 | For 6 beats, every enemy within 4 paces of a spot takes 5 a beat |
+| 2 | 20 | **Passing** | S | 20 Bond | 1 | 6 | 14 | Copies your Omens from one enemy to up to three within 4 paces of it, with the time they have left |
+| 3 | 28 | **Tally** | S | 25 Bond | 1 | 8 | 14 | Every Omen on the target that hurts each beat does three beats of harm at once, and keeps its time |
+| 4 | 36 | **Dread** | S | 25 Bond | 1 | 16 | 14 | One enemy flees for 3 beats and comes back Staggered. A large creature does not flee and is only Staggered |
+| 5 | 44 | **Long Night** | S | 50 Bond | 1 | 60 | self | For 10 beats your Omens do not count down, and each beat each of them passes to one more enemy within 4 paces |
 
 | Tier | Passive | Ranks | Each rank |
 | --- | --- | --- | --- |
@@ -80,15 +99,15 @@ Censer and Lantern share the one tech slot. That is a choice made at the settlem
 | 5 | Inevitable | 3 | Omens hurt 10 / 20 / 30% more on enemies under half health |
 | 5 | Wake | 2 | An enemy falling under an Omen gives you back 4 / 8% of your health |
 
-## Tree: Unmaking (one great blow)
+## Tree: Unmaking (one great blow). The path of less
 
 | Tier | Level | Ability | | Cost | Takes | Wait | Reach | What it does |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 10 | **Rend** | S | 15 Bond | 1 | 3 | 14 | A quick, hard pull for 24. Half as much again against an enemy under your Foresight |
-| 2 | 18 | **Sever** | S | 20 Bond | 1 | 8 | 14 | 10 damage. Whatever the target was doing is lost, and it is Staggered |
-| 3 | 26 | **Echo** | S | 20 Bond | 1 | 10 | - | Your last ability happens again at half strength, at no further cost. Not Echo itself, and not The Fog Comes In |
-| 4 | 34 | **Nothing** | S | 30 Bond | 1 | 10 | 12 | A small sphere of nothing at a spot. A beat later it closes: 50 to everything within 3 paces |
-| 5 | 42 | **Erase** | S | 45 Bond | 3 | 30 | 14 | One blow of 160. If the target falls, the 45 Bond comes back |
+| 1 | 12 | **Rend** | S | 15 Bond | 1 | 3 | 14 | A quick, hard pull for 24. Half as much again against an enemy under your Foresight |
+| 2 | 20 | **Sever** | S | 20 Bond | 1 | 8 | 14 | 10 damage. Whatever the target was doing is lost, and it is Staggered |
+| 3 | 28 | **Echo** | S | 20 Bond | 1 | 10 | - | Your last ability happens again at half strength, at no further cost. Not Echo itself, and not The Fog Comes In |
+| 4 | 36 | **Nothing** | S | 30 Bond | 1 | 10 | 12 | A small sphere of nothing at a spot. A beat later it closes: 50 to everything within 3 paces |
+| 5 | 44 | **Erase** | S | 45 Bond | 3 | 30 | 14 | One blow of 160. If the target falls, the 45 Bond comes back |
 
 | Tier | Passive | Ranks | Each rank |
 | --- | --- | --- | --- |
@@ -108,17 +127,17 @@ which Foresight already promises. It now makes full effect worth more.
 
 ## How it plays
 
-**Levels 1 to 9.** Omen first, then Unravel while it works. Seven Bond a beat pays for about an
+**Levels 1 to 11.** Omen first, then Unravel while it works. Seven Bond a beat pays for about an
 Omen every other beat, so two enemies can be kept under one each. Censer at 2 is the answer
 to anything that reaches you. Withdraw at 4 is the second answer. Foresight at 6 turns the
 blow you could not avoid into a miss and your next hit into a sure one. Hollow at 8 is a
 second Omen for Unmake to count later.
 
-**Alone at level 10.** Either tree works. Unmaking is the faster one: Omen, Foresight, Rend
+**Alone at level 12.** Either tree works. Unmaking is the faster one: Omen, Foresight, Rend
 for 54, Unravel, and the measure is down in five beats. Omen is slower and safer against
 three or four at once: Ill Wind where they stand, Omen on each, Withdraw.
 
-**A bar at level 30**, with one tree taken to its third tier:
+**A bar at level 28**, with one tree taken to its third tier:
 
 | Leaning | Spirit slots | Tech slot |
 | --- | --- | --- |

@@ -1,5 +1,5 @@
 {
-  "about": "The eight spirits (plans/classes.md). calling and marks are drafts from the lore overview (plans/classes-lore.md): why the spirit calls a Seeker, and what its Seekers carry (gfx/marks.js). Only the ones with answers: true can be chosen. For those: health, how fast Bond comes back and Heat cools (a beat each), when bar slots open, and the abilities of levels 1 to 9, with the design's numbers (plans/classes/*.md). Health, damage, healing and shields are written at level 1 in the design's measure and grow 8% a level; rules.measure says how many of them make one of the world's. reach is in paces (tiles), 0 for yourself. wait is in beats. A tech (T) ability needs its grown piece in the pack. The trees (level 10 on) are not built yet.",
+  "about": "The eight spirits (plans/classes.md). calling and marks are drafts from the lore overview (plans/classes-lore.md): why the spirit calls a Seeker, and what its Seekers carry (gfx/marks.js). Only the ones with answers: true can be chosen. For those: health, how fast Bond comes back and Heat cools (a beat each), when bar slots open, and the abilities of levels 1 to 9, with the design's numbers (plans/classes/*.md). Health, damage, healing and shields are written at level 1 in the design's measure and grow 8% a level; rules.measure says how many of them make one of the world's. reach is in paces (tiles), 0 for yourself. wait is in beats. A tech (T) ability needs its grown piece in the pack. The trees (level 12 on, of 48) are not built yet. magic and tech are the code names for what the plans now call attunement and the instrument.",
   "classes": [
     {
       "id": "warden",
@@ -96,9 +96,9 @@
         [1, "T"],
         [4, "S"],
         [8, "T"],
-        [14, "S"],
-        [22, "T"],
-        [30, "T"]
+        [10, "S"],
+        [16, "T"],
+        [24, "T"]
       ]
     },
     {
@@ -199,9 +199,9 @@
         [1, "T"],
         [4, "S"],
         [8, "T"],
-        [14, "S"],
-        [22, "T"],
-        [30, "S"]
+        [10, "S"],
+        [16, "T"],
+        [24, "S"]
       ]
     },
     {
@@ -299,9 +299,9 @@
         [1, "T"],
         [4, "T"],
         [8, "T"],
-        [14, "T"],
-        [22, "T"],
-        [30, "T"]
+        [10, "T"],
+        [16, "T"],
+        [24, "T"]
       ]
     },
     {
@@ -395,9 +395,9 @@
         [1, "T"],
         [4, "S"],
         [8, "S"],
-        [14, "S"],
-        [22, "S"],
-        [30, "S"]
+        [10, "S"],
+        [16, "S"],
+        [24, "S"]
       ]
     },
     {
