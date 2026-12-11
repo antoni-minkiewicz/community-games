@@ -10,6 +10,19 @@ import { mixHex } from './math.js';
 
 const LOW_PASS = [
   {
+    // not Low Pass's: a first ship, the Seed cut short at both ends and lowered, in salvage grey
+    id: 'skiff', name: 'SKIFF', price: 0,
+    line: 'Small, light and slow. A first ship to learn on.',
+    inside: 'A seat and the coffee. Nothing else.',
+    fly: { speed: 12, boost: 0.5, turn: 0.7, tank: 1, scan: 1 },
+    hull: { bays: 0, nose: 0.8, tail: 0.72, pw: 2.4, sy: 0.92 },
+    look: {
+      top: 0x6b6e68, side: 0x5f625d, belly: 0x3c3f3c, seam: 0x7a7d76, rim: 0xb8a27a, rib: 0x2e302e, fin: 0x55584f, edge: 0x8f7c5c,
+      ribs: 'bands', fins: 'swept', core: 0xe8c890, plasma: [0xf2dcb0, 0xc08a50], window: 0xc9b089,
+    },
+    cabin: { wall: 0x4e524e, wall2: 0x575b56, dark: 0x2c2f2c, vine: 0x1f211f, plate: 0x4a4d48, runner: 0x6a5440, edge: 0x8f7c5c, pale: 0xc8c2b0, lamp: 0xf0d6a8, rooms: [], books: [] },
+  },
+  {
     id: 'seed', name: 'SEED', price: 0,
     line: 'The survey craft. Dark, ribbed like a vine, even in everything.',
     inside: 'A seat, a coffee machine, a bunk.',

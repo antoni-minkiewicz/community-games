@@ -107,7 +107,8 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   function flying() {
     const d = content.raw.ships.designs[Object.keys(content.raw.ships.designs)[mine.design]];
     const failing = wearNow() >= sh.most, worn = failing ? 0.5 : 1;
-    return { speed: d.speed * (1 + 0.12 * mine.ups[0]) * worn, boost: d.boost * (1 + 0.1 * mine.ups[0]) * worn, turn: d.turn * (1 + 0.15 * mine.ups[1]), failing };
+    // high: how far over its usual height it may climb (a first ship keeps low)
+    return { speed: d.speed * (1 + 0.12 * mine.ups[0]) * worn, boost: d.boost * (1 + 0.1 * mine.ups[0]) * worn, turn: d.turn * (1 + 0.15 * mine.ups[1]), high: d.high ?? 70, failing };
   }
 
   function setMode(m) {
@@ -136,7 +137,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     const e = own();
     if (!e) return;
     anim = { t: 0, y0: e.ship.y };
-    e.ship.lift = 10;
+    e.ship.lift = Math.min(10, flying().high);
     setMode('up');
     audio.play('ascend');
     say(ui.shipUp);
@@ -368,7 +369,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
         const ux = Math.round((s.x / M) * UNIT), uy = Math.round((s.z / M) * UNIT);
         const [x, y, fx2, fy2] = crashSite({ content }, ux, uy, Math.round(Math.sin(s.heading) * 1024), Math.round(Math.cos(s.heading) * 1024));
         s.stand((x / UNIT) * M, (y / UNIT) * M, headingOf(fx2, fy2), scene.groundY(x / UNIT, y / UNIT));
-        s.setGear(1); s.setRamp(0); s.lift = 10;
+        s.setGear(1); s.setRamp(0); s.lift = Math.min(10, flying().high);
         send([C.SHIP, 0, SHIP_DO.CRASH, x, y, fx2, fy2]);
       }
       if (anim.sent && anim.t > CRASH_S + 4) {
@@ -391,7 +392,9 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
         steer = clamp(-d * 2, -1, 1);
         if (now - warned > 6000) { warned = now; say(ui.tooFarOut); }
       }
-      const depth = s.fly(dt, steer, boosting, climb, flying(), scene.canopy);
+      const fl = flying();
+      const depth = s.fly(dt, steer, boosting, climb, fl, scene.canopy);
+      if (climb > 0 && fl.high < 70 && s.lift >= fl.high && now - warned > 6000) { warned = now; say(ui.ceiling); }
       if (depth > 0) touched(depth, s, time);
       audio.engine?.(mode === 'crash' ? 0 : s.boost);
       if (mode !== 'crash' && wearNow() >= sh.most && now - warned > 8000) { warned = now; say(ui.hullFailing); }

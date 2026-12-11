@@ -318,6 +318,14 @@ already worn out (a worn-out hull halves the speed and sinks about 2.5 m/s). The
 dark and the ship lies on the nearest open ground (`crashSite`, `SHIP_DO.CRASH`) with its hull
 worn out and its pilot in the cabin. It will not take off until it is mended.
 
+**The skiff, a first ship (built 2026-12-11).** The first of the designs in `content/ships.json`:
+3 plate and 2 wire at the bench, both salvaged at level 1, so a new character can fly within the
+first minutes. It is slow (speed 8, boost 0.5) and keeps low: `high` in its design caps how far
+over the usual 9 m it may climb (3 m, so 12 m over the treetops; the other ships have no `high`
+and keep 70 m). Holding Space at the cap says it will climb no higher. Its look is the Seed's
+hull cut short at both ends, in salvage grey (`gfx/ship/designs.js`). This answers the question
+below about a ship in the opening hours: a small one, yes; the real ones stay a later reward.
+
 ## What goes where
 
 ```
