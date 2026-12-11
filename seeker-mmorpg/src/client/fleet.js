@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { C, SHIP_DO, SHIP_STATE } from '../protocol.js';
 import { UNIT, dist } from '../sim/motion.js';
-import { canLand, crashSite, rampFoot, TICKS_PER_MINUTE } from '../sim/systems/ship.js';
+import { canLand, clearSpotNear, crashSite, rampFoot, TICKS_PER_MINUTE } from '../sim/systems/ship.js';
 import { Ship } from './gfx/ship/ship.js';
 import { Interior } from './gfx/ship/interior.js';
 import { shipById } from './gfx/ship/designs.js';
@@ -30,6 +30,7 @@ const WALL = 4; // meters into the trees in one moment: not a brush but a hillsi
 const GRAZE = 0.35; // meters into the trees that only brush the leaves: a bump, no harm
 const SCRAPE_GAP = 1.2; // seconds between two scrapes counted
 const CRASH_S = 2.2; // coming down, before the dark
+const LAND_REACH = 40; // tiles: asked to land over the trees, the ship comes down on open ground this near
 
 export function createFleet({ scene, content, send, input, panels, strings, audio, hostNow, me, onMode }) {
   const M = scene.M, sh = content.ships, ui = strings.ui;
@@ -173,15 +174,33 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     audio.play('fell');
   }
 
-  // Asking to land: straight down, where it is, the way it faces.
+  // Where the ship could come down from here: straight below, the way it faces, or the
+  // nearest open ground within LAND_REACH tiles (and the way to face there). null: nowhere near.
+  function landingSpot() {
+    const e = own();
+    if (!e) return null;
+    const s = e.ship, ux = Math.round((s.x / M) * UNIT), uy = Math.round((s.z / M) * UNIT);
+    const fx = Math.round(Math.sin(s.heading) * 1024), fy = Math.round(Math.cos(s.heading) * 1024);
+    if (canLand({ content }, ux, uy, fx, fy)) return [ux, uy, fx, fy];
+    return clearSpotNear({ content }, ux, uy, UNIT, LAND_REACH * UNIT, fx, fy);
+  }
+  // for the strip: checked now and then, not every frame (a search over the trees costs)
+  let landSeen = null, landAt = -1e9;
+  function landingNow(now) {
+    if (now - landAt > 400) { landAt = now; landSeen = landingSpot(); }
+    return landSeen;
+  }
+
+  // Asking to land: down where it is, or onto the nearest open ground close by.
   function tryLand() {
     const e = own();
     if (!e || mode !== 'seat') return;
-    const s = e.ship, ux = Math.round((s.x / M) * UNIT), uy = Math.round((s.z / M) * UNIT);
-    const fx = Math.round(Math.sin(s.heading) * 1024), fy = Math.round(Math.cos(s.heading) * 1024);
-    if (!canLand({ content }, ux, uy, fx, fy)) { say(ui.noLanding); audio.play('error'); return; }
-    const tx = ux / UNIT, tz = uy / UNIT;
-    anim = { t: 0, x0: s.x, z0: s.z, y0: s.y, b0: s.bank, p0: s.pitch, x: tx * M, z: tz * M, ground: scene.groundY(tx, tz), ux, uy, fx, fy };
+    const s = e.ship, spot = landingSpot();
+    if (!spot) { say(ui.noLanding); audio.play('error'); return; }
+    const [ux, uy, fx, fy] = spot, tx = ux / UNIT, tz = uy / UNIT;
+    // farther to glide, a little longer down
+    const far = Math.hypot(tx * M - s.x, tz * M - s.z);
+    anim = { t: 0, x0: s.x, z0: s.z, y0: s.y, b0: s.bank, p0: s.pitch, h0: s.heading, h: headingOf(fx, fy), x: tx * M, z: tz * M, ground: scene.groundY(tx, tz), ux, uy, fx, fy, len: DOWN_S + Math.min(3, far / 25) };
     setMode('down');
     audio.play('descend');
   }
@@ -351,7 +370,8 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       if (k >= 1) { anim = null; s.vy = 0; setMode('seat'); input.yaw = 0; input.pitch = 0.08; }
     } else if (mode === 'down') {
       anim.t += dt;
-      const k = Math.min(1, anim.t / DOWN_S), ease = smoothstep(0, 1, k);
+      const k = Math.min(1, anim.t / anim.len), ease = smoothstep(0, 1, k);
+      s.heading = anim.h0 + angleDelta(anim.h0, anim.h) * smoothstep(0.1, 0.7, k);
       s.x = anim.x0 + (anim.x - anim.x0) * smoothstep(0, 0.6, k);
       s.z = anim.z0 + (anim.z - anim.z0) * smoothstep(0, 0.6, k);
       s.y = anim.y0 + (anim.ground + s.rest - anim.y0) * ease;
@@ -359,7 +379,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       s.speed = 0; s.boost = 0;
       s.setGear(smoothstep(0.3, 0.7, k));
       if (k >= 1 && !anim.sent) { anim.sent = true; send([C.SHIP, 0, SHIP_DO.LAND, anim.ux, anim.uy, anim.fx, anim.fy]); }
-      if (anim.sent && anim.t > DOWN_S + 3) { anim = null; setMode('seat'); say(ui.noLanding); } // the host said no
+      if (anim.sent && anim.t > anim.len + 3) { anim = null; setMode('seat'); say(ui.noLanding); } // the host said no
     } else if (mode === 'crash') {
       // nose down into the trees, rolling, slowing; then the dark, and the wreck set down
       anim.t += dt;
@@ -473,6 +493,20 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     flyWhenAboard() { flyOnBoard = true; },
     get cabin() { return { at: fp, spots: interior?.spots }; },
     get mode() { return mode; },
+    // in the air (your ship flying, or taking off, landing, coming down): where it is in tiles
+    // and its heading (0 faces +z, growing toward +x); null on the ground
+    get air() {
+      const e = own();
+      if (!e || mode === 'foot' || (mine.aboard !== SHIP_STATE.FLYING && !anim)) return null;
+      return { x: e.ship.x / M, y: e.ship.z / M, heading: e.ship.heading };
+    },
+    // at the controls in the air: the landing below or near, for the strip (see landingSpot)
+    landing(now) {
+      if (mode !== 'seat' || mine.aboard !== SHIP_STATE.FLYING) return undefined;
+      const sp = landingNow(now), e = own();
+      if (!sp || !e) return null;
+      return Math.hypot((sp[0] / UNIT) * M - e.ship.x, (sp[1] / UNIT) * M - e.ship.z);
+    },
     get aboard() { return mode !== 'foot'; },
     get hangarOpen() { return !!hangarUi?.on; },
     // Esc: shuts the bench's panel if it is open (true), else the menu may have it

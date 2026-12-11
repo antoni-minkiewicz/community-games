@@ -21,7 +21,10 @@ import { createFleet } from './fleet.js';
 import { createTasks, hollowOf } from './tasks.js';
 import { createNarration } from './narration.js';
 import { createTrail, nearestArea } from './trail.js';
-import { createAtlas } from './atlas.js';
+import { createAtlas, PLACES } from './atlas.js';
+import { createBearing } from './bearing.js';
+import { isSeen } from '../sim/seen.js';
+import { angleDelta } from './gfx/ship/math.js';
 import { KIND, abilityFacts } from './abilities.js';
 import { dress, portrait } from './gfx/gear/index.js';
 import { testMapName, withTestMap } from '../test-map.js';
@@ -393,6 +396,11 @@ async function boot() {
     return list.includes(tracked) ? tracked : list[0] ?? (mark ? -1 : null);
   };
   function track(q) { tracked = q; refreshQuests(); }
+  // The places worth flying to, for the bearing strip (bearing.js): the strip's named places
+  // (each camp stands at one), in tiles.
+  const bearing = createBearing();
+  const flyPlaces = [];
+  for (const [m, name] of PLACES) if (map.marks?.[m]) flyPlaces.push({ x: map.marks[m][0] + 0.5, y: map.marks[m][1] + 0.5, name });
   atlas = createAtlas({
     content, heightAt: scene.groundY,
     words: {
@@ -1152,21 +1160,46 @@ async function boot() {
       // with the quest helper off, the quests are still listed but lead nowhere; your own mark still does
       const help = settings.helper;
       const quests = help ? tm.quests : tm.quests.map((q) => ({ ...q, target: null }));
-      atlas.update({ x: px, y: pz, yaw: input.yaw, ents: tm.ents, quests, tracked: f ?? -2, givers: help ? tm.givers : [], mark });
+      // in the air, the maps follow the ship (a heading of 0 faces +z; the maps' yaw is the camera's)
+      const air = fleet.air;
+      atlas.update({ x: air ? air.x : px, y: air ? air.y : pz, yaw: air ? air.heading + Math.PI : input.yaw, ents: tm.ents, quests, tracked: f ?? -2, givers: help ? tm.givers : [], mark });
       const goal = f === -1 ? { x: mark[0], y: mark[1], name: ui.yourMark } : quests.find((q) => q.q === f)?.target;
+      flyStrip(air, goal, f, now);
       scene.beacon(goal && !goal.areas && !klass.trial ? goal.x : null, goal ? goal.y : 0);
       const so = spiritOffer(), sw = so >= 0 ? content.quests[so].where : null;
       scene.spiritLight(sw ? sw[0] + 0.5 : null, sw ? sw[1] + 0.5 : 0);
       if (!goal || klass.trial) panels.setWay(null, '');
       else {
-        const near = goal.areas ? nearestArea(goal.areas, px, pz) : null;
+        // (in the air, from the ship and the way it faces)
+        const ax = air ? air.x : px, ay = air ? air.y : pz, yaw = air ? air.heading + Math.PI : input.yaw;
+        const near = goal.areas ? nearestArea(goal.areas, ax, ay) : null;
         const gx = near ? near.area.x : goal.x, gy = near ? near.area.y : goal.y;
-        const d = near ? near.d : Math.hypot(gx - px, gy - pz);
+        const d = near ? near.d : Math.hypot(gx - ax, gy - ay);
         // on the screen, 0 is straight ahead (where the camera looks)
-        const angle = Math.atan2(gx - px, -(gy - pz)) + input.yaw;
+        const angle = Math.atan2(gx - ax, -(gy - ay)) + yaw;
         panels.setWay(d < 1.5 ? null : angle, (d < 1.5 ? ui.here : Math.round(d * 1.5) + ' m') + (f === -1 ? '' : ` · ${goal.name}`));
       }
     }
+  }
+  // The bearing strip while flying: the quest followed (or your mark) leads, else the nearest
+  // place not yet seen, else the nearest; the other places nearest first. Distances in meters.
+  function flyStrip(air, goal, f, now) {
+    const landing = air ? fleet.landing(now) : undefined;
+    if (!air || landing === undefined) { bearing.set(null); return; }
+    const of = (x, y) => ({ bearing: angleDelta(air.heading, Math.atan2(x - air.x, y - air.y)), dist: Math.hypot(x - air.x, y - air.y) * scene.M });
+    const marks = flyPlaces.map((p) => ({ ...of(p.x, p.y), label: p.name, seen: isSeen(atlas.seen, p.x, p.y) }))
+      .filter((m) => m.dist > 30).sort((a, b) => a.dist - b.dist).slice(0, 7);
+    let lead = null;
+    if (goal && !klass.trial) {
+      const near = goal.areas ? nearestArea(goal.areas, air.x, air.y) : null;
+      const gx = near ? near.area.x : goal.x, gy = near ? near.area.y : goal.y;
+      lead = { ...of(gx, gy), label: goal.name, lead: true, gold: f !== -1, seen: true };
+      // the place the quest leads to is the lead's own mark, not another
+      for (let i = marks.length - 1; i >= 0; i--) if (Math.abs(marks[i].dist - lead.dist) < 45 && Math.abs(angleDelta(marks[i].bearing, lead.bearing)) < 0.08) marks.splice(i, 1);
+      marks.push(lead);
+    } else if (marks.length) (marks.find((m) => !m.seen) || marks[0]).lead = true;
+    const land = landing === null ? ui.landNone : landing < 6 ? ui.landHere : ui.landNear.replace('{d}', Math.round(landing / 5) * 5);
+    bearing.set({ marks, land });
   }
   requestAnimationFrame(frame);
   await front.show(params);

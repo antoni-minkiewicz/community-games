@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { PAL } from './palette.js';
 import { markFigure, wrapFigure } from './marks.js';
-import { U, worldMaterial, glowMaterial, figureMaterial, skyMesh, paint, MAX_LIGHTS } from './materials.js';
+import { U, worldMaterial, glowMaterial, figureMaterial, skyMesh, paint, MAX_LIGHTS, EXPOSURE, EXPOSURE_AIR } from './materials.js';
 import { createPixelRenderer } from './pixel.js';
 import { Seeker, GOLD, NEUTRAL, CLOAKS, pose as pose0, mixPose, walkPose, pickPose, hopPose, fightPose, blowPose } from './seeker.js';
 import { dress, groundMesh } from './gear/index.js';
@@ -381,6 +381,10 @@ export function createScene(canvas, content) {
     lastTime = time;
     U.uTime.value = time / 1000;
     U.uCamPos.value.copy(camera.position);
+    // high over the land (flying), the picture is lifted a little more, eased in and out
+    const above = camera.position.y - groundY(camera.position.x / M, camera.position.z / M);
+    const k = Math.min(1, Math.max(0, (above - 8) / 30)), want = EXPOSURE + (EXPOSURE_AIR - EXPOSURE) * k * k * (3 - 2 * k);
+    U.uExposure.value += (want - U.uExposure.value) * Math.min(1, dt / 600);
     sky.position.copy(camera.position);
     terrain.update(camera.position);
     horizonMesh?.follow(camera.position);

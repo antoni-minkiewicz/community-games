@@ -51,6 +51,13 @@ export function arrowIcon(c, angle, color = GOLD_HI) {
   arrow(g, 4.5, 4.5, angle, 3.2, color);
 }
 
+// The strip's places, by their marks, with the names the maps give them (also the flying strip's, bearing.js).
+export const PLACES = [
+  ['start.fire', 'The settlement'], ['wreck.door', 'The wreck'], ['ferry.quay', 'Ferry'], ['ford.cairn', 'The ford'],
+  ['fogroad.hut', 'The fog road'], ['village.well', 'The empty village'], ['hull.camp', 'The hull field'], ['kiln.gate', 'Kiln'],
+  ['hut.door', 'The last hut'], ['fogtop.cairn', 'The fog top'], ['watch.gate', 'The Watch'],
+];
+
 export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen }) {
   const $ = (id) => document.getElementById(id);
   const map = content.map, W = map.w, H = map.h;
@@ -378,11 +385,7 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
   $('miniOpen').onclick = () => open();
 
   // The places named on the large map: a mark each (words.places may give other names).
-  const places = words.places || [
-    ['start.fire', 'The settlement'], ['wreck.door', 'The wreck'], ['ferry.quay', 'Ferry'], ['ford.cairn', 'The ford'],
-    ['fogroad.hut', 'The fog road'], ['village.well', 'The empty village'], ['hull.camp', 'The hull field'], ['kiln.gate', 'Kiln'],
-    ['hut.door', 'The last hut'], ['fogtop.cairn', 'The fog top'], ['watch.gate', 'The Watch'],
-  ];
+  const places = words.places || PLACES;
 
   // ---------------------------------------------------------------- the large map
   const box = $('atlas'), big = $('atlasMap'), bg = big.getContext('2d'), wrap = $('atlasWrap'), tags = $('atlasTags'), side = $('atlasQuests');

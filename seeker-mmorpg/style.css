@@ -549,3 +549,20 @@ button.pclose { min-width: calc(var(--u) * 8); height: calc(var(--u) * 8); line-
 #spirit .spout { margin-top: calc(var(--u) * 3); white-space: normal; }
 #tip .sk { color: var(--glow); }
 #tip .tk { color: #eea27f; }
+
+/* the bearing strip while flying (bearing.js), as Low Pass has it */
+#bearing { position: fixed; left: 0; right: 0; margin: 0 auto; top: calc(var(--u) * 8); width: min(calc(var(--u) * 140), 60vw); pointer-events: none; opacity: 0; transition: opacity 0.6s; z-index: 4; text-shadow: 0 var(--u) 0 #04060a; }
+#bearing.on { opacity: 1; }
+#bearing .bline { position: relative; height: calc(var(--u) * 12); border-bottom: var(--u) solid rgba(240, 242, 232, 0.3); }
+#bearing .bline::after { content: ''; position: absolute; left: 50%; bottom: calc(var(--u) * -4); width: var(--u); height: calc(var(--u) * 3); margin-left: calc(var(--u) * -0.5); background: rgba(240, 242, 232, 0.5); }
+#bearing i { position: absolute; bottom: calc(var(--u) * -2); width: calc(var(--u) * 3); height: calc(var(--u) * 3); margin-left: calc(var(--u) * -1.5); background: var(--glow); transform: rotate(45deg); opacity: 0.85; }
+#bearing i.unseen { background: var(--muted); }
+#bearing i.lead { width: calc(var(--u) * 5); height: calc(var(--u) * 5); margin-left: calc(var(--u) * -2.5); bottom: calc(var(--u) * -3); background: var(--glow2); box-shadow: 0 0 calc(var(--u) * 4) var(--glow); opacity: 1; animation: bearbeat 0.667s steps(2) infinite; }
+#bearing i.gold { background: var(--gold); box-shadow: 0 0 calc(var(--u) * 4) var(--gold); }
+#bearing i.edge { opacity: 0.4; box-shadow: none; animation: none; }
+#bearing b { position: absolute; bottom: calc(var(--u) * 3); transform: translateX(-50%); font-weight: normal; color: var(--muted); white-space: nowrap; }
+#bearing .blabel { margin-top: calc(var(--u) * 4); text-align: center; color: var(--glow2); letter-spacing: var(--t); text-transform: uppercase; white-space: nowrap; }
+#bearing .blabel.gold { color: var(--gold); }
+#bearing .bland { margin-top: var(--u); text-align: center; color: var(--muted); white-space: nowrap; }
+@keyframes bearbeat { 50% { opacity: 0.55; } }
+body.nohud #bearing { display: none; }

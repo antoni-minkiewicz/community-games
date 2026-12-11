@@ -10,6 +10,7 @@ import { FOG_U, FOG_GLSL } from './fog.js';
 // the warm glow (the Seeker's gold stays the only warm-yellow thing in view).
 
 export const MAX_LIGHTS = 4;
+export const EXPOSURE = 1.22, EXPOSURE_AIR = 1.4;
 
 export const U = {
   uTime: { value: 0 },
@@ -23,12 +24,15 @@ export const U = {
   uPointPos: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4(0, -999, 0, 0)) },
   uPointColor: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Color(0, 0, 0)) },
   uLevels: { value: 40 },
+  // the whole picture a little lifted: the dusk is kept, but one can see by it (scene.js
+  // lifts it a little more in the air, where the land is far below and the fog between)
+  uExposure: { value: EXPOSURE },
 };
 
 export const COMMON = /* glsl */ `
 uniform float uTime;
 uniform vec3 uSunDir, uSunColor, uSkyColor, uGroundColor, uRimColor, uCamPos;
-uniform float uLevels;
+uniform float uLevels, uExposure;
 uniform vec4 uPointPos[${MAX_LIGHTS}];
 uniform vec3 uPointColor[${MAX_LIGHTS}];
 
@@ -66,7 +70,7 @@ vec3 lightAt(vec3 pos, vec3 n, vec3 v) {
 // the fog, a layer with a top (gfx/fog.js): fogAmount, fogColor, applyFog
 ${FOG_GLSL}
 vec3 finalize(vec3 col) {
-  col = clamp(col, 0.0, 4.0);
+  col = clamp(col * uExposure, 0.0, 4.0);
   float d = bayer4(gl_FragCoord.xy) - 0.5;
   return floor(col * uLevels + 0.5 + d * 0.9) / uLevels;
 }
