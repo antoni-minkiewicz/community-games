@@ -16,6 +16,10 @@
   --px: calc(var(--u) * 10); --lh: calc(var(--u) * 12);
   --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
   --gap: calc(var(--u) * 5);
+  /* sentences (what people say, quest goals, the talk, descriptions) are set in Tektur, the
+     pixel font's smooth sister, to be read at length; names, titles and keys stay in pixels.
+     The Interface page can turn all text back to pixels (body.pixeltext). */
+  --read: 'Tektur', ui-sans-serif, system-ui, sans-serif; --rs: calc(var(--u) * 7.5); --rlh: calc(var(--u) * 11);
   --cut1: polygon(var(--u) 0, calc(100% - var(--u)) 0, calc(100% - var(--u)) var(--u), 100% var(--u), 100% calc(100% - var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - var(--u)) 100%, var(--u) 100%, var(--u) calc(100% - var(--u)), 0 calc(100% - var(--u)), 0 var(--u), var(--u) var(--u));
   --cut2: polygon(calc(var(--u) * 2) 0, calc(100% - var(--u) * 2) 0, calc(100% - var(--u) * 2) var(--u), calc(100% - var(--u)) var(--u), calc(100% - var(--u)) calc(var(--u) * 2), 100% calc(var(--u) * 2), 100% calc(100% - var(--u) * 2), calc(100% - var(--u)) calc(100% - var(--u) * 2), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - var(--u) * 2) calc(100% - var(--u)), calc(100% - var(--u) * 2) 100%, calc(var(--u) * 2) 100%, calc(var(--u) * 2) calc(100% - var(--u)), var(--u) calc(100% - var(--u)), var(--u) calc(100% - var(--u) * 2), 0 calc(100% - var(--u) * 2), 0 calc(var(--u) * 2), var(--u) calc(var(--u) * 2), var(--u) var(--u), calc(var(--u) * 2) var(--u));
   font-family: 'Seeker Pixel', 'Tektur', ui-monospace, monospace; font-size: var(--px); line-height: var(--lh);
@@ -111,18 +115,36 @@ body:has(#fps:not([hidden])) #left { top: calc(var(--gap) + var(--st) + var(--lh
 #hangar .hullbar.low i.on { background: var(--hp); }
 
 /* ---------------------------------------------------------------- talking with someone */
-#dialog { position: fixed; left: 50%; bottom: calc(var(--gap) + var(--sb) + var(--u) * 26); transform: translateX(-50%); width: min(calc(var(--u) * 150), calc(100vw - var(--gap) * 2)); padding: calc(var(--u) * 4) calc(var(--u) * 6); z-index: 2; }
+#dialog { position: fixed; left: 50%; bottom: calc(var(--gap) + var(--sb) + var(--u) * 26); transform: translateX(-50%); width: min(calc(var(--u) * 210), calc(100vw - var(--gap) * 2)); padding: calc(var(--u) * 4) calc(var(--u) * 6); z-index: 2; }
 #dialog b { display: block; color: var(--gold); }
 #dialog p { margin: var(--u) 0 calc(var(--u) * 3); white-space: normal; }
 #dialog #dialogGoal { color: var(--glow); }
 #dialogAnswers { list-style: none; margin: 0 0 calc(var(--u) * 2); padding: 0; display: flex; flex-direction: column; gap: var(--u); }
 #dialogAnswers:empty { display: none; }
-#dialogAnswers .btn { width: 100%; text-align: left; white-space: normal; }
+#dialogAnswers .btn { width: 100%; display: flex; align-items: baseline; text-align: left; white-space: normal; padding: var(--u) calc(var(--u) * 4); }
 #dialogAnswers .btn:hover { color: var(--glow2); }
-#dialogAnswers .btn i { font-style: normal; color: var(--muted); margin-right: calc(var(--u) * 3); }
+#dialogAnswers .btn i { flex: none; width: calc(var(--u) * 7); font-style: normal; color: var(--gold); }
+#dialogAnswers .btn.asked { color: var(--muted); }
+#dialogAnswers .btn.asked i { color: var(--disabled); }
+#dialogAnswers .btn.asked:hover { color: var(--text); }
+/* leaving or going back: apart from the topics, under a line */
+#dialogFoot { display: flex; align-items: center; gap: calc(var(--u) * 3); padding-top: calc(var(--u) * 2); border-top: var(--u) solid var(--line); }
+#dialogAnswers:empty + #dialogFoot { border-top: 0; padding-top: 0; }
+#dialogFoot .btn { display: inline-flex; align-items: center; padding: 0 calc(var(--u) * 3) 0 var(--u); min-height: calc(var(--u) * 10); }
+#dialogFoot .btn .kc { margin-right: calc(var(--u) * 2); }
+body:has(#dialog:not([hidden])) #hint { visibility: hidden; }
+#dialogClose { margin-left: auto; }
+
+/* ---------------------------------------------------------------- sentences, to be read (see --read) */
+body:not(.pixeltext) :is(#dialogText, #dialogGoal, #dialogAnswers .btn span, #dialogFoot .btn span:not(.kc), #log p, #say, #questList span, #about p, #tip .a, #labels div q, #hangar .hnote, .menu .mtext, .front .mtext, .front p) {
+  font-family: var(--read); font-size: var(--rs); line-height: var(--rlh); letter-spacing: 0.01em;
+  -webkit-font-smoothing: antialiased; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+body:not(.pixeltext) #dialogText { font-size: calc(var(--rs) * 1.12); line-height: calc(var(--rlh) * 1.12); }
+body:not(.pixeltext) #log p { margin: calc(var(--u) * 0.5) 0; }
 
 /* ---------------------------------------------------------------- talk */
-#chat { position: fixed; left: calc(var(--gap) + var(--sl)); bottom: calc(var(--gap) + var(--sb)); width: min(calc(var(--u) * 110), 46vw); pointer-events: none; }
+#chat { position: fixed; left: calc(var(--gap) + var(--sl)); bottom: calc(var(--gap) + var(--sb)); width: min(calc(var(--u) * 140), 46vw); pointer-events: none; }
 #log { max-height: calc(var(--lh) * 6); overflow: hidden; }
 #log b { color: var(--muted); font-weight: normal; }
 #say { pointer-events: auto; width: 100%; margin-top: calc(var(--u) * 2); }
