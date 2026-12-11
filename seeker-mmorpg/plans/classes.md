@@ -5,6 +5,9 @@ now carry numbers, and four of the eight classes are written out in full in
 [classes/](classes/). The other four are a to-do for a later milestone. Every name and
 number here is a starting point to argue with. The Codex wins over all of it.
 
+How the classes sit in the lore (Theorem, the spirits, the glass) is outlined in
+[classes-lore.md](classes-lore.md).
+
 This is the game's design, not stage 1's scope. Stage 1 still builds the settlement, walking
 and gathering. It is written now because it tells us what the settlement has to contain (see
 the end).

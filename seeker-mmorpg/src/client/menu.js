@@ -6,10 +6,12 @@
 // The settings are kept in this browser (localStorage) and applied through apply().
 // Keys: Esc opens and closes it, F switches full screen, H hides the interface.
 
+import { GUIDE } from './guide.js';
+
 const KEEP = 'seeker-mmorpg-settings';
 const DEFAULTS = {
   pixels: 'auto', fov: 52, bright: 1, cap: 0, fps: false,
-  hud: 0.75, hudOn: true, look: 1,
+  hud: 0.75, hudOn: true, look: 1, text: 'clear',
   master: 0.85, music: 0.85, sfx: 0.8, ambience: 0.5,
 };
 const PIXELS = [['auto', 'Auto'], ['sharp', 'Sharp'], ['fine', 'Fine'], ['standard', 'Standard'], ['chunky', 'Chunky']];
@@ -48,11 +50,18 @@ function setFullscreen(on) {
 }
 
 // s: the settings (loadSettings()); apply(s): put them into effect; audio: for the menu's
-// sounds; input: paused while the menu is open; save: { export(), import() }; touch: a touch screen.
-export function createMenu({ s, apply, audio, input, save, touch }) {
+// sounds; input: paused while the menu is open; save: { export() }; touch: a touch screen;
+// atTitle(): true while the title and character screens are up, where Esc belongs to them and
+// this menu is only Settings; toTitle(): save and go back to the title.
+// dev: the Dev page's cheats, for trying things out: { ships: [names], spawn(i, level), kit(), wear(part),
+// places: [[name, tile x, tile y]], go(x, y) }.
+// tasks: what this character has ticked off (tasks.js), for the Guide's Things to do.
+export function createMenu({ s, apply, audio, input, save, touch, escape, atTitle = () => false, toTitle = () => {}, dev = null, tasks = null }) {
   const root = el('div', 'menu', document.body);
   const panel = el('div', 'mpanel plate', root);
   let open = false, page = 'main', sel = 0;
+  const devPick = { ship: 0, level: 0, place: 0 };
+  const UP_WORDS = ['None', '1', '2', 'Full'];
   root.addEventListener('pointerdown', (e) => { if (e.target === root) hide(); });
 
   const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(s)); } catch { /* private window */ } };
@@ -86,47 +95,90 @@ export function createMenu({ s, apply, audio, input, save, touch }) {
       ];
       case 'interface': return [
         choice('Interface size', 'hud', HUD),
+        choice('Text', 'text', [['clear', 'Clear'], ['pixel', 'Pixel']]),
         onOff('Interface', 'hudOn', 'Shown', 'Hidden'),
         choice('Look speed', 'look', LOOK, (v) => `${Math.round(v * 100)}%`),
         back,
       ];
       case 'sound': return [pct('Master', 'master'), pct('Music', 'music'), pct('Effects', 'sfx'), pct('Ambience', 'ambience'), back];
       case 'controls': return [back];
-      default: return [
-        { label: 'Resume', act: hide },
+      case 'guide': return [...GUIDE.map((g) => ({ label: g.title, detail: g.tasks && tasks?.on ? `${tasks.count()} of ${tasks.total} done` : g.sub, act: go('guide-' + g.id) })), back];
+      case 'dev': return [
+        { label: 'Ship', value: dev.ships[devPick.ship], change: (d) => { devPick.ship = (devPick.ship + d + dev.ships.length) % dev.ships.length; } },
+        { label: 'Upgrades', value: UP_WORDS[devPick.level], change: (d) => { devPick.level = Math.max(0, Math.min(3, devPick.level + d)); } },
+        { label: 'Spawn ship beside me', act: () => { hide(); dev.spawn(devPick.ship, devPick.level); } },
+        { label: 'Salvage kit', act: () => { dev.kit(); } },
+        { label: 'Wear the hull out', act: () => { hide(); dev.wear(1); } },
+        { label: 'Hull nearly worn', act: () => { hide(); dev.wear(0.9); } },
+        { label: 'Mend the hull', act: () => { hide(); dev.wear(0); } },
+        ...(dev.places?.length ? [
+          { label: 'Place', value: dev.places[devPick.place][0], change: (d) => { devPick.place = (devPick.place + d + dev.places.length) % dev.places.length; } },
+          { label: 'Go there', act: () => { hide(); const [, x, y] = dev.places[devPick.place]; dev.go(x, y); } },
+        ] : []),
+        back,
+      ];
+      default:
+        if (page.startsWith('guide-')) return [{ label: 'Back', act: go('guide') }];
+        return atTitle() ? [
         { label: 'Video', act: go('video') },
         { label: 'Interface', act: go('interface') },
         { label: 'Sound', act: go('sound') },
         { label: 'Controls', act: go('controls') },
-        { label: 'Export save', act: () => { save.export(); } },
-        { label: 'Import save', act: () => { hide(); save.import(); } },
+        { label: 'Back', act: hide },
+      ] : [
+        { label: 'Resume', act: hide },
+        { label: 'Guide', dev: true, act: go('guide') },
+        { label: 'Video', act: go('video') },
+        { label: 'Interface', act: go('interface') },
+        { label: 'Sound', act: go('sound') },
+        { label: 'Controls', act: go('controls') },
+        { label: 'Export character', act: () => { save.export(); } },
+        ...(dev ? [{ label: 'Dev', act: go('dev') }] : []),
+        { label: 'Main menu', act: () => { hide(); toTitle(); } },
       ];
     }
   }
 
   const NOTES = {
     main: 'The world goes on while this is open.',
+    guide: 'For trying this build: what is in, what to try, and what is still being made.',
     video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly.',
-    interface: 'Interface size is the size of the panels and text. H hides the interface, and shows it again.',
+    dev: 'Cheats for trying things out. They change this world: a Story character keeps what they do.',
+    interface: 'Interface size is the size of the panels and text. Text: Clear sets what is said and described in a smooth font, easier to read; Pixel keeps all of it in pixels. H hides the interface, and shows it again.',
   };
   const KEYS = touch
     ? [['Left thumb', 'move'], ['Drag', 'look'], ['Pinch', 'come closer or step back'], ['Tap', 'pick or take what you tap, when it is near'], ['Jump', 'jump'], ['Menu', 'this menu']]
-    : [['W A S D', 'move (W is away from the camera)'], ['Space', 'jump'], ['E', 'pick or take what is nearest'], ['Enter', 'talk'], ['Drag', 'look around'], ['Wheel', 'come closer or step back, all the way to your own eyes'], ['Click', 'pick or take what you click, when it is near'], ['F', 'full screen'], ['H', 'hide the interface'], ['Esc', 'this menu']];
+    : [['W A S D', 'move (W is away from the camera)'], ['Space', 'jump'], ['E', 'pick, take, talk or fight what is nearest'], ['1 - 6', 'your abilities, on what you fight or the nearest creature'], ['1 - 9', 'in a conversation, choose an answer'], ['Esc', 'in a conversation, go back, then say goodbye'], ['Enter', 'talk'], ['T B J K', 'roll up the talk, the backpack, the quests, the skills'], ['Drag', 'look around'], ['Wheel', 'come closer or step back, all the way to your own eyes'], ['Click', 'pick or take what you click, when it is near'], ['F', 'full screen'], ['H', 'hide the interface'], ['Esc', 'this menu']];
 
   function render() {
     panel.replaceChildren();
-    el('div', 'mhead', panel, page === 'main' ? 'Menu' : page[0].toUpperCase() + page.slice(1));
-    if (page === 'controls') {
+    const guide = page.startsWith('guide-') ? GUIDE.find((g) => 'guide-' + g.id === page) : null;
+    panel.classList.toggle('devmode', page === 'guide' || !!guide);
+    const head = el('div', 'mhead', panel, guide ? guide.title : page === 'main' ? (atTitle() ? 'Settings' : 'Menu') : page[0].toUpperCase() + page.slice(1));
+    if (page === 'guide' || guide) el('span', 'devtag', head, 'Dev');
+    if (guide) {
+      const t = el('div', 'mtext', panel);
+      guide.items.forEach(([name, what], i) => {
+        const id = guide.tasks?.[i], ticked = id && tasks?.on && tasks.done(id);
+        const r = el('div', 'gitem' + (id && tasks?.on ? ' task' + (ticked ? ' ticked' : '') : ''), t);
+        if (id && tasks?.on) el('span', 'tick', r, ticked ? '✓' : '');
+        let more = '';
+        if (id === 'talk' && tasks?.on && !ticked && tasks.talked()) more = ` (${tasks.talked()} of ${tasks.people} so far)`;
+        el('b', null, r, name); el('span', 'muted', r, what + more);
+      });
+    } else if (page === 'controls') {
       const t = el('div', 'mtext', panel);
       for (const [k, v] of KEYS) { const r = el('div', 'krow', t); el('span', 'kc', r, k); el('span', 'muted', r, v); }
-    } else if (NOTES[page]) el('p', 'mtext muted', panel, NOTES[page]);
+    } else if (NOTES[page] && !(page === 'main' && atTitle())) el('p', 'mtext muted', panel, NOTES[page]);
     const list = rows();
     sel = Math.max(0, Math.min(list.length - 1, sel));
     const box = el('div', 'mrows', panel);
     list.forEach((r, i) => {
-      const row = el('div', 'mrow' + (i === sel ? ' sel' : ''), box);
+      const row = el('div', 'mrow' + (i === sel ? ' sel' : '') + (r.dev ? ' dev' : ''), box);
       el('span', 'dia', row, i === sel ? '◆' : '');
-      el('span', 'ml', row, r.label);
+      const ml = el('span', 'ml', row, r.label);
+      if (r.dev) el('span', 'devtag', ml, 'Dev');
+      if (r.detail) el('span', 'muted', row, r.detail);
       if (r.value !== undefined) {
         const v = el('span', 'mv', row);
         const l = el('button', 'arr', v, '‹');
@@ -161,12 +213,13 @@ export function createMenu({ s, apply, audio, input, save, touch }) {
   window.addEventListener('keydown', (e) => {
     if (typing() || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!open) {
-      if (e.repeat) return;
-      if (e.code === 'Escape') { e.preventDefault(); show(); }
+      if (e.repeat || atTitle()) return;
+      if (e.code === 'Escape') { e.preventDefault(); if (!escape?.()) show(); }
       else if (e.code === 'KeyF') { e.preventDefault(); setFullscreen(!isFullscreen()); }
       else if (e.code === 'KeyH') { e.preventDefault(); s.hudOn = !s.hudOn; changed(); }
       return;
     }
+    e.stopImmediatePropagation(); // the title's screens behind it do not hear the keys
     const list = rows(), r = list[sel];
     const c = e.code;
     if (c === 'Escape' || c === 'Backspace') { e.preventDefault(); if (e.repeat) return; if (page !== 'main') go('main')(); else hide(); return; }

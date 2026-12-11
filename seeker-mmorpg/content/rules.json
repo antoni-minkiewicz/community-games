@@ -13,6 +13,8 @@
   "regen": 24,
   "beat": 5,
   "talkReach": 640,
+  "measure": 10,
+  "classHealth": 120,
   "pockets": { "back": 10, "belt": 4 },
   "kit": { "worn": ["felt-wrap", "soft-boots", "flint-knife", "rope-belt"], "pack": [["berries", 3]] }
 }

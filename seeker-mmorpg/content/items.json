@@ -75,6 +75,58 @@
     "family": "kept",
     "kind": "kept"
   },
+  "plate": {
+    "stack": true,
+    "icon": [
+      "........",
+      "..pppp..",
+      ".pwwwpp.",
+      ".pwppdp.",
+      ".pppppd.",
+      ".pdpppd.",
+      "..dddd..",
+      "........"
+    ]
+  },
+  "wire": {
+    "stack": true,
+    "icon": [
+      "........",
+      "..oooo..",
+      ".o....o.",
+      ".o.oo.o.",
+      ".o.o..o.",
+      "..o..o..",
+      "...oo...",
+      "........"
+    ]
+  },
+  "sealant": {
+    "stack": true,
+    "icon": [
+      "...dd...",
+      "..dwwd..",
+      ".dggggd.",
+      ".dggggd.",
+      ".dggggd.",
+      ".dggggd.",
+      "..dddd..",
+      "........"
+    ]
+  },
+  "cell": {
+    "stack": true,
+    "icon": [
+      "...pp...",
+      "..dddd..",
+      "..dggd..",
+      "..dgwd..",
+      "..dggd..",
+      "..dggd..",
+      "..dddd..",
+      "........"
+    ]
+  },
   "ration-tin": {"stack": true, "family": "food", "kind": "kept", "heal": 6},
   "crew-tag": {"stack": true, "family": "kept", "kind": "kept"},
   "flint-knife": {"family": "held", "kind": "made", "wear": "main", "hit": 1},
@@ -100,5 +152,26 @@
   "satchel": {"family": "container", "kind": "made", "wear": "back", "pocket": {"slots": 6}},
   "frame-pack": {"family": "container", "kind": "made", "wear": "back", "pocket": {"slots": 10}, "needs": {"salvage": 5}},
   "rope-belt": {"family": "container", "kind": "made", "wear": "belt", "pocket": {"slots": 2, "holds": ["food", "medicine"]}},
-  "pouch-belt": {"family": "container", "kind": "made", "wear": "belt", "pocket": {"slots": 4, "holds": ["food", "medicine"]}}
+  "pouch-belt": {"family": "container", "kind": "made", "wear": "belt", "pocket": {"slots": 4, "holds": ["food", "medicine"]}},
+  "substrate": {"stack": true, "family": "raw", "kind": "grown", "icon": ["........", "..bbbb..", ".bmmmmb.", "bmmgmmmb", "bmmmmgmb", ".bmmmmb.", "..bbbb..", "........"]},
+  "shell-plate": {"family": "grown", "kind": "grown", "icon": ["........", ".wwwwww.", ".wbbbbw.", ".wbggbw.", ".wbggbw.", ".wbbbbw.", ".wwwwww.", "........"]},
+  "striker": {"family": "grown", "kind": "grown", "icon": ["......ww", ".....wbw", "....wbw.", "...wbw..", "..gbw...", ".ggg....", "gg......", "g......."]},
+  "anchor": {"family": "grown", "kind": "grown", "icon": ["...ww...", "...bb...", ".wwbbww.", "...bb...", "...bb...", "g..bb..g", ".g.bb.g.", "..gggg.."]},
+  "salt-lamp": {"family": "grown", "kind": "grown", "icon": ["...bb...", "..bwwb..", ".bwggwb.", ".bgggb..", ".bwggwb.", "..bwwb..", "...bb...", "..bbbb.."]},
+  "rebreather": {"family": "grown", "kind": "grown", "icon": ["........", "..bbbb..", ".bwwwwb.", ".bwggwb.", ".bbbbbb.", "..b..b..", "..g..g..", "........"]},
+  "long-gun": {"family": "grown", "kind": "grown", "icon": ["........", "........", "g.......", ".bbbbbbw", ".bwwwbb.", "..b.....", ".bb.....", "........"]},
+  "censer": {"family": "grown", "kind": "grown", "icon": ["...w....", "..w.w...", "...b....", "..bgb...", ".bgggb..", ".bgggb..", "..bbb...", "...b...."]},
+  "hammer": {
+    "stack": false,
+    "icon": [
+      "........",
+      ".wwwww..",
+      ".wwwww..",
+      "...b....",
+      "...b....",
+      "...bm...",
+      "...b....",
+      "...b...."
+    ]
+  }
 }

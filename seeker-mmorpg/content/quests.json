@@ -1,4 +1,16 @@
 {
+  "opening": {
+    "giver": "olun",
+    "auto": true,
+    "steps": [
+      { "talk": "olun" },
+      { "go": "spot" },
+      { "trial": true },
+      { "grow": true },
+      { "talk": "ise" }
+    ],
+    "reward": { "xp": { "forage": 50 } }
+  },
   "first-watch": {
     "giver": "ise",
     "steps": [

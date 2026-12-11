@@ -4,6 +4,14 @@ Status: stage 0 is built, and stage 1 can be played (`npm run serve`, then open 
 Stage 2 is a plan. The design behind it is in [ARCHITECTURE.md](ARCHITECTURE.md), the
 game ideas are in [IDEAS.md](IDEAS.md).
 
+For whoever tries a build: the title's **Guide** (and Guide in the Esc menu) says what is
+in, what is worth a look and what is still being made. It is in `src/client/guide.js`; keep it
+in step with this file.
+Its **Things to do** (`src/client/tasks.js`) is a checklist that ticks itself off from what
+the host already tells the page, kept per character in the browser. The Dev page can **go to**
+any place in the camp. The **hollow**, a clearing in the south-west pines with a sealed locker
+of better gear, has no way in on foot: it is there to give flying a reason.
+
 Two things get built now, side by side. Everything else waits in "Future plans" at the bottom.
 
 This file is the outline. The detail is in [plans/](plans/): the
@@ -55,6 +63,35 @@ character keeps its own save.
 After that, stage 1 grows by adding to the game itself (skills, items, creatures) from the
 first slice in the ideas file. Whatever is added shows up in stage 2 for free, because it is
 the same simulation.
+
+**Classes and the opening (built on the opening-gameplay branch, 2026-12-11).** Warden,
+Cantor, Lancer and Augur answer, levels 1 to 9, from content/classes.json: the bar on keys 1
+to 6, Bond and Heat, class experience from creatures, health by class. A new Story character
+lands at the boat east of the camp, talks to Keeper Olun, walks to its spirit's cairn, stands
+a trial that cannot be lost (three waves, the spirit hands over an ability on the way), grows
+its first piece at the vat east of the fire, and tells Warden Ise (content/opening.json). The
+talk, the backpack, the quests and the skills roll up to their titles (T, B, J, K, or the
+button). Not yet: Ebb clears only poison, Soak does not slow, two players in one trial share
+its creatures, and Grow picks the next piece itself.
+
+**People and creatures (built on the stage-2 branch, 2026-12-11).** The camp has its people:
+Keeper Olun by the fire, Warden Ise and Surveyor Maro who give quests, two hands who wander
+and talk to themselves. Snow hares wander and do nothing. Fog martens fight back when struck;
+thornbacks in the south valley come for you. Fighting is on a beat of five ticks, with
+health, berries to eat, and waking by the fire at none. Three quests chain from Ise's first
+one. All of it is data: `content/npcs.json` (kinds and where they live), `content/quests.json`
+(steps: talk, kill, bring), and the words in `content/strings.json`. The rules are in
+`src/sim/systems/npc.js`, `fight.js` and `quest.js`.
+
+**Conversations (stage-2 branch, 2026-12-11).** The five camp people have conversation trees
+with answers to choose (number keys or a click). They remember things about you per player
+(flags): a first meeting, what you told Ise about why you came (Olun brings it up later), and
+a small errand to return Tam's lost hammer, which Fen has. A quest offer can be turned down.
+People turn to watch a player who comes close and greet them, and two people standing near
+each other sometimes stop for a short exchange. The structure is `content/dialogue.json`
+(conditions: flags, quest stage, items carried, skill level; effects: set or clear flags,
+give or take items, experience); the words are in `content/strings.json` under `dialogue`
+and `exchanges`. The rules are in `src/sim/systems/dialogue.js`.
 
 ## Stage 2: two players over Tailscale
 
@@ -117,7 +154,10 @@ Not now. Roughly in the order they might come. Detail: [plans/future.md](plans/f
 
 - **More game.** The second and third slices in the ideas file: combat, quests, trade, a bigger world.
 - **Buildings, then ships.** Walking indoors, flying, walking inside a flying ship, ships
-  fighting. One system: [plans/places.md](plans/places.md).
+  fighting. One system: [plans/places.md](plans/places.md). A first cut of ships is in (Low Pass's
+  five, built at the bench by the landing pad from salvage, upgraded, mended, boarded, flown and
+  landed; the rules keep who owns what and where it stands, the page flies it). Still to come:
+  seeing other players' ships in the air, and buildings.
 - **A room in the host's browser.** Friends join with a link and install nothing. Same save
   repository. See the architecture file for what is weaker about it.
 - **Tailscale Funnel.** A host publishes their world to anyone with a link.

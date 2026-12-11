@@ -425,6 +425,26 @@ function debrisGlint() {
   return out.build();
 }
 
+// The sealed locker in the hollow: a crew chest off the old ship, banded, its lid sprung a
+// little, half sunk in the moss. Built on y = 0.
+function locker() {
+  const b = new Builder();
+  b.box(0.9, 0.5, 0.55, mat(0, 0.22, 0, 0, 0, 0.04), HULL_DK);
+  b.box(0.94, 0.1, 0.59, mat(0, 0.52, -0.02, -0.12, 0, 0.04), HULL);
+  for (const x of [-0.3, 0.3]) b.box(0.06, 0.54, 0.6, mat(x, 0.25, 0, 0, 0, 0.04), HULL_HI);
+  b.box(0.14, 0.1, 0.04, mat(0, 0.4, 0.29, 0, 0, 0), PLATE);
+  b.box(0.3, 0.04, 0.22, mat(-0.62, 0.02, 0.2, 0, 0.6, 0), HULL_DK);
+  return b.build();
+}
+
+function lockerGlint() {
+  const b = new Builder();
+  for (const [x, y, z, ry] of [[-0.12, 0.5, 0.27, 0.3], [0.18, 0.49, 0.26, 1.1], [0.02, 0.5, 0.28, 2.0]]) {
+    b.add(new THREE.OctahedronGeometry(1, 0), mat(x, y, z, 0.4, ry, 0.3, 0.014, 0.024, 0.014), CORE, 1.2);
+  }
+  return b.build();
+}
+
 export const HELD = {
   'flint-knife': flintKnife,
   'iron-bar': ironBar,
@@ -446,4 +466,4 @@ export const THINGS = {
   'ration-tin': rationTin,
 };
 
-export const NODES = { debris, debrisGlint };
+export const NODES = { debris, debrisGlint, locker, lockerGlint };

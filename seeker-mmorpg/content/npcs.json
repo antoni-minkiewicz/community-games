@@ -9,13 +9,20 @@
     "marten": {
       "look": "marten", "wander": 5, "speed": 150,
       "hp": 8, "hit": 2, "defence": 1, "accuracy": 28000, "leash": 14, "respawn": 160, "xp": 40,
-      "drops": [{ "item": "pelt", "chance": 65536 }]
+      "drops": [{ "item": "pelt", "chance": 65536 }, { "item": "substrate", "chance": 13000 }]
     },
     "thornback": {
       "look": "thornback", "wander": 4, "speed": 150,
-      "hp": 16, "hit": 3, "defence": 6, "accuracy": 32000, "aggro": 5, "leash": 12, "respawn": 300, "xp": 120,
+      "hp": 16, "hit": 3, "defence": 6, "accuracy": 32000, "aggro": 5, "leash": 12, "respawn": 300, "xp": 120, "poison": 6,
       "drops": [{ "item": "spine", "chance": 65536 }, { "item": "shard", "chance": 9000 }, { "item": "crew-tag", "chance": 6000 }]
-    }
+    },
+    "crawler": { "look": "marten", "trial": true, "speed": 110, "hp": 5, "hit": 2, "defence": 1, "accuracy": 26000, "leash": 40, "xp": 10 },
+    "hulk": { "look": "thornback", "trial": true, "speed": 80, "hp": 14, "hit": 5, "defence": 3, "accuracy": 36000, "every": 2, "leash": 40, "xp": 30 },
+    "eel": { "look": "marten", "trial": true, "speed": 90, "hp": 8, "hit": 2, "defence": 1, "accuracy": 26000, "leash": 40, "xp": 20 },
+    "drifter": { "look": "thornback", "trial": true, "speed": 40, "hp": 6, "hit": 1, "defence": 10, "accuracy": 20000, "leash": 40, "xp": 15 },
+    "runner": { "look": "thornback", "trial": true, "speed": 150, "hp": 8, "hit": 3, "defence": 8, "accuracy": 28000, "leash": 40, "xp": 25 },
+    "shade": { "look": "shade", "trial": true, "speed": 30, "hp": 1, "false": 2, "leash": 40 },
+    "wraith": { "look": "shade", "trial": true, "thread": true, "speed": 40, "hp": 5, "hit": 2, "defence": 2, "accuracy": 26000, "leash": 40, "xp": 20 }
   },
   "spawns": [
     ["olun", 29, 45],

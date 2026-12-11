@@ -10,9 +10,9 @@
 
 import { saveTable, loadTable } from './table.js';
 import { createWorld, rebuild, settle, NPC_FIELDS } from './world.js';
-import { WEAR_PLACES } from './kinds.js';
+import { WEAR_PLACES, NPC } from './kinds.js';
 
-export const FORMAT = 4;
+export const FORMAT = 6;
 
 // Each migration turns a parsed save of format n into one of format n + 1.
 // { world: [records], players: { key: [records] } }
@@ -44,12 +44,14 @@ const MIGRATIONS = {
   },
   // 2 -> 3: people and creatures, health, quests. All new; nothing old changes shape.
   2: (s) => s,
-  // 3 -> 4: what is worn, and pockets after the backpack's slots. A character from before
+  // 3 -> 4: ships. All new; nothing old changes shape.
+  3: (s) => s,
+  // 4 -> 5: what is worn, and pockets after the backpack's slots. A character from before
   // wore nothing, so they are given what a new one starts in (the backpack is left alone).
-  3: (s, content) => {
+  4: (s, content) => {
     for (const recs of Object.values(s.players)) {
       for (const r of recs) {
-        if (r.format) r.format = 4;
+        if (r.format) r.format = 5;
         if (r.player && !r.player.worn) {
           const worn = new Array(WEAR_PLACES.length).fill(0);
           for (const id of content.raw.rules.kit?.worn || []) {
@@ -62,6 +64,8 @@ const MIGRATIONS = {
     }
     return s;
   },
+  // 5 -> 6: conversations. What people remember of you, and who stops to chat. All new.
+  5: (s) => s,
 };
 
 export function stableStringify(v) {
@@ -108,6 +112,8 @@ export function toSave(world) {
       rec.quest = Object.fromEntries(world.content.quests.map((q, i) => [q.id, [st[i] | 0, c[i] | 0]]).filter(([, v]) => v[0] || v[1]));
       delete rec.questN;
     }
+    if (rec.flag) rec.flag = world.content.flags.filter((f, i) => rec.flag[i]);
+    delete rec.talkN; delete rec.talkNode; delete rec.talkQ;
     players[key] = lines([{ format: FORMAT, key, name: world.names[rec.row] || key }, { player: rec }]);
   }
   return { world: lines(recs), players };
@@ -160,6 +166,7 @@ export function fromSave(content, save) {
   loadTable(world.ground, groundRecs);
   // someone new in the content, or a save from before there were any: they start now
   for (let n = 0; n < content.spawns.length; n++) {
+    if (content.spawns[n].trial && N.state[n] === NPC.DEAD) { N.nextAt[n] = 0; continue; } // asleep until its trial
     if (!loadedNpc.has(n) || N.nextAt[n] < world.tick) N.nextAt[n] = world.tick + 2 + ((n * 7) % 40);
   }
 
@@ -177,7 +184,12 @@ export function fromSave(content, save) {
       rec.quest = content.quests.map((x) => (q[x.id] ? Math.min(q[x.id][0] | 0, x.steps.length + 1) : 0));
       rec.questN = content.quests.map((x) => (q[x.id] ? q[x.id][1] | 0 : 0));
     }
+    if (rec.flag) {
+      const known = new Set(rec.flag);
+      rec.flag = content.flags.map((f) => (known.has(f) ? 1 : 0));
+    }
     if (rec.healAt && rec.healAt < world.tick) rec.healAt = world.tick;
+    if (rec.beatAt && rec.beatAt < world.tick) rec.beatAt = world.tick;
     if (rec.row < P.count && P.alive[rec.row]) rec.row = firstFree(P);
     loadTable(P, [rec]);
     world.keys[rec.row] = key;

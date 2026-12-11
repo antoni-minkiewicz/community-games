@@ -1077,6 +1077,18 @@ export class Audio {
       case 'yawn':
         this.hiss({ type: 'bandpass', freq: 500, q: 1.5, to: 260, attack: 0.5, hold: 0.4, release: 1.2, gain: 0.045, pink: true });
         break;
+      case 'hit':
+        // a blow landing: a dull thump with a little grit on top
+        this.hiss({ type: 'lowpass', freq: 520, to: 160, attack: 0.002, release: 0.16, gain: 0.11 * (o.gain ?? 1), pink: true });
+        this.note(R * (o.low ? 1.5 : 2), { type: 'sine', attack: 0.002, release: 0.14, gain: 0.05 * (o.gain ?? 1), dest: S });
+        break;
+      case 'miss':
+        this.hiss({ type: 'bandpass', freq: 1800, q: 1.2, to: 900, attack: 0.01, release: 0.12, gain: 0.03, pink: true });
+        break;
+      case 'fell':
+        this.hiss({ type: 'lowpass', freq: 380, to: 120, attack: 0.01, release: 0.5, gain: 0.09, pink: true });
+        this.note(pitch(5), { wave: 'soft', attack: 0.02, release: 1.2, gain: 0.02, cutoff: 500, dest: S, verb: 0.5 });
+        break;
       // (the coffee machine's own sounds are foley: foley.js)
       case 'warm':
         // the cup at the window: the chord, warmer

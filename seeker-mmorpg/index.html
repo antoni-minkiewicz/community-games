@@ -13,6 +13,20 @@
 <canvas id="world"></canvas>
 <div id="labels"></div>
 <div id="fps" hidden></div>
+<div id="modeLine" hidden></div>
+
+<div id="left">
+  <div id="skill" class="plate">
+    <div class="row"><span id="hpText"></span><div class="bar hp"><i id="hpBar"></i></div></div>
+    <div id="clsRow" hidden><span id="clsText"></span><div class="track" id="clsTrack"></div></div>
+    <div class="phead"><h2 id="skillsTitle"></h2><button class="roll" data-roll="skills"></button></div>
+    <div id="skills" class="rollable"></div>
+  </div>
+  <div id="quests" class="plate" hidden>
+    <div class="phead"><h2 id="questsTitle"></h2><button class="roll" data-roll="quests"></button></div>
+    <div id="questList" class="rollable"></div>
+  </div>
+</div>
 
 <div id="side">
   <div class="plate map"><canvas id="mini"></canvas></div>
@@ -21,17 +35,27 @@
 </div>
 
 <div id="chat">
-  <div id="log"></div>
+  <div class="phead"><h2 id="chatTitle"></h2><button class="roll" data-roll="chat"></button></div>
+  <div id="log" class="rollable"></div>
   <input id="say" class="field" maxlength="80" autocomplete="off" enterkeyhint="send">
 </div>
 
 <button id="packToggle" class="btn"></button>
 <div id="pack" class="plate">
-  <div class="head"><h2 id="packTitle"></h2><span id="skillName"></span></div>
-  <div class="track" id="skillTrack"></div>
-  <div id="slots"></div>
-  <div id="pockets"></div>
+  <div class="head phead"><h2 id="packTitle"></h2><button class="roll" data-roll="pack"></button></div>
+  <div id="slots" class="rollable"></div>
+  <div id="pockets" class="rollable"></div>
   <div id="about" hidden><b id="aboutName"></b><p id="aboutText"></p><div class="acts"><button id="use" class="btn"></button><button id="drop" class="btn"></button></div></div>
+</div>
+
+<div id="hangar" class="plate" hidden></div>
+
+<div id="dialog" class="plate" hidden>
+  <b id="dialogName"></b>
+  <p id="dialogText"></p>
+  <p id="dialogGoal" hidden></p>
+  <ol id="dialogAnswers"></ol>
+  <div id="dialogFoot"><button id="dialogBack" class="btn ghost" hidden></button><button id="dialogClose" class="btn ghost"></button></div>
 </div>
 
 <div id="char" class="plate" hidden>
@@ -42,11 +66,21 @@
     <div class="col" id="dollR"></div>
     <div class="row" id="dollH"></div>
   </div>
-  <div id="skills"></div>
+  <div id="charSkills"></div>
+</div>
+
+<div id="spirit" class="plate" hidden>
+  <div class="phead"><h2 id="spiritTitle"></h2><button class="pclose" id="spiritClose"></button></div>
+  <div id="spiritBody"></div>
 </div>
 
 <div id="tip" hidden></div>
 <img id="dragIcon" alt="" hidden>
+
+<div id="bar" hidden>
+  <div id="meters"><div class="meter bond"><i id="bondBar"></i><span id="bondText"></span></div><div class="meter heat"><i id="heatBar"></i><span id="heatText"></span></div><div class="meter shield" id="shieldBox" hidden><span id="shieldText"></span></div></div>
+  <div id="barSlots"></div>
+</div>
 
 <div id="mid">
   <div id="note"></div>

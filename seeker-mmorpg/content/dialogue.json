@@ -1,0 +1,220 @@
+{
+  "people": {
+    "olun": {
+      "hub": "fire",
+      "nodes": {
+        "fire": {
+          "lines": [
+            { "id": "first", "if": { "not": "met-olun" }, "do": { "set": "met-olun" } },
+            { "id": "seeking", "if": { "flag": "came-seeking" } },
+            { "id": "lost", "if": { "flag": "came-lost" } },
+            { "id": "again" }
+          ],
+          "options": [
+            { "id": "fire", "to": "keeping" },
+            { "id": "camp", "to": "camp" },
+            { "id": "spirits", "to": "spirits", "if": { "quest": "old-pelts", "step": 3 } },
+            { "id": "spirits-again", "to": "spirits", "if": { "quest": "old-pelts", "is": "done" } },
+            { "id": "seeking", "to": "seeking", "if": [{ "flag": "came-seeking" }, { "not": "olun-seeking" }] },
+            { "id": "bye" }
+          ]
+        },
+        "keeping": {
+          "lines": [{ "id": "say" }],
+          "options": [
+            { "id": "bargain", "to": "bargain" },
+            { "id": "back", "to": "fire" }
+          ]
+        },
+        "bargain": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "fire" }]
+        },
+        "camp": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "fire" }]
+        },
+        "spirits": {
+          "lines": [{ "id": "say" }],
+          "options": [
+            { "id": "yours", "to": "yours" },
+            { "id": "law", "to": "law" },
+            { "id": "back", "to": "fire" }
+          ]
+        },
+        "yours": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "spirits" }]
+        },
+        "law": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "spirits" }]
+        },
+        "seeking": {
+          "lines": [{ "id": "say", "do": { "set": "olun-seeking", "give": { "berries": 3 } } }],
+          "options": [{ "id": "back", "to": "fire" }]
+        }
+      }
+    },
+    "ise": {
+      "hub": "watch",
+      "nodes": {
+        "watch": {
+          "lines": [
+            { "id": "first", "if": { "not": "met-ise" }, "do": { "set": "met-ise" } },
+            { "id": "sworn", "if": { "quest": "first-watch", "is": "done" } },
+            { "id": "again" }
+          ],
+          "options": [
+            { "id": "why", "to": "why", "if": [{ "quest": "first-watch", "is": "done" }, { "not": "came-seeking" }, { "not": "came-work" }, { "not": "came-lost" }] },
+            { "id": "treeline", "to": "treeline" },
+            { "id": "posts", "to": "posts" },
+            { "id": "bye" }
+          ]
+        },
+        "why": {
+          "lines": [{ "id": "say" }],
+          "options": [
+            { "id": "seeking", "to": "seeking", "do": { "set": "came-seeking" } },
+            { "id": "work", "to": "work", "do": { "set": "came-work" } },
+            { "id": "lost", "to": "lost", "do": { "set": "came-lost" } }
+          ]
+        },
+        "seeking": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "watch" }]
+        },
+        "work": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "watch" }]
+        },
+        "lost": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "watch" }]
+        },
+        "treeline": {
+          "lines": [{ "id": "say" }],
+          "options": [
+            { "id": "watchers", "to": "watchers" },
+            { "id": "back", "to": "watch" }
+          ]
+        },
+        "watchers": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "watch" }]
+        },
+        "posts": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "watch" }]
+        }
+      }
+    },
+    "maro": {
+      "hub": "notes",
+      "nodes": {
+        "notes": {
+          "lines": [
+            { "id": "first", "if": { "not": "met-maro" }, "do": { "set": "met-maro" } },
+            { "id": "believer", "if": { "quest": "old-pelts", "is": "done" } },
+            { "id": "again" }
+          ],
+          "options": [
+            { "id": "visor", "to": "visor" },
+            { "id": "codex", "to": "codex" },
+            { "id": "believe", "to": "believe", "if": { "quest": "old-pelts", "is": "done" } },
+            { "id": "bye" }
+          ]
+        },
+        "visor": {
+          "lines": [{ "id": "say" }],
+          "options": [
+            { "id": "afraid", "to": "afraid" },
+            { "id": "back", "to": "notes" }
+          ]
+        },
+        "afraid": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "notes" }]
+        },
+        "codex": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "notes" }]
+        },
+        "believe": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "notes" }]
+        }
+      }
+    },
+    "fen": {
+      "hub": "crates",
+      "nodes": {
+        "crates": {
+          "lines": [
+            { "id": "first", "if": { "not": "met-fen" }, "do": { "set": "met-fen" } },
+            { "id": "again" }
+          ],
+          "options": [
+            { "id": "hammer", "to": "hammer", "if": [{ "flag": "tam-hammer" }, { "not": "hammer-found" }], "do": { "set": "hammer-found", "give": { "hammer": 1 } } },
+            { "id": "inside", "to": "inside" },
+            { "id": "bye" }
+          ]
+        },
+        "hammer": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "crates" }]
+        },
+        "inside": {
+          "lines": [{ "id": "say" }],
+          "options": [
+            { "id": "ships", "to": "ships" },
+            { "id": "back", "to": "crates" }
+          ]
+        },
+        "ships": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "crates" }]
+        }
+      }
+    },
+    "tam": {
+      "hub": "posts",
+      "nodes": {
+        "posts": {
+          "lines": [
+            { "id": "first", "if": { "not": "met-tam" }, "do": { "set": "met-tam" } },
+            { "id": "thanks", "if": { "flag": "hammer-back" } },
+            { "id": "looking", "if": { "flag": "tam-hammer" } },
+            { "id": "again" }
+          ],
+          "options": [
+            { "id": "lost", "to": "lost", "if": { "not": "tam-hammer" }, "do": { "set": "tam-hammer" } },
+            { "id": "give", "to": "given", "if": [{ "has": "hammer" }, { "not": "hammer-back" }], "do": { "take": { "hammer": 1 }, "set": "hammer-back", "give": { "berries": 4 } } },
+            { "id": "hares", "to": "hares" },
+            { "id": "bye" }
+          ]
+        },
+        "lost": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "posts" }]
+        },
+        "given": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "posts" }]
+        },
+        "hares": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "posts" }]
+        }
+      }
+    }
+  },
+  "exchanges": {
+    "leaning": ["fen", "tam", "fen"],
+    "ships": ["tam", "fen", "tam"],
+    "fog": ["ise", "olun", "ise", "olun"],
+    "reading": ["maro", "olun", "maro"],
+    "today": ["ise", "tam", "ise"],
+    "count": ["maro", "fen", "maro", "fen"]
+  }
+}

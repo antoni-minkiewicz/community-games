@@ -9,6 +9,6 @@ export const PAL = {
 };
 
 // The letters used in the 8 x 8 item pictures in items.json.
-export const ICON = { m: PAL.moss6, b: PAL.shell1, g: PAL.berry, w: PAL.snow4 };
+export const ICON = { m: PAL.moss6, b: PAL.shell1, g: PAL.berry, w: PAL.snow4, p: PAL.snow2, d: PAL.stone4, o: PAL.shell4 };
 
 export const css = (hex) => '#' + hex.toString(16).padStart(6, '0');

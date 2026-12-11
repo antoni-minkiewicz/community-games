@@ -4,7 +4,7 @@
   "items": {
     "berries": {
       "name": "Frost berries",
-      "about": "Pale and sour. They keep for ever in this cold."
+      "about": "Pale and sour. They keep for ever in this cold. Eat one to mend a little (select it, then Eat)."
     },
     "shard": {
       "name": "Rime shard",
@@ -12,15 +12,31 @@
     },
     "pelt": {
       "name": "Marten pelt",
-      "about": "Grey and close. It still smells of the pines."
+      "about": "Grey fur that smells of fog. Maro wants these."
     },
     "spine": {
       "name": "Thornback spine",
-      "about": "Long, pale and hard as horn. It ends in a point you respect."
+      "about": "Hollow, light, and sharp at both ends."
     },
     "token": {
-      "name": "Watch token",
-      "about": "Given to those who stood the first watch. The core in it is still faintly warm."
+      "name": "Warden's token",
+      "about": "A disc of dark glass with a cold light in it. Ise gives one to those who stand a watch."
+    },
+    "plate": {
+      "name": "Hull plate",
+      "about": "Dark, ribbed, lighter than it looks. Cut from the old ship where it fell. Ships are built from it."
+    },
+    "wire": {
+      "name": "Wire",
+      "about": "A tangle of the old ship's wiring, still sheathed. Ships and their upgrades need it."
+    },
+    "sealant": {
+      "name": "Sealant",
+      "about": "Grey paste in a dented drum. It closes a hull's cracks, with a plate over them."
+    },
+    "cell": {
+      "name": "Power cell",
+      "about": "It hums faintly when held. A ship's core takes its light from these."
     },
     "ration-tin": {
       "name": "Ration tin",
@@ -125,6 +141,42 @@
     "pouch-belt": {
       "name": "Pouch belt",
       "about": "A leather belt with four pouches. Food and medicine only."
+    },
+    "substrate": {
+      "name": "Substrate",
+      "about": "Grey and soft, like warm wet clay. Things grow in it if they are asked."
+    },
+    "shell-plate": {
+      "name": "Grown plate",
+      "about": "Shell plating grown in the vat. Something small lives in its seams and locks it when asked."
+    },
+    "striker": {
+      "name": "Striker",
+      "about": "A grown arm that strikes harder than an arm should."
+    },
+    "anchor": {
+      "name": "Anchor",
+      "about": "Three grown spikes on a frame. They go into the ground and stay until you say."
+    },
+    "salt-lamp": {
+      "name": "Salt lamp",
+      "about": "A lamp grown around a lump of salt. Its light closes cuts."
+    },
+    "rebreather": {
+      "name": "Rebreather",
+      "about": "A grown mask. It breathes for whoever wears it."
+    },
+    "long-gun": {
+      "name": "Long gun",
+      "about": "Grown, not made. The spirit in it does the sums."
+    },
+    "censer": {
+      "name": "Censer",
+      "about": "A grown censer. What burns in it is the fog."
+    },
+    "hammer": {
+      "name": "Tam's hammer",
+      "about": "A mender's hammer with a cord wound round the handle. It is not yours."
     }
   },
   "skills": {
@@ -145,11 +197,29 @@
       "verb": "Pick",
       "doing": "Picking…"
     },
+    "heap": {
+      "name": "Heap of hull plate",
+      "used": "Picked over"
+    },
+    "cable": {
+      "name": "Tangle of wire",
+      "used": "Picked over"
+    },
+    "drum": {
+      "name": "Sealant drum",
+      "used": "Scraped empty"
+    },
     "debris": {
       "name": "Wreck debris",
       "used": "Searched",
       "verb": "Search",
       "doing": "Searching…"
+    },
+    "locker": {
+      "name": "Sealed locker",
+      "used": "Emptied",
+      "verb": "Open",
+      "doing": "Prising it open…"
     }
   },
   "props": {
@@ -157,7 +227,11 @@
     "boulder": "Boulder",
     "fire": "Fire pit",
     "post": "Post",
-    "crate": "Crate"
+    "crate": "Crate",
+    "bench": "Ship's bench",
+    "vat": "Growing vat",
+    "cairn": "Cairn",
+    "boat": "Boat"
   },
   "notes": {
     "1": "You cannot reach that.",
@@ -165,13 +239,38 @@
     "3": "There is nothing left to pick here.",
     "4": "That did not work.",
     "5": "Your level is too low for that.",
-    "6": "You fall, and wake by the fire.",
+    "6": "You were knocked down. You wake by the fire.",
     "7": "You are not hurt.",
-    "8": "That is not something to eat.",
+    "8": "You cannot eat that.",
     "9": "Too far away.",
-    "10": "That is not something to wear.",
-    "11": "Empty that pocket first.",
-    "12": "That will not go there."
+    "10": "You do not have what that needs.",
+    "11": "You have no ship yet. Build one at the bench by the landing pad.",
+    "12": "The hull is too worn to fly. Mend it first.",
+    "13": "There is no room to land here.",
+    "14": "The ship is built. It stands on the pad.",
+    "15": "Upgraded.",
+    "16": "The hull is mended a little.",
+    "17": "That is as far as it goes.",
+    "18": "You need to be at the ship's bench, or by your ship.",
+    "19": "The hull is whole.",
+    "20": "You have built that one already.",
+    "21": "That is not something to wear.",
+    "22": "Empty that pocket first.",
+    "23": "That will not go there.",
+    "36": "Dev: the ship stands beside you.",
+    "37": "Dev: the hull is set.",
+    "24": "Not enough Bond.",
+    "25": "Your tech is too hot. Let it cool.",
+    "26": "Not ready yet.",
+    "27": "That needs its piece, grown at the vat.",
+    "28": "No spirit answers you yet.",
+    "29": "The spirit holds you up. The trial begins again.",
+    "30": "Something grows in the vat, and settles in your hands.",
+    "31": "Your spirit asks nothing more of the vat for now.",
+    "32": "Not enough substrate.",
+    "33": "You are rooted where you stand.",
+    "34": "Nothing to aim it at.",
+    "35": "You have not learned that yet."
   },
   "you": "You",
   "ui": {
@@ -206,6 +305,14 @@
         "character"
       ],
       [
+        "1-6",
+        "abilities"
+      ],
+      [
+        "P",
+        "spirit"
+      ],
+      [
         "Drag",
         "look"
       ],
@@ -225,13 +332,123 @@
     "close": "Close",
     "jump": "Jump",
     "menu": "Menu",
+    "talkTo": "Talk to",
+    "attack": "Attack",
+    "fighting": "Fighting…",
+    "eat": "Eat",
+    "health": "Health",
+    "quests": "Quests",
+    "newQuest": "New quest",
+    "questDone": "Quest complete",
+    "ticked": "Done",
+    "stepDone": "Done",
+    "reward": "Reward",
+    "goodbye": "Goodbye",
+    "board": "Board",
+    "shipBench": "The ship's bench",
+    "benchHelp": "Build a ship from what the wreck left, choose which to fly, upgrade it and mend its hull.",
+    "benchHelpAboard": "Upgrade the ship and mend its hull. New ships are built at the bench by the pad.",
+    "ships": "Ships",
+    "yours": "Yours",
+    "build": "Build",
+    "flyThis": "Fly this one",
+    "upgrades": "Upgrades",
+    "upgrade": "Upgrade",
+    "full": "Full",
+    "tracks": {
+      "engine": "Engine",
+      "wings": "Wings",
+      "hull": "Plating"
+    },
+    "trackHelp": {
+      "engine": "faster, and a harder boost",
+      "wings": "tighter turns",
+      "hull": "wears more slowly in the air"
+    },
+    "hull": "Hull",
+    "mend": "Mend",
+    "mendHelp": "it wears by the minute in the air",
+    "takeOff": "Take off",
+    "takeControls": "Take the controls",
+    "standUp": "Stand up",
+    "spots": {
+      "coffee": "Make coffee",
+      "bench": "The ship's bench",
+      "hatch": "Go outside",
+      "books": "Read a book"
+    },
+    "coffee": "Hot and bitter. The cabin smells of it.",
+    "books": "You read a page or two. The fog goes by.",
+    "shipUp": "The ramp folds shut. The ship lifts.",
+    "noLanding": "There is no room to land here. Find open ground in the clearing.",
+    "tooFarOut": "Past here the fog is too thick. The ship turns back.",
+    "hullFailing": "The hull is failing. Land and mend it.",
+    "keysSeat": [
+      [
+        "A D",
+        "steer"
+      ],
+      [
+        "W",
+        "boost"
+      ],
+      [
+        "Space Shift",
+        "higher, lower"
+      ],
+      [
+        "L",
+        "land"
+      ],
+      [
+        "C",
+        "camera"
+      ],
+      [
+        "E",
+        "stand up"
+      ],
+      [
+        "Drag",
+        "look"
+      ]
+    ],
+    "keysCabin": [
+      [
+        "WASD",
+        "walk"
+      ],
+      [
+        "Shift",
+        "run"
+      ],
+      [
+        "E",
+        "use"
+      ],
+      [
+        "Drag",
+        "look"
+      ]
+    ],
+    "keysCabinFlying": [
+      [
+        "WASD",
+        "walk"
+      ],
+      [
+        "E",
+        "use"
+      ],
+      [
+        "Drag",
+        "look"
+      ]
+    ],
     "equip": "Wear",
     "hold": "Hold",
-    "takeOff": "Take off",
-    "eat": "Eat",
     "character": "Character",
     "armour": "Armour",
-    "attack": "Attack",
     "twoHands": "Both hands",
     "needs": "Needs",
     "pocket": "Pocket",
@@ -240,7 +457,274 @@
     "heals": "Heals",
     "back": "Back",
     "belt": "Belt",
-    "empty": "Empty"
+    "empty": "Empty",
+    "bond": "Bond",
+    "heat": "Heat",
+    "hot": "too hot",
+    "notBonded": "not yet bonded",
+    "grow": "Grow a piece at the vat",
+    "growing": "Growing",
+    "learned": "Learned",
+    "levelUp": "Level",
+    "chat": "Talk",
+    "skills": "Skills",
+    "rollUp": "Roll up",
+    "unroll": "Unroll",
+    "shield": "Shield",
+    "rooted": "rooted",
+    "goal": "Goal",
+    "accept": "I will do it.",
+    "decline": "Not now.",
+    "answers": {
+      "back": "Something else.",
+      "bye": "Goodbye."
+    }
+  },
+  "npcs": {
+    "olun": {
+      "name": "Keeper Olun",
+      "chatter": [
+        "Sit, if you like. The fire does not mind company.",
+        "I have kept this fire since before the posts were raised. It has not gone out once.",
+        "The fog comes in thicker every evening. The pines like it. I do not."
+      ],
+      "barks": [
+        "More wood, someone.",
+        "Hm.",
+        "The fog is low tonight.",
+        "Mind the sparks."
+      ],
+      "greets": [
+        "Come closer. The cold does not.",
+        "There you are.",
+        "Mind the sparks."
+      ]
+    },
+    "ise": {
+      "name": "Warden Ise",
+      "chatter": [
+        "The camp holds. For now.",
+        "Keep your eyes on the treeline. Things walk out of the fog that were not there a moment ago.",
+        "If you are going south, go armed. The thornbacks do not wait to be asked."
+      ],
+      "barks": [
+        "Eyes on the treeline.",
+        "Who is on watch?",
+        "Stay inside the posts after dark."
+      ],
+      "greets": [
+        "Seeker.",
+        "Stay where I can see you.",
+        "Back in one piece. Good."
+      ]
+    },
+    "maro": {
+      "name": "Surveyor Maro",
+      "chatter": [
+        "Every find goes in the Codex. Every one.",
+        "The rime shards do not melt. Not in the hand, not by the fire. I want to know why.",
+        "My visor reads three spirits near the camp. Olun says four. Olun is usually right."
+      ],
+      "barks": [
+        "Fascinating.",
+        "Where did I put my notes?",
+        "That reading cannot be right."
+      ],
+      "greets": [
+        "Ah! Hold still, I am reading you.",
+        "You again. Good. Interesting.",
+        "Do not step on the notes."
+      ]
+    },
+    "fen": {
+      "name": "Fen",
+      "chatter": [
+        "Crates, crates, crates.",
+        "Do not tell Ise I sat down.",
+        "Somebody stacked these wrong. It was me."
+      ],
+      "barks": [
+        "Heavy one.",
+        "Coming through.",
+        "Who packed this?"
+      ],
+      "greets": [
+        "Oh. Hello.",
+        "Mind the crates.",
+        "You did not see me sitting down."
+      ]
+    },
+    "tam": {
+      "name": "Tam",
+      "chatter": [
+        "Have you seen the hares? White as the snow. You only see them when they move.",
+        "I am meant to be mending the posts.",
+        "The berries by the river are the sweetest. Well. The least sour."
+      ],
+      "barks": [
+        "Lovely morning. Foggy, but lovely.",
+        "Hello!",
+        "Has anyone seen my hammer?"
+      ],
+      "greets": [
+        "Hello! Hello.",
+        "Morning! Is it morning?",
+        "Lovely to see a face."
+      ]
+    },
+    "hare": {
+      "name": "Snow hare"
+    },
+    "marten": {
+      "name": "Fog marten"
+    },
+    "thornback": {
+      "name": "Thornback"
+    },
+    "crawler": {
+      "name": "Crawler"
+    },
+    "hulk": {
+      "name": "Hulk"
+    },
+    "eel": {
+      "name": "Eel"
+    },
+    "drifter": {
+      "name": "Drifter"
+    },
+    "runner": {
+      "name": "Runner"
+    },
+    "shade": {
+      "name": "Shape"
+    },
+    "wraith": {
+      "name": "Shape"
+    }
+  },
+  "quests": {
+    "first-watch": {
+      "name": "The first watch",
+      "offer": "New faces are welcome, if they work. Olun's fire needs feeding: take him five frost berries. The shrubs are all around the camp.",
+      "steps": [
+        {
+          "goal": "Bring 5 frost berries to Keeper Olun",
+          "remind": "Five berries, if you can spare them. The fire burns slow, but it does burn.",
+          "nudge": "Olun is still waiting on those berries.",
+          "done": "Ah, that is kind. Ise sent you? Then she will have more for you. She always does."
+        },
+        {
+          "goal": "Drive off the fog martens north of camp",
+          "remind": "The martens are bolder every day. Three of them, at least, before they get into the stores.",
+          "nudge": "The martens are in the meadow to the north. Three, at least."
+        },
+        {
+          "goal": "Report back to Warden Ise",
+          "nudge": "Ise will want to hear about the martens."
+        }
+      ],
+      "done": "Three martens fewer and a fed fire. That is a first watch well stood. Take this token: it says you are one of us.",
+      "accepted": "Good. Olun is by the fire. He will not ask for them, so you will have to offer.",
+      "declined": "Then you are a guest. Guests eat last."
+    },
+    "thorns": {
+      "name": "Thorns in the south",
+      "offer": "There is worse than martens. Thornbacks have come up from the south valley, and they go for anyone who walks near. Thin them out: two will do. Maro wants their spines.",
+      "steps": [
+        {
+          "goal": "Fell 2 thornbacks in the south valley",
+          "remind": "Two thornbacks. Eat when you are hurt, and if it goes badly, walk away: they will not follow far from home.",
+          "nudge": "The thornbacks are south of camp, past the stream."
+        },
+        {
+          "goal": "Bring 2 thornback spines to Surveyor Maro",
+          "remind": "Spines! Two, please. Ise said you would bring them.",
+          "nudge": "Maro is waiting on those spines, east of the fire."
+        }
+      ],
+      "done": "Hollow all the way through. They are not bone at all, they are grown. Something out there grows them. Thank you.",
+      "accept": "I will go south.",
+      "accepted": "Go armed, and come back. In that order of importance, the second one.",
+      "declined": "They will still be there tomorrow. That is the trouble with them."
+    },
+    "old-pelts": {
+      "name": "What the fog keeps",
+      "offer": "You fight the martens? Then bring me their pelts. Three. The fur holds the fog in it, and I want to know how.",
+      "steps": [
+        {
+          "goal": "Bring 3 marten pelts to Surveyor Maro",
+          "remind": "Three pelts. The martens are north of the camp.",
+          "nudge": "Three pelts for my study, please."
+        },
+        {
+          "goal": "Ask Keeper Olun about the fog",
+          "nudge": "Olun knows more about the fog than any visor. Ask him.",
+          "done": "The fog? It is the Pine spirit breathing. There are four of them about the camp: Pine, Tide, Stone and the Vent. They will bond with those who are worth it. Tell Maro that, and tell him to find a rime shard: they are what the spirits leave behind.",
+          "remind": "The fog? It is the Pine spirit breathing. There are four of them about the camp: Pine, Tide, Stone and the Vent. They will bond with those who are worth it. Tell Maro that, and tell him to find a rime shard: they are what the spirits leave behind."
+        },
+        {
+          "goal": "Bring a rime shard to Surveyor Maro",
+          "remind": "Spirits. Hm. Well: a shard, then, and we shall see. The frost shrubs give one up now and then.",
+          "nudge": "A rime shard, for the Codex."
+        }
+      ],
+      "done": "Cold, and it hums. Olun was right, and my visor was wrong. Take these berries. You have earned more than berries, but they are what I have.",
+      "accept": "I will bring you pelts.",
+      "accepted": "Three. Not torn, if you can manage it. The fog leaks out of the torn ones.",
+      "declined": "Of course. The fog has kept its secret this long."
+    },
+    "opening": {
+      "name": "Ashore",
+      "steps": [
+        {
+          "goal": "Walk up to the fire and talk to Keeper Olun",
+          "remind": "Sit a moment. You came in on the boat? Then I know who sent for you.",
+          "nudge": "Olun keeps the fire in the middle of the camp. He will want to see you.",
+          "done": "{Spirit} has been asking for you {where}, since the fog came in. It asked for me once, a long time ago. Go to it. Do not keep a spirit waiting."
+        },
+        {
+          "goal": "Go to {spirit}, {where}",
+          "remind": "{Spirit} is {where}. Go on.",
+          "nudge": "Olun says {spirit} is waiting for you, {where}."
+        },
+        {
+          "goal": "Stand the trial",
+          "nudge": "You will not be ready until the spirit says so."
+        },
+        {
+          "goal": "Grow your first piece at the vat, east of the fire",
+          "nudge": "The vat is on the stones east of the fire. Put the substrate in and ask."
+        },
+        {
+          "goal": "Tell Warden Ise you have bonded",
+          "nudge": "Ise will want to know who answered you."
+        }
+      ],
+      "done": "So {spirit} answered. Good. Get your breath, and come back to me: there is always work in this camp."
+    }
+  },
+  "ships": {
+    "seed": {
+      "name": "Seed",
+      "line": "The survey craft. Dark, ribbed like a vine. A seat, a coffee machine, a bunk."
+    },
+    "heron": {
+      "name": "Heron",
+      "line": "Long and pale, quick on the straight, slow to turn. A gallery and a map table."
+    },
+    "moth": {
+      "name": "Moth",
+      "line": "Round and soft-winged. Turns on a leaf. A reading nook."
+    },
+    "kestrel": {
+      "name": "Kestrel",
+      "line": "Low, black and sharp. The fastest thing in the fog. Cramped."
+    },
+    "ark": {
+      "name": "Ark",
+      "line": "A house that flies. Slow and steady. A lounge, a library, a garden."
+    }
   },
   "wear": {
     "head": "Head",
@@ -262,5 +746,249 @@
   "families": {
     "food": "Food",
     "medicine": "Medicine"
+  },
+  "trials": {
+    "warden": {
+      "lines": [
+        "Stand in the gap. They will come up the slope and want through. Let none pass.",
+        "One. Strike what is in front of you.",
+        "Two now. Whatever you do not face walks past.",
+        "The large one winds up a blow that would put you down. Here is Brace. Brace on the beat it lands."
+      ],
+      "won": "Nothing passed. I am yours now, and you are mine. Strike and Brace are yours.",
+      "again": "Up. Again, from the first.",
+      "waits": "I will wait in the rocks."
+    },
+    "cantor": {
+      "lines": [
+        "The water comes in over the strip. Stand on it with me.",
+        "It rises, and it takes from you. Here is Mend. Use it before you need it.",
+        "Something comes out of the shallows. Splash it, and keep mending."
+      ],
+      "won": "The water goes out, and you are still standing. Splash and Mend are yours.",
+      "again": "Again. The tide does not tire.",
+      "waits": "The shore will wait for you."
+    },
+    "lancer": {
+      "lines": [
+        "The deck wakes. Far out, things move in the steam. Your sidearm will not reach them, not alone.",
+        "I will take the range. Reckon, then fire: that shot cannot miss.",
+        "Two, and further. Wait for the count.",
+        "This one turns and comes for the wreck. The count is short. Fire on it."
+      ],
+      "won": "Hold still, and one counted shot is worth three quick ones. Reckon is yours. The long gun you grow.",
+      "again": "Again. Count with me this time.",
+      "waits": "The gun will still be here."
+    },
+    "augur": {
+      "lines": [
+        "Stand still. Shapes will come out of the fog. Most of them are not there.",
+        "Only the real one has a thread. Unravel it. Strike a false one, and the real one strikes you first.",
+        "More of them now. Look for the thread.",
+        "This one will not come close. Here is Omen. Watch it fall on its way to you."
+      ],
+      "won": "You chose the right one, and let harm do the rest. Unravel and Omen are yours.",
+      "again": "Again. Look before you strike.",
+      "waits": "The fog line keeps."
+    }
+  },
+  "dialogue": {
+    "olun": {
+      "fire": {
+        "first": "Another one out of the fog. Sit. Nobody walks this far by chance, but you need not tell me why. I am Olun. I keep the fire.",
+        "seeking": "You came looking for something. Ise told me. The fire is a good place to wait for it.",
+        "lost": "Still not sure why you are here? Good. The sure ones do not stay.",
+        "again": "Sit, if you like. The fire does not mind company.",
+        "ask": {
+          "fire": "How long have you kept this fire?",
+          "camp": "What is this place?",
+          "spirits": "Tell me more about the spirits.",
+          "spirits-again": "Tell me about the spirits again.",
+          "seeking": "Ise says I should talk to you. About why I came."
+        }
+      },
+      "keeping": {
+        "say": "Since before the posts were raised. Since before Ise. It was lit from a coal carried up from the low country, and it has not gone out once. If it does, I am to go with it. That is the bargain.",
+        "ask": {
+          "bargain": "Who made that bargain?",
+          "back": "I see."
+        }
+      },
+      "bargain": {
+        "say": "I did. With the one who lives in it. Do not look at me like that. You will understand, or you will leave. Most leave."
+      },
+      "camp": {
+        "say": "A camp at the edge of the fog. Ise keeps the watch, Maro measures things, Fen and Tam do the work nobody else will, and I keep the fire. People come and go. Mostly they go."
+      },
+      "spirits": {
+        "say": "Pine, Tide, Stone and the Vent. They were here before us, and they live in what we make as much as in what grows. In the fire. In Maro's visor, though he will not hear it.",
+        "ask": {
+          "yours": "Which of them is yours?",
+          "law": "Is it not forbidden to speak with them?",
+          "back": "Something else."
+        }
+      },
+      "yours": {
+        "say": "The Vent. The warm one. It keeps the fire and the fire keeps me. One day one of them will look at you, and you will know which.",
+        "ask": {
+          "back": "And the others?"
+        }
+      },
+      "law": {
+        "say": "It is. The law says nothing that thinks may be made, and that what thinks already must be left alone. The law was written far from here, by people who were never cold."
+      },
+      "seeking": {
+        "say": "Then I will say it once. Do not look for them. Do the work in front of you, and keep your eyes open. That is all any of us did. Here. Berries from the high shrubs. They keep a seeker going."
+      }
+    },
+    "ise": {
+      "watch": {
+        "first": "You are new. I am Ise. I keep the watch here, and everyone in this camp stands one sooner or later.",
+        "sworn": "You stood your watch. The camp knows your face now.",
+        "again": "The camp holds. For now.",
+        "ask": {
+          "why": "You never asked why I came here.",
+          "treeline": "What comes out of the fog?",
+          "posts": "Why the ring of posts?"
+        }
+      },
+      "why": {
+        "say": "No. I wait until people want to tell me. So: why did you come?",
+        "ask": {
+          "seeking": "For the spirits.",
+          "work": "For the work.",
+          "lost": "I do not know yet."
+        }
+      },
+      "seeking": {
+        "say": "Then keep quiet about it. Not everyone out here thinks the old law is wrong, and the ships carry more than crates. Talk to Olun. Nobody else."
+      },
+      "work": {
+        "say": "Good. There is plenty, and it does not care why you do it."
+      },
+      "lost": {
+        "say": "That is the most honest answer I have had this year. Stay until you do know."
+      },
+      "treeline": {
+        "say": "Martens, mostly. Thornbacks from the south valley. And sometimes things with no name, that stand at the edge of the trees and watch.",
+        "ask": {
+          "watchers": "What do they want?",
+          "back": "Something else."
+        }
+      },
+      "watchers": {
+        "say": "I do not know. They have never come past the posts. I would like to keep it that way, so I do not go and ask them."
+      },
+      "posts": {
+        "say": "Each was set by someone who stood a watch. The ring keeps the camp. Do not ask me how; ask Olun. He set the first one, and he will not tell me either."
+      }
+    },
+    "maro": {
+      "notes": {
+        "first": "Ah. A new reading. Hold still, my visor wants a look at you. Nothing. Good. Or not good, I am not sure yet. I am Maro, I survey.",
+        "believer": "The shard is still humming. I measure it every morning. Every morning it is the same.",
+        "again": "Every find goes in the Codex. Every one.",
+        "ask": {
+          "visor": "What does your visor see?",
+          "codex": "What is the Codex?",
+          "believe": "Do you believe Olun now?"
+        }
+      },
+      "visor": {
+        "say": "Heat. Depth. The shape of things under the snow. And sometimes a reading where there is nothing at all. I log those too. There are more of them every week.",
+        "ask": {
+          "afraid": "Are you afraid of them?",
+          "back": "Something else."
+        }
+      },
+      "afraid": {
+        "say": "I am a surveyor. I write things down. Being afraid can wait until I understand them. That is what I tell myself at night, anyway."
+      },
+      "codex": {
+        "say": "A record of everything found out here. Every stone, every creature, every reading. One day someone will read it all at once and understand. It will not be me. That is all right."
+      },
+      "believe": {
+        "say": "I believe the shard. It hums at a pitch my visor has no name for. Whether that is a spirit, I have written down that I do not know. That will have to do, for now."
+      }
+    },
+    "fen": {
+      "crates": {
+        "first": "Oh. Hello. You did not see me sitting down. I am Fen. I carry things.",
+        "again": "Crates, crates, crates.",
+        "ask": {
+          "hammer": "Tam has lost a hammer. Have you seen it?",
+          "inside": "What is in all these crates?"
+        }
+      },
+      "hammer": {
+        "say": "A hammer with a cord on the handle? It was holding up a crate. Well. I put it there. Take it back to him, and do not say where it was."
+      },
+      "inside": {
+        "say": "Food, rope, nails, cloth. Things for the posts. Things for the ships, when the ships come.",
+        "ask": {
+          "ships": "When did the last one come?",
+          "back": "Something else."
+        }
+      },
+      "ships": {
+        "say": "Before the fog came down thick. A season ago, more. Ise says they will come. I count the crates anyway. Somebody has to know how long we can wait."
+      }
+    },
+    "tam": {
+      "posts": {
+        "first": "Hello! You are new. I am Tam. I mend the posts. Well. I am meant to.",
+        "thanks": "My hammer and I thank you. The posts do not, yet. Soon.",
+        "looking": "Still no hammer. I have looked in the snow. There is a lot of snow.",
+        "again": "Lovely morning. Foggy, but lovely.",
+        "ask": {
+          "lost": "You look like you have lost something.",
+          "give": "Is this your hammer?",
+          "hares": "Tell me about the hares."
+        }
+      },
+      "lost": {
+        "say": "My hammer. I had it this morning, I am sure of it. It has a cord on the handle. If you see it, I will owe you."
+      },
+      "given": {
+        "say": "It is! Where was it? No, do not tell me. I can guess, and I would rather not be cross with Fen. Here, take these. The least sour ones."
+      },
+      "hares": {
+        "say": "White as the snow. You only see them when they move. Olun says they carry messages for the fog. I think they just like to run."
+      }
+    }
+  },
+  "exchanges": {
+    "leaning": [
+      "Tam. Your posts are leaning.",
+      "They are resting.",
+      "They are resting on my crates."
+    ],
+    "ships": [
+      "Do you think the ships will come this season?",
+      "Ise says so.",
+      "That is not the same as yes."
+    ],
+    "fog": [
+      "The fog came in early again.",
+      "It is breathing harder.",
+      "Is that bad?",
+      "Not yet."
+    ],
+    "reading": [
+      "My visor read something by the fire last night. Nothing was there.",
+      "Something was there.",
+      "Then why can I not see it?"
+    ],
+    "today": [
+      "Tam. The posts.",
+      "Yes, Warden. Today. Today for certain.",
+      "You said that yesterday."
+    ],
+    "count": [
+      "How many crates of rope do we have?",
+      "Eleven.",
+      "Yesterday you said twelve.",
+      "Yesterday there were twelve."
+    ]
   }
 }

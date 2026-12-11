@@ -1,0 +1,472 @@
+{
+  "about": "The eight spirits (plans/classes.md). calling and marks are drafts from the lore overview (plans/classes-lore.md): why the spirit calls a Seeker, and what its Seekers carry (gfx/marks.js). Only the ones with answers: true can be chosen. For those: health, how fast Bond comes back and Heat cools (a beat each), when bar slots open, and the abilities of levels 1 to 9, with the design's numbers (plans/classes/*.md). Health, damage, healing and shields are written at level 1 in the design's measure and grow 8% a level; rules.measure says how many of them make one of the world's. reach is in paces (tiles), 0 for yourself. wait is in beats. A tech (T) ability needs its grown piece in the pack. The trees (level 10 on) are not built yet.",
+  "classes": [
+    {
+      "id": "warden",
+      "name": "Warden",
+      "spirit": "The Stone spirit",
+      "where": "in the rocks above the settlement",
+      "line": "Stands in front. Nothing gets past, or nothing survives the hit.",
+      "calling": "The Stone forgets nothing. It wants someone who will stand between the shore and whatever comes to read it.",
+      "marks": "Carries slabs of the Stone's rock on the shoulders, and a stone in the chest that holds its light.",
+      "magic": 3,
+      "tech": 5,
+      "trees": [
+        ["Bastion", "holding a line"],
+        ["Breaker", "slow, heavy hits up close"]
+      ],
+      "outside": "Carries more",
+      "answers": true,
+      "health": 160,
+      "bondBack": 3,
+      "cool": 5,
+      "abilities": [
+        {
+          "id": "strike",
+          "name": "Strike",
+          "kind": "plain",
+          "level": 1,
+          "reach": 2,
+          "dmg": 10,
+          "about": "A blow with whatever is in your hand."
+        },
+        {
+          "id": "brace",
+          "name": "Brace",
+          "kind": "S",
+          "level": 1,
+          "wait": 4,
+          "reach": 0,
+          "brace": [60, 5],
+          "about": "Until your next beat you take 60% less. Each hit you take while braced gives 5 Bond."
+        },
+        {
+          "id": "plate",
+          "name": "Plate",
+          "kind": "T",
+          "level": 2,
+          "heat": 20,
+          "wait": 8,
+          "reach": 0,
+          "shield": [40, 6],
+          "piece": "shell-plate",
+          "about": "Lock the grown plates: a shield of 40 for 6 beats."
+        },
+        {
+          "id": "grind",
+          "name": "Grind",
+          "kind": "S",
+          "level": 4,
+          "bond": 10,
+          "wait": 6,
+          "reach": 0,
+          "taunt": 6,
+          "about": "A low grinding of stone. Creatures within 6 paces turn on you."
+        },
+        {
+          "id": "hammer-arm",
+          "name": "Hammer Arm",
+          "kind": "T",
+          "level": 6,
+          "heat": 18,
+          "wait": 3,
+          "reach": 2,
+          "dmg": 26,
+          "stagger": true,
+          "piece": "striker",
+          "about": "A grown striker. 26 damage, and Staggers."
+        },
+        {
+          "id": "anchor",
+          "name": "Anchor",
+          "kind": "T",
+          "level": 8,
+          "heat": 10,
+          "takes": 0,
+          "wait": 6,
+          "reach": 0,
+          "root": 8,
+          "piece": "anchor",
+          "about": "Spikes into the ground for up to 8 beats: you cannot be moved, and cannot walk. Use it again to lift it."
+        }
+      ],
+      "slots": [
+        [1, "S"],
+        [1, "T"],
+        [1, "T"],
+        [4, "S"],
+        [8, "T"],
+        [14, "S"],
+        [22, "T"],
+        [30, "T"]
+      ]
+    },
+    {
+      "id": "cantor",
+      "name": "Cantor",
+      "spirit": "The Tide spirit",
+      "where": "on the shore of the warm sea",
+      "line": "Keeps people alive, and decides where the enemy is allowed to stand.",
+      "calling": "A cantor speaks for a spirit, and begins: it says. The Tide called someone who would say it gently.",
+      "marks": "Carries a hand bell on a cord, and a sash with one bead of sea light.",
+      "magic": 5,
+      "tech": 3,
+      "trees": [
+        ["Stillwater", "healing"],
+        ["Riptide", "holding and moving enemies"]
+      ],
+      "outside": "Reads water: depth, and what is under it",
+      "answers": true,
+      "health": 110,
+      "bondBack": 5,
+      "cool": 3,
+      "abilities": [
+        {
+          "id": "splash",
+          "name": "Splash",
+          "kind": "plain",
+          "level": 1,
+          "reach": 12,
+          "dmg": 8,
+          "soak": 6,
+          "about": "A bolt of warm water. 8 damage, and Soaks."
+        },
+        {
+          "id": "mend",
+          "name": "Mend",
+          "kind": "S",
+          "level": 1,
+          "bond": 12,
+          "reach": 12,
+          "heal": 28,
+          "ally": true,
+          "about": "Heals one ally, or you, for 28."
+        },
+        {
+          "id": "salt-lamp",
+          "name": "Salt Lamp",
+          "kind": "T",
+          "level": 2,
+          "heat": 25,
+          "wait": 10,
+          "reach": 0,
+          "lamp": [4, 10, 5],
+          "piece": "salt-lamp",
+          "about": "A grown lamp set down for 10 beats. Within 5 paces of it you heal 4 a beat."
+        },
+        {
+          "id": "ebb",
+          "name": "Ebb",
+          "kind": "S",
+          "level": 4,
+          "bond": 8,
+          "wait": 3,
+          "reach": 12,
+          "cleanse": true,
+          "ally": true,
+          "about": "Takes a condition off an ally, or you: poison, for now."
+        },
+        {
+          "id": "haul",
+          "name": "Haul",
+          "kind": "S",
+          "level": 6,
+          "bond": 12,
+          "wait": 5,
+          "reach": 12,
+          "pull": 6,
+          "dmg": 6,
+          "soak": 6,
+          "about": "Drags an enemy up to 6 paces toward you. 6 damage, and Soaks."
+        },
+        {
+          "id": "rebreather",
+          "name": "Rebreather",
+          "kind": "T",
+          "level": 8,
+          "heat": 30,
+          "wait": 15,
+          "reach": 12,
+          "cover": [15, 8],
+          "ally": true,
+          "piece": "rebreather",
+          "about": "For 8 beats one ally, or you, takes 15% less."
+        }
+      ],
+      "slots": [
+        [1, "S"],
+        [1, "S"],
+        [1, "T"],
+        [4, "S"],
+        [8, "T"],
+        [14, "S"],
+        [22, "T"],
+        [30, "S"]
+      ]
+    },
+    {
+      "id": "lancer",
+      "name": "Lancer",
+      "spirit": "The spirit in the wreck's last gun",
+      "where": "in the reckoner that still takes ranges",
+      "line": "A long gun, a long way back. The spirit does the sums.",
+      "calling": "The last gun of the fallen ship lived through the glass that read the rest of it. It counts, and it says we.",
+      "marks": "Carries the gun's long barrel across the back, its reckoner at the shoulder, and a second lens for ranges.",
+      "magic": 1,
+      "tech": 7,
+      "trees": [
+        ["Railshot", "one charged shot"],
+        ["Barrage", "fire over an area"]
+      ],
+      "outside": "The visor names far things sooner",
+      "answers": true,
+      "health": 100,
+      "bondBack": 1,
+      "cool": 7,
+      "abilities": [
+        {
+          "id": "sidearm",
+          "name": "Sidearm",
+          "kind": "plain",
+          "level": 1,
+          "reach": 10,
+          "dmg": 9,
+          "about": "A plain pistol, made and not grown. Nothing lives in it."
+        },
+        {
+          "id": "reckon",
+          "name": "Reckon",
+          "kind": "S",
+          "level": 1,
+          "bond": 10,
+          "takes": 0,
+          "wait": 4,
+          "reach": 0,
+          "sure": [2, 30],
+          "about": "The spirit takes the range. Your next shot within 2 beats cannot miss and does 30% more."
+        },
+        {
+          "id": "lance",
+          "name": "Lance",
+          "kind": "T",
+          "level": 2,
+          "heat": 12,
+          "reach": 24,
+          "dmg": 20,
+          "piece": "long-gun",
+          "about": "The grown long gun. One shot of 20."
+        },
+        {
+          "id": "set",
+          "name": "Set",
+          "kind": "T",
+          "level": 4,
+          "heat": 5,
+          "reach": 0,
+          "plant": [6, 75],
+          "piece": "long-gun",
+          "about": "Plant the gun: you cannot walk, shots reach 6 paces further and make a quarter less Heat. Use it again to lift it."
+        },
+        {
+          "id": "piercing-round",
+          "name": "Piercing Round",
+          "kind": "T",
+          "level": 6,
+          "heat": 20,
+          "wait": 4,
+          "reach": 24,
+          "dmg": 18,
+          "pierce": true,
+          "piece": "long-gun",
+          "about": "Goes through every enemy on a line for 18 each, and through their armour."
+        },
+        {
+          "id": "flare",
+          "name": "Flare",
+          "kind": "T",
+          "level": 8,
+          "heat": 10,
+          "wait": 8,
+          "reach": 24,
+          "mark": [6, 5],
+          "piece": "long-gun",
+          "about": "Fired over a spot. For 6 beats everything within 5 paces of it is Marked: it takes 10% more."
+        }
+      ],
+      "slots": [
+        [1, "S"],
+        [1, "T"],
+        [1, "T"],
+        [4, "T"],
+        [8, "T"],
+        [14, "T"],
+        [22, "T"],
+        [30, "T"]
+      ]
+    },
+    {
+      "id": "augur",
+      "name": "Augur",
+      "spirit": "The Fog spirit",
+      "where": "at the fog line where the settlement ends",
+      "line": "Stands back and says what will happen. Then it happens.",
+      "calling": "The Fog keeps things from being looked at. It called someone who knows how to look beside a thing.",
+      "marks": "Carries a string of smoke-grey glass down the front, and a pale veil hung from the cowl.",
+      "magic": 7,
+      "tech": 1,
+      "trees": [
+        ["Omen", "slow ruin that spreads"],
+        ["Unmaking", "one great blow"]
+      ],
+      "outside": "Feels a strange place before it can be seen",
+      "answers": true,
+      "health": 90,
+      "bondBack": 7,
+      "cool": 1,
+      "abilities": [
+        {
+          "id": "unravel",
+          "name": "Unravel",
+          "kind": "plain",
+          "level": 1,
+          "reach": 14,
+          "dmg": 10,
+          "about": "Pulls a thread out of the target."
+        },
+        {
+          "id": "omen",
+          "name": "Omen",
+          "kind": "S",
+          "level": 1,
+          "bond": 15,
+          "reach": 14,
+          "dot": [4, 10],
+          "about": "The target takes 4 every beat for 10 beats."
+        },
+        {
+          "id": "censer",
+          "name": "Censer",
+          "kind": "T",
+          "level": 2,
+          "heat": 30,
+          "wait": 12,
+          "reach": 0,
+          "censer": [20, 8, 4],
+          "piece": "censer",
+          "about": "A grown censer that burns fog. For 8 beats, enemies within 4 paces of it hit 20 times in 100 less often."
+        },
+        {
+          "id": "withdraw",
+          "name": "Withdraw",
+          "kind": "S",
+          "level": 4,
+          "bond": 10,
+          "wait": 8,
+          "reach": 0,
+          "retreat": 8,
+          "about": "The fog takes you. You are 8 paces back, and creatures lose you for a beat."
+        },
+        {
+          "id": "foresight",
+          "name": "Foresight",
+          "kind": "S",
+          "level": 6,
+          "bond": 10,
+          "wait": 6,
+          "reach": 14,
+          "foresee": 4,
+          "about": "For 4 beats: its next attack on you misses, and your next hit on it lands for full effect."
+        },
+        {
+          "id": "hollow",
+          "name": "Hollow",
+          "kind": "S",
+          "level": 8,
+          "bond": 15,
+          "wait": 4,
+          "reach": 14,
+          "weaken": [20, 8],
+          "about": "The target deals 20% less for 8 beats."
+        }
+      ],
+      "slots": [
+        [1, "S"],
+        [1, "S"],
+        [1, "T"],
+        [4, "S"],
+        [8, "S"],
+        [14, "S"],
+        [22, "S"],
+        [30, "S"]
+      ]
+    },
+    {
+      "id": "outrider",
+      "name": "Outrider",
+      "spirit": "The Pine spirit",
+      "where": "in the fog pines",
+      "line": "",
+      "calling": "The Pine shelters the motes under its boughs. It has not chosen anyone yet.",
+      "marks": "Carries a short bow and a quiver on the back.",
+      "magic": 6,
+      "tech": 2,
+      "trees": [
+        ["Longshot", "ranged damage on one target"],
+        ["Thicket", "traps, roots and a familiar"]
+      ],
+      "outside": "Sees creature tracks",
+      "answers": false
+    },
+    {
+      "id": "duelist",
+      "name": "Duelist",
+      "spirit": "The Wind spirit",
+      "where": "on the headland",
+      "line": "",
+      "calling": "The Wind keeps the headland where the crew's markers stand. It has not chosen anyone yet.",
+      "marks": "Carries a slim blade at the hip, and thin wraps across the chest.",
+      "magic": 4,
+      "tech": 4,
+      "trees": [
+        ["Tempo", "fast cuts that build"],
+        ["Answer", "making them miss, and paying it back"]
+      ],
+      "outside": "Walks a little faster",
+      "answers": false
+    },
+    {
+      "id": "stoker",
+      "name": "Stoker",
+      "spirit": "The Vent spirit",
+      "where": "at the steam vents",
+      "line": "",
+      "calling": "The Vent is Olun's, and keeps its own counsel. It has not chosen anyone yet.",
+      "marks": "Carries a pressure tank on the back, with a pipe over each shoulder.",
+      "magic": 2,
+      "tech": 6,
+      "trees": [
+        ["Pressure", "bursts over an area"],
+        ["Works", "machines that fight and help"]
+      ],
+      "outside": "Grown pieces finish sooner",
+      "answers": false
+    },
+    {
+      "id": "surgeon",
+      "name": "Surgeon",
+      "spirit": "The spirit in the sickbay",
+      "where": "in the wreck's sickbay",
+      "line": "",
+      "calling": "The sickbay's old machine still counts pulses that stopped thirty years ago. It has not chosen anyone yet.",
+      "marks": "Carries an instrument roll on the chest, a satchel, and a loupe over one eye.",
+      "magic": 2,
+      "tech": 6,
+      "trees": [
+        ["Triage", "healing with instruments"],
+        ["Toxin", "poison and the knife"]
+      ],
+      "outside": "Food and medicine do more",
+      "answers": false
+    }
+  ]
+}

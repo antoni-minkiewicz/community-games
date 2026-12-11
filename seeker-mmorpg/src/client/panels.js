@@ -19,7 +19,9 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 // The order the character's places are laid out in: two columns beside the figure, the hands below.
 const DOLL = { left: ['head', 'coat', 'back', 'hands'], right: ['belt', 'legs', 'feet'], hands: ['main', 'off'] };
 
-export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequip, onEat, portrait }) {
+const ROLLED = 'seeker-mmorpg-rolled';
+
+export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequip, onEat, onCast, portrait }) {
   const strings = content.raw.strings, ui = strings.ui;
   const n = content.rules.slots, main = content.rules.packSlots;
   const pack = new Array(n).fill(null); // [item, amount]
@@ -190,7 +192,7 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     if (from.slot !== undefined && to.slot !== undefined) onMove(from.slot, to.slot);
     else if (from.slot !== undefined) {
       if (item(at(from)).wear === to.place) onEquip(from.slot);
-      else note(strings.notes['12']);
+      else note(strings.notes['23']);
     } else if (to.slot !== undefined) onUnequip(from.place, to.slot);
   }
 
@@ -230,9 +232,9 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
 
   // ---------------------------------------------------------------- the character
   $('charTitle').textContent = ui.character;
-  const skillRows = content.skills.map((s) => {
+  const charSkillRows = content.skills.map((s) => {
     const name = el('span', '', strings.skills[s.id]?.name || s.id), lvl = el('b', '', '1');
-    $('skills').append(name, lvl);
+    $('charSkills').append(name, lvl);
     return lvl;
   });
   function drawStats() {
@@ -250,22 +252,271 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
   function toggleChar(on = $('char').hidden) { $('char').hidden = !on; drawPortrait(); if (!on) hideTip(); }
   function togglePack(on = document.body.classList.contains('pack-shut')) { document.body.classList.toggle('pack-shut', !on); if (!on) { hideTip(); choose(null); } }
 
-  // ---------------------------------------------------------------- the skill
-  // Its name and level at the backpack's head, and the way to the next level as ten steps.
-  const track = $('skillTrack');
-  const steps = Array.from({ length: 10 }, () => track.appendChild(document.createElement('i')));
+  // ---------------------------------------------------------------- health and skills
+  // Each skill's name and level, and the way to the next level as ten steps.
+  const skillRows = content.skills.map((sk) => {
+    const row = document.createElement('div');
+    const name = document.createElement('span');
+    const track = document.createElement('div'); track.className = 'track';
+    const steps = Array.from({ length: 10 }, () => track.appendChild(document.createElement('i')));
+    row.append(name, track);
+    $('skills').append(row);
+    return { name, steps, id: sk.id, lvl: -1 };
+  });
   function setXp(skill, total) {
-    const id = content.skills[skill].id;
+    const r = skillRows[skill];
     const lvl = levelOf(content.levels, total);
     const a = content.levels[lvl], b = content.levels[lvl + 1] ?? a + 1;
-    const name = strings.skills[id]?.name || id;
-    $('skillName').textContent = `${name} ${lvl}`;
+    const name = strings.skills[r.id]?.name || r.id;
+    r.name.textContent = `${name} ${lvl}`;
     const k = Math.floor(Math.max(0, Math.min(1, (total - a) / (b - a))) * 10);
-    steps.forEach((e, i) => e.classList.toggle('on', i < k));
-    if (levels.has(skill) && lvl > levels.get(skill)) note(`${name} ${lvl}`);
+    r.steps.forEach((el, i) => el.classList.toggle('on', i < k));
+    if (r.lvl >= 0 && lvl > r.lvl) note(`${name} ${lvl}`);
+    r.lvl = lvl;
     levels.set(skill, lvl);
-    skillRows[skill].textContent = lvl;
+    charSkillRows[skill].textContent = lvl;
   }
+  content.skills.forEach((_, i) => setXp(i, 0));
+  function setHp(hp, most) {
+    $('hpText').textContent = `${strings.ui.health} ${hp} / ${most}`;
+    $('hpBar').style.width = Math.max(0, Math.min(100, (hp / most) * 100)) + '%';
+  }
+
+  // ---------------------------------------------------------------- rolling a panel up
+  // The talk, the backpack, the quests and the skills each roll up to their title and back,
+  // by the small button on the title, a click on the title, or a key. Kept between visits.
+  const rolled = new Set((() => { try { return JSON.parse(localStorage.getItem(ROLLED)) || []; } catch { return []; } })());
+  const KEYS = { chat: 'T', quests: 'J', skills: 'K' }; // the backpack opens and shuts with B instead
+  function showRolled() {
+    for (const b of document.querySelectorAll('button.roll')) {
+      const which = b.dataset.roll, on = rolled.has(which);
+      document.body.classList.toggle('rolled-' + which, on);
+      b.textContent = on ? '+' : '-';
+      b.title = (on ? strings.ui.unroll : strings.ui.rollUp) + (KEYS[which] ? ` (${KEYS[which]})` : '');
+    }
+  }
+  function roll(which, on = !rolled.has(which)) {
+    if (on) rolled.add(which); else rolled.delete(which);
+    try { localStorage.setItem(ROLLED, JSON.stringify([...rolled])); } catch { /* private mode: only for this visit */ }
+    showRolled();
+  }
+  for (const b of document.querySelectorAll('button.roll')) {
+    b.addEventListener('click', (e) => { e.stopPropagation(); roll(b.dataset.roll); });
+    b.parentElement.querySelector('h2')?.addEventListener('click', () => roll(b.dataset.roll));
+  }
+  $('skillsTitle').textContent = strings.ui.skills;
+  $('chatTitle').textContent = strings.ui.chat;
+  showRolled();
+
+  // ---------------------------------------------------------------- the class and the bar
+  // A row under health: the class, its level and the way to the next as ten steps.
+  $('clsRow').addEventListener('click', () => toggleSpirit());
+  $('clsRow').title = 'Your spirit (P)';
+  function setClass(name, level, frac, bonded) {
+    $('clsRow').hidden = !name;
+    if (!name) return;
+    $('clsText').textContent = bonded ? `${name} ${level}` : `${name} · ${strings.ui.notBonded}`;
+    const track = $('clsTrack');
+    if (track.children.length !== 10) track.replaceChildren(...Array.from({ length: 10 }, () => document.createElement('i')));
+    const k = bonded ? Math.floor(Math.max(0, Math.min(1, frac)) * 10) : 0;
+    [...track.children].forEach((el, i) => el.classList.toggle('on', i < k));
+  }
+  // The bar: one button per open slot, with its key. list: [{ a, name, kind, about }]
+  let barKey = '';
+  const barButtons = [];
+  function setBar(list) {
+    const key = list.map((x) => x.a + ':' + x.name).join(',');
+    $('bar').hidden = !list.length;
+    if (key === barKey) return;
+    barKey = key;
+    barButtons.length = 0;
+    $('barSlots').replaceChildren(...list.map((x, i) => {
+      const b = document.createElement('button');
+      b.className = 'ab ' + (x.kind === 2 ? 'tech' : 'spirit');
+      b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') abilityTip(x, i, e); });
+      b.addEventListener('pointermove', moveTip);
+      b.addEventListener('pointerleave', hideTip);
+      const k = document.createElement('span'); k.className = 'kc'; k.textContent = String(i + 1);
+      const n = document.createElement('b'); n.textContent = x.name;
+      const w = document.createElement('u');
+      b.append(k, n, w);
+      b.addEventListener('click', () => onCast?.(i));
+      barButtons.push({ b, w, wait: -1, off: null });
+      return b;
+    }));
+  }
+  // What an ability on the bar is, on hovering it: its name and kind, what it does, what it costs.
+  function abilityTip(x, i, e) {
+    const lines = [el('span', 'n', x.name)];
+    const k = el('span', 'k');
+    k.append(el('span', x.kind === 2 ? 'tk' : 'sk', x.kindWord || ''), el('span', '', `${ui.key || 'Key'} ${i + 1}`));
+    lines.push(k);
+    if (x.about) lines.push(el('span', 'a', x.about));
+    if (x.facts?.length) lines.push(el('span', 'h', x.facts.join(' · ')));
+    tip.replaceChildren(...lines.flatMap((l) => [l, el('br')]).slice(0, -1));
+    tip.hidden = false;
+    moveTip(e);
+  }
+
+  // ---------------------------------------------------------------- the spirit: your class, its levels and abilities (P)
+  // m: { name, spirit, level, bonded, xp, need, bondBack, cool, open: { S, T }, next: [level, kind] | null,
+  //      abilities: [{ name, kind ('plain' | 'S' | 'T'), level, about, facts, key, learned, noPiece }], trees, line }
+  let spiritKey = '', spiritPeek = -1, spiritModel = null;
+  const spiritOpen = () => !$('spirit').hidden;
+  $('spiritClose').textContent = '×';
+  $('spiritClose').title = (ui.close || 'Close') + ' (P)';
+  $('spiritClose').addEventListener('click', () => toggleSpirit(false));
+  function toggleSpirit(on = !spiritOpen()) {
+    $('spirit').hidden = !on;
+    if (on) { spiritKey = ''; drawSpirit(); }
+  }
+  function setSpirit(m) {
+    spiritModel = m;
+    if (spiritOpen()) drawSpirit();
+  }
+  const KIND_WORD = { plain: 'Attack', S: 'Spirit', T: 'Tech' };
+  function drawSpirit() {
+    const m = spiritModel, body = $('spiritBody');
+    const key = JSON.stringify(m) + '|' + spiritPeek;
+    if (key === spiritKey) return;
+    spiritKey = key;
+    $('spiritTitle').textContent = m ? m.name : (ui.spirit || 'Spirit');
+    body.replaceChildren();
+    if (!m) { body.append(el('p', 'muted', ui.noSpirit || 'No spirit has called you yet.')); return; }
+    const add = (tag, cls, text, to = body) => { const e = el(tag, cls, text); to.append(e); return e; };
+
+    // who, and how far along
+    const who = add('div', 'sphead');
+    add('span', 'splv', m.bonded ? `${ui.levelUp || 'Level'} ${m.level}` : ui.notBonded, who);
+    add('span', 'muted', m.spirit, who);
+    if (m.line) add('p', 'spline muted', m.line);
+    const track = add('div', 'sptrack');
+    const k = m.bonded ? Math.floor(Math.max(0, Math.min(1, m.xp / m.need)) * 20) : 0;
+    for (let i = 0; i < 20; i++) add('i', i < k ? 'on' : '', undefined, track);
+    add('p', 'muted', m.bonded ? `${m.xp} / ${m.need} to level ${m.level + 1}` : (ui.bondFirst || 'Stand the trial at its cairn to bond with it.'));
+
+    // what feeds the abilities, and the bar's slots
+    const facts = add('div', 'spfacts');
+    const fact = (cls, a, b) => { const f = add('div', 'spfact ' + cls, undefined, facts); add('b', '', a, f); add('span', 'muted', b, f); };
+    fact('bond', `${ui.bond} +${m.bondBack}`, 'a beat · spirit abilities spend it');
+    fact('heat', `${ui.heat} −${m.cool}`, 'a beat · tech abilities build it');
+    const slots = add('p', 'muted spslots');
+    slots.textContent = `On the bar: ${m.open.S} spirit, ${m.open.T} tech` + (m.next ? ` · another ${KIND_WORD[m.next[1]].toLowerCase()} slot at level ${m.next[0]}` : '');
+
+    // the ladder of abilities
+    const sec = add('div', 'spsec');
+    add('span', '', 'Abilities', sec);
+    add('span', 'muted', 'levels 1 to 9', sec);
+    const lad = add('div', 'splad');
+    if (spiritPeek < 0 || spiritPeek >= m.abilities.length) spiritPeek = Math.max(0, m.abilities.findIndex((a) => a.key));
+    m.abilities.forEach((a, i) => {
+      const row = add('div', 'sprung k' + a.kind + (a.learned ? '' : ' locked') + (i === spiritPeek ? ' sel' : ''), undefined, lad);
+      add('span', 'flv', String(a.level), row);
+      add('span', 'fan', a.name, row);
+      add('span', 'fkind', KIND_WORD[a.kind], row);
+      const st = add('span', 'spst', undefined, row);
+      if (a.kind === 'plain') st.textContent = 'always';
+      else if (!a.learned) st.textContent = `at level ${a.level}`;
+      else if (a.key) { const c = el('span', 'kc', String(a.key)); st.append(c); if (a.noPiece) st.append(el('span', 'bad', ' no piece')); }
+      else st.textContent = 'no slot free';
+      const look = () => { if (spiritPeek !== i) { spiritPeek = i; drawSpirit(); } };
+      row.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') look(); });
+      row.addEventListener('click', look);
+    });
+    const a = m.abilities[spiritPeek];
+    if (a) {
+      const box = add('div', 'spabout k' + a.kind);
+      const h = add('div', 'fabh', undefined, box);
+      add('span', '', a.name, h);
+      add('span', 'muted', `${KIND_WORD[a.kind]} · level ${a.level}`, h);
+      add('p', '', a.about, box);
+      add('p', 'muted', a.facts.join(' · '), box);
+      if (a.noPiece && a.learned) add('p', 'bad', ui.grow || 'Grow its piece at the vat.', box);
+    }
+    if (m.trees?.length) add('p', 'muted spout', 'From level 10: ' + m.trees.map(([n, w]) => `${n}, ${w}`).join('; ') + '.');
+  }
+
+  // Each frame: how much of each slot's wait is left (0 to 1), and whether it can be used.
+  function barState(i, wait, off) {
+    const s = barButtons[i];
+    if (!s) return;
+    const w = Math.round(wait * 20) / 20;
+    if (w !== s.wait) { s.wait = w; s.w.style.height = (w * 100) + '%'; }
+    if (off !== s.off) { s.off = off; s.b.classList.toggle('off', !!off); }
+  }
+  function setMeters(bond, heat, locked, shield) {
+    $('bondBar').style.width = bond + '%';
+    $('heatBar').style.width = heat + '%';
+    $('bondText').textContent = `${strings.ui.bond} ${bond}`;
+    $('heatText').textContent = `${strings.ui.heat} ${heat}${locked ? ' · ' + strings.ui.hot : ''}`;
+    $('shieldBox').hidden = !shield;
+    if (shield) $('shieldText').textContent = `${strings.ui.shield} ${shield}`;
+    document.getElementById('meters').classList.toggle('locked', !!locked);
+  }
+
+  // ---------------------------------------------------------------- quests
+  $('questsTitle').textContent = strings.ui.quests;
+  // list: [{ name, goal, done }]
+  function setQuests(list) {
+    const el = $('questList');
+    el.textContent = '';
+    for (const q of list) {
+      const d = document.createElement('div');
+      if (q.done) d.className = 'done';
+      const b = document.createElement('b'); b.textContent = q.name;
+      const sp = document.createElement('span'); sp.textContent = q.goal;
+      d.append(b, sp);
+      el.append(d);
+    }
+    $('quests').hidden = !list.length;
+  }
+
+  // ---------------------------------------------------------------- talking with someone
+  // answers: [{ text, pick, kind, asked }]. kind 'topic' (the default) is something to say or
+  // ask, numbered 1 to 9; 'back' returns to what was being talked about before, and 'bye' ends
+  // it: those two sit apart, under the topics, and Esc takes the first of them there is. One
+  // can always leave: with no 'bye' among the answers, Goodbye only closes the box. A topic
+  // already asked is dimmed (asked: true), so what is new stands out.
+  let dialogOpen = false, picks = [], backPick = null, byePick = null;
+  const kcap = (k) => { const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; return c; };
+  function dialog(name, text, goal, answers = []) {
+    $('dialogName').textContent = name;
+    $('dialogText').textContent = text;
+    $('dialogGoal').textContent = goal || '';
+    $('dialogGoal').hidden = !goal;
+    const list = $('dialogAnswers');
+    list.textContent = '';
+    const topics = answers.filter((a) => (a.kind || 'topic') === 'topic');
+    const back = answers.find((a) => a.kind === 'back'), bye = answers.find((a) => a.kind === 'bye');
+    picks = topics.map((a) => a.pick);
+    topics.forEach((a, i) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.className = 'btn' + (a.asked ? ' asked' : '');
+      const n = document.createElement('i'); n.textContent = i < 9 ? String(i + 1) : '';
+      const t = document.createElement('span'); t.textContent = a.text;
+      b.append(n, t);
+      b.addEventListener('click', () => a.pick());
+      li.append(b);
+      list.append(li);
+    });
+    backPick = back ? back.pick : null;
+    byePick = bye ? bye.pick : () => closeDialog();
+    const bb = $('dialogBack'), cb = $('dialogClose');
+    bb.hidden = !back;
+    if (back) { const t = document.createElement('span'); t.textContent = back.text; bb.replaceChildren(kcap('Esc'), t); }
+    const bt = document.createElement('span'); bt.textContent = bye?.text || strings.ui.goodbye;
+    cb.replaceChildren(...(back ? [] : [kcap('Esc')]), bt);
+    $('dialog').hidden = false;
+    dialogOpen = true;
+  }
+  $('dialogBack').addEventListener('click', () => backPick?.());
+  $('dialogClose').addEventListener('click', () => byePick?.());
+  function closeDialog() { $('dialog').hidden = true; dialogOpen = false; picks = []; backPick = byePick = null; }
+  // the answer with this number (from 1), if the dialogue is open and has one
+  function answer(i) { if (dialogOpen && picks[i - 1]) { picks[i - 1](); return true; } return false; }
+  // Esc in a conversation: back to what was talked of before, or goodbye. False when none is open.
+  function escapeDialog() { if (!dialogOpen) return false; (backPick || byePick)(); return true; }
   $('packToggle').addEventListener('click', () => document.body.classList.toggle('pack-open'));
 
   // ---------------------------------------------------------------- notes and talk
@@ -306,10 +557,23 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     if (map.nodeAt[i] >= 0) c = content.nodeKinds[map.nodes.kind[map.nodeAt[i]]].id === 'debris' ? PAL.stone5 : PAL.berry;
     base.data[i * 4] = c >> 16; base.data[i * 4 + 1] = (c >> 8) & 255; base.data[i * 4 + 2] = c & 255; base.data[i * 4 + 3] = 255;
   }
-  function drawMini(x, y, yaw, others) {
+  // goal: [x, y] in tiles, where the opening sends you next (a gold mark), or null
+  function drawMini(x, y, yaw, others, goal = null) {
     mg.putImageData(base, 0, 0);
-    mg.fillStyle = css(PAL.moss7);
-    for (const e of others) mg.fillRect(Math.floor(e.rx) - 1, Math.floor(e.ry) - 1, 2, 2);
+    if (goal) {
+      mg.fillStyle = '#b9a87b';
+      mg.fillRect(Math.floor(goal[0]) - 2, Math.floor(goal[1]) - 2, 5, 5);
+      mg.fillStyle = '#04060a';
+      mg.fillRect(Math.floor(goal[0]) - 1, Math.floor(goal[1]) - 1, 3, 3);
+      mg.fillStyle = '#b9a87b';
+      mg.fillRect(Math.floor(goal[0]), Math.floor(goal[1]), 1, 1);
+    }
+    for (const e of others) {
+      if (e.downAt) continue;
+      const k = e.npc ? content.npcKinds[e.npc.kind] : null;
+      mg.fillStyle = !k ? css(PAL.moss7) : k.talk ? '#d8c58f' : k.hit ? (k.aggro ? '#e0623a' : '#d9a07a') : '#c4ced4';
+      mg.fillRect(Math.floor(e.rx) - 1, Math.floor(e.ry) - 1, 2, 2);
+    }
     mg.strokeStyle = '#fff'; mg.lineWidth = 1;
     mg.beginPath(); mg.moveTo(x, y); mg.lineTo(x - Math.sin(yaw) * 5, y - Math.cos(yaw) * 5); mg.stroke();
     mg.fillStyle = '#fff';
@@ -331,7 +595,8 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
       portraitDue = true; drawPortrait();
     },
     togglePack, toggleChar,
-    setXp, note, said, drawMini,
+    countItem(it) { let c = 0; for (const s of pack) if (s && s[0] === it) c += s[1]; return c; },
+    setXp, setHp, setQuests, dialog, closeDialog, answer, escapeDialog, setClass, setBar, barState, setMeters, roll, setSpirit, toggleSpirit, get spiritOpen() { return spiritOpen(); }, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
     // the keys, each as a key cap beside its word: [[key, word], ...]
     keys(e, list) { e.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },

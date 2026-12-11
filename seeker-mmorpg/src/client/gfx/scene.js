@@ -12,10 +12,12 @@
 
 import * as THREE from 'three';
 import { PAL } from './palette.js';
+import { markFigure, wrapFigure } from './marks.js';
 import { U, worldMaterial, glowMaterial, figureMaterial, skyMesh, paint, MAX_LIGHTS } from './materials.js';
 import { createPixelRenderer } from './pixel.js';
 import { treeGeometries } from './trees.js';
-import { Seeker, GOLD, NEUTRAL, pose as pose0, mixPose, walkPose, pickPose, hopPose } from './seeker.js';
+import { Builder, mat } from './build.js';
+import { Seeker, GOLD, NEUTRAL, CLOAKS, pose as pose0, mixPose, walkPose, pickPose, hopPose, fightPose, blowPose } from './seeker.js';
 import { dress, groundMesh, nodeShape } from './gear/index.js';
 import { WEAR } from '../../sim/kinds.js';
 
@@ -230,7 +232,7 @@ export function createScene(canvas, content) {
   }
 
   // ------------------------------------------------------------ rocks, shrubs, the camp
-  const spots = { boulder: [], fire: [], post: [], crate: [] };
+  const spots = { boulder: [], fire: [], post: [], crate: [], bench: [], vat: [], cairn: [], boat: [] };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const name = map.propNames[map.prop[y * W + x]];
     if (name && spots[name]) spots[name].push([x, y]);
@@ -257,30 +259,69 @@ export function createScene(canvas, content) {
   instances(new THREE.BoxGeometry(0.16, 0.3, 0.16).translate(0, 2.0, 0), glowMaterial(0xd6edf5, { fog: 0.4 }), spots.post, () => ({}));
   instances(paint(new THREE.CylinderGeometry(0.5, 0.6, 0.2, 7).translate(0, 0.1, 0), PAL.stone2), solid, spots.fire, () => ({}));
   const flames = instances(new THREE.ConeGeometry(0.28, 0.85, 5).translate(0, 0.55, 0), glowMaterial(PAL.ember, { fog: 0.3 }), spots.fire, () => ({}));
+  // the ship's bench by the landing pad: a dark slab on two legs, a pale lit edge, a rack of tools
+  instances(paint(new THREE.BoxGeometry(1.5, 0.12, 0.8).translate(0, 0.95, 0), 0x2a2f32), solid, spots.bench, () => ({}));
+  instances(paint(new THREE.BoxGeometry(1.3, 0.9, 0.6).translate(0, 0.45, 0), 0x181c20), solid, spots.bench, () => ({}));
+  instances(paint(new THREE.BoxGeometry(1.5, 1.4, 0.1).translate(0, 1.7, -0.4), 0x353e50), solid, spots.bench, () => ({}));
+  instances(new THREE.BoxGeometry(1.52, 0.03, 0.04).translate(0, 1.02, 0.4), glowMaterial(0x91cbde, { fog: 0.4 }), spots.bench, () => ({}));
+  // the growing vat: a dark stone tub with the pale glow of what grows in it
+  instances(paint(new THREE.CylinderGeometry(0.62, 0.5, 0.85, 8).translate(0, 0.42, 0), PAL.stone2), solid, spots.vat, () => ({}));
+  instances(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 8).translate(0, 0.84, 0), glowMaterial(0x91cbde, { fog: 0.4 }), spots.vat, () => ({}));
+  // a spirit's cairn: three stones, the top one pale
+  instances(paint(new THREE.IcosahedronGeometry(0.5, 0).translate(0, 0.35, 0), PAL.stone3), solid, spots.cairn, (s) => ({ turn: hash(s[0], s[1]) * 6 }));
+  instances(paint(new THREE.IcosahedronGeometry(0.36, 0).translate(0, 0.95, 0), PAL.stone4), solid, spots.cairn, (s) => ({ turn: hash(s[1], s[0]) * 6 }));
+  instances(paint(new THREE.IcosahedronGeometry(0.22, 0).translate(0, 1.38, 0), PAL.snow3), solid, spots.cairn, () => ({}));
+  // the small boat you came in on, tied at the landing
+  instances(paint(new THREE.BoxGeometry(0.9, 0.36, 2.3).translate(0, 0.22, 0), PAL.moss3), solid, spots.boat, () => ({ y: 0.1 }));
+  instances(paint(new THREE.BoxGeometry(0.7, 0.08, 0.5).translate(0, 0.42, 0.2), PAL.moss4), solid, spots.boat, () => ({ y: 0.1 }));
   const fires = spots.fire.map((s) => new THREE.Vector3((s[0] + 0.5) * M, groundY(s[0] + 0.5, s[1] + 0.5) + 1.1, (s[1] + 0.5) * M));
 
   // Shrubs: the bush is always there, the berries (a cold glow) only while there is something to pick.
-  // Wreck debris: the heap is always there, a few glints in it while something is left to find.
-  const nodeSpots = map.nodes.x.map((x, n) => [x, map.nodes.y[n]]);
-  const kindOfNode = (n) => content.nodeKinds[map.nodes.kind[n]].id;
-  const isShrub = nodeSpots.map((s, n) => kindOfNode(n) === 'shrub');
-  const glints = new Map(); // node -> its glints
-  const heapMat = figureMaterial(0.15), glintMat = figureMaterial(0.6);
-  nodeSpots.forEach((s, n) => {
-    if (isShrub[n]) return;
-    const heap = nodeShape(kindOfNode(n)), glint = nodeShape(kindOfNode(n) + 'Glint');
-    if (!heap) return;
-    const turn = hash(s[0], s[1]) * 6;
-    for (const [g, mat2] of [[heap, heapMat], [glint, glintMat]]) {
-      if (!g) continue;
-      const m = new THREE.Mesh(g, mat2);
-      m.position.set((s[0] + 0.5) * M, groundY(s[0] + 0.5, s[1] + 0.5) - 0.05, (s[1] + 0.5) * M);
-      m.rotation.y = turn; m.scale.setScalar(1.15);
-      scene.add(m);
-      if (g === glint) glints.set(n, m);
-    }
-  });
-  const bushes = instances(paint(new THREE.IcosahedronGeometry(0.6, 0).translate(0, 0.4, 0), 0xffffff), solid, nodeSpots, (s, n) => (isShrub[n] ? { sy: 0.8, turn: hash(s[0], s[1]) * 6 } : { s: 0.0001 }));
+  const kindName = (n) => content.nodeKinds[map.nodes.kind[n]].id;
+  const allSpots = map.nodes.x.map((x, n) => [x, map.nodes.y[n]]);
+  const nodeSpots = allSpots.map((s, n) => (kindName(n) === 'shrub' ? s : [-999, -999]));
+  // Salvage from the old ship, long fallen: heaps of hull plate, tangles of wire, drums of
+  // sealant. Each shows a cold glint while there is something left to take.
+  const debris = { heap: [], cable: [], drum: [] };
+  allSpots.forEach((s, n) => { if (debris[kindName(n)]) debris[kindName(n)].push(s); });
+  {
+    const plates = new Builder();
+    for (let i = 0; i < 5; i++) plates.box(1.0 - i * 0.12, 0.08, 0.7 - i * 0.06, mat((i % 2) * 0.12 - 0.06, 0.08 + i * 0.16, (i % 3) * 0.08 - 0.08, 0.15 * (i % 2 ? 1 : -1), i * 0.7, 0.2 * (i % 2 ? -1 : 1)), i % 2 ? 0x353e50 : 0x20242a);
+    plates.box(0.12, 0.6, 0.5, mat(0.5, 0.3, 0.1, 0, 0.4, 0.5), 0x313c43);
+    instances(plates.build(), solid, debris.heap, (s) => ({ turn: hash(s[0], s[1]) * 6 }));
+    const wire = new Builder();
+    for (let i = 0; i < 3; i++) wire.torus(0.32 - i * 0.05, 0.05, 4, 10, mat(0, 0.08 + i * 0.1, 0, Math.PI / 2 + i * 0.2, 0, i * 0.3), i === 1 ? 0x627594 : 0x2a2f32);
+    wire.box(0.5, 0.3, 0.4, mat(0.35, 0.15, -0.2, 0, 0.5, 0), 0x20242a);
+    instances(wire.build(), solid, debris.cable, (s) => ({ turn: hash(s[0], s[1]) * 6 }));
+    const drum = new Builder();
+    drum.cyl(0.32, 0.32, 0.85, 8, mat(0, 0.43, 0), 0x3e545b);
+    drum.torus(0.33, 0.03, 3, 10, mat(0, 0.2, 0, Math.PI / 2, 0, 0), 0x181c20);
+    drum.torus(0.33, 0.03, 3, 10, mat(0, 0.66, 0, Math.PI / 2, 0, 0), 0x181c20);
+    drum.cyl(0.28, 0.28, 0.6, 8, mat(0.55, 0.28, 0.2, 0, 0, Math.PI / 2), 0x353e50);
+    instances(drum.build(), solid, debris.drum, (s) => ({ turn: hash(s[0], s[1]) * 6 }));
+  }
+  // Wreck debris with a shape of its own (gear/index.js): the heap always there, a few glints in
+  // it while something is left to find.
+  const shaped = new Map(); // node -> its glints
+  {
+    const heapMat = figureMaterial(0.15), glintMat = figureMaterial(0.6);
+    allSpots.forEach((s, n) => {
+      if (kindName(n) === 'shrub' || debris[kindName(n)]) return;
+      const heap = nodeShape(kindName(n)), glint = nodeShape(kindName(n) + 'Glint');
+      if (!heap) return;
+      const turn = hash(s[0], s[1]) * 6;
+      for (const [g, m2] of [[heap, heapMat], [glint, glintMat]]) {
+        if (!g) continue;
+        const m = new THREE.Mesh(g, m2);
+        m.position.set((s[0] + 0.5) * M, groundY(s[0] + 0.5, s[1] + 0.5) - 0.05, (s[1] + 0.5) * M);
+        m.rotation.y = turn; m.scale.setScalar(1.15);
+        scene.add(m);
+        if (g === glint) shaped.set(n, m);
+      }
+    });
+  }
+  const glints = instances(new THREE.OctahedronGeometry(0.09, 0).translate(0.15, 0.95, 0.1), glowMaterial(0xd6edf5, { fog: 0.4 }), allSpots, (s, n) => ({ s: debris[kindName(n)] ? 1 : 0.0001 }));
+  const bushes = instances(paint(new THREE.IcosahedronGeometry(0.6, 0).translate(0, 0.4, 0), 0xffffff), solid, nodeSpots, (s) => (s[0] < 0 ? { s: 0.0001 } : { sy: 0.8, turn: hash(s[0], s[1]) * 6 }));
   const bushColor = (ready) => col.setHex(ready ? 0x4f7368 : PAL.moss5).multiplyScalar(ready ? 1 : 0.8);
   if (bushes) { nodeSpots.forEach((s, n) => bushes.setColorAt(n, bushColor(true))); bushes.instanceColor.needsUpdate = true; }
   const berryGeom = (() => {
@@ -291,14 +332,18 @@ export function createScene(canvas, content) {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(out), 3));
     return g;
   })();
-  const berries = instances(berryGeom, glowMaterial(0x91cbde, { fog: 0.5 }), nodeSpots, (s, n) => ({ turn: hash(s[0], s[1]) * 6, s: isShrub[n] ? 1 : 0.0001 }));
+  const berries = instances(berryGeom, glowMaterial(0x91cbde, { fog: 0.5 }), nodeSpots, (s) => (s[0] < 0 ? { s: 0.0001 } : { turn: hash(s[0], s[1]) * 6 }));
   const nodeReady = new Uint8Array(nodeSpots.length).fill(1);
   function setNode(n, ready) {
     if (!bushes || nodeReady[n] === (ready ? 1 : 0)) return;
     nodeReady[n] = ready ? 1 : 0;
-    if (!isShrub[n]) { const g = glints.get(n); if (g) g.visible = ready; return; }
-    const s = nodeSpots[n];
+    if (shaped.has(n)) { shaped.get(n).visible = ready; return; }
+    const s = allSpots[n];
     Pv.set((s[0] + 0.5) * M, groundY(s[0] + 0.5, s[1] + 0.5), (s[1] + 0.5) * M);
+    if (kindName(n) !== 'shrub') {
+      if (glints) { glints.setMatrixAt(n, M4.compose(Pv, Q.identity(), S.setScalar(ready ? 1 : 0.0001))); glints.instanceMatrix.needsUpdate = true; }
+      return;
+    }
     Q.setFromAxisAngle(UP, hash(s[0], s[1]) * 6);
     berries.setMatrixAt(n, M4.compose(Pv, Q, S.setScalar(ready ? 1 : 0.0001)));
     berries.instanceMatrix.needsUpdate = true;
@@ -315,22 +360,104 @@ export function createScene(canvas, content) {
     if (x !== null) { ring.position.set(x * M, groundY(x, z) + 0.06, z * M); ring.scale.setScalar(r * M); }
   }
 
+  // A pale column of light over where the opening sends you next.
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.3, 14, 6, 1, true).translate(0, 7, 0), glowMaterial(0xd6edf5, { transparent: true, opacity: 0.28, depthWrite: false, fog: 0.15 }));
+  beam.visible = false;
+  scene.add(beam);
+  function beacon(x, z) {
+    beam.visible = x !== null;
+    if (x !== null) beam.position.set(x * M, groundY(x, z), z * M);
+  }
+
   // ------------------------------------------------------------ figures (1.6 m)
   // Low Pass's Seeker (gfx/seeker.js): yours in the muted gold, the only yellowish thing
-  // in view; others in the Codex's neutral figure. Posed on the 12 fps grid, as the
-  // Seeker's own animations are; only where it stands moves every frame.
+  // in view; others in the Codex's neutral figure, and the camp's people in their own
+  // cloth. Posed on the 12 fps grid, as the Seeker's own animations are; only where it
+  // stands moves every frame.
   const SCALE = 1.6 / 1.75, STEP = 1000 / 12, HOP_MS = 620, HOP_M = 0.62, CYCLE = 1.9; // meters per two steps
   const shadowGeom = paint(new THREE.CircleGeometry(0.34, 12).rotateX(-Math.PI / 2), 0x05060a);
   const shadowMat = worldMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
-  function figure(self) {
+  // look: for you, { height, build, cloak } from content/looks.json (the cloak is always the
+  // gold, new, worn or faded, so it stays the one yellowish thing in view); for others, a key
+  // into LOOKS below.
+  const HEIGHT = { short: 0.94, middling: 1, tall: 1.06 }, BUILD = { slight: 0.9, even: 1, broad: 1.12 };
+  const box = (w, h, d, color, x, y, z, glow) => {
+    const m = new THREE.Mesh(glow ? new THREE.BoxGeometry(w, h, d) : paint(new THREE.BoxGeometry(w, h, d), color), glow ? glowMaterial(color, { fog: 0.5 }) : solid);
+    m.position.set(x, y, z);
+    return m;
+  };
+  // The camp's people: the Seeker's figure in their own cloth, each with one thing to tell
+  // them apart from far off.
+  const LOOKS = {
+    keeper: { cloth: 0x6b6258, shadow: 0x353e50, sheen: 0x94a6b1, lift: 0.1 },
+    warden: { cloth: 0x4f5d73, shadow: 0x20242a, sheen: 0x8fb4e8, lift: 0.3, spear: 0x181c20 },
+    surveyor: { cloth: 0x557c70, shadow: 0x2a2f32, sheen: 0xd6edf5, lift: 0.3, pack: 0x796e58 },
+    hand: { cloth: 0x796e58, shadow: 0x353e50, sheen: 0x94a6b1, lift: 0.1, pack: 0x61554c },
+  };
+  // cls: your class id, whose marks you carry (gfx/marks.js).
+  function figure(self, look = null, cls = null) {
+    const L = !self && LOOKS[look];
     const g = new THREE.Group();
-    const rig = new Seeker(g, self ? GOLD : NEUTRAL, self ? 0.4 : 0.15);
-    rig.root.scale.setScalar(SCALE);
+    const rig = new Seeker(g, self ? (CLOAKS[look?.cloak] || GOLD) : L || NEUTRAL, self ? 0.4 : L ? L.lift : 0.15);
+    const h = (self && HEIGHT[look?.height]) || 1, b = (self && BUILD[look?.build]) || 1;
+    rig.root.scale.set(SCALE * b, SCALE * h, SCALE * (1 + (b - 1) * 0.6));
+    if (L?.spear) { const s = box(0.05, 2.1, 0.05, L.spear, 0.36, 1.0, 0.1); rig.root.add(s); }
+    if (L?.pack) { const p = box(0.32, 0.4, 0.16, L.pack, 0, 1.2, -0.22); rig.root.add(p); }
+    if (self && cls) markFigure(rig, cls);
+    if (self && look?.wrap) wrapFigure(rig, look.wrap);
     const shadow = new THREE.Mesh(shadowGeom, shadowMat);
     shadow.position.y = 0.04;
     g.add(shadow);
     scene.add(g);
-    return { g, rig, shadow, o: pose0(), phase: 0, turn: 0, stride: 0, stepped: false, acc: STEP, hopAt: -1e9, landed: false };
+    return { g, rig, shadow, o: pose0(), phase: 0, turn: 0, stride: 0, stepped: false, acc: STEP, hopAt: -1e9, landed: false, tall: 2.15, ...struck() };
+  }
+
+  // Creatures on four legs. The back legs swing as a walker's legs and the front legs as
+  // its arms; in a fight the front legs strike.
+  const CRITTERS = {
+    hare: { size: 0.42, coat: 0xedf0f1, dark: 0xc4ced4, eye: 0x010202, ears: true },
+    marten: { size: 0.55, coat: 0x667389, dark: 0x353e50, eye: 0xd6edf5, glow: true, tail: 0x4f5d73, long: 1.5 },
+    thornback: { size: 1.0, coat: 0x353e50, dark: 0x20242a, eye: PAL.ember, glow: true, spines: 0xc4ced4, long: 1.2 },
+  };
+  function critter(look) {
+    const C = CRITTERS[look] || CRITTERS.marten;
+    const L = C.long || 1;
+    const g = new THREE.Group(), body = new THREE.Group();
+    body.add(box(0.36, 0.3, 0.6 * L, C.coat, 0, 0.42, 0));
+    const head = box(0.26, 0.24, 0.28, C.coat, 0, 0.58, 0.3 * L + 0.12);
+    head.add(box(0.05, 0.05, 0.02, C.eye, -0.07, 0.04, 0.145, !!C.glow));
+    head.add(box(0.05, 0.05, 0.02, C.eye, 0.07, 0.04, 0.145, !!C.glow));
+    if (C.ears) { head.add(box(0.06, 0.28, 0.04, C.coat, -0.06, 0.24, -0.06)); head.add(box(0.06, 0.28, 0.04, C.coat, 0.06, 0.24, -0.06)); }
+    body.add(head);
+    if (C.tail) { const t = box(0.1, 0.1, 0.5, C.tail, 0, 0.48, -0.3 * L - 0.22); t.rotation.x = 0.4; body.add(t); }
+    if (C.spines) for (let i = 0; i < 5; i++) {
+      const sp = new THREE.Mesh(paint(new THREE.ConeGeometry(0.06, 0.34, 4), C.spines), solid);
+      sp.position.set(((i % 2) - 0.5) * 0.14, 0.66, (i / 4 - 0.5) * 0.5 * L);
+      sp.rotation.x = -0.35;
+      body.add(sp);
+    }
+    const limb = (x, z) => { const p = new THREE.Group(); p.position.set(x, 0.3, z); p.add(box(0.09, 0.3, 0.09, C.dark, 0, -0.15, 0)); body.add(p); return p; };
+    const legs = [limb(-0.12, -0.22 * L), limb(0.12, -0.22 * L)];
+    const arms = [limb(-0.12, 0.22 * L), limb(0.12, 0.22 * L)];
+    body.scale.setScalar(C.size);
+    // its own copy of the world's material, so a flash when struck shows on it alone
+    const mat = worldMaterial();
+    body.traverse((o) => { if (o.material === solid) o.material = mat; });
+    // turn first, then pitch about its own length: a lunge or a crouch whichever way it faces
+    body.rotation.order = 'YXZ';
+    const shadow = new THREE.Mesh(shadowGeom, shadowMat);
+    shadow.position.y = 0.04;
+    shadow.scale.setScalar(C.size * 1.2);
+    g.add(body, shadow);
+    scene.add(g);
+    return { g, body, legs, arms, head, mat, size: C.size, phase: 0, turn: 0, stride: 0, stepped: false, hopAt: -1e9, tall: 0.9 * C.size + 0.35, critter: true, ...struck() };
+  }
+
+  // Falling over, t from 0 to 1.
+  function fall(f, t) {
+    const o = f.critter ? f.body : f.g;
+    o.rotation.z = Math.min(1, t * 2.2) * 1.45;
+    o.position.y -= Math.max(0, t - 0.6) * 0.8;
   }
   // Put on, or take off (id ''), what a figure wears or holds in one place.
   // The character for the character panel: your figure standing still, not in the world.
@@ -349,22 +476,78 @@ export function createScene(canvas, content) {
     } };
   }
   function wear(f, place, id) { dress(f.rig, place, id); if (place === WEAR.MAIN) f.armed = !!id; if (place === WEAR.OFF) f.carries = !!id; }
-  const tmpPose = pose0(), tmpWalk = pose0();
+  const tmpPose = pose0(), tmpWalk = pose0(), GUARD = ['lSh', 'lShZ', 'lEl', 'rSh', 'rShZ', 'rEl'];
   function hop(f, time) { if (time - f.hopAt > HOP_MS) f.hopAt = time; }
   // How high a figure is off the ground at this moment, in meters.
   const hopHeight = (f, time) => { const t = (time - f.hopAt) / HOP_MS; return t > 0 && t < 1 ? 4 * HOP_M * t * (1 - t) : 0; };
+  // Blows and being struck: one-shots, like a hop, started by scene.strike and scene.hurt.
+  // kind: 'swing' (melee), 'cast' (a shot or a spell thrown at someone), 'call' (on yourself).
+  const BLOW_MS = { chop: 440, sweep: 460, cast: 500, call: 620, lunge: 420 }, HURT_MS = 300;
+  const struck = () => ({ blow: 'chop', blowAt: -1e9, blowN: 0, side: 1, amp: 1, hurtAt: -1e9, hurtSide: 1 });
+  function strike(f, time, kind) {
+    // one blow at a time: an ability's use and its hit arrive together
+    if (time - f.blowAt < BLOW_MS[f.blow] * 0.7) return;
+    f.blowN++;
+    f.blow = f.critter ? 'lunge' : kind === 'swing' ? (f.blowN % 3 === 2 ? 'sweep' : 'chop') : kind === 'cast' ? 'cast' : 'call';
+    // empty hands take turns; a weapon stays in the right
+    f.side = f.armed || f.critter ? 1 : f.blowN % 2 ? 1 : -1;
+    f.amp = 0.85 + Math.random() * 0.3;
+    f.blowAt = time;
+  }
+  function hurt(f, time) { f.hurtAt = time; f.hurtSide = Math.random() < 0.5 ? -1 : 1; }
+  // How far into a one-shot, 0 to 1, or -1 when not in one.
+  const into = (at, ms, time) => { const k = (time - at) / ms; return k > 0 && k < 1 ? k : -1; };
+  // The recoil: up fast, then easing back down.
+  const recoil = (k) => (k < 0 ? 0 : k < 0.25 ? k / 0.25 : (1 - k) / 0.75);
+
+  function critterPose(f, moved, acting, time) {
+    f.body.rotation.y = f.turn;
+    const before = Math.floor(f.phase / Math.PI);
+    f.phase += moved * M * 3.4;
+    f.stepped = f.stride > 0.5 && Math.floor(f.phase / Math.PI) !== before;
+    const sw = Math.sin(f.phase) * 0.75 * f.stride;
+    f.legs[0].rotation.x = sw; f.legs[1].rotation.x = -sw;
+    // fighting and standing its ground: crouched, head low, the front legs set wide
+    const crouch = acting ? 1 - f.stride : 0;
+    const tq = Math.floor(time / STEP) * STEP; // the one-shots keep to the 12 fps grid
+    const sway = Math.sin(tq * 0.006) * 0.12 * crouch;
+    // the lunge: drawn back and reared, then the bite forward, then back to its feet
+    const kl = into(f.blowAt, BLOW_MS.lunge, tq);
+    let d = 0, pitch = 0, bite = 0, paw = 0;
+    if (kl >= 0) {
+      const u = kl < 0.4 ? kl / 0.4 : kl < 0.55 ? 1 : 1 - (kl - 0.55) / 0.45;
+      if (kl < 0.4) { d = -0.12 * u; pitch = -0.3 * u; paw = -0.7 * u; }
+      else { d = 0.34 * u; pitch = 0.32 * u; bite = 0.5 * u; paw = -1.3 * u; }
+      d *= f.amp; pitch *= f.amp;
+    }
+    // struck: knocked back and twisted, and a flash
+    const kh = into(f.hurtAt, HURT_MS, tq), r = recoil(kh);
+    d -= 0.18 * r; pitch -= 0.3 * r;
+    f.arms[0].rotation.x = -sw * 0.8 * (1 - crouch) + (-0.45 + sway) * crouch + paw;
+    f.arms[1].rotation.x = sw * 0.8 * (1 - crouch) + (-0.45 - sway) * crouch + paw * 0.8;
+    f.head.rotation.x = bite + 0.15 * crouch - 0.3 * r;
+    f.body.rotation.x = 0.14 * crouch + pitch;
+    f.body.rotation.z = 0.15 * r * f.hurtSide;
+    d *= f.size;
+    f.body.position.set(Math.sin(f.turn) * d, Math.abs(Math.sin(f.phase)) * 0.05 * f.stride - 0.05 * f.size * crouch, Math.cos(f.turn) * d);
+    const fl = kh >= 0 && kh < 0.4 ? 2.4 : 1;
+    f.mat.uniforms.uTint.value.setRGB(fl, fl * 0.94, fl * 0.9);
+  }
   // x, z in tiles. face: the direction it looks, in radians. moved: tiles covered this frame.
+  // acting: 'gather' (knelt to pick), 'fight' (on guard) or false.
   function pose(f, x, z, face, moved, acting, time, dt) {
-    const ht = hopHeight(f, time), ground = groundY(x, z);
-    f.g.position.set(x * M, ground, z * M);
-    f.rig.root.position.y = ht;
-    f.shadow.scale.setScalar(1 - ht * 0.6);
     let d = face - f.turn;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     f.turn += d * Math.min(1, dt * 0.014);
-    f.rig.root.rotation.y = f.turn;
     const going = moved > 0.0005 ? 1 : 0;
     f.stride += (going - f.stride) * Math.min(1, dt * 0.012);
+    if (f.critter) { f.g.position.set(x * M, groundY(x, z), z * M); critterPose(f, moved, acting, time); return; }
+    const ht = hopHeight(f, time), ground = groundY(x, z);
+    f.g.position.set(x * M, ground, z * M);
+    f.g.rotation.z = 0;
+    f.rig.root.position.y = ht;
+    f.shadow.scale.setScalar(1 - ht * 0.6);
+    f.rig.root.rotation.y = f.turn;
     const before = Math.floor(f.phase * 2);
     f.phase += (moved * M) / CYCLE;
     f.stepped = f.stride > 0.5 && ht === 0 && Math.floor(f.phase * 2) !== before;
@@ -378,22 +561,39 @@ export function createScene(canvas, content) {
     const o = Object.assign(tmpPose, pose0());
     const breathe = Math.sin(time * 0.0021);
     o.chestRx += breathe * 0.015; o.hipY += breathe * 0.004;
-    if (acting) pickPose(o, time / 1000);
-    else if (f.stride > 0.02) {
-      walkPose(Object.assign(tmpWalk, pose0()), f.phase % 1);
-      Object.assign(o, mixPose(o, tmpWalk, f.stride));
+    if (acting === 'gather') pickPose(o, time / 1000);
+    else {
+      if (acting === 'fight') fightPose(o, time / 1000);
+      if (f.stride > 0.02) {
+        walkPose(Object.assign(tmpWalk, pose0()), f.phase % 1);
+        const w = mixPose(o, tmpWalk, f.stride);
+        // fighting on the move: the legs walk, but the guard stays up
+        if (acting === 'fight') for (const k of GUARD) w[k] = o[k] + (tmpWalk[k] - o[k]) * f.stride * 0.25;
+        Object.assign(o, w);
+      }
     }
     if (f.inAir) Object.assign(o, mixPose(o, hopPose(Object.assign(tmpWalk, o), t), 0.85));
     // something held: the arm bent to carry it, not swinging free
     if (!acting && f.armed) { o.rEl = Math.min(o.rEl, -0.75); o.rSh = o.rSh * 0.5 - 0.12; }
     if (!acting && f.carries) { o.lEl = Math.min(o.lEl, -0.55); o.lSh = o.lSh * 0.5 - 0.08; }
+    const kb = into(f.blowAt, BLOW_MS[f.blow], time);
+    if (kb >= 0) blowPose(o, f.blow, kb, f.side, f.amp);
+    // struck: thrown back from the waist, arms flung, knocked a little way back, and a flash
+    const kh = into(f.hurtAt, HURT_MS, time), r = recoil(kh);
+    if (r) {
+      o.chestRx -= 0.42 * r; o.headRx -= 0.35 * r; o.hipY -= 0.05 * r; o.chestRz += 0.12 * r * f.hurtSide;
+      o.lSh += 0.3 * r; o.rSh += 0.3 * r; o.lShZ += 0.3 * r; o.rShZ -= 0.3 * r;
+    }
+    f.rig.root.position.x = -Math.sin(f.turn) * 0.14 * r;
+    f.rig.root.position.z = -Math.cos(f.turn) * 0.14 * r;
+    f.rig.material.uniforms.uFlash.value = kh >= 0 && kh < 0.4 ? 0.6 : 0;
     f.rig.apply(o, STEP / 1000);
   }
-  function drop(f) { scene.remove(f.g); }
+  function drop(f) { scene.remove(f.g); f.mat?.dispose(); }
 
   // ------------------------------------------------------------ things on the ground
   const gemGeom = new THREE.OctahedronGeometry(0.2, 0);
-  const itemColor = (id) => ({ berries: 0x91cbde, shard: 0xd6edf5 }[id] ?? PAL.snow3);
+  const itemColor = (id) => ({ berries: 0x91cbde, shard: 0xd6edf5, pelt: 0x94a6b1, spine: 0xedf0f1, token: 0x8fb4e8 }[id] ?? PAL.snow3);
   // Things lying about: the item's own shape on the ground, turned any which way. An item
   // without a shape is a small glowing gem that turns in the air.
   function thing(itemId, x, z) {
@@ -474,9 +674,29 @@ export function createScene(canvas, content) {
 
   // the menu's video settings: { pixels, hud, cap } for the pixel renderer, fov in degrees
   function settings({ fov, ...px }) {
+    if (fov) menuFov = fov;
     if (fov && fov !== camera.fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     pixel.set(px);
   }
 
-  return { groundY, setNode, mark, figure, wear, portraitFigure, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings };
+  // Looking from a point at a point (meters), for the ships; fov in degrees (null: the menu's).
+  let menuFov = camera.fov;
+  function look(from, to, fov = null, up = null) {
+    camera.position.copy(from);
+    camera.up.copy(up || UP);
+    camera.lookAt(to);
+    const f = fov ?? menuFov;
+    if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); }
+  }
+  function onFoot() {
+    camera.up.copy(UP);
+    if (camera.fov !== menuFov) { camera.fov = menuFov; camera.updateProjectionMatrix(); }
+  }
+  // The treetops (or the bare ground) under a point, in meters, for a ship flying over.
+  function canopy(xm, zm) {
+    const x = xm / M, z = zm / M, g = groundY(x, z);
+    return g + (wildness(x, z) > 1.2 ? 36 : 2);
+  }
+  const isCritter = (look) => !!CRITTERS[look];
+  return { groundY, setNode, mark, beacon, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, three: scene, camera, M };
 }

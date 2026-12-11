@@ -16,11 +16,15 @@ import { inMap } from './map.js';
 import { SHIFT } from './motion.js';
 import { go, stepMover, moving, forgetMotion, moveMessage } from './systems/move.js';
 import { useNode, nodeInReach, begin, attempt, stopAct } from './systems/gather.js';
-import { moveSlots, dropSlot, take, pickUp, removeGround, groundMessage, equip, unequip, wornMessage, slotCount } from './systems/pack.js';
+import { moveSlots, dropSlot, take, pickUp, removeGround, groundMessage, equip, unequip, wornMessage, slotCount, addItem } from './systems/pack.js';
 import { say, jump } from './systems/talk.js';
 import { attack, beginFight, swing, dueHeal, eat, hpMessage } from './systems/fight.js';
 import { dueNpc, describeNpc } from './systems/npc.js';
-import { talk, questMessage } from './systems/quest.js';
+import { questMessage } from './systems/quest.js';
+import { talk, choose } from './systems/dialogue.js';
+import { shipIntent, shipMessage, hangarMessage, settleShip } from './systems/ship.js';
+import { cast, dueBeat, rooted, classMessage, metersMessage, makeLevel, nextPiece } from './systems/class.js';
+import { beginOpening, openingMoved, trialLeave, grow } from './systems/trial.js';
 
 const FREE = new Set([C.SAY, C.MOVE, C.DROP, C.EAT, C.JUMP, C.EQUIP, C.UNEQUIP]);
 const MAX_FREE = 4;
@@ -70,6 +74,7 @@ export function step(world, intents, ch = newChanges()) {
       else if (kind === DUE.GROUND) dueGround(world, ch, id, T);
       else if (kind === DUE.NPC) dueNpc(world, ch, id, T);
       else if (kind === DUE.HEAL) dueHeal(world, ch, id, T);
+      else if (kind === DUE.BEAT) dueBeat(world, ch, id, T);
     }
   }
 
@@ -82,6 +87,7 @@ function duePlayer(world, ch, p, T) {
   if (!world.players.alive[p] || P.nextAt[p] !== T || !P.here[p]) return;
   if (moving(P, p)) {
     if (stepMover(world, ch, p, T)) arrive(world, ch, p, T);
+    openingMoved(world, ch, p, T);
   } else if (P.act[p] === ACT.GATHER) {
     attempt(world, ch, p, T);
   } else if (P.act[p] === ACT.FIGHT) {
@@ -117,11 +123,15 @@ function handle(world, ch, p, it, T) {
   const P = world.players.cols;
   const map = world.content.map;
   const kind = it[1];
+  // aboard a ship one does nothing on the land but leave it
+  if (P.aboard[p] && kind !== C.SHIP && kind !== C.SAY && kind !== C.MOVE && kind !== C.DROP && kind !== C.EAT) return kind === C.GO ? undefined : bad(ch, p);
   switch (kind) {
     case C.GO: {
       const [, , place, x, y, level, hx, hy] = it;
       if (![place, x, y, level, hx, hy].every(okInt) || place !== P.place[p] || level !== P.level[p]
         || Math.abs(hx) > 4096 || Math.abs(hy) > 4096) return bad(ch, p);
+      // anchored or set: you stay where you are
+      if (rooted(world, p, T)) { if (hx || hy) { tell(ch, p, [S.FIX, P.x[p], P.y[p]]); tell(ch, p, [S.NOTE, NOTE.ROOTED]); } return; }
       go(world, ch, p, x, y, hx, hy, T);
       return;
     }
@@ -160,6 +170,10 @@ function handle(world, ch, p, it, T) {
       talk(world, ch, p, it[2], T);
       return;
     }
+    case C.CHOOSE: {
+      choose(world, ch, p, it[2], it[3], T);
+      return;
+    }
     case C.ATTACK: {
       attack(world, ch, p, it[2], T);
       return;
@@ -167,6 +181,20 @@ function handle(world, ch, p, it, T) {
     case C.EAT: {
       const [, , slot] = it;
       if (!okInt(slot) || !eat(world, ch, p, slot)) bad(ch, p);
+      return;
+    }
+    case C.SHIP: {
+      const [, , op, a, b, c, d] = it;
+      if (!okInt(op) || !shipIntent(world, ch, p, op, a | 0, b | 0, c | 0, d | 0, T)) bad(ch, p);
+      return;
+    }
+    case C.CAST: {
+      const [, , a, who] = it;
+      if (!okInt(a) || !okInt(who ?? -1) || !cast(world, ch, p, a, who ?? -1, T)) bad(ch, p);
+      return;
+    }
+    case C.GROW: {
+      grow(world, ch, p, T);
       return;
     }
     case C.EQUIP: {
@@ -186,21 +214,37 @@ function handle(world, ch, p, it, T) {
 
 // ---------------------------------------------------------------- coming and going
 
-export function enterWorld(world, ch, key, name) {
+// opts: { cls: a class id, story: true for a new Story character (the opening), level: for a
+// Test character (bonded at that level, every piece grown) }.
+export function enterWorld(world, ch, key, name, opts = {}) {
+  const fresh = !world.playerByKey.has(key);
   const p = addPlayer(world, key);
   const P = world.players.cols;
   world.names[p] = name || key;
+  const cls = opts.cls ? world.content.classId?.[opts.cls] : undefined;
+  if (cls !== undefined && !P.cls[p]) {
+    P.cls[p] = cls + 1;
+    if (opts.level) {
+      makeLevel(world, p, Math.max(1, Math.min(50, opts.level | 0)));
+      for (let i = 0, ab = nextPiece(world, p); ab && i < 8 && addItem(world, ch, p, ab.piece, 1); i++) ab = nextPiece(world, p);
+    } else if (!fresh || !opts.story) P.bonded[p] = 1; // a character from before classes: bonded, no opening
+  }
+  if (fresh && opts.story && !opts.level) beginOpening(world, ch, p);
+  settleShip(world, p);
   if (!P.here[p]) {
     P.here[p] = 1;
     indexPlayer(world, p, chunkOfPlayer(world, p));
     for (const m of describePlayer(world, p)) emit(ch, chunkOfPlayer(world, p), m);
   }
+  P.trial[p] = 0; // a trial left half done begins again from its start
+  openingMoved(world, ch, p, world.tick);
   return p;
 }
 
 export function leaveWorld(world, ch, p) {
   const P = world.players.cols;
   if (!P.here[p]) return;
+  trialLeave(world, ch, p);
   stopAct(world, ch, p);
   forgetMotion(world, p);
   P.nextAt[p] = 0;
@@ -234,6 +278,7 @@ export function describePlayer(world, p) {
   } else if (P.act[p] === ACT.FIGHT) {
     out.push([S.ACT, p, P.act[p], NPC_BASE + P.actTarget[p], P.actSince[p], world.content.rules.beat]);
   }
+  if (P.ship[p]) out.push(shipMessage(world, p));
   return out;
 }
 
@@ -286,6 +331,12 @@ export function describeSelf(world, p) {
   out.push(hpMessage(world, p));
   const q = Math.max(1, world.content.quests.length);
   for (let i = 0; i < world.content.quests.length; i++) if (P.quest[p * q + i]) out.push(questMessage(world, p, i));
+  if (world.content.ships) out.push(hangarMessage(world, p));
+  if (P.cls[p]) {
+    out.push(classMessage(world, p), metersMessage(world, p, world.tick));
+    const A = world.content.abilityMax;
+    for (let a = 0; a < A; a++) if (P.ready[p * A + a] > world.tick) out.push([S.WAIT, a, P.ready[p * A + a]]);
+  }
   return out;
 }
 

@@ -1,7 +1,7 @@
 // Content as it is written (text and JSON, with names) becomes content as the rules use it
 // (numbers). Index 0 of every list means "nothing", so a zero in a table is empty.
 
-import { parseMap } from './map.js';
+import { parseMap, walkable } from './map.js';
 import { hashString } from './table.js';
 import { WEAR, WEAR_PLACES } from './kinds.js';
 
@@ -45,7 +45,11 @@ export function compileContent(raw) {
   const map = parseMap(raw.map, raw.legend, nodeKindId);
   const { npcKinds, npcKindId, spawns } = compileNpcs(raw, itemId);
   const { quests, questId } = compileQuests(raw, itemId, skillId, npcKindId);
+  const { classes, classId, abilityMax } = compileClasses(raw, itemId);
+  const opening = compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map);
+  const ships = compileShips(raw, itemId);
   for (const k of npcKinds) if (k) k.gives = quests.map((q, i) => (q.giver === npcKindId[k.id] ? i : -1)).filter((i) => i >= 0);
+  const { flags, flagId, exchanges } = compileDialogue(raw, { itemId, skillId, npcKindId, npcKinds, questId, quests });
   const r = raw.rules;
   // The pockets come after the backpack's own slots, one run of slots per place that opens one.
   const pockets = [];
@@ -65,7 +69,9 @@ export function compileContent(raw) {
   };
   return {
     raw,
-    items, itemId, skills, skillId, nodeKinds, nodeKindId, map, npcKinds, npcKindId, spawns, quests, questId,
+    items, itemId, skills, skillId, nodeKinds, nodeKindId, map, npcKinds, npcKindId, spawns, quests, questId, ships,
+    classes, classId, abilityMax, opening,
+    flags, flagId, exchanges,
     rules: {
       speed: r.speed | 0,
       radius: r.radius | 0,
@@ -84,6 +90,8 @@ export function compileContent(raw) {
       regen: r.regen | 0,
       beat: r.beat | 0,
       talkReach: r.talkReach | 0,
+      measure: r.measure | 0 || 10,
+      classHealth: r.classHealth | 0 || 120,
     },
     levels: levelTable(),
     hash: hashString(0x811c9dc5, JSON.stringify(raw)),
@@ -152,12 +160,20 @@ function compileNpcs(raw, itemId) {
         return { item: itemId[d.item], chance: d.chance | 0, amt: d.amt || 1 };
       }),
       barks: (strings[id]?.barks || []).length,
+      trial: !!k.trial, // wakes only in a trial (systems/trial.js), never by itself
+      every: k.every | 0 || 1, // beats between its blows
+      sting: k.false | 0, // a false shape: struck, it is gone, and this much comes back at you
+      thread: !!k.thread, // the real one among false shapes: the page shows its thread
+      poison: k.poison | 0, // beats of poison its blows leave
+      greets: (strings[id]?.greets || []).length,
+      tree: null, // their conversation, from dialogue.json
     });
   }
   const spawns = [];
   const seen = {};
   for (const [kind, x, y] of raw.npcs?.spawns || []) {
     if (!npcKindId[kind]) throw new Error(`a spawn names "${kind}", which is not an npc kind`);
+    if (npcKinds[npcKindId[kind]].trial) throw new Error(`a spawn names "${kind}", which only lives in a trial (opening.json)`);
     seen[kind] = (seen[kind] || 0) + 1;
     spawns.push({ id: seen[kind] === 1 ? kind : `${kind}-${seen[kind]}`, kind: npcKindId[kind], x: x | 0, y: y | 0 });
   }
@@ -166,7 +182,8 @@ function compileNpcs(raw, itemId) {
 
 // Quests: a giver, what must be done first, steps, a reward. A step is one of
 //   { talk: npc }   { kill: npc kind, count }   { bring: item, count, to: npc }
-export const STEP = { TALK: 1, KILL: 2, BRING: 3 };
+//   { go: "spot" } (your spirit's spot)   { trial: true }   { grow: true } (a piece at the vat)
+export const STEP = { TALK: 1, KILL: 2, BRING: 3, GO: 4, TRIAL: 5, GROW: 6 };
 function compileQuests(raw, itemId, skillId, npcKindId) {
   const quests = [];
   const questId = {};
@@ -179,14 +196,227 @@ function compileQuests(raw, itemId, skillId, npcKindId) {
       id,
       giver: npc(q.giver),
       needs: q.needs ? questId[q.needs] ?? (() => { throw new Error(`quest "${id}" needs "${q.needs}", which is not a quest`); })() : -1,
+      auto: !!q.auto, // begun by itself for a new Story character; while it runs, nobody offers another
       steps: q.steps.map((s) => (s.talk ? { type: STEP.TALK, npc: npc(s.talk), count: 1 }
         : s.kill ? { type: STEP.KILL, npc: npc(s.kill), count: s.count | 0 || 1 }
-          : { type: STEP.BRING, item: item(s.bring), count: s.count | 0 || 1, npc: npc(s.to) })),
+          : s.go ? { type: STEP.GO, npc: -1, count: 1 }
+            : s.trial ? { type: STEP.TRIAL, npc: -1, count: 1 }
+              : s.grow ? { type: STEP.GROW, npc: -1, count: 1 }
+                : { type: STEP.BRING, item: item(s.bring), count: s.count | 0 || 1, npc: npc(s.to) })),
       xp: Object.entries(q.reward?.xp || {}).map(([s, v]) => [skillId[s], v | 0]),
       items: Object.entries(q.reward?.items || {}).map(([i, v]) => [item(i), v | 0]),
     });
   }
   return { quests, questId };
+}
+
+// Classes (classes.json): one per spirit, in the menu's order; a character keeps its index + 1.
+// Only those that answer have abilities. An ability's index is its place in the class's list
+// without the plain attack, which is what the bar and the waits count by.
+export const AB = { PLAIN: 0, SPIRIT: 1, TECH: 2 };
+const EFFECTS = ['dmg', 'soak', 'stagger', 'heal', 'ally', 'brace', 'shield', 'cover', 'taunt', 'root', 'plant', 'dot', 'lamp', 'cleanse', 'pull', 'sure', 'pierce', 'mark', 'censer', 'retreat', 'foresee', 'weaken'];
+function compileClasses(raw, itemId) {
+  const list = raw.classes?.classes || [];
+  let abilityMax = 1;
+  const classes = list.map((c, i) => {
+    if (!c.answers) return { id: c.id, i, answers: false, abilities: [], plain: null, slots: [] };
+    const one = (a) => {
+      const kind = a.kind === 'plain' ? AB.PLAIN : a.kind === 'S' ? AB.SPIRIT : a.kind === 'T' ? AB.TECH : -1;
+      if (kind < 0) throw new Error(`ability "${a.id}" of ${c.id} is of kind "${a.kind}": plain, S or T`);
+      if (kind === AB.TECH && !itemId[a.piece]) throw new Error(`ability "${a.id}" of ${c.id} grows from "${a.piece}", which is not an item`);
+      for (const k of Object.keys(a)) if (!['id', 'name', 'kind', 'level', 'bond', 'heat', 'takes', 'wait', 'reach', 'piece', 'about'].includes(k) && !EFFECTS.includes(k)) throw new Error(`ability "${a.id}" of ${c.id} has "${k}", which the rules do not know`);
+      const out = { id: a.id, kind, level: a.level | 0 || 1, bond: a.bond | 0, heat: a.heat | 0, takes: a.takes ?? 1, wait: a.wait | 0, reach: (a.reach | 0) * 256, piece: kind === AB.TECH ? itemId[a.piece] : 0 };
+      for (const k of EFFECTS) if (a[k] !== undefined) out[k] = a[k];
+      return out;
+    };
+    const all = (c.abilities || []).map(one);
+    const plain = all.find((a) => a.kind === AB.PLAIN);
+    if (!plain) throw new Error(`class ${c.id} has no plain attack`);
+    const abilities = all.filter((a) => a !== plain);
+    abilityMax = Math.max(abilityMax, abilities.length);
+    return {
+      id: c.id, i, answers: true, health: c.health | 0, bondBack: c.bondBack | 0, cool: c.cool | 0,
+      slots: (c.slots || []).map(([l, k]) => [l | 0, k === 'T' ? AB.TECH : AB.SPIRIT]),
+      plain, abilities,
+    };
+  });
+  return { classes, classId: Object.fromEntries(classes.map((c, i) => [c.id, i])), abilityMax };
+}
+
+// The opening (opening.json). Each trial's creatures become spawns at the end of the list,
+// asleep until their wave (systems/trial.js); their names say whose trial and which wave.
+function compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map) {
+  const o = raw.opening;
+  if (!o) return null;
+  const mid = (t) => t * 256 + 128;
+  const spots = classes.map(() => null);
+  for (const [id, sp] of Object.entries(o.spots || {})) {
+    const c = classId[id];
+    if (c === undefined || !classes[c].answers) throw new Error(`opening.json has a spot for "${id}", which is not a class that answers`);
+    const [sx, sy] = sp.at;
+    if (!walkable(map, sx, sy)) throw new Error(`the ${id} spot (${sx}, ${sy}) is not open ground`);
+    const waves = sp.waves.map((w, wi) => {
+      const first = spawns.length;
+      for (const [kind, dx, dy] of w.creatures || []) {
+        const k = npcKindId[kind];
+        if (!k) throw new Error(`the ${id} trial names "${kind}", which is not an npc kind`);
+        if (!walkable(map, sx + dx, sy + dy)) throw new Error(`the ${id} trial puts a ${kind} at (${sx + dx}, ${sy + dy}), which is not open ground`);
+        spawns.push({ id: `trial-${id}-${wi + 1}-${spawns.length - first + 1}`, kind: k, x: sx + dx, y: sy + dy, trial: c + 1 });
+      }
+      const gives = w.gives ? classes[c].abilities.findIndex((a) => a.id === w.gives) : -1;
+      if (w.gives && gives < 0) throw new Error(`the ${id} trial gives "${w.gives}", which is not one of its abilities`);
+      return { first, last: spawns.length, tide: w.tide ? [w.tide[0] | 0, w.tide[1] | 0] : null, gives };
+    });
+    spots[c] = { x: mid(sx), y: mid(sy), waves };
+  }
+  const [ax, ay] = o.arrive;
+  if (!walkable(map, ax, ay)) throw new Error(`opening.json arrives at (${ax}, ${ay}), which is not open ground`);
+  return {
+    arrive: [mid(ax), mid(ay)],
+    vat: o.vat || 'vat',
+    vatReach: o.vatReach | 0 || 640,
+    near: (o.near | 0 || 4) * 256,
+    leave: (o.leave | 0 || 16) * 256,
+    pause: o.pause | 0 || 2,
+    bondXp: o.bonded?.xp | 0,
+    bondItems: Object.entries(o.bonded?.items || {}).map(([i, n]) => { if (!itemId[i]) throw new Error(`the opening gives "${i}", which is not an item`); return [itemId[i], n | 0]; }),
+    spots,
+  };
+}
+
+// Class experience: from level L to L + 1 costs 50 L (L + 1). The total for level n is
+// 50 (n - 1) n (n + 1) / 3 (plans/classes.md).
+export const classXpFor = (n) => (50 * (n - 1) * n * (n + 1)) / 3;
+export function classLevelOf(xp) {
+  let l = 1;
+  while (l < 50 && xp >= classXpFor(l + 1)) l++;
+  return l;
+}
+
+// Ships: the designs one may build and what each costs, the upgrades by track and level, how
+// fast a hull wears in flight and what mends it, where a new ship stands. Costs are lists
+// of [item, count]. How each design flies is for the page (the rules never fly it).
+export const UPGRADES = ['engine', 'wings', 'hull'];
+function compileShips(raw, itemId) {
+  const S = raw.ships;
+  if (!S) return null;
+  const cost = (where, c) => Object.entries(c || {}).map(([i, n]) => {
+    if (!itemId[i]) throw new Error(`${where} needs "${i}", which is not an item`);
+    return [itemId[i], n | 0];
+  });
+  const designs = Object.entries(S.designs).map(([id, d]) => ({ id, cost: cost(`ship "${id}"`, d.cost) }));
+  const dirs = { east: [1024, 0], west: [-1024, 0], south: [0, 1024], north: [0, -1024] };
+  return {
+    designs,
+    designId: Object.fromEntries(designs.map((d, i) => [d.id, i])),
+    upgrades: UPGRADES.map((t) => (S.upgrades[t] || []).map((c, l) => cost(`the ${t} upgrade ${l + 1}`, c))),
+    pad: { x: S.pad.x * 256 + 128, y: S.pad.y * 256 + 128, f: dirs[S.pad.heading] || dirs.east },
+    benchReach: S.benchReach | 0,
+    shipReach: S.shipReach | 0,
+    most: S.wear.most | 0,
+    perMinute: S.wear.perMinute | 0,
+    hullEases: S.wear.hullEases | 0,
+    repair: cost('mending', { sealant: S.repair.sealant, plate: S.repair.plate }),
+    mends: S.repair.mends | 0,
+  };
+}
+
+// Conversations (dialogue.json). Each person who talks may have a tree: a "hub" node that a
+// conversation opens on, and nodes with lines (what they say, the first that fits) and
+// options (what you may answer, those that fit). Lines and options may carry a condition
+// ("if") and things that happen ("do"). An option goes "to" another node, or ends the talk.
+// The words are in strings.json, under dialogue.<person>.<node>.
+//
+//   if: { flag } { not: flag } { quest, is: none|active|done|begun, step } { has: item, count }
+//       { level: { skill: n } }, or a list of these, all of which must hold
+//   do: { set: flag(s) } { clear: flag(s) } { give: { item: n } } { take: { item: n } } { xp: { skill: n } }
+//
+// Flags are what a person remembers about you, per player. Exchanges are a few lines two
+// people say to each other when they stand near: { id: [speaker, speaker, ...] }.
+function compileDialogue(raw, { itemId, skillId, npcKindId, npcKinds, questId, quests }) {
+  const d = raw.dialogue || {};
+  const flags = [];
+  const flagId = {};
+  const flag = (name) => {
+    if (typeof name !== 'string' || !name) throw new Error(`a flag must be a name, not ${JSON.stringify(name)}`);
+    if (flagId[name] === undefined) { flagId[name] = flags.length; flags.push(name); }
+    return flagId[name];
+  };
+  const where = (at) => (what) => { throw new Error(`dialogue ${at}: ${what}`); };
+
+  function cond(c, at) {
+    if (!c) return null;
+    const fail = where(at);
+    const all = (Array.isArray(c) ? c : [c]).map((x) => {
+      const out = [];
+      for (const k of Object.keys(x)) if (!['flag', 'not', 'quest', 'is', 'step', 'has', 'count', 'level'].includes(k)) fail(`"${k}" is not a condition`);
+      if (x.flag) out.push({ flag: flag(x.flag), want: 1 });
+      if (x.not) out.push({ flag: flag(x.not), want: 0 });
+      if (x.quest) {
+        const q = questId[x.quest];
+        if (q === undefined) fail(`"${x.quest}" is not a quest`);
+        const n = quests[q].steps.length;
+        const range = x.step ? [x.step, x.step]
+          : { none: [0, 0], active: [1, n], done: [n + 1, n + 1], begun: [1, n + 1] }[x.is || 'begun'];
+        if (!range) fail(`"${x.is}" is not a quest state`);
+        out.push({ quest: q, lo: range[0], hi: range[1] });
+      }
+      if (x.has) {
+        if (!itemId[x.has]) fail(`"${x.has}" is not an item`);
+        out.push({ item: itemId[x.has], count: x.count | 0 || 1 });
+      }
+      if (x.level) for (const [s, v] of Object.entries(x.level)) {
+        if (skillId[s] === undefined) fail(`"${s}" is not a skill`);
+        out.push({ skill: skillId[s], level: v | 0 });
+      }
+      return out;
+    });
+    return all.flat();
+  }
+
+  function effects(e, at) {
+    if (!e) return null;
+    const fail = where(at);
+    const list = (v) => (Array.isArray(v) ? v : [v]);
+    const items = (o) => Object.entries(o).map(([i, n]) => { if (!itemId[i]) fail(`"${i}" is not an item`); return [itemId[i], n | 0 || 1]; });
+    for (const k of Object.keys(e)) if (!['set', 'clear', 'give', 'take', 'xp'].includes(k)) fail(`"${k}" is not something that can happen`);
+    return {
+      set: e.set ? list(e.set).map(flag) : [],
+      clear: e.clear ? list(e.clear).map(flag) : [],
+      give: e.give ? items(e.give) : [],
+      take: e.take ? items(e.take) : [],
+      xp: Object.entries(e.xp || {}).map(([s, v]) => { if (skillId[s] === undefined) fail(`"${s}" is not a skill`); return [skillId[s], v | 0]; }),
+    };
+  }
+
+  for (const [who, tree] of Object.entries(d.people || {})) {
+    const kind = npcKindId[who];
+    if (!kind) throw new Error(`dialogue for "${who}", who is not an npc kind`);
+    if (!npcKinds[kind].talk) throw new Error(`dialogue for "${who}", who does not talk`);
+    const ids = Object.keys(tree.nodes || {});
+    const nodeAt = Object.fromEntries(ids.map((id, i) => [id, i]));
+    const to = (id, at) => { if (nodeAt[id] === undefined) where(at)(`"${id}" is not a node`); return nodeAt[id]; };
+    const nodes = ids.map((id) => {
+      const nd = tree.nodes[id];
+      const at = `${who}.${id}`;
+      if (!nd.lines?.length) where(at)('a node needs at least one line');
+      return {
+        id,
+        lines: nd.lines.map((l) => ({ id: l.id, cond: cond(l.if, at), does: effects(l.do, at) })),
+        options: (nd.options || []).map((o) => ({ id: o.id, cond: cond(o.if, at), does: effects(o.do, at), to: o.to ? to(o.to, at) : -1 })),
+      };
+    });
+    npcKinds[kind].tree = { hub: to(tree.hub, who), nodes };
+  }
+
+  const exchanges = Object.entries(d.exchanges || {}).map(([id, speakers]) => {
+    const ks = speakers.map((s) => { if (!npcKindId[s]) throw new Error(`exchange "${id}" names "${s}", who is not an npc kind`); return npcKindId[s]; });
+    const b = ks.find((k) => k !== ks[0]);
+    if (!b) throw new Error(`exchange "${id}" needs two people`);
+    if (ks.some((k) => k !== ks[0] && k !== b)) throw new Error(`exchange "${id}" is for two people only`);
+    return { id, a: ks[0], b, lines: ks.map((k) => (k === ks[0] ? 0 : 1)) };
+  });
+  return { flags, flagId, exchanges };
 }
 
 // Experience needed for each level, 1 to 99, in whole numbers.

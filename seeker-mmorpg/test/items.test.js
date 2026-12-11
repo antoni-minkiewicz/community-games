@@ -163,12 +163,12 @@ test('a character from before there was anything to wear is given the kit', () =
   for (const key of Object.keys(save.players)) {
     save.players[key] = save.players[key].split('\n').filter(Boolean).map((l) => {
       const r = JSON.parse(l);
-      if (r.format) r.format = 3;
+      if (r.format) r.format = 4;
       if (r.player) delete r.player.worn;
       return JSON.stringify(r);
     }).join('\n') + '\n';
   }
-  save.world = save.world.replace(/"format":4/, '"format":3');
+  save.world = save.world.replace(/"format":6/, '"format":4');
   const again = fromSave(content, save);
   assert.equal(worn(again, p, WEAR.COAT), id('felt-wrap'));
   assert.equal(worn(again, p, WEAR.MAIN), id('flint-knife'));
