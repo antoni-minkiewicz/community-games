@@ -20,7 +20,7 @@ export const CHUNK_VERSION = 3; // 2: the legend's renamed letters (cairn o, dec
 export const M = 4, G = CHUNK + 2 * M; // a margin of tiles round the chunk for looking at neighbours
 const FAR = 255;
 
-const GROUND_CHAR = {
+export const GROUND_CHAR = {
   'deep sea': '~', sea: '~', sand: ':', 'tidal flat': ';', marsh: '%', moss: ',', 'fog pines': '.',
   'open pines': '.', burn: 'a', 'burn edge': '.', 'hot ground': 'h', heather: 'e', 'tree line': 'e',
   scree: 'x', snow: 's', rock: '#', river: ',', lake: '~', ash: 'a', salt: '$', ice: 'i',

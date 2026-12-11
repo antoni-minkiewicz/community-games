@@ -11,11 +11,14 @@ import { GIANTS } from './gfx/horizon.js';
 import { MAX_SLOTS, ago } from '../roster.js';
 
 const KEEP = 'seeker-mmorpg-settings';
+// how far you see: near on a phone (the near land alone), far elsewhere (gfx/far.js)
+const SIGHT = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'near' : 'far';
 const DEFAULTS = {
-  pixels: 'auto', fov: 52, bright: 1, cap: 0, fps: false, giants: GIANTS,
+  pixels: 'auto', fov: 52, bright: 1, cap: 0, fps: false, giants: GIANTS, sight: SIGHT,
   hud: 0.75, hudOn: true, look: 1, helper: true,
   master: 0.85, music: 0.85, sfx: 0.8, ambience: 0.5, voices: true,
 };
+const SIGHTS = [['near', 'Near'], ['far', 'Far'], ['farthest', 'Farthest']];
 const PIXELS = [['auto', 'Auto'], ['sharp', 'Sharp'], ['fine', 'Fine'], ['standard', 'Standard'], ['chunky', 'Chunky']];
 const HUD = [[0.6, 'Smallest'], [0.75, 'Small'], [1, 'Medium'], [1.25, 'Large'], [1.5, 'Largest']];
 const FOV = [45, 52, 60, 70, 80, 90];
@@ -101,12 +104,13 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
       case 'video': return [
         ...(canFullscreen() ? [{ label: 'Full screen', value: isFullscreen() ? 'On' : 'Off', change: () => setFullscreen(!isFullscreen()) }] : []),
         choice('Pixels', 'pixels', PIXELS),
+        choice('How far you see', 'sight', SIGHTS),
         choice('Field of view', 'fov', FOV, (v) => `${v}°`),
         { label: 'Brightness', value: `${Math.round(s.bright * 100)}%`, change: (d) => { s.bright = Math.max(0.6, Math.min(1.6, Math.round((s.bright + d * 0.1) * 10) / 10)); changed(); } },
         choice('Frame rate limit', 'cap', CAP),
         onOff('Show frame rate', 'fps'),
         onOff('Mountains in the fog', 'giants', 'Shown', 'Hidden'),
-        { label: 'Reset video', act: () => { for (const k of ['pixels', 'fov', 'bright', 'cap', 'fps', 'giants']) s[k] = DEFAULTS[k]; changed(); render(); } },
+        { label: 'Reset video', act: () => { for (const k of ['pixels', 'sight', 'fov', 'bright', 'cap', 'fps', 'giants']) s[k] = DEFAULTS[k]; changed(); render(); } },
         back,
       ];
       case 'interface': return [

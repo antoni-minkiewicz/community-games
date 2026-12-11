@@ -66,15 +66,25 @@ function tier(G, yb, yt, r, spokes, droop, top, tip, under, phase, ox = 0, oz = 
   }
 }
 
+// The far tree: cones stacked one over the next, [foot, tip, radius, turn] each, coloured
+// [skirt, tier's tip, cap's skirt, cap's tip], so the whole runs from dark at the foot to
+// pale at the top. The cones are open beneath: from the air nobody sees under them.
+function farTiers(G, cones, [lo, mid, capLo, hi], sides) {
+  cones.forEach(([yb, yt, r, turn], c) => {
+    const top = c === cones.length - 1, foot = top ? capLo : lo, tip = top ? hi : mid;
+    for (let i = 0; i < sides; i++) {
+      const a0 = turn + (i / sides) * Math.PI * 2, a1 = turn + ((i + 1) / sides) * Math.PI * 2;
+      G.tri([0, yt, 0], [Math.cos(a1) * r, yb, Math.sin(a1) * r], [Math.cos(a0) * r, yb, Math.sin(a0) * r], tip, foot, foot);
+    }
+  });
+}
+
 function spruce(lod) {
   const G = new Geo();
   if (lod === 2) {
-    // far: a five-sided spire
-    const s = 5;
-    for (let i = 0; i < s; i++) {
-      const a0 = (i / s) * Math.PI * 2, a1 = ((i + 1) / s) * Math.PI * 2;
-      G.tri([0, 1, 0], [Math.cos(a1) * 0.2, 0.08, Math.sin(a1) * 0.2], [Math.cos(a0) * 0.2, 0.08, Math.sin(a0) * 0.2], 0x3e545b, 0x2a2f32, 0x2a2f32);
-    }
+    // far: two stacked tiers of four faces, dark at the skirt and pale at the tip, the upper
+    // turned against the lower, so from above it is a pale middle in a dark ring
+    farTiers(G, [[0.08, 0.56, 0.25, 0], [0.42, 1, 0.15, 0.785]], [0x1c1d22, 0x3e545b, 0x2a2f32, 0x94a6b1], 4);
     return G.build();
   }
   const tiers = lod === 0 ? 6 : 3;
@@ -97,14 +107,8 @@ function spruce(lod) {
 function fir(lod) {
   const G = new Geo();
   if (lod === 2) {
-    const s = 6;
-    for (let i = 0; i < s; i++) {
-      const a0 = (i / s) * Math.PI * 2, a1 = ((i + 1) / s) * Math.PI * 2;
-      const p = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
-      G.tri([0, 1, 0], p(a1, 0.22, 0.62), p(a0, 0.22, 0.62), 0x2a2f32, 0x21252c, 0x21252c);
-      G.tri(p(a0, 0.22, 0.62), p(a1, 0.22, 0.62), p(a1, 0.3, 0.2), 0x21252c);
-      G.tri(p(a0, 0.22, 0.62), p(a1, 0.3, 0.2), p(a0, 0.3, 0.2), 0x21252c);
-    }
+    // far: a broad low tier and a round cap, five faces each
+    farTiers(G, [[0.18, 0.62, 0.31, 0], [0.5, 1, 0.2, 0.63]], [0x181c20, 0x353e50, 0x21252c, 0x667389], 5);
     return G.build();
   }
   const tiers = lod === 0 ? 5 : 3;
@@ -198,9 +202,10 @@ function oldPine(lod) {
     const s = 6, ox = 0.015, oz = -0.01, apex = [0.005, 1, 0], foot = [0, 0.44, 0];
     for (let i = 0; i < s; i++) {
       const a0 = (i / s) * Math.PI * 2, a1 = ((i + 1) / s) * Math.PI * 2, wide = 0.19 + 0.03 * (i % 2);
-      G.tri(apex, p(a1, 0.12, 0.85, ox, oz), p(a0, 0.12, 0.85, ox, oz), 0x2a2f32, 0x21252c, 0x21252c);
-      G.tri(p(a0, 0.12, 0.85, ox, oz), p(a1, 0.12, 0.85, ox, oz), p(a1, wide, 0.6, ox, oz), 0x21252c);
-      G.tri(p(a0, 0.12, 0.85, ox, oz), p(a1, wide, 0.6, ox, oz), p(a0, wide, 0.6, ox, oz), 0x21252c);
+      // pale on its blunt top, dark at the rim and beneath
+      G.tri(apex, p(a1, 0.12, 0.85, ox, oz), p(a0, 0.12, 0.85, ox, oz), 0x94a6b1, 0x4f5d73, 0x4f5d73);
+      G.tri(p(a0, 0.12, 0.85, ox, oz), p(a1, 0.12, 0.85, ox, oz), p(a1, wide, 0.6, ox, oz), 0x4f5d73, 0x4f5d73, 0x21252c);
+      G.tri(p(a0, 0.12, 0.85, ox, oz), p(a1, wide, 0.6, ox, oz), p(a0, wide, 0.6, ox, oz), 0x4f5d73, 0x21252c, 0x21252c);
       G.tri(foot, p(a0, wide, 0.6, ox, oz), p(a1, wide, 0.6, ox, oz), 0x181c20);
     }
     return G.build();

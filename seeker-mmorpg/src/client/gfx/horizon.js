@@ -39,9 +39,12 @@ ${COMMON}
 uniform float uGiants, uGiantOver;
 uniform float uGiantNear, uGiantFar;
 uniform vec3 uGiantTone, uSkyMid;
+uniform vec3 uHole;
 varying vec3 vColor;
 varying vec3 vWorld;
 void main() {
+  // well inside the hole (the sea's too, which is not sunk), what draws the land there does
+  if (uHole.z > 0.0 && distance(vWorld.xz, uHole.xy) < uHole.z - 150.0) discard;
   vec3 cr = cross(dFdx(vWorld), dFdy(vWorld));
   float cl = length(cr);
   vec3 v = normalize(uCamPos - vWorld);
@@ -84,8 +87,10 @@ function landColor(h, slope) {
 // heights: Float32Array of size * size, meters, sea level 0, row by row from the north-west,
 // one per cellTiles land tiles (the value of the cell's middle). originX, originY: the land
 // tile where the playable map's (0, 0) is. hole: metres round the camera where the scene draws
-// the near land itself (gfx/terrain.js); the horizon sinks under it, and follow(camera
-// position) moves it. Returns a THREE.Group for the far pass, with setGiants(on) and follow.
+// the near land itself (gfx/terrain.js), or, when the far land is seen, the wood shell
+// (gfx/shell.js) draws it; the horizon sinks under it, sink(metres) changes it, and
+// follow(camera position) moves it. Returns a THREE.Group for the far pass, with
+// setGiants(on), sink and follow.
 export function createHorizon({ heights, size, cellTiles = 64, originX = 0, originY = 0, giants = GIANTS, hole = 0 }) {
   const group = new THREE.Group();
   const toX = (tile) => (tile - originX) * M, toZ = (tile) => (tile - originY) * M;
@@ -131,6 +136,7 @@ export function createHorizon({ heights, size, cellTiles = 64, originX = 0, orig
 
   group.setGiants = (on) => { mat.uniforms.uGiants.value = on ? 1 : 0; };
   group.follow = (cam) => { mat.uniforms.uHole.value.x = cam.x; mat.uniforms.uHole.value.y = cam.z; };
+  group.sink = (r) => { mat.uniforms.uHole.value.z = r; };
   return group;
 }
 

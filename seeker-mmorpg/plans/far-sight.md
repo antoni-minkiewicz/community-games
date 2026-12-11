@@ -1,6 +1,6 @@
 # Seeing far from the air
 
-Status: a plan, written 2026-12-11. Nothing here is built. Numbers marked *measured* were
+Status: written 2026-12-11; a first pass built the same day (see "What is built" at the end). Numbers marked *measured* were
 measured today; every other number is arithmetic or a starting point to tune.
 
 This comes before [living-land.md](living-land.md). That plan adds things to see. This one
@@ -152,3 +152,25 @@ Each stage ends with a picture from `ground-view.html?up=70` to put beside today
   looking.
 - **The edge line** may look drawn-on at the near trees. It may need to start only past
   60 m.
+
+## What is built (2026-12-11, first pass)
+
+- **Stage 1, light the trees:** built. Rime by height in the crown, new far shapes (spruce 8
+  triangles, fir 10), stand tint widened with distance, darker wood floor, paler open ground.
+- **Stage 2, fog for flying:** built. Ground fog with its depth from the land's fog field, thin
+  haze aloft, the 380 m wall only for walkers, ridges hazier aloft (`fog.js`, `wrap.js`).
+  The fog field makes the warm shore by the start the foggiest place in the window, the
+  opposite of what this plan guessed; it follows the field (`GROUND_FOG`, `FOG_FIELD`).
+- **Stage 3, edge line and least size:** built (`edge.js`, `?edge=0` turns it off); the line is
+  not yet judged by eye.
+- **Stage 4, detail where you look:** built; one draw per chunk for far trees.
+- **Stage 5, far blocks to 1.6 km:** built, in two workers, with the "how far you see" setting
+  (`sight`: near, far, farthest; auto steps it back before the pixels).
+- **Stage 6, wood shell to 6 km:** built (`shell.js`), not yet judged by eye.
+- **Stage 7:** lines and big things built; `lights.js` is written but not wired into the scene.
+- **Stage 8, tree shadows:** built (`canopy.js`).
+
+Left: wire `lights.js`; the far trees and far ground (`grove.js` `treeTone`, the far tree
+shader) still copy the old tree tone and rime, so stage 1's light must be carried over to them
+by hand; draw calls aloft are 270 to 385 against 250; the canopy's first fill is a 200 to
+300 ms hitch on arrival; the picture is still dark overall.
