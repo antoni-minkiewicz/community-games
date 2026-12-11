@@ -10,8 +10,9 @@
 
 import { saveTable, loadTable } from './table.js';
 import { createWorld, rebuild, settle, NPC_FIELDS } from './world.js';
+import { WEAR_PLACES, NPC } from './kinds.js';
 
-export const FORMAT = 4;
+export const FORMAT = 6;
 
 // Each migration turns a parsed save of format n into one of format n + 1.
 // { world: [records], players: { key: [records] } }
@@ -43,8 +44,28 @@ const MIGRATIONS = {
   },
   // 2 -> 3: people and creatures, health, quests. All new; nothing old changes shape.
   2: (s) => s,
-  // 3 -> 4: conversations. What people remember of you, and who stops to chat. All new.
+  // 3 -> 4: ships. All new; nothing old changes shape.
   3: (s) => s,
+  // 4 -> 5: what is worn, and pockets after the backpack's slots. A character from before
+  // wore nothing, so they are given what a new one starts in (the backpack is left alone).
+  4: (s, content) => {
+    for (const recs of Object.values(s.players)) {
+      for (const r of recs) {
+        if (r.format) r.format = 5;
+        if (r.player && !r.player.worn) {
+          const worn = new Array(WEAR_PLACES.length).fill(0);
+          for (const id of content.raw.rules.kit?.worn || []) {
+            const it = content.items[content.itemId[id]];
+            if (it && it.wear >= 0) worn[it.wear] = id;
+          }
+          r.player.worn = worn;
+        }
+      }
+    }
+    return s;
+  },
+  // 5 -> 6: conversations. What people remember of you, and who stops to chat. All new.
+  5: (s) => s,
 };
 
 export function stableStringify(v) {
@@ -84,6 +105,7 @@ export function toSave(world) {
   for (const rec of saved) {
     const key = world.keys[rec.row];
     if (rec.packItem) rec.packItem = rec.packItem.map((i) => (i ? world.content.items[i].id : 0));
+    if (rec.worn) rec.worn = rec.worn.map((i) => (i ? world.content.items[i].id : 0));
     if (rec.xp) rec.xp = Object.fromEntries(rec.xp.map((v, i) => [world.content.skills[i].id, v]).filter(([, v]) => v));
     if (rec.quest || rec.questN) {
       const st = rec.quest || [], c = rec.questN || [];
@@ -109,7 +131,7 @@ export function fromSave(content, save) {
   let players = {};
   for (const [key, text] of Object.entries(save.players || {})) players[key] = parseLines(text);
   let s = { world: worldRecs, players };
-  for (let f = head.format; f < FORMAT; f++) s = MIGRATIONS[f](s);
+  for (let f = head.format; f < FORMAT; f++) s = MIGRATIONS[f](s, content);
   worldRecs = s.world; players = s.players;
 
   const world = createWorld(content, worldRecs[0].seed);
@@ -144,6 +166,7 @@ export function fromSave(content, save) {
   loadTable(world.ground, groundRecs);
   // someone new in the content, or a save from before there were any: they start now
   for (let n = 0; n < content.spawns.length; n++) {
+    if (content.spawns[n].trial && N.state[n] === NPC.DEAD) { N.nextAt[n] = 0; continue; } // asleep until its trial
     if (!loadedNpc.has(n) || N.nextAt[n] < world.tick) N.nextAt[n] = world.tick + 2 + ((n * 7) % 40);
   }
 
@@ -153,6 +176,7 @@ export function fromSave(content, save) {
     if (head.format > FORMAT) throw new Error('this save is from a newer version of the game: update the game');
     const rec = { ...recs.find((r) => r.player).player };
     if (rec.packItem) rec.packItem = rec.packItem.map((id) => (id ? content.itemId[id] || 0 : 0));
+    if (rec.worn) rec.worn = rec.worn.map((id, w) => { const i = id ? content.itemId[id] || 0 : 0; return i && content.items[i].wear === w ? i : 0; });
     if (rec.packItem && rec.packAmt) rec.packAmt = rec.packAmt.map((a, i) => (rec.packItem[i] ? a : 0));
     if (rec.xp) rec.xp = content.skills.map((s) => rec.xp[s.id] | 0);
     if (rec.quest) {
@@ -165,6 +189,7 @@ export function fromSave(content, save) {
       rec.flag = content.flags.map((f) => (known.has(f) ? 1 : 0));
     }
     if (rec.healAt && rec.healAt < world.tick) rec.healAt = world.tick;
+    if (rec.beatAt && rec.beatAt < world.tick) rec.beatAt = world.tick;
     if (rec.row < P.count && P.alive[rec.row]) rec.row = firstFree(P);
     loadTable(P, [rec]);
     world.keys[rec.row] = key;

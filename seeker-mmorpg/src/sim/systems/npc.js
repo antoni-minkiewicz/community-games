@@ -20,8 +20,9 @@ import { advance, dist, norm, hits, UNIT, RESTING } from '../motion.js';
 import { walkable } from '../map.js';
 import { rand, roll, between } from '../rng.js';
 import { fightLevel, hurtPlayer, maxHp } from './fight.js';
-import { putOnGround } from './pack.js';
+import { putOnGround, armourOf } from './pack.js';
 import { questKill } from './quest.js';
+import { blowChance, softenBlow, addClassXp, poison } from './class.js';
 
 const WHAT_WANDER = 30, WHAT_PAUSE = 31, WHAT_BARK = 32, WHAT_HIT = 33, WHAT_DMG = 34, WHAT_DROP = 35, WHAT_GO = 36;
 const WHAT_GREET = 37, WHAT_CHAT = 38;
@@ -99,8 +100,8 @@ function walk(world, ch, n) {
   return (out & RESTING) !== 0;
 }
 
-// Put it somewhere at once (back home after getting stuck).
-function place(world, ch, n, x, y) {
+// Put it somewhere at once (back home after getting stuck, or hauled).
+export function placeNpc(world, ch, n, x, y) {
   const N = world.npcs.cols;
   const before = chunkOfNpc(world, n);
   N.x[n] = x; N.y[n] = y; N.wOn[n] = 0; N.wx[n] = 0; N.wy[n] = 0;
@@ -134,7 +135,7 @@ function strollSpot(world, n, tick) {
 }
 
 function validFoe(world, p) {
-  return p >= 0 && p < world.players.count && world.players.alive[p] && world.players.cols.here[p] === 1;
+  return p >= 0 && p < world.players.count && world.players.alive[p] && world.players.cols.here[p] === 1 && !world.players.cols.aboard[p];
 }
 
 // The nearest player within range (in units), or -1.
@@ -155,7 +156,7 @@ function nearestPlayer(world, n, range) {
   return best;
 }
 
-function startFight(world, ch, n, p, tick) {
+export function startFight(world, ch, n, p, tick) {
   const N = world.npcs.cols;
   N.state[n] = NPC.FIGHT;
   N.target[n] = p + 1;
@@ -199,10 +200,12 @@ function goHome(world, ch, n, tick) {
 function strike(world, ch, n, p, tick) {
   const k = kindOf(world, n);
   const who = NPC_BASE + n;
-  const chance = Math.max(4000, Math.min(60000, k.accuracy - fightLevel(world, p) * 600));
+  // armour turns blows aside: each point of it is a little less chance to be hit
+  const chance = blowChance(world, n, p, Math.max(4000, Math.min(60000, k.accuracy - fightLevel(world, p) * 600 - armourOf(world, p) * 1500)), tick);
   let dmg = 0;
-  if (roll(world.seed, tick, who, WHAT_HIT, chance)) dmg = between(world.seed, tick, who, WHAT_DMG, 1, k.hit);
+  if (roll(world.seed, tick, who, WHAT_HIT, chance)) dmg = softenBlow(world, ch, p, n, between(world.seed, tick, who, WHAT_DMG, 1, k.hit), tick);
   emit(ch, chunkOfNpc(world, n), [S.HIT, who, p, dmg, Math.max(0, maxHp(world, p) - world.players.cols.hurt[p] - dmg)]);
+  if (dmg && k.poison) poison(world, p, k.poison, tick);
   if (dmg) hurtPlayer(world, ch, p, dmg, tick);
 }
 
@@ -221,7 +224,7 @@ function fightTick(world, ch, n, tick) {
   if (d <= reach) {
     stand(world, ch, n, tick);
     face(N, n, P.x[p], P.y[p]);
-    if (tick >= N.swingAt[n]) { strike(world, ch, n, p, tick); N.swingAt[n] = tick + world.content.rules.beat; }
+    if (tick >= N.swingAt[n]) { strike(world, ch, n, p, tick); N.swingAt[n] = tick + world.content.rules.beat * k.every; }
     if (N.state[n] === NPC.FIGHT) wake(world, n, tick + 1);
     return;
   }
@@ -349,12 +352,12 @@ export function dueNpc(world, ch, n, tick) {
   if (!world.npcs.alive[n] || N.nextAt[n] !== tick) return;
   N.nextAt[n] = 0;
   switch (N.state[n]) {
-    case NPC.DEAD: return respawn(world, ch, n, tick);
+    case NPC.DEAD: return world.content.spawns[n].trial ? undefined : respawn(world, ch, n, tick);
     case NPC.FIGHT: return fightTick(world, ch, n, tick);
     case NPC.RETURN: {
       if (!walk(world, ch, n)) { wake(world, n, tick + 1); return; }
       const [hx, hy] = npcHome(world, n);
-      if (dist(N.x[n], N.y[n], hx, hy) > UNIT) place(world, ch, n, hx, hy); // stuck on the way: home at once
+      if (dist(N.x[n], N.y[n], hx, hy) > UNIT) placeNpc(world, ch, n, hx, hy); // stuck on the way: home at once
       N.state[n] = NPC.IDLE; N.hurt[n] = 0;
       emit(ch, chunkOfNpc(world, n), npcMessage(world, n));
       wake(world, n, tick + 20);
@@ -382,8 +385,9 @@ export function killNpc(world, ch, n, p, tick) {
   });
   unindexNpc(world, n, key);
   N.state[n] = NPC.DEAD; N.target[n] = 0; N.hurt[n] = 0; N.wOn[n] = 0; N.wx[n] = 0; N.wy[n] = 0;
-  wake(world, n, tick + Math.max(1, k.respawn));
+  if (!world.content.spawns[n].trial) wake(world, n, tick + Math.max(1, k.respawn));
   questKill(world, ch, p, world.content.spawns[n].kind);
+  addClassXp(world, ch, p, k.xp);
 }
 
 function respawn(world, ch, n, tick) {

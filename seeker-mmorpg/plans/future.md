@@ -14,7 +14,9 @@ in the order that makes each step a game:
 1. Refining and making, a store, tools with requirements. Finishes the first slice.
 2. Creatures that wander and come back: where one is at a tick follows from its home, the
    tick and the dice, so a thousand of them standing around cost nothing until a player is near.
-3. Combat on the tick, food, death.
+3. Combat on the tick, food, death. With it come the first four classes (Warden, Cantor,
+   Lancer, Augur), written out in [classes.md](classes.md). The other four are classes
+   milestone 2, after these have been played.
 4. Shops whose stock refills: stock is "so many at tick T", worked out when somebody looks.
 5. Trade between two players, confirmed twice by both.
 
@@ -34,6 +36,11 @@ look again for the number that says when it next matters.
 - Already in place: place and level in every position, the cut-away test in the shader.
 
 ## A bigger world
+
+The plan for this is [land.md](land.md): a land 24.6 km a side in about thirty regions,
+made by a generator at three scales (a coarse skeleton of the whole, one region at a time
+finely, tiles worked out by chunk), with places made by hand stamped onto it. One region
+is opened first and the rest lie under fog.
 
 **Start when:** the map no longer fits the first-load budget (about 500 x 500 tiles), or
 ships are next. Flying needs a land measured in kilometres.

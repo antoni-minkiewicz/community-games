@@ -22,6 +22,158 @@
       "name": "Warden's token",
       "about": "A disc of dark glass with a cold light in it. Ise gives one to those who stand a watch."
     },
+    "plate": {
+      "name": "Hull plate",
+      "about": "Dark, ribbed, lighter than it looks. Cut from the old ship where it fell. Ships are built from it."
+    },
+    "wire": {
+      "name": "Wire",
+      "about": "A tangle of the old ship's wiring, still sheathed. Ships and their upgrades need it."
+    },
+    "sealant": {
+      "name": "Sealant",
+      "about": "Grey paste in a dented drum. It closes a hull's cracks, with a plate over them."
+    },
+    "cell": {
+      "name": "Power cell",
+      "about": "It hums faintly when held. A ship's core takes its light from these."
+    },
+    "ration-tin": {
+      "name": "Ration tin",
+      "about": "Packed before the crash. The label has gone. What is inside has not."
+    },
+    "crew-tag": {
+      "name": "Crew tag",
+      "about": "A stamped tag with a name and a number. Someone will want it back on the headland."
+    },
+    "flint-knife": {
+      "name": "Flint knife",
+      "about": "Knapped by hand and bound with cord. It is what everyone starts with."
+    },
+    "iron-bar": {
+      "name": "Iron bar",
+      "about": "A pry bar from the wreck, bent at one end. It opens things, and heads."
+    },
+    "wrench": {
+      "name": "Wrench",
+      "about": "Heavy, and older than anyone here. The jaw still turns."
+    },
+    "boat-hook": {
+      "name": "Boat hook",
+      "about": "A long pole with an iron hook. It keeps things at a distance."
+    },
+    "sabre": {
+      "name": "Sabre",
+      "about": "Cut from hull steel and ground to an edge. Light, and quick to answer."
+    },
+    "maul": {
+      "name": "Quarry maul",
+      "about": "A stone head on an ash haft. Slow to lift and hard to stop."
+    },
+    "hatch-lid": {
+      "name": "Hatch lid",
+      "about": "A round hatch from the wreck, with a handle welded to the back."
+    },
+    "hand-lamp": {
+      "name": "Hand lamp",
+      "about": "An old lamp that has not gone out. Creatures see it too."
+    },
+    "rain-hat": {
+      "name": "Rain hat",
+      "about": "Wide oilskin brim. The steam off the sea runs from it."
+    },
+    "goggles": {
+      "name": "Goggles",
+      "about": "From the ship's stores. The lenses still hold a little light."
+    },
+    "quarry-cap": {
+      "name": "Stone cap",
+      "about": "Plates of shell sewn close over felt. It has turned a few blows."
+    },
+    "felt-wrap": {
+      "name": "Felt wrap",
+      "about": "Grey felt wound across the chest and over a shoulder. Warm, and little else."
+    },
+    "oilskin-coat": {
+      "name": "Oilskin coat",
+      "about": "Long and dark and stiff with pitch. The fog does not get in."
+    },
+    "hull-plate": {
+      "name": "Hull plate",
+      "about": "Armour cut from the ship's own skin. Heavy, and it remembers falling."
+    },
+    "wool-gloves": {
+      "name": "Wool gloves",
+      "about": "Thick, and knitted by somebody patient."
+    },
+    "gauntlets": {
+      "name": "Gauntlets",
+      "about": "Leather, with steel over the back of the hand."
+    },
+    "hide-leggings": {
+      "name": "Hide leggings",
+      "about": "Hide wound about the legs and tied with cord."
+    },
+    "knee-pads": {
+      "name": "Knee pads",
+      "about": "Plates strapped over the knees, for kneeling on rock."
+    },
+    "soft-boots": {
+      "name": "Soft boots",
+      "about": "Felt-lined and wrapped. Quiet on the stones."
+    },
+    "hobnail-boots": {
+      "name": "Hobnail boots",
+      "about": "Thick soles studded with iron. You are heard coming."
+    },
+    "satchel": {
+      "name": "Satchel",
+      "about": "Canvas and hide, worn on the back. Six more places for things."
+    },
+    "frame-pack": {
+      "name": "Carrying frame",
+      "about": "A wooden frame for long walks and heavy finds. Ten more places for things."
+    },
+    "rope-belt": {
+      "name": "Rope belt",
+      "about": "Two cloth pouches on a knotted rope. Food and medicine only."
+    },
+    "pouch-belt": {
+      "name": "Pouch belt",
+      "about": "A leather belt with four pouches. Food and medicine only."
+    },
+    "substrate": {
+      "name": "Substrate",
+      "about": "Grey and soft, like warm wet clay. Things grow in it if they are asked."
+    },
+    "shell-plate": {
+      "name": "Grown plate",
+      "about": "Shell plating grown in the vat. Something small lives in its seams and locks it when asked."
+    },
+    "striker": {
+      "name": "Striker",
+      "about": "A grown arm that strikes harder than an arm should."
+    },
+    "anchor": {
+      "name": "Anchor",
+      "about": "Three grown spikes on a frame. They go into the ground and stay until you say."
+    },
+    "salt-lamp": {
+      "name": "Salt lamp",
+      "about": "A lamp grown around a lump of salt. Its light closes cuts."
+    },
+    "rebreather": {
+      "name": "Rebreather",
+      "about": "A grown mask. It breathes for whoever wears it."
+    },
+    "long-gun": {
+      "name": "Long gun",
+      "about": "Grown, not made. The spirit in it does the sums."
+    },
+    "censer": {
+      "name": "Censer",
+      "about": "A grown censer. What burns in it is the fog."
+    },
     "hammer": {
       "name": "Tam's hammer",
       "about": "A mender's hammer with a cord wound round the handle. It is not yours."
@@ -33,12 +185,41 @@
     },
     "fight": {
       "name": "Fighting"
+    },
+    "salvage": {
+      "name": "Salvage"
     }
   },
   "nodes": {
     "shrub": {
       "name": "Frost shrub",
-      "used": "Picked bare"
+      "used": "Picked bare",
+      "verb": "Pick",
+      "doing": "Picking…"
+    },
+    "heap": {
+      "name": "Heap of hull plate",
+      "used": "Picked over"
+    },
+    "cable": {
+      "name": "Tangle of wire",
+      "used": "Picked over"
+    },
+    "drum": {
+      "name": "Sealant drum",
+      "used": "Scraped empty"
+    },
+    "debris": {
+      "name": "Wreck debris",
+      "used": "Searched",
+      "verb": "Search",
+      "doing": "Searching…"
+    },
+    "locker": {
+      "name": "Sealed locker",
+      "used": "Emptied",
+      "verb": "Open",
+      "doing": "Prising it open…"
     }
   },
   "props": {
@@ -46,7 +227,11 @@
     "boulder": "Boulder",
     "fire": "Fire pit",
     "post": "Post",
-    "crate": "Crate"
+    "crate": "Crate",
+    "bench": "Ship's bench",
+    "vat": "Growing vat",
+    "cairn": "Cairn",
+    "boat": "Boat"
   },
   "notes": {
     "1": "You cannot reach that.",
@@ -57,7 +242,35 @@
     "6": "You were knocked down. You wake by the fire.",
     "7": "You are not hurt.",
     "8": "You cannot eat that.",
-    "9": "Too far away."
+    "9": "Too far away.",
+    "10": "You do not have what that needs.",
+    "11": "You have no ship yet. Build one at the bench by the landing pad.",
+    "12": "The hull is too worn to fly. Mend it first.",
+    "13": "There is no room to land here.",
+    "14": "The ship is built. It stands on the pad.",
+    "15": "Upgraded.",
+    "16": "The hull is mended a little.",
+    "17": "That is as far as it goes.",
+    "18": "You need to be at the ship's bench, or by your ship.",
+    "19": "The hull is whole.",
+    "20": "You have built that one already.",
+    "21": "That is not something to wear.",
+    "22": "Empty that pocket first.",
+    "23": "That will not go there.",
+    "36": "Dev: the ship stands beside you.",
+    "37": "Dev: the hull is set.",
+    "24": "Not enough Bond.",
+    "25": "Your tech is too hot. Let it cool.",
+    "26": "Not ready yet.",
+    "27": "That needs its piece, grown at the vat.",
+    "28": "No spirit answers you yet.",
+    "29": "The spirit holds you up. The trial begins again.",
+    "30": "Something grows in the vat, and settles in your hands.",
+    "31": "Your spirit asks nothing more of the vat for now.",
+    "32": "Not enough substrate.",
+    "33": "You are rooted where you stand.",
+    "34": "Nothing to aim it at.",
+    "35": "You have not learned that yet."
   },
   "you": "You",
   "ui": {
@@ -70,12 +283,51 @@
     "talk": "Press Enter to talk",
     "export": "Export save",
     "import": "Import save",
-    "help": "WASD to move · drag to look · wheel to zoom · E to use",
+    "keys": [
+      [
+        "WASD",
+        "move"
+      ],
+      [
+        "Space",
+        "jump"
+      ],
+      [
+        "E",
+        "use"
+      ],
+      [
+        "B",
+        "backpack"
+      ],
+      [
+        "C",
+        "character"
+      ],
+      [
+        "1-6",
+        "abilities"
+      ],
+      [
+        "Drag",
+        "look"
+      ],
+      [
+        "Wheel",
+        "zoom"
+      ],
+      [
+        "Esc",
+        "menu"
+      ]
+    ],
     "helpTouch": "Left thumb to move · drag to look · pinch to zoom",
     "otherTab": "The game is open in another tab.",
     "takeOver": "Play here instead",
     "lost": "The game was opened in another tab. This one has stopped.",
     "close": "Close",
+    "jump": "Jump",
+    "menu": "Menu",
     "talkTo": "Talk to",
     "attack": "Attack",
     "fighting": "Fighting…",
@@ -84,13 +336,145 @@
     "quests": "Quests",
     "newQuest": "New quest",
     "questDone": "Quest complete",
+    "ticked": "Done",
     "stepDone": "Done",
     "reward": "Reward",
     "goodbye": "Goodbye",
+    "board": "Board",
+    "shipBench": "The ship's bench",
+    "benchHelp": "Build a ship from what the wreck left, choose which to fly, upgrade it and mend its hull.",
+    "benchHelpAboard": "Upgrade the ship and mend its hull. New ships are built at the bench by the pad.",
+    "ships": "Ships",
+    "yours": "Yours",
+    "build": "Build",
+    "flyThis": "Fly this one",
+    "upgrades": "Upgrades",
+    "upgrade": "Upgrade",
+    "full": "Full",
+    "tracks": {
+      "engine": "Engine",
+      "wings": "Wings",
+      "hull": "Plating"
+    },
+    "trackHelp": {
+      "engine": "faster, and a harder boost",
+      "wings": "tighter turns",
+      "hull": "wears more slowly in the air"
+    },
+    "hull": "Hull",
+    "mend": "Mend",
+    "mendHelp": "it wears by the minute in the air",
+    "takeOff": "Take off",
+    "takeControls": "Take the controls",
+    "standUp": "Stand up",
+    "spots": {
+      "coffee": "Make coffee",
+      "bench": "The ship's bench",
+      "hatch": "Go outside",
+      "books": "Read a book"
+    },
+    "coffee": "Hot and bitter. The cabin smells of it.",
+    "books": "You read a page or two. The fog goes by.",
+    "shipUp": "The ramp folds shut. The ship lifts.",
+    "noLanding": "There is no room to land here. Find open ground in the clearing.",
+    "tooFarOut": "Past here the fog is too thick. The ship turns back.",
+    "hullFailing": "The hull is failing. Land and mend it.",
+    "keysSeat": [
+      [
+        "A D",
+        "steer"
+      ],
+      [
+        "W",
+        "boost"
+      ],
+      [
+        "Space Shift",
+        "higher, lower"
+      ],
+      [
+        "L",
+        "land"
+      ],
+      [
+        "C",
+        "camera"
+      ],
+      [
+        "E",
+        "stand up"
+      ],
+      [
+        "Drag",
+        "look"
+      ]
+    ],
+    "keysCabin": [
+      [
+        "WASD",
+        "walk"
+      ],
+      [
+        "Shift",
+        "run"
+      ],
+      [
+        "E",
+        "use"
+      ],
+      [
+        "Drag",
+        "look"
+      ]
+    ],
+    "keysCabinFlying": [
+      [
+        "WASD",
+        "walk"
+      ],
+      [
+        "E",
+        "use"
+      ],
+      [
+        "Drag",
+        "look"
+      ]
+    ],
+    "equip": "Wear",
+    "hold": "Hold",
+    "character": "Character",
+    "armour": "Armour",
+    "twoHands": "Both hands",
+    "needs": "Needs",
+    "pocket": "Pocket",
+    "slotsOf": "places",
+    "holdsOnly": "holds only",
+    "heals": "Heals",
+    "back": "Back",
+    "belt": "Belt",
+    "empty": "Empty",
+    "bond": "Bond",
+    "heat": "Heat",
+    "hot": "too hot",
+    "notBonded": "not yet bonded",
+    "grow": "Grow a piece at the vat",
+    "growing": "Growing",
+    "learned": "Learned",
+    "levelUp": "Level",
+    "chat": "Talk",
+    "skills": "Skills",
+    "rollUp": "Roll up",
+    "unroll": "Unroll",
+    "shield": "Shield",
+    "rooted": "rooted",
+    "goal": "Goal",
     "accept": "I will do it.",
     "decline": "Not now.",
-    "back": "Something else.",
-    "bye": "Goodbye."
+    "answers": {
+      "back": "Something else.",
+      "bye": "Goodbye."
+    }
   },
   "npcs": {
     "olun": {
@@ -192,6 +576,27 @@
     },
     "thornback": {
       "name": "Thornback"
+    },
+    "crawler": {
+      "name": "Crawler"
+    },
+    "hulk": {
+      "name": "Hulk"
+    },
+    "eel": {
+      "name": "Eel"
+    },
+    "drifter": {
+      "name": "Drifter"
+    },
+    "runner": {
+      "name": "Runner"
+    },
+    "shade": {
+      "name": "Shape"
+    },
+    "wraith": {
+      "name": "Shape"
     }
   },
   "quests": {
@@ -264,6 +669,123 @@
       "accept": "I will bring you pelts.",
       "accepted": "Three. Not torn, if you can manage it. The fog leaks out of the torn ones.",
       "declined": "Of course. The fog has kept its secret this long."
+    },
+    "opening": {
+      "name": "Ashore",
+      "steps": [
+        {
+          "goal": "Walk up to the fire and talk to Keeper Olun",
+          "remind": "Sit a moment. You came in on the boat? Then I know who sent for you.",
+          "nudge": "Olun keeps the fire in the middle of the camp. He will want to see you.",
+          "done": "{Spirit} has been asking for you {where}, since the fog came in. It asked for me once, a long time ago. Go to it. Do not keep a spirit waiting."
+        },
+        {
+          "goal": "Go to {spirit}, {where}",
+          "remind": "{Spirit} is {where}. Go on.",
+          "nudge": "Olun says {spirit} is waiting for you, {where}."
+        },
+        {
+          "goal": "Stand the trial",
+          "nudge": "You will not be ready until the spirit says so."
+        },
+        {
+          "goal": "Grow your first piece at the vat, east of the fire",
+          "nudge": "The vat is on the stones east of the fire. Put the substrate in and ask."
+        },
+        {
+          "goal": "Tell Warden Ise you have bonded",
+          "nudge": "Ise will want to know who answered you."
+        }
+      ],
+      "done": "So {spirit} answered. Good. Get your breath, and come back to me: there is always work in this camp."
+    }
+  },
+  "ships": {
+    "seed": {
+      "name": "Seed",
+      "line": "The survey craft. Dark, ribbed like a vine. A seat, a coffee machine, a bunk."
+    },
+    "heron": {
+      "name": "Heron",
+      "line": "Long and pale, quick on the straight, slow to turn. A gallery and a map table."
+    },
+    "moth": {
+      "name": "Moth",
+      "line": "Round and soft-winged. Turns on a leaf. A reading nook."
+    },
+    "kestrel": {
+      "name": "Kestrel",
+      "line": "Low, black and sharp. The fastest thing in the fog. Cramped."
+    },
+    "ark": {
+      "name": "Ark",
+      "line": "A house that flies. Slow and steady. A lounge, a library, a garden."
+    }
+  },
+  "wear": {
+    "head": "Head",
+    "coat": "Coat",
+    "hands": "Hands",
+    "legs": "Legs",
+    "feet": "Feet",
+    "back": "Back",
+    "belt": "Belt",
+    "main": "Main hand",
+    "off": "Other hand"
+  },
+  "kinds": {
+    "made": "Made",
+    "grown": "Grown",
+    "kept": "Kept",
+    "named": "Named"
+  },
+  "families": {
+    "food": "Food",
+    "medicine": "Medicine"
+  },
+  "trials": {
+    "warden": {
+      "lines": [
+        "Stand in the gap. They will come up the slope and want through. Let none pass.",
+        "One. Strike what is in front of you.",
+        "Two now. Whatever you do not face walks past.",
+        "The large one winds up a blow that would put you down. Here is Brace. Brace on the beat it lands."
+      ],
+      "won": "Nothing passed. I am yours now, and you are mine. Strike and Brace are yours.",
+      "again": "Up. Again, from the first.",
+      "waits": "I will wait in the rocks."
+    },
+    "cantor": {
+      "lines": [
+        "The water comes in over the strip. Stand on it with me.",
+        "It rises, and it takes from you. Here is Mend. Use it before you need it.",
+        "Something comes out of the shallows. Splash it, and keep mending."
+      ],
+      "won": "The water goes out, and you are still standing. Splash and Mend are yours.",
+      "again": "Again. The tide does not tire.",
+      "waits": "The shore will wait for you."
+    },
+    "lancer": {
+      "lines": [
+        "The deck wakes. Far out, things move in the steam. Your sidearm will not reach them, not alone.",
+        "I will take the range. Reckon, then fire: that shot cannot miss.",
+        "Two, and further. Wait for the count.",
+        "This one turns and comes for the wreck. The count is short. Fire on it."
+      ],
+      "won": "Hold still, and one counted shot is worth three quick ones. Reckon is yours. The long gun you grow.",
+      "again": "Again. Count with me this time.",
+      "waits": "The gun will still be here."
+    },
+    "augur": {
+      "lines": [
+        "Stand still. Shapes will come out of the fog. Most of them are not there.",
+        "Only the real one has a thread. Unravel it. Strike a false one, and the real one strikes you first.",
+        "More of them now. Look for the thread.",
+        "This one will not come close. Here is Omen. Watch it fall on its way to you."
+      ],
+      "won": "You chose the right one, and let harm do the rest. Unravel and Omen are yours.",
+      "again": "Again. Look before you strike.",
+      "waits": "The fog line keeps."
     }
   },
   "dialogue": {

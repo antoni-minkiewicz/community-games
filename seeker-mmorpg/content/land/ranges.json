@@ -1,0 +1,48 @@
+{
+  "_about": "strip.md's creature table as ranges, one entry per row. The land works out each creature's home per chunk from these and the chunk's dice, so a chunk always comes back with the same homes. Keys: kind = the creature kind in npcs.json (exists = false means stage-2 has not added it yet, and the chunk function skips it until it is there); regions = region ids from fields.json (1 the warm shore, 2 the hot ground, 3 the climb); ground = ground class names from fields.json, any of them; also_near = {\"<what>\": [min, max]} tiles that are not on that ground but lie this far from the thing also count, with the same names as growth.json's near (sea, high water, river, still water, scar, road, vent, hull, kiln, tree line, snow line, pine edge); heat_min = a bound on heat.png, 0 to 255; count and area = this many homes per area x area tiles of ground that qualifies; group = how many share one home (default 1); road = no home nearer a road than this many tiles; attacks = the creature attacks first, so the road rule is tested for it. Keys starting with _ are not creature rows: _motes is the spirits' range, homes placed per hull piece and not per area: per_hull = how many, near = how far from the piece's plate, in tiles.",
+  "hare": {
+    "kind": "hare", "exists": true, "regions": [1, 2], "ground": ["moss", "open pines"],
+    "count": 2, "area": 100, "road": 0
+  },
+  "crab": {
+    "kind": "crab", "exists": false, "regions": [1], "ground": ["sand", "tidal flat"],
+    "count": 3, "area": 100, "road": 0
+  },
+  "heron": {
+    "kind": "heron", "exists": false, "regions": [1], "ground": ["marsh"],
+    "also_near": { "river": [0, 3] },
+    "count": 1, "area": 100, "road": 20
+  },
+  "marten": {
+    "kind": "marten", "exists": true, "regions": [1], "ground": ["fog pines"],
+    "count": 2, "area": 100, "road": 15
+  },
+  "thornback": {
+    "kind": "thornback", "exists": true, "attacks": true, "regions": [2], "ground": ["burn", "burn edge"],
+    "also_near": { "hull": [0, 40] },
+    "count": 2, "area": 100, "road": 25
+  },
+  "adder": {
+    "kind": "adder", "exists": false, "attacks": true, "regions": [2], "ground": ["hot ground", "rock"],
+    "heat_min": 100,
+    "count": 1, "area": 100, "road": 10
+  },
+  "boar": {
+    "kind": "boar", "exists": false, "attacks": true, "regions": [2], "ground": ["burn", "open pines"],
+    "also_near": { "river": [0, 60] },
+    "count": 1, "area": 100, "road": 30
+  },
+  "ram": {
+    "kind": "ram", "exists": false, "regions": [3], "ground": ["scree", "heather", "rock"],
+    "count": 1, "area": 100, "road": 15
+  },
+  "wolf": {
+    "kind": "wolf", "exists": false, "attacks": true, "regions": [3], "ground": ["snow", "ice", "rock", "scree"],
+    "also_near": { "snow line": [0, 40] },
+    "count": 1, "area": 300, "group": 2, "road": 40
+  },
+  "_motes": {
+    "kind": "mote", "exists": false, "spirit": true, "regions": [1, 2],
+    "near": { "hull": [0, 30] }, "per_hull": 3, "road": 0
+  }
+}

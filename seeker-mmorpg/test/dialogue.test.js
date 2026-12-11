@@ -91,7 +91,7 @@ test('every line and answer in a tree has words, and every exchange has a line p
       const s = strings.dialogue?.[k.id]?.[nd.id];
       assert.ok(s, `${k.id}.${nd.id} has words`);
       for (const l of nd.lines) assert.ok(s[l.id], `${k.id}.${nd.id} line "${l.id}"`);
-      for (const o of nd.options) assert.ok(s.ask?.[o.id] || strings.ui[o.id], `${k.id}.${nd.id} answer "${o.id}"`);
+      for (const o of nd.options) assert.ok(s.ask?.[o.id] || strings.ui.answers?.[o.id], `${k.id}.${nd.id} answer "${o.id}"`);
     }
   }
   for (const e of content.exchanges) assert.equal(strings.exchanges[e.id]?.length, e.lines.length, `exchange ${e.id}`);
@@ -183,11 +183,12 @@ test('an answer that was not offered, or with nobody, is refused and changes not
   assert.ok(told(ch, p, S.NOTE).length, 'not talking to anyone');
   t.talk('tam');
   const give = content.npcKinds[content.npcKindId.tam].tree.nodes[0].options.findIndex((o) => o.id === 'give');
+  const kept = has(world, p, 'berries');
   const { notes } = t.say(give); // no hammer to give
   assert.equal(notes[0][1], NOTE.BAD);
-  assert.equal(has(world, p, 'berries'), 0);
+  assert.equal(has(world, p, 'berries'), kept);
   for (const junk of [-1, 99, 1.5, 'x', null]) step(world, [[p, C.CHOOSE, NPC_BASE + tam, junk]]);
-  assert.equal(has(world, p, 'berries'), 0);
+  assert.equal(has(world, p, 'berries'), kept);
   // walk away, then answer: too far
   world.players.cols.x[p] += 20 * UNIT; rebuild(world);
   ch = step(world, [[p, C.CHOOSE, NPC_BASE + tam, 0]]);

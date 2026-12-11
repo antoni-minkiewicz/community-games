@@ -1,0 +1,17 @@
+# The fog top: where the road comes out above the fog. A cairn on bare scree,
+# and the view.
+@anchor 7 5
+@mark fogtop.cairn 7 5
+---
+________-_____
+______xx-_x___
+____xxx-xxxx__
+____xxx-xxxxx_
+__xxxxx-xxxx__
+__xxxx-xoxxxx_
+__xxxg-xxxxxxx
+__xggg-xxxxxxx
+_xgggg-gxxxx__
+__xggg-gxxxx__
+____xx-xxx____
+_____x-xxxx___

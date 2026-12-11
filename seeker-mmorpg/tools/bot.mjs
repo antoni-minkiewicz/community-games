@@ -15,6 +15,8 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
   const map = content.map;
   const N = map.nodes.x.length;
   const mid = (t) => t * UNIT + UNIT / 2;
+  // a heading toward a far point, scaled down to what the rules take (at most 4096 a side)
+  const toward = (dx, dy) => { const k = Math.max(1, Math.abs(dx) / 4096, Math.abs(dy) / 4096); return [Math.round(dx / k), Math.round(dy / k)]; };
   let seq = 0;
   let target = -1; // the node it is making for
   let stopped = false;
@@ -28,7 +30,7 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
       const near = Math.hypot(tx - x, ty - y) <= content.rules.reach - 40;
       if (near && stopped) { const n = target; target = -1; stopped = false; return [C.USE, seq, 0, map.nodes.x[n], map.nodes.y[n], 0]; }
       if (near) { stopped = true; return [C.GO, seq, 0, x, y, 0, 0, 0]; }
-      if (r() < 0.9) return [C.GO, seq, 0, x, y, 0, Math.round(tx - x), Math.round(ty - y)];
+      if (r() < 0.9) return [C.GO, seq, 0, x, y, 0, ...toward(tx - x, ty - y)];
       target = -1; // gave up on it
     }
     if (hunt >= 0) {
@@ -37,13 +39,14 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
       if (--huntFor <= 0 || !world.npcs.alive[hunt] || NC.state[hunt] === 4) hunt = -1; // dead or out of patience
       else if (d <= content.rules.reach - 40 && stopped) { const n = hunt; hunt = -1; stopped = false; return [C.ATTACK, seq, NPC_BASE + n]; }
       else if (d <= content.rules.reach - 40) { stopped = true; return [C.GO, seq, 0, x, y, 0, 0, 0]; }
-      else return [C.GO, seq, 0, x, y, 0, Math.round(NC.x[hunt] - x), Math.round(NC.y[hunt] - y)];
+      else return [C.GO, seq, 0, x, y, 0, ...toward(NC.x[hunt] - x, NC.y[hunt] - y)];
     }
     const u = r();
     if (u < nonsense) {
       const junk = [[C.GO, seq, 3, x, y, 0, 1, 1], [C.GO, seq, 0, x + 99999, y, 0, 1, 0], [C.GO, seq, 0, 1.5, 2, 0, 0, 0], [C.GO, seq, 0, x, y, 0, 1e9, 1],
         [C.USE, seq, 0, -5, 9999, 0], [C.DROP, seq, 99], [C.MOVE, seq, -1, 3], [42, seq], [C.TAKE, seq, 12345], [C.TAKE, seq, 'x'], [C.SAY, seq, { evil: 1 }],
         [C.ATTACK, seq, -1], [C.ATTACK, seq, NPC_BASE + 9999], [C.TALK, seq, 'x'], [C.TALK, seq, 3], [C.EAT, seq, 1e9],
+        [C.EQUIP, seq, 1e9], [C.EQUIP, seq, 'x'], [C.UNEQUIP, seq, 99, 0], [C.UNEQUIP, seq, 2, 1e9],
         [C.CHOOSE, seq, 'x', 0], [C.CHOOSE, seq, NPC_BASE, -1], [C.CHOOSE, seq, NPC_BASE, 1.5], [C.CHOOSE, seq, NPC_BASE + 9999, 0]];
       return junk[(r() * junk.length) | 0];
     }
@@ -52,14 +55,14 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
       const d = (k) => Math.abs(mid(map.nodes.x[k]) - x) + Math.abs(mid(map.nodes.y[k]) - y);
       for (let i = 0; i < 2; i++) { const k = (r() * N) | 0; if (d(k) < d(n)) n = k; }
       target = n; stopped = false;
-      return [C.GO, seq, 0, x, y, 0, Math.round(mid(map.nodes.x[n]) - x), Math.round(mid(map.nodes.y[n]) - y)];
+      return [C.GO, seq, 0, x, y, 0, ...toward(mid(map.nodes.x[n]) - x, mid(map.nodes.y[n]) - y)];
     }
     if (u < 0.7) return [C.GO, seq, 0, x, y, 0, ((r() * 2 - 1) * 1000) | 0, ((r() * 2 - 1) * 1000) | 0];
     if (u < 0.78) return [C.GO, seq, 0, x, y, 0, 0, 0];
     if (u < 0.83) { // fight the nearest creature, talk to the nearest person, or eat
       const N = world.npcs.cols;
       const v = r();
-      if (v < 0.2) return [C.EAT, seq, (r() * 28) | 0];
+      if (v < 0.2) return [C.EAT, seq, (r() * content.rules.slots) | 0];
       const fight = v < 0.6;
       let best = -1, bd = Infinity;
       for (let n = 0; n < world.npcs.count; n++) {
@@ -70,14 +73,16 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
       }
       if (fight && bd > content.rules.reach) { // walk at it a while first
         hunt = best; huntFor = 12;
-        return [C.GO, seq, 0, x, y, 0, Math.round(N.x[best] - x), Math.round(N.y[best] - y)];
+        return [C.GO, seq, 0, x, y, 0, ...toward(N.x[best] - x, N.y[best] - y)];
       }
       if (fight) return [C.ATTACK, seq, NPC_BASE + best];
       if (v < 0.8) return [C.TALK, seq, NPC_BASE + best];
       return [C.CHOOSE, seq, NPC_BASE + best, (r() * 5) | 0]; // an answer, maybe one never offered
     }
-    if (u < 0.86) return [C.DROP, seq, (r() * 28) | 0];
-    if (u < 0.9) return [C.MOVE, seq, (r() * 28) | 0, (r() * 28) | 0];
+    const slots = content.rules.slots;
+    if (u < 0.86) return [C.DROP, seq, (r() * slots) | 0];
+    if (u < 0.88) return [C.MOVE, seq, (r() * slots) | 0, (r() * slots) | 0];
+    if (u < 0.9) return r() < 0.6 ? [C.EQUIP, seq, (r() * slots) | 0] : [C.UNEQUIP, seq, (r() * 9) | 0, r() < 0.5 ? -1 : (r() * slots) | 0];
     if (u < 0.97) { // take the nearest thing lying about
       const G = world.ground.cols;
       let best = -1, bd = Infinity;

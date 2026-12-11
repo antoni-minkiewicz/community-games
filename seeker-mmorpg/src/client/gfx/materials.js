@@ -5,22 +5,23 @@ import * as THREE from 'three';
 // pale rims, a drifting height fog that swallows the distance, and a final posterize with
 // ordered dithering, the way the Seeker does its gradients and atmosphere. Adapted from
 // Soundings (community-games/soundings/src/render/materials.js, MIT OR Apache-2.0); the
-// colors are Low Pass's fog belt in the afternoon.
+// colors are Low Pass's fog belt at dusk, between its twilight and its low day, without
+// the warm glow (the Seeker's gold stays the only warm-yellow thing in view).
 
 export const MAX_LIGHTS = 4;
 
 export const U = {
   uTime: { value: 0 },
-  uSunDir: { value: new THREE.Vector3(-0.45, 0.42, -0.62).normalize() },
-  uSunColor: { value: new THREE.Color(0x8e8884).multiplyScalar(1.05) },
-  uSkyColor: { value: new THREE.Color(0x8d9cac) },
-  uGroundColor: { value: new THREE.Color(0x56606e) },
-  uRimColor: { value: new THREE.Color(0x4a5666) },
-  uFogColor: { value: new THREE.Color(0xa9b8c2) },
-  uFogLow: { value: new THREE.Color(0x8d9faa) },
-  uFogDensity: { value: 0.0115 },
-  uFogHeight: { value: 0.035 },
-  uFogFar: { value: 560 },
+  uSunDir: { value: new THREE.Vector3(-0.45, 0.22, -0.62).normalize() },
+  uSunColor: { value: new THREE.Color(0x5e5a62) },
+  uSkyColor: { value: new THREE.Color(0x6a7486) },
+  uGroundColor: { value: new THREE.Color(0x30353f) },
+  uRimColor: { value: new THREE.Color(0x343e4e) },
+  uFogColor: { value: new THREE.Color(0x585e6d) },
+  uFogLow: { value: new THREE.Color(0x3a3f4b) },
+  uFogDensity: { value: 0.024 },
+  uFogHeight: { value: 0.03 },
+  uFogFar: { value: 380 },
   uCamPos: { value: new THREE.Vector3() },
   uPointPos: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4(0, -999, 0, 0)) },
   uPointColor: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Color(0, 0, 0)) },
@@ -161,6 +162,71 @@ export function worldMaterial(opts = {}) {
   });
 }
 
+// The Seeker's own material (gfx/seeker.js, from Low Pass): the same light, fog and
+// dither, plus what the rig carries: an emissive value per vertex (the visor's glint, the
+// suit's cores), smoothed normals on the cloth, and the cloak's flutter on the 12 fps grid.
+const FIGURE_VERT = /* glsl */ `
+attribute float emissive;
+attribute vec3 onormal;
+attribute float cloth;
+attribute float sway;
+uniform float uTime, uFlutter;
+varying vec3 vColor;
+varying vec3 vWorld;
+varying float vEmis;
+varying vec3 vN;
+varying float vSm;
+void main() {
+  vec4 p = vec4(position, 1.0);
+  float tq = floor(uTime * 12.0) / 12.0;
+  float cw = sway * sway;
+  p.x += cw * (sin(tq * 4.7 + position.y * 7.0 + position.z * 5.0) * 0.014 + sin(tq * 1.9 + position.y * 3.0) * 0.008) * (0.6 + uFlutter);
+  p.z += cw * (cos(tq * 4.1 + position.y * 6.0 + position.x * 5.0) * 0.012 - uFlutter * 0.07);
+  vec4 w = modelMatrix * p;
+  vWorld = w.xyz;
+  vColor = color;
+  vEmis = emissive;
+  vN = mat3(modelMatrix) * onormal;
+  vSm = cloth;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+const FIGURE_FRAG = /* glsl */ `
+${COMMON}
+varying vec3 vColor;
+varying vec3 vWorld;
+varying float vEmis;
+varying vec3 vN;
+varying float vSm;
+uniform float uLift;
+void main() {
+  vec3 v = normalize(uCamPos - vWorld);
+  vec3 cr = cross(dFdx(vWorld), dFdy(vWorld));
+  float cl = length(cr);
+  vec3 n = cl > 1e-12 ? cr / cl : v;
+  if (dot(n, v) < 0.0) n = -n;
+  if (vSm > 0.5) {
+    float sl = length(vN);
+    vec3 sn = sl > 1e-6 ? vN / sl : n;
+    if (dot(sn, v) < 0.0) sn = -sn;
+    n = normalize(mix(n, sn, 0.7));
+  }
+  // drawn fully lit, as the Codex asks of the subject: the dusk never muddies the gold
+  vec3 col = vColor * (lightAt(vWorld, n, v) * (1.0 - uLift) + uLift) + vColor * vEmis * 1.6;
+  col = applyFog(col, vWorld);
+  gl_FragColor = vec4(finalize(col), 1.0);
+}
+`;
+export function figureMaterial(lift = 0.35) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...U, uFlutter: { value: 0 }, uLift: { value: lift } },
+    vertexShader: FIGURE_VERT,
+    fragmentShader: FIGURE_FRAG,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+  });
+}
+
 // Unlit light: flames, cores, berries that glow. Fogged only partly, so lights carry.
 const GLOW_VERT = /* glsl */ `
 varying vec3 vWorld;
@@ -224,7 +290,7 @@ void main() {
 `;
 export function skyMesh() {
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, uZen: { value: new THREE.Color(0x3d4c62) }, uMid: { value: new THREE.Color(0x7a8d9f) } },
+    uniforms: { ...U, uZen: { value: new THREE.Color(0x1c2333) }, uMid: { value: new THREE.Color(0x353d4f) } },
     vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, depthTest: false,
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1000, 24, 16), m);
@@ -240,4 +306,59 @@ export function paint(geo, hex) {
   for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
   return g;
+}
+
+// The ships' material (gfx/ship/): the world's light, fog and dither, plus an emissive value
+// per vertex (the cores, the windows, the guide lights), how far it is lit from within (lift:
+// the cabin is lit well, whatever the dusk outside), how much fog it takes (none inside), and
+// the hull's wear, as scorched plates that spread as it wears.
+const SHIP_VERT = /* glsl */ `
+attribute float emissive;
+varying vec3 vColor;
+varying vec3 vWorld;
+varying vec3 vLocal;
+varying float vEmis;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  vLocal = position;
+  vColor = color;
+  vEmis = emissive;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+const SHIP_FRAG = /* glsl */ `
+${COMMON}
+varying vec3 vColor;
+varying vec3 vWorld;
+varying vec3 vLocal;
+varying float vEmis;
+uniform float uLift, uFogAmount, uEmisBoost, uPulse, uWear, uOpacity;
+void main() {
+  vec3 v = normalize(uCamPos - vWorld);
+  vec3 cr = cross(dFdx(vWorld), dFdy(vWorld));
+  float cl = length(cr);
+  vec3 n = cl > 1e-12 ? cr / cl : v;
+  if (dot(n, v) < 0.0) n = -n;
+  vec3 base = vColor;
+  if (uWear > 0.0 && vEmis < 0.01) {
+    vec3 cell = floor(vLocal * vec3(1.1, 1.4, 0.8));
+    float k = h21(cell.xz + cell.y * 7.13);
+    if (k < uWear * 0.55) base *= 0.45 + 0.2 * h21(cell.zx);
+  }
+  vec3 col = base * (lightAt(vWorld, n, v) * (1.0 - uLift) + uLift) + vColor * vEmis * 1.6 * uEmisBoost * uPulse;
+  col = mix(col, applyFog(col, vWorld), uFogAmount);
+  gl_FragColor = vec4(finalize(col), uOpacity);
+}
+`;
+export function shipMaterial(opts = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...U, uLift: { value: opts.lift ?? 0.12 }, uFogAmount: { value: opts.fog ?? 1 }, uEmisBoost: { value: 1 }, uPulse: { value: 1 }, uWear: { value: 0 }, uOpacity: { value: opts.opacity ?? 1 } },
+    vertexShader: SHIP_VERT,
+    fragmentShader: SHIP_FRAG,
+    vertexColors: true,
+    transparent: !!opts.transparent,
+    depthWrite: opts.depthWrite ?? !opts.transparent,
+    side: opts.side ?? THREE.FrontSide,
+  });
 }

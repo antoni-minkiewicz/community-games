@@ -5,7 +5,7 @@
 // From a client: [kind, seq, ...]. From the host: a batch per tick, [[TICK, n, ack], ...].
 // Positions are written place, x, y, level, with x and y in 1/256 of a tile.
 
-export { C, S, ACT, NOTE, NPC, NPC_BASE, DIALOG, BARK } from './sim/kinds.js';
+export { C, S, ACT, NOTE, NPC, NPC_BASE, DIALOG, SHIP_DO, SHIP_STATE, WEAR, WEAR_PLACES, TRIAL_IS, BARK } from './sim/kinds.js';
 
 // Bump when a message changes shape. A client and host that differ refuse each other.
-export const PROTOCOL = 4;
+export const PROTOCOL = 7;

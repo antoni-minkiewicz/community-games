@@ -15,13 +15,26 @@ anything looks. This page says how this game follows it, and where each piece ca
    and the fires (`gfx/materials.js`, from Soundings).
 3. **Posterized with ordered dithering** (a 4x4 Bayer matrix, 40 levels), the way the Seeker
    does gradients.
-4. **Fog that takes the distance.** It is thick low down and drifts in slow banks, and it is
-   total by about 560 m. The sky's horizon is the fog's color, so the land never shows an
-   end. The colors are Low Pass's fog belt in the afternoon.
-5. **One focal color.** Your Seeker is the muted gold `#B9A87B`, the only yellowish thing in
-   view (which is why Low Pass's gold birches are left out). Others are the Codex's neutral
-   figure. Light is rare and cold (berries, the posts' cores), and the fire is the one warm
+4. **Fog that takes the distance, at dusk.** It is thick low down, drifts in slow banks, and
+   is total by about 380 m; most of the forest is grey layers within 100 m. The sky's
+   horizon is the fog's color, so the land never shows an end. The colors are Low Pass's
+   fog belt at dusk, between its twilight and its low day, without its warm glow, so the
+   fire and the cold lights (berries, the posts' cores, the visor) are what lead the eye.
+5. **One focal color.** Your Seeker is Low Pass's own model (`gfx/seeker.js`): the hooded
+   cloak in muted gold `#B9A87B`, darkness inside the cowl and one white glint of visor.
+   It is the only yellowish thing in view (which is why Low Pass's gold birches are left
+   out), and its material is lit partly from within (`uLift`) so the dusk never muddies
+   it. Others wear the same rig in the Codex's neutral figure. It is posed on the 12 fps
+   grid: walking, kneeling to pick, a hop. Light is rare and cold (berries, the posts' cores), and the fire is the one warm
    accent.
+
+## The interface
+
+Low Pass's (`style.css`): The Seeker's pixel font, plates with cut corners, key caps, and
+the Codex's interface palette, all drawn at one interface pixel `--u`, which is one world
+pixel on screen (set by `gfx/pixel.js`), so the text never has a finer pixel than the
+world. The cold glow is the only accent. The skill sits at the backpack's head, its way to
+the next level shown as ten steps; a new level is one note.
 
 ## Scale: small in a tall forest
 

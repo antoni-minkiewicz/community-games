@@ -1,72 +1,144 @@
 # Classes, skill trees and levels 1 to 50
 
-Status: first ideas, written on 2026-12-11. Nothing built, nothing decided. Every name and
+Status: third pass, written on 2026-12-11. No code yet, nothing decided. The shared rules
+now carry numbers, and four of the eight classes are written out in full in
+[classes/](classes/). The other four are a to-do for a later milestone. Every name and
 number here is a starting point to argue with. The Codex wins over all of it.
 
 This is the game's design, not stage 1's scope. Stage 1 still builds the settlement, walking
 and gathering. It is written now because it tells us what the settlement has to contain (see
 the end).
 
+## The mood
+
+A sombre, quiet world. Machines that think for themselves are forbidden, and nobody here
+would build one. But the planet is full of spirits, and the small ones settle in machines the
+way they settle in a pine or a tide pool. The large ones keep to their places and wait to be
+asked.
+
+**Names follow from that.** A class is named like a trade or an office, with a plain old word
+that already exists: Warden, Cantor, Surgeon. No invented compounds. The same goes for
+abilities: short, plain, a little cold.
+
 ## In short
 
-- There are no factions. Everyone bonds with one of **four spirits** that live around the
-  settlement. The spirit you bond with is your class.
-- Each class sits somewhere between **magic** (what the spirit does) and **tech** (what you
-  grow from substrate). The place on that line decides how your ability bar is split.
-- Each class has **two skill trees**, and each tree is a different job in a fight. Four
-  classes, eight jobs.
+- There are no factions. Everyone bonds with one spirit, and the spirit you bond with is your
+  class. There are **eight**: five live in the land around the settlement, two live in the
+  machines of the wreck, and one is the wind over the graves.
+- Each class sits somewhere between **magic** (what the great spirit does) and **tech**
+  (grown machines with small spirits in them). The place on that line decides how your
+  ability bar is split.
+- Each class has **two skill trees**, and each tree is a different job in a fight.
 - A class levels from **1 to 50**. Levels 1 to 9 teach the class. The trees open at 10. A new
   ability or a new tier arrives every four levels until 50.
 
+From most magic to most tech:
+
 | Class | Spirit, and where it lives | Magic / tech | Tree one | Tree two |
 | --- | --- | --- | --- | --- |
-| **Pinewalker** | The Pine spirit, in the fog pines | 6 / 2 | Longshot: ranged damage on one target | Thicket: traps, roots and a familiar |
-| **Tidecaller** | The Tide spirit, on the shore | 5 / 3 | Stillwater: healing | Riptide: holding and moving enemies |
-| **Stonewarden** | The Stone spirit, in the rocks | 3 / 5 | Bastion: holding a line | Breaker: slow, heavy hits up close |
-| **Ventwright** | The Vent spirit, at the steam vents | 2 / 6 | Pressure: bursts over an area | Works: machines that fight and help |
+| **Augur** | The Fog spirit, at the fog line | 7 / 1 | Omen: slow ruin that spreads | Unmaking: one great blow |
+| **Outrider** | The Pine spirit, in the fog pines | 6 / 2 | Longshot: ranged damage on one target | Thicket: traps, roots and a familiar |
+| **Cantor** | The Tide spirit, on the shore | 5 / 3 | Stillwater: healing | Riptide: holding and moving enemies |
+| **Duelist** | The Wind spirit, on the headland | 4 / 4 | Tempo: fast cuts that build | Answer: making them miss, and paying it back |
+| **Warden** | The Stone spirit, in the rocks | 3 / 5 | Bastion: holding a line | Breaker: slow, heavy hits up close |
+| **Stoker** | The Vent spirit, at the steam vents | 2 / 6 | Pressure: bursts over an area | Works: machines that fight and help |
+| **Surgeon** | The spirit in the wreck's sickbay | 2 / 6 | Triage: healing with instruments | Toxin: poison and the knife |
+| **Lancer** | The spirit in the wreck's last gun | 1 / 7 | Railshot: one charged shot | Barrage: fire over an area |
+
+By job: eleven of the sixteen trees are for damage (Omen, Unmaking, Longshot, Thicket,
+Riptide, Tempo, Breaker, Pressure, Toxin, Railshot, Barrage). Two heal (Stillwater, Triage),
+two stand in front (Bastion, and Answer by not being hit), and one supports (Works).
 
 ## Rules every class shares
 
 ### The bar: eight slots, split by class
 You fight with a bar of eight slots. Some hold **spirit** abilities and some hold **tech**
-abilities, and the split is the class's place between magic and tech: a Pinewalker has six
-spirit slots and two tech slots, a Ventwright two and six. You learn more abilities than fit,
+abilities, and the split is the class's place between magic and tech: an Augur has seven
+spirit slots and one tech slot, a Lancer one and seven. You learn more abilities than fit,
 so what goes on the bar is a choice made at the settlement.
 
 Slots open as you level: three at level 1, then one more at levels 4, 8, 14, 22 and 30.
+Which kind opens when:
+
+| Class | Level 1 | 4 | 8 | 14 | 22 | 30 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Augur | S S T | S | S | S | S | S |
+| Cantor | S S T | S | T | S | T | S |
+| Warden | S T T | S | T | S | T | T |
+| Lancer | S T T | T | T | T | T | T |
+
+Two things need no slot:
+
+- **The plain attack.** Every class has one. It costs nothing and has no wait, and it is
+  what you do on a beat when you choose nothing else.
+- **The level 50 ability.** When the spirit shows itself it does not take a place on the bar.
 
 ### Two meters that work in opposite directions
-- **Bond** pays for spirit abilities. It starts full, is spent, and comes back slowly.
-- **Heat** comes from tech abilities. It starts empty and rises with each use. At full Heat
-  your tech locks until it has cooled.
+- **Bond** pays for spirit abilities. It starts full at 100, is spent, and comes back by
+  **1 each beat for every spirit slot your class has**: 7 for an Augur, 1 for a Lancer.
+  Outside a fight it is full again in a few beats.
+- **Heat** comes from tech abilities. It starts at 0 and rises with each use. It cools by
+  **1 each beat for every tech slot your class has**: 7 for a Lancer, 1 for an Augur. At
+  100 your tech locks until Heat is back down to 50.
+
+Neither meter grows with level, and neither do costs.
 
 So a fight has a rhythm without any fast reactions: tech while Bond comes back, spirit while
 the tech cools. A class far to one side leans on one meter and has to manage it well.
 
-### Tech is grown, not learned
+### Tech is grown, and something lives in it
+No one builds a machine that thinks. But a grown machine is a house, and small spirits move
+in. A blade, a gun's reckoner, a turret: each works because something chose to live there.
+So tech is not the opposite of the spirits. It is the smaller ones, kept close.
+
 A level unlocks a tech ability, but to use it you grow its piece from substrate and fit it.
-Better substrate grows a better piece of the same ability. This keeps fighting tied to
-gathering and making, and gives makers something every fighter needs.
+Better substrate grows a better piece of the same ability: a piece has a **grade** from 1
+to 5, and each grade above the first adds 8% to that ability's numbers. This keeps fighting
+tied to gathering and making, and gives makers something every fighter needs.
 
 ### On the tick
 Fighting stays inside "no twitch combat" from the ideas file. Time is counted in **beats** of
 six ticks (1.5 seconds at a 250 ms tick). You get one ability per beat. Longer abilities take
 two or three beats. Nothing is aimed by hand: you pick a target or a spot on the ground.
 
+How the class files write it down:
+
+- **Cost** is Bond spent (`15 Bond`) or Heat made (`+20 Heat`).
+- **Takes** is how many beats it uses. `0` means it does not use your beat.
+- **Wait** is when it can be used again. `3` means on the third beat after. `-` means the
+  next beat.
+- **Reach** is in paces. A pace is about a metre. `Close` is 2 paces.
+
+### The numbers, and how they grow
+- Every amount of health, damage and healing in the class files is written **at level 1**.
+  At level L it is multiplied by **1 + 0.08 x (L - 1)**: 1.72 at level 10, 2.52 at 20,
+  3.32 at 30, 4.12 at 40 and 4.92 at 50. Times, costs, reaches and percentages do not grow.
+- An attack **hits** 95 times in 100. Heals and shields do not miss.
+- An attack **lands for full effect** 5 times in 100, and then does half as much again.
+- **Armour** is a percentage taken off each hit, never more than 60.
+- A **shield** takes damage in your place until it is used up or runs out.
+- Two things of the same kind do not add up. The larger one counts.
+- **The measure.** A plain creature of your level has 80 health and hits for 10 every second
+  beat. A class alone should fell it in four to six beats and lose under a third of its own
+  health doing so. Every number below was set against that, and none has been played.
+
 ### Conditions
 A small shared set, so classes can set each other up:
 
 | Condition | What it does |
 | --- | --- |
-| **Soaked** | Slightly slower. Takes more from heat and steam |
-| **Scalded** | Takes damage every beat |
-| **Rooted** | Cannot move, can still act |
-| **Staggered** | Its next action comes a beat late |
-| **Marked** | Seen through fog. Takes more from everyone |
+| **Soaked** | 6 beats. Moves 15% slower. Takes 25% more from heat and steam |
+| **Scalded** | 4 beats. Takes 4 every beat |
+| **Rooted** | 2 beats. Cannot move, can still act |
+| **Staggered** | Its next action comes a beat late. Then it is over |
+| **Marked** | 6 beats. Seen through fog. Takes 10% more from everyone |
+| **Poisoned** | 6 beats. Takes 3 every beat. Heals on it do 30% less |
 
-Pairs that are meant to happen in a party: the Tidecaller Soaks and the Ventwright boils; the
-Pinewalker Roots and the Stonewarden hits what cannot step away; the Stonewarden holds the
-line and everyone else stands behind it.
+A condition put on again starts its time again. It does not stack on itself.
+
+Pairs that are meant to happen in a party: the Cantor Soaks and the Stoker boils; the
+Outrider Roots and the Warden hits what cannot step away; the Lancer's flare Marks and the
+Augur unmakes what is Marked; the Surgeon puts an enemy to sleep and the Duelist wakes it.
 
 ### One small thing outside fights
 Each spirit also helps a little with ordinary work. This must stay small and must never lock
@@ -74,10 +146,14 @@ a skill to a class.
 
 | Class | Outside fights |
 | --- | --- |
-| Pinewalker | Sees creature tracks. Is seen later by creatures in fog |
-| Tidecaller | Reads water: depth, and what is under it |
-| Stonewarden | Carries more |
-| Ventwright | Grown pieces finish sooner |
+| Augur | Feels a strange place before it can be seen |
+| Outrider | Sees creature tracks. Is seen later by creatures in fog |
+| Cantor | Reads water: depth, and what is under it |
+| Duelist | Walks a little faster |
+| Warden | Carries more |
+| Stoker | Grown pieces finish sooner |
+| Surgeon | Food and medicine do more |
+| Lancer | The visor names far things sooner |
 
 ## Levels and experience
 
@@ -109,7 +185,7 @@ The hours are a wish, not a measurement. They need experience per hour to grow f
 
 | Level | What you get |
 | --- | --- |
-| 1 | Bonding: a basic attack, your first spirit ability, three bar slots |
+| 1 | Bonding: the plain attack, your first spirit ability, three bar slots |
 | 2 | Your first grown piece of tech |
 | 4, 6, 8 | A class ability each. Bar slots four and five at 4 and 8 |
 | **10** | **The trees open.** Tier 1, and one point per level from here on |
@@ -122,7 +198,7 @@ The hours are a wish, not a measurement. They need experience per hour to grow f
 | 38 | Class ability |
 | **42** | Tier 5, with each tree's capstone |
 | 46 | Class ability |
-| 50 | The spirit shows itself: the class's last and largest ability |
+| 50 | The spirit shows itself: the class's last and largest ability. Once in a fight, and it needs no slot |
 
 ### How the trees work
 - You get **41 points**: one at each level from 10 to 50.
@@ -139,10 +215,42 @@ In the tables below, **S** is a spirit ability and **T** is tech.
 
 ---
 
-## Pinewalker
+## The first four: built out
+
+Classes milestone 1. These four are written out in full, one file each: every ability with
+its cost, its time, its wait and its reach, every passive with what each rank gives, the
+trial step by step, and how the class plays alone. They are built together with combat on
+the tick (step 3 of "More game" in [future.md](future.md)).
+
+| Class | File | Stands for |
+| --- | --- | --- |
+| **Warden** | [classes/warden.md](classes/warden.md) | The one who stands in front |
+| **Cantor** | [classes/cantor.md](classes/cantor.md) | The one who heals |
+| **Lancer** | [classes/lancer.md](classes/lancer.md) | The most tech |
+| **Augur** | [classes/augur.md](classes/augur.md) | The most magic |
+
+## The other four: to do in classes milestone 2
+
+**To do, classes milestone 2:** Outrider, Duelist, Stoker and Surgeon. Start when the first
+four have been played in a party and alone. Until then their four spots stand in the
+settlement and their spirits do not answer.
+
+What is below is the second-pass draft, kept as it was. For each class the to-do is:
+
+- [ ] A plain attack and a first spirit ability at level 1, as the shared rules now ask.
+- [ ] The order in which its spirit and tech slots open.
+- [ ] Cost, time, wait and reach for every ability, and a number for every rank.
+- [ ] The trial, step by step.
+- [ ] A check that it gets through the game alone from level 10.
+- [ ] Names: a few compounds are left from the first pass (Fogstep and others).
+
+---
+
+
+## Outrider
 
 **Spirit:** the Pine spirit, among the fog pines behind the settlement.
-**Magic / tech:** 6 / 2, the furthest toward magic.
+**Magic / tech:** 6 / 2.
 **In a fight:** stays far away, picks one target, and is hard to find.
 **The trial:** something comes toward you through the fog. The spirit shows you where it is.
 Bring it down before it reaches you.
@@ -185,104 +293,58 @@ Bring it down before it reaches you.
 
 ---
 
-## Tidecaller
+## Duelist
 
-**Spirit:** the Tide spirit, on the shore of the warm sea.
-**Magic / tech:** 5 / 3.
-**In a fight:** keeps people alive, and decides where the enemy is allowed to stand.
-**The trial:** three travellers are caught on the shore as the water comes in. Keep all three
-standing until it goes out again.
-
-### Class abilities
-
-| Level | Ability | | What it does |
-| --- | --- | --- | --- |
-| 1 | Splash | S | A bolt of warm water. Your ordinary ranged attack. Soaks |
-| 1 | Mend | S | Heals one ally |
-| 2 | Salt Lamp | T | A grown lamp set on the ground. Allies near it heal slowly |
-| 4 | Ebb | S | Takes one condition off an ally |
-| 6 | Tidepull | S | Drags an enemy a few paces toward you and Soaks it |
-| 8 | Rebreather | T | For a while one ally ignores fog and gas and takes less damage |
-| 14 | Spring Tide | S | Heals everyone near you over several beats |
-| 22 | Sounding Line | T | A weighted line dropped on a spot. Shows what is hidden there and Marks it |
-| 30 | Wash Ashore | S | Puts a fallen ally back on their feet with part of their health |
-| 38 | Slack Water | S | A wide patch where enemies act a beat slower |
-| 46 | Desalter | T | A grown device. Each Soaked enemy near it is dried, and each one dried heals your party |
-| 50 | **The Tide Itself** | S | The spirit sends one wave across the field. Allies it passes are healed. Enemies are pushed back and Soaked |
-
-Tidecaller gets two abilities at level 1 because a healer with nothing to hit is no fun alone.
-
-### Tree: Stillwater (healing)
-
-| Tier | Level | Ability (1 point) | Passive (3 ranks) | Passive (2 ranks) |
-| --- | --- | --- | --- | --- |
-| 1 | 10 | **Tide Pool** S: a pool on the ground that heals allies standing in it | Deep Draught: Mend heals more | Calm: Bond comes back faster while nobody is hitting you |
-| 2 | 18 | **Buoy** S: a shield on one ally. When it breaks it heals a little | Overflow: healing past full health becomes a small shield | Clean Water: Ebb takes off one more condition |
-| 3 | 26 | **Linked Current** S: ties two allies. Healing one heals the other by half | Long Reach: heals reach further | Rising Water: Tide Pool grows the longer it stands |
-| 4 | 34 | **Still the Surface** S: the next heavy hit on one ally within a few beats does nothing | Patient Tide: slow heals last more beats | Firm Ground: Wash Ashore gives more health and a short shield |
-| 5 | 42 | **Hundred-Year Tide** S: a long, slow heal on the whole party. Each beat also takes off one condition | Easy Flow: heals cost less Bond | In Time: once in a while, a heal on an ally near death takes no beat |
-
-### Tree: Riptide (holding and moving enemies)
-
-| Tier | Level | Ability (1 point) | Passive (3 ranks) | Passive (2 ranks) |
-| --- | --- | --- | --- | --- |
-| 1 | 10 | **Riptide** S: a line of fast water that drags enemies along it and hurts them | Salt in the Wound: Soaked enemies take more from you | Drenched: Soaked lasts longer |
-| 2 | 18 | **Whirlpool** S: a patch that draws enemies to its middle and Roots them there | Cold Current: Splash slows more | Wide Pull: Tidepull also takes up to two enemies beside the target |
-| 3 | 26 | **Depth Charge** T: a grown charge that sinks, then bursts. Much more against Soaked enemies | Crushing Depth: more damage to enemies under half health | Strong Eddy: Whirlpool holds longer |
-| 4 | 34 | **Undertow** S: on one enemy. Each time it moves it is hurt and pulled back | Brackish: Soaked enemies are hurt every beat | Wet Ground: Depth Charge leaves a pool that Soaks |
-| 5 | 42 | **Breakwater** S: a wall of water across the field. Enemies cannot cross, and those that touch it are thrown back and Staggered | Long Tide: everything you hold or slow stays so longer | Backwash: Bond comes back when a held enemy falls |
-
----
-
-## Stonewarden
-
-**Spirit:** the Stone spirit, in the rocks above the settlement.
-**Magic / tech:** 3 / 5.
-**In a fight:** stands in front. Nothing gets past, or nothing survives the hit.
-**The trial:** a gap between two rocks, and creatures that want through it. Let none pass.
+**Spirit:** the Wind spirit, on the bare headland, among the markers for those who did not
+walk away from the crash.
+**Magic / tech:** 4 / 4, the middle. The wind moves you. The blade is grown, and something
+small lives in its hilt.
+**In a fight:** one enemy at a time, up close, and never where the blow lands.
+**The trial:** a figure of wind and dust with a blade. It shows each strike a beat before it
+comes. Answer every one.
 
 ### Class abilities
 
 | Level | Ability | | What it does |
 | --- | --- | --- | --- |
-| 1 | Brace | S | For one beat you take far less. Each hit you take while braced gives Bond back |
-| 2 | Plate | T | Grown shell plating. Use it to lock the plates: a shield that soaks up damage |
-| 4 | Grind | S | A low grinding of stone. Creatures near you turn on you |
-| 6 | Hammer Arm | T | A grown striker. A heavy hit up close that Staggers |
-| 8 | Anchor | T | Spikes into the ground. You cannot be moved or knocked down, and cannot walk |
-| 14 | Stone Skin | S | Thick armour that crumbles away over many beats |
-| 22 | Ram | T | Run a few paces in a straight line and push everything in the way |
-| 30 | Faultline | S | The ground cracks in a line. Damage, and Staggered |
-| 38 | Bulwark Frame | T | A grown wall section. Allies behind it cannot be hit from range |
-| 46 | Bedrock | S | Allies near you take less. The part they do not take comes to you |
-| 50 | **The Mountain Stands** | S | The spirit stands in you. For a while your health cannot fall below one and everything near must attack you. At the end, what you took goes out as a shockwave |
+| 1 | Sidestep | S | The wind moves you. The next attack on you misses |
+| 2 | Edge | T | The grown blade. A quick cut that makes little Heat. The third in a row hits harder |
+| 4 | Lunge | S | The wind carries you several paces to a target, and you strike |
+| 6 | Riposte | T | For one beat, an attack that misses you is answered with a heavy cut |
+| 8 | Feint | S | The target is Staggered and your next hit on it lands for full effect |
+| 14 | Shield Belt | T | A grown belt. It takes the first hit, then needs a few beats to return |
+| 22 | Flurry | T | Three beats of cuts on one enemy, each faster than the last |
+| 30 | Crosswind | S | Pass through a line of enemies, cutting each, and end behind the last |
+| 38 | Keen Edge | T | For a few beats the blade ignores armour. Each cut makes more Heat |
+| 46 | Dust Veil | S | A whirl of dust. Enemies near you miss more often, and for a beat nothing sees you |
+| 50 | **The Wind Takes the Blade** | S | The spirit holds the blade with you. For a while you strike twice each beat and every attack that misses you is answered |
 
-### Tree: Bastion (holding a line)
-
-| Tier | Level | Ability (1 point) | Passive (3 ranks) | Passive (2 ranks) |
-| --- | --- | --- | --- | --- |
-| 1 | 10 | **Interpose** S: step in front of an ally. The next hit meant for them hits you | Thick Plate: Plate soaks up more | Loud Stone: Grind reaches further and holds longer |
-| 2 | 18 | **Spiked Plates** T: for a few beats, whoever hits you is hurt | Mass: more health | Set Feet: Brace is ready again sooner |
-| 3 | 26 | **Hold the Line** S: you and the allies beside you form a line. Enemies cannot pass between you and all of you take less | Cool Shell: defensive tech makes less Heat | Barbed Anchor: while anchored, whoever hits you is Staggered |
-| 4 | 34 | **Reforge** T: lose all Heat and bring Plate back to full | Mendable: heals on you do more | Second Frame: one more Bulwark Frame, and both are sturdier |
-| 5 | 42 | **Keystone** S: for a few beats all damage to your party comes to you, halved | Old Stone: Stone Skin crumbles more slowly | Unmoved: the first hit that would fell you in a fight leaves you on one health |
-
-### Tree: Breaker (slow, heavy hits up close)
+### Tree: Tempo (fast cuts that build)
 
 | Tier | Level | Ability (1 point) | Passive (3 ranks) | Passive (2 ranks) |
 | --- | --- | --- | --- | --- |
-| 1 | 10 | **Wind Up** S: spend a beat. The next Hammer Arm hits twice as hard and in an arc | Heavy Arm: Hammer Arm hits harder | Ringing: Staggered lasts longer |
-| 2 | 18 | **Sunder** T: breaks armour. The target takes more from everyone for a while | Follow Through: more damage to Staggered enemies | Run Down: Ram ends with a free hit |
-| 3 | 26 | **Quarry Charge** T: a grown charge set on an enemy or the ground. It bursts two beats later | Solid Hit: heavy hits give Bond back | Wide Fault: Faultline is wider and longer |
-| 4 | 34 | **Aftershock** S: your next three heavy hits each land again a beat later at half strength | Running Hot: more damage the more Heat you carry | Spreading Cracks: Sunder also reaches enemies beside the target |
-| 5 | 42 | **Rockfall** S: a slab comes down on a patch of ground. Very heavy damage, everything Staggered, and rubble that slows whoever walks on it | Momentum: each heavy hit in a row hits harder, up to a limit | Dust: enemies standing in your rubble miss more often |
+| 1 | 10 | **Quicken** S: for three beats you act twice each beat | Fine Edge: Edge hits harder | Light Feet: Lunge reaches further and is ready sooner |
+| 2 | 18 | **Open Vein** T: a cut that bleeds every beat. It adds to itself | Rhythm: each hit in a row on the same enemy hits harder, up to a limit | Cool Hilt: Flurry makes less Heat |
+| 3 | 26 | **Hamstring** T: the target is Rooted for a short time | Opening: more damage to Staggered and Rooted enemies | Practised: Feint is ready again sooner |
+| 4 | 34 | **Whirl** S: strike everyone around you. Each hit counts toward Rhythm | Cold Steel: cuts give Bond back | Onward: Crosswind is ready again if it fells something |
+| 5 | 42 | **Last Word** T: a finishing cut. More the less health the target has. If it falls, your Heat is gone | Unbroken: Rhythm is kept when you change target | Calm: after a kill, your next ability takes no beat |
+
+### Tree: Answer (making them miss, and paying it back)
+
+| Tier | Level | Ability (1 point) | Passive (3 ranks) | Passive (2 ranks) |
+| --- | --- | --- | --- | --- |
+| 1 | 10 | **Parry** T: for one beat the next blow on you does nothing and the attacker is Staggered | Reading: attacks miss you more often | Quick Step: Sidestep is ready again sooner |
+| 2 | 18 | **Challenge** S: one enemy must fight you and only you for a few beats | Counter: Riposte hits harder | Good Belt: Shield Belt returns sooner |
+| 3 | 26 | **Disarm** T: the target deals much less for several beats | Composure: each attack that misses you gives Bond back | Twice: Riposte answers two attacks |
+| 4 | 34 | **Slip** S: step behind the target. Its next attack hits whatever now stands in front of it | Poise: you take less from an enemy you have challenged | Thick Dust: Dust Veil lasts longer |
+| 5 | 42 | **Perfect Answer** S: for a few beats every attack on you misses and is answered | Measure: more damage to an enemy that missed you last beat | Alone: you hit harder when no ally stands near |
 
 ---
 
-## Ventwright
+## Stoker
 
 **Spirit:** the Vent spirit, at the steam vents on the water's edge.
-**Magic / tech:** 2 / 6, the furthest toward tech.
+**Magic / tech:** 2 / 6.
 **In a fight:** runs hot on purpose. Builds Heat, then lets it all go at the right moment, or
 covers the field in machines.
 **The trial:** three vents are about to blow and creatures are coming up the shore. Hold the
@@ -326,25 +388,92 @@ pressure, then let it out when they are standing on it.
 
 ---
 
+## Surgeon
+
+**Spirit:** the spirit in the wreck's sickbay, in the old machine that still counts pulses.
+**Magic / tech:** 2 / 6.
+**In a fight:** mends with instruments, and harms with the same knowledge.
+**The trial:** the sickbay wakes. Three sleepers lie on its tables and their counts are
+failing. Keep them steady. Then something comes in from the fog, and you have only the
+instruments.
+
+### Class abilities
+
+| Level | Ability | | What it does |
+| --- | --- | --- | --- |
+| 1 | Steady | S | The spirit counts a pulse. One ally heals a little every beat for a while |
+| 2 | Injector | T | A dart at range. Heals an ally, or Poisons an enemy |
+| 4 | Scalpel | T | A close, exact cut. More for each condition on the target |
+| 6 | Tourniquet | T | Ends everything that hurts an ally each beat, and gives a short shield |
+| 8 | Diagnosis | S | Marks an enemy. Your next ability on it lands for full effect |
+| 14 | Suture Drone | T | A small grown machine that follows one ally and mends them every beat |
+| 22 | Sedative | T | One enemy sleeps for a few beats, or until it is hit |
+| 30 | Resuscitate | T | Puts a fallen ally back on their feet |
+| 38 | Stimulant | T | One ally acts faster and hits harder for a few beats, then is Staggered |
+| 46 | Quarantine | S | A circle on the ground. Conditions on enemies inside do not run out. Allies inside cannot be given any |
+| 50 | **The Count** | S | The spirit counts every pulse on the field. Allies heal each beat and cannot fall for a short time. Enemies act a beat late |
+
+### Tree: Triage (healing with instruments)
+
+| Tier | Level | Ability (1 point) | Passive (3 ranks) | Passive (2 ranks) |
+| --- | --- | --- | --- | --- |
+| 1 | 10 | **Transfusion** T: gives some of your health to an ally. They get more than you lose | Clean Hands: Injector heals more | Slow Count: Steady lasts longer |
+| 2 | 18 | **Field Dressing** T: a heal that also takes off Poisoned and Scalded | Worst First: heals do more on allies under half health | Second Drone: one more Suture Drone |
+| 3 | 26 | **Stabilise** S: for two beats one ally cannot fall below one health | Cool Instruments: healing tech makes less Heat | Tight: Tourniquet's shield is larger |
+| 4 | 34 | **Theatre** T: a grown lamp frame set on the ground. Allies in its light heal each beat and your heals on them do more | Aftercare: your heals leave a small heal every beat | Again: Resuscitate is ready sooner and gives more health |
+| 5 | 42 | **Second Life** T: set on an ally ahead of time. If they fall within a while, they stand up at once at half health | Steady Hands: now and then a heal makes no Heat | Clean Dose: Stimulant leaves no Stagger |
+
+### Tree: Toxin (poison and the knife)
+
+| Tier | Level | Ability (1 point) | Passive (3 ranks) | Passive (2 ranks) |
+| --- | --- | --- | --- | --- |
+| 1 | 10 | **Nerve Dart** T: Poisons and slows | Potent: Poisoned hurts more | Long Acting: Poisoned lasts longer |
+| 2 | 18 | **Incision** T: a cut that makes every poison on the target act twice this beat | Anatomy: more damage to Marked enemies | Quick Study: Diagnosis is ready again sooner |
+| 3 | 26 | **Miasma** T: a thrown flask. Its cloud Poisons everything in it | Compounding: each condition on a target makes your others hurt more | Rude Waking: the hit that wakes a sedated enemy counts double |
+| 4 | 34 | **Paralytic** T: the target cannot act for two beats, then is Rooted | Weak Point: Scalpel lands for full effect more often on Poisoned enemies | Heavy Air: Miasma covers more ground |
+| 5 | 42 | **Lethal Dose** T: all the poison left in the target acts at once. If it falls, the poison passes to those beside it | Slow Death: your poisons hurt more the longer they have run | Harvest: a Poisoned enemy falling takes some of your Heat with it |
+
+---
+
 ## What this asks of the settlement
 
-- Four spots, one per spirit: the pines, the shore, the rocks, the steam vents. Each needs
-  room around it for its trial, and each trial needs a different shape of ground: open fog
-  with a long view, a strip of shore the water covers, a narrow gap, a vent field.
+- Eight spots, one per spirit, each with room for its trial:
+
+  | Spot | Class | What the trial needs |
+  | --- | --- | --- |
+  | The fog line, where the settlement ends | Augur | Open ground that runs into fog |
+  | The fog pines | Outrider | A long view between trees |
+  | The shore | Cantor | A strip the water covers |
+  | The headland, with the markers | Duelist | A small flat place, bare and windy |
+  | The rocks | Warden | A narrow gap |
+  | The steam vents | Stoker | A vent field at the water's edge |
+  | The wreck's sickbay | Surgeon | A room with three tables |
+  | The wreck's gun deck | Lancer | A gun that looks far out over the water |
+
+- So the wreck is more than a house: two of the eight spirits live in it. That gives the
+  first walk inside it a reason.
 - A place to grow tech from substrate, since the second level of every class depends on it.
 - A place to set the bar and hand points back. The spirit's own spot can be both.
 - Something safe to hit, for trying a bar before leaving.
 
 ## Still open
 
+- **The other four classes.** To do in classes milestone 2, see above. Their spots are in
+  the settlement from the start, with spirits that do not answer yet.
+- **Whether the measure is right.** Every number in the four class files hangs on one plain
+  creature and one growth rule. Both are guesses until combat on the tick can be played.
+- **Bond for the Lancer.** One Bond a beat means Reckon and The Reckoning draw on the same
+  small well. That is meant, and may be too tight.
 - **Changing class.** Can you bond with a second spirit later, and do you keep the first
   one's levels? Suggested: yes, each spirit keeps its own level, one bond active at a time.
 - **What handing points back costs.** Suggested: free until level 20, then a little substrate.
-- **Four classes and three roles.** Both healing trees are spirit-side (Stillwater, and a
-  little in Works). If healers turn out rare, Works can take more of it.
-- **Playing alone.** Every class must get through the solo game. The healer's Riptide tree and
-  the Stonewarden's Breaker tree are there for that. Worth checking each class has a solo path
-  at level 10.
+- **Few who stand in front.** Only Bastion is a plain shield for the party. Answer holds one
+  enemy well and a crowd badly. If groups cannot find a Warden, a second such tree is needed.
+- **Playing alone.** Every class must get through the solo game. Cantor has Riptide and
+  Surgeon has Toxin for that. Worth checking each class has a solo path at level 10.
 - **The familiar and SEEKER NET.** A holder's seeker as a companion must never be power, so it
-  cannot be the Pinewalker's marten. They stay two separate things.
-- **All numbers.** Costs, ranges, how long a beat should be, the experience curve.
+  cannot be the Outrider's marten. They stay two separate things.
+- **The small spirits.** "Something lives in every grown machine" is a guess at the world and
+  has not been checked against the Codex.
+- **All numbers.** They exist now for four classes, and none has been played. How long a
+  beat should be and the experience curve are as open as before.

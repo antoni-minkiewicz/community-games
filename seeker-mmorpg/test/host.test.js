@@ -47,6 +47,22 @@ test('each player gets only news from the chunks around them', () => {
   assert.ok(na.some((m) => m[0] === S.ENTER && m[1] === b.p), 'a chunk coming into view is sent as events');
 });
 
+test('a hop reaches those nearby, and a held key cannot flood them', () => {
+  const host = createHost({ world: createWorld(content, 1) });
+  const a = host.join('ana'), b = host.join('ben');
+  const na = news(a);
+  b.send([C.JUMP, 1]);
+  host.tick();
+  assert.equal(na.filter((m) => m[0] === S.JUMPED && m[1] === b.p).length, 1);
+  b.send([C.JUMP, 2]);
+  host.tick();
+  assert.equal(na.filter((m) => m[0] === S.JUMPED).length, 1, 'a second hop the next tick is too soon');
+  host.tick();
+  b.send([C.JUMP, 3]);
+  host.tick();
+  assert.equal(na.filter((m) => m[0] === S.JUMPED).length, 2);
+});
+
 test('a world can be made, joined, run, saved, loaded and carried on', () => {
   // the proof that the stages need only a wrapper
   const world = createWorld(content, 9);

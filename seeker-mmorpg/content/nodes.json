@@ -9,6 +9,104 @@
     "xp": 25,
     "chance": 22000,
     "chancePerLevel": 900,
-    "rare": { "item": "shard", "in": 40 }
+    "rare": {
+      "item": "shard",
+      "in": 40
+    }
+  },
+  "heap": {
+    "skill": "salvage",
+    "level": 1,
+    "uses": 5,
+    "respawn": 120,
+    "every": 4,
+    "xp": 20,
+    "chance": 24000,
+    "chancePerLevel": 900,
+    "item": "plate",
+    "rare": {
+      "item": "cell",
+      "in": 12
+    }
+  },
+  "cable": {
+    "skill": "salvage",
+    "level": 1,
+    "uses": 5,
+    "respawn": 120,
+    "every": 4,
+    "xp": 20,
+    "chance": 24000,
+    "chancePerLevel": 900,
+    "item": "wire",
+    "rare": {
+      "item": "cell",
+      "in": 10
+    }
+  },
+  "drum": {
+    "skill": "salvage",
+    "level": 1,
+    "uses": 3,
+    "respawn": 160,
+    "every": 4,
+    "xp": 20,
+    "chance": 24000,
+    "chancePerLevel": 900,
+    "item": "sealant"
+  },
+  "debris": {
+    "skill": "salvage",
+    "level": 1,
+    "uses": 2,
+    "respawn": 1600,
+    "every": 5,
+    "xp": 35,
+    "chance": 20000,
+    "chancePerLevel": 1000,
+    "loot": [
+      { "item": "crew-tag", "w": 18 },
+      { "item": "ration-tin", "w": 16 },
+      { "item": "iron-bar", "w": 8 },
+      { "item": "wrench", "w": 5 },
+      { "item": "hatch-lid", "w": 4 },
+      { "item": "hand-lamp", "w": 3 },
+      { "item": "goggles", "w": 5 },
+      { "item": "rain-hat", "w": 5 },
+      { "item": "quarry-cap", "w": 3 },
+      { "item": "oilskin-coat", "w": 4 },
+      { "item": "hull-plate", "w": 2 },
+      { "item": "wool-gloves", "w": 5 },
+      { "item": "gauntlets", "w": 3 },
+      { "item": "hide-leggings", "w": 4 },
+      { "item": "knee-pads", "w": 4 },
+      { "item": "hobnail-boots", "w": 3 },
+      { "item": "boat-hook", "w": 3 },
+      { "item": "maul", "w": 1 },
+      { "item": "satchel", "w": 3 },
+      { "item": "frame-pack", "w": 1 },
+      { "item": "pouch-belt", "w": 2 }
+    ]
+  },
+  "locker": {
+    "skill": "salvage",
+    "level": 1,
+    "uses": 3,
+    "respawn": 2400,
+    "every": 5,
+    "xp": 60,
+    "chance": 26000,
+    "chancePerLevel": 1000,
+    "loot": [
+      { "item": "frame-pack", "w": 5 },
+      { "item": "maul", "w": 4 },
+      { "item": "hull-plate", "w": 4 },
+      { "item": "hand-lamp", "w": 4 },
+      { "item": "gauntlets", "w": 3 },
+      { "item": "oilskin-coat", "w": 3 },
+      { "item": "hobnail-boots", "w": 3 },
+      { "item": "pouch-belt", "w": 3 },
+      { "item": "cell", "w": 4 }
+    ]
   }
 }

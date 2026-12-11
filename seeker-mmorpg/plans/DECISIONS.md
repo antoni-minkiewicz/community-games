@@ -5,7 +5,7 @@ are the choices the stage plans stand on.
 Each one says what we do, why, and what would make us change it.
 
 The plans: [stage 0](stage-0-core.md), [movement](movement.md), [stage 1](stage-1-solo.md),
-[graphics](graphics-stage-1.md), [places](places.md),
+[graphics](graphics-stage-1.md), [places](places.md), [land](land.md),
 [stage 2](stage-2-tailscale.md), [future](future.md).
 
 ## The one idea
@@ -216,7 +216,8 @@ one small map.
 
 ## Who you are
 
-- Solo: nobody asks. There is one character in the save.
+- Solo: nobody asks. Each character is its own save, and the title screen lists them. See
+  [modes.md](modes.md).
 - A friends' world: see [stage 2](stage-2-tailscale.md).
 - Keys made in the browser and signed logins come with the worlds that need them (ours, and
   the browser room). Not before. This keeps cryptography out of stages 0 to 2.

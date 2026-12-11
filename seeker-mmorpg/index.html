@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Seeker MMORPG</title>
+<link rel="preload" href="assets/fonts/SeekerPixel.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 <link rel="modulepreload" href="vendor/three.module.min.js">
@@ -11,42 +12,69 @@
 <body>
 <canvas id="world"></canvas>
 <div id="labels"></div>
+<div id="fps" hidden></div>
+<div id="modeLine" hidden></div>
 
 <div id="left">
-  <div id="skill" class="panel">
+  <div id="skill" class="plate">
     <div class="row"><span id="hpText"></span><div class="bar hp"><i id="hpBar"></i></div></div>
-    <div id="skills"></div>
+    <div id="clsRow" hidden><span id="clsText"></span><div class="track" id="clsTrack"></div></div>
+    <div class="phead"><h2 id="skillsTitle"></h2><button class="roll" data-roll="skills"></button></div>
+    <div id="skills" class="rollable"></div>
   </div>
-  <div id="quests" class="panel" hidden><h2 id="questsTitle"></h2><div id="questList"></div></div>
+  <div id="quests" class="plate" hidden>
+    <div class="phead"><h2 id="questsTitle"></h2><button class="roll" data-roll="quests"></button></div>
+    <div id="questList" class="rollable"></div>
+  </div>
 </div>
 
 <div id="side">
-  <canvas id="mini" class="panel"></canvas>
-  <div id="menu">
-    <button id="export"></button>
-    <button id="import"></button>
-    <input id="file" type="file" accept=".txt,text/plain" hidden>
-  </div>
+  <div class="plate map"><canvas id="mini"></canvas></div>
+  <button id="menuBtn" class="btn ghost"></button>
+  <input id="file" type="file" accept=".txt,text/plain" hidden>
 </div>
 
 <div id="chat">
-  <div id="log"></div>
-  <input id="say" maxlength="80" autocomplete="off" enterkeyhint="send">
+  <div class="phead"><h2 id="chatTitle"></h2><button class="roll" data-roll="chat"></button></div>
+  <div id="log" class="rollable"></div>
+  <input id="say" class="field" maxlength="80" autocomplete="off" enterkeyhint="send">
 </div>
 
-<button id="packToggle" class="panel"></button>
-<div id="pack" class="panel">
-  <h2 id="packTitle"></h2>
-  <div id="slots"></div>
-  <div id="about" hidden><b id="aboutName"></b><p id="aboutText"></p><button id="eat" hidden></button> <button id="drop"></button></div>
+<button id="packToggle" class="btn"></button>
+<div id="pack" class="plate">
+  <div class="head phead"><h2 id="packTitle"></h2><button class="roll" data-roll="pack"></button></div>
+  <div id="slots" class="rollable"></div>
+  <div id="pockets" class="rollable"></div>
+  <div id="about" hidden><b id="aboutName"></b><p id="aboutText"></p><div class="acts"><button id="use" class="btn"></button><button id="drop" class="btn"></button></div></div>
 </div>
 
-<div id="dialog" class="panel" hidden>
+<div id="hangar" class="plate" hidden></div>
+
+<div id="dialog" class="plate" hidden>
   <b id="dialogName"></b>
   <p id="dialogText"></p>
   <p id="dialogGoal" hidden></p>
   <ol id="dialogAnswers"></ol>
-  <button id="dialogClose"></button>
+  <button id="dialogClose" class="btn"></button>
+</div>
+
+<div id="char" class="plate" hidden>
+  <div class="head"><h2 id="charTitle"></h2><span id="charStats"></span></div>
+  <div id="doll">
+    <div class="col" id="dollL"></div>
+    <img id="portrait" alt="">
+    <div class="col" id="dollR"></div>
+    <div class="row" id="dollH"></div>
+  </div>
+  <div id="charSkills"></div>
+</div>
+
+<div id="tip" hidden></div>
+<img id="dragIcon" alt="" hidden>
+
+<div id="bar" hidden>
+  <div id="meters"><div class="meter bond"><i id="bondBar"></i><span id="bondText"></span></div><div class="meter heat"><i id="heatBar"></i><span id="heatText"></span></div><div class="meter shield" id="shieldBox" hidden><span id="shieldText"></span></div></div>
+  <div id="barSlots"></div>
 </div>
 
 <div id="mid">
@@ -56,9 +84,10 @@
 </div>
 
 <div id="stick"><i></i></div>
+<button id="jump" class="btn round"></button>
 
-<div id="other" class="over" hidden><div class="panel"><p id="otherText"></p><button id="takeOver"></button></div></div>
-<div id="trouble" class="over" hidden><div class="panel"><p id="troubleText"></p><button id="troubleClose"></button></div></div>
+<div id="other" class="over" hidden><div class="plate"><p id="otherText"></p><button id="takeOver" class="btn"></button></div></div>
+<div id="trouble" class="over" hidden><div class="plate"><p id="troubleText"></p><button id="troubleClose" class="btn"></button></div></div>
 
 <script type="module" src="src/client/main.js"></script>
 </body>

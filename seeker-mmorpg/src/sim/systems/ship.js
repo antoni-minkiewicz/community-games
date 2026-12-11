@@ -1,0 +1,338 @@
+// Ships: built at the bench by the landing pad out of what the old wreck left (hull plate,
+// wire, sealant, cells), upgraded there, mended there or beside the ship, boarded by its
+// ramp, flown, and landed wherever the ground is clear.
+//
+// The rules never fly a ship. While it flies its owner's page moves it, and the rules only
+// know that it is up and since which tick: the hull wears by the minute in the air, counted
+// when it lands. Landing is checked here: the ground under the hull must be open and the
+// foot of the ramp somewhere one can stand. Its owner walks out there.
+//
+// A ship's place: x, y in units, like a person's; its facing a heading of length 1024.
+// Its ramp is on its right, a little forward of the middle.
+
+import { S, NOTE, SHIP_DO, SHIP_STATE } from '../kinds.js';
+import { emit, tell } from '../changes.js';
+import { chunkOfPlayer, chunkKeyAt, indexPlayer, unindexPlayer } from '../world.js';
+import { walkable, inMap } from '../map.js';
+import { hits, dist, norm, UNIT, SHIFT } from '../motion.js';
+import { stopAct } from './gather.js';
+import { forgetMotion, moveMessage } from './move.js';
+
+export const TICKS_PER_MINUTE = 240;
+const DOOR_FORWARD = 503; // the ramp's foot: this far forward of the middle (2.95 m)
+const DOOR_OUT = 785; // and this far out to the right (4.6 m)
+const HALF_LENGTH = 1536; // the hull's keel, each way from the middle, that must be over open ground (9 m)
+
+const ups = (world) => world.players.fields.find((f) => f[0] === 'shipUp')[1];
+export const upgradeLevel = (world, p, track) => world.players.cols.shipUp[p * ups(world) + track];
+
+// Where the ramp comes down, for a ship at (x, y) facing (fx, fy).
+export function rampFoot(x, y, fx, fy) {
+  const [ux, uy] = norm(fx, fy);
+  // right of the way it faces (x east, y south): (-fy, fx)
+  return [x + ((ux * DOOR_FORWARD - uy * DOOR_OUT) / 1024 | 0), y + ((uy * DOOR_FORWARD + ux * DOOR_OUT) / 1024 | 0)];
+}
+
+export function shipMessage(world, p) {
+  const P = world.players.cols;
+  return [S.SHIP, p, P.ship[p] - 1, P.sx[p], P.sy[p], P.sfx[p], P.sfy[p], shipState(world, p)];
+}
+
+export function shipState(world, p) {
+  const P = world.players.cols;
+  if (!P.ship[p]) return SHIP_STATE.NONE;
+  return P.aboard[p] || SHIP_STATE.LANDED;
+}
+
+export function hangarMessage(world, p) {
+  const P = world.players.cols;
+  return [S.HANGAR, P.shipOwn[p], P.ship[p] - 1, wearNow(world, p, world.tick), upgradeLevel(world, p, 0), upgradeLevel(world, p, 1), upgradeLevel(world, p, 2), P.aboard[p] === SHIP_STATE.FLYING ? P.flewAt[p] : 0, P.aboard[p]];
+}
+
+// How worn the hull is at this tick, counting the flight it is on.
+export function wearNow(world, p, tick) {
+  const P = world.players.cols, sh = world.content.ships;
+  if (P.aboard[p] !== SHIP_STATE.FLYING) return P.wear[p];
+  const minutes100 = ((tick - P.flewAt[p]) * 100) / TICKS_PER_MINUTE;
+  const add = (minutes100 * sh.perMinute) / (100 + sh.hullEases * upgradeLevel(world, p, 2)) | 0;
+  return Math.min(sh.most, P.wear[p] + add);
+}
+
+// ---------------------------------------------------------------- what costs what
+
+function count(world, p, item) {
+  const P = world.players.cols, n = world.content.rules.packSlots;
+  let c = 0;
+  for (let i = 0; i < n; i++) if (P.packItem[p * n + i] === item) c += P.packAmt[p * n + i];
+  return c;
+}
+
+export function canPay(world, p, cost) {
+  return cost.every(([item, n]) => count(world, p, item) >= n);
+}
+
+function pay(world, ch, p, cost) {
+  const P = world.players.cols, n = world.content.rules.packSlots;
+  for (const [item, need] of cost) {
+    let left = need;
+    for (let i = 0; i < n && left > 0; i++) {
+      const k = p * n + i;
+      if (P.packItem[k] !== item) continue;
+      const take = Math.min(left, P.packAmt[k]);
+      P.packAmt[k] -= take; left -= take;
+      if (!P.packAmt[k]) P.packItem[k] = 0;
+      tell(ch, p, [S.PACK, i, P.packItem[k], P.packAmt[k]]);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- where one stands
+
+function nearBench(world, p) {
+  const map = world.content.map, P = world.players.cols, r = world.content.ships.benchReach;
+  const tx = P.x[p] >> SHIFT, ty = P.y[p] >> SHIFT, k = Math.ceil(r / UNIT) + 1;
+  for (let b = ty - k; b <= ty + k; b++) for (let a = tx - k; a <= tx + k; a++) {
+    if (!inMap(map, a, b) || map.propNames[map.prop[b * map.w + a]] !== 'bench') continue;
+    if (dist(P.x[p], P.y[p], a * UNIT + UNIT / 2, b * UNIT + UNIT / 2) <= r) return true;
+  }
+  return false;
+}
+
+function nearShip(world, p) {
+  const P = world.players.cols;
+  if (!P.ship[p]) return false;
+  if (P.aboard[p] === SHIP_STATE.ABOARD) return true;
+  return !P.aboard[p] && dist(P.x[p], P.y[p], P.sx[p], P.sy[p]) <= world.content.ships.shipReach;
+}
+
+// Put the player at (x, y), standing, and tell everyone who can see either place.
+function place(world, ch, p, x, y, tick) {
+  const P = world.players.cols;
+  stopAct(world, ch, p);
+  forgetMotion(world, p);
+  if (!P.act[p]) P.nextAt[p] = 0;
+  const before = chunkOfPlayer(world, p);
+  P.x[p] = x; P.y[p] = y;
+  const after = chunkOfPlayer(world, p);
+  if (before !== after) {
+    unindexPlayer(world, p, before);
+    indexPlayer(world, p, after);
+    ch.moved.push(p, before, after);
+  }
+  emit(ch, after, moveMessage(world, p, tick));
+  tell(ch, p, [S.FIX, P.x[p], P.y[p]]);
+}
+
+function told(world, ch, p) {
+  emit(ch, chunkKeyAt(world.content, 0, world.players.cols.sx[p], world.players.cols.sy[p]), shipMessage(world, p));
+  tell(ch, p, hangarMessage(world, p));
+}
+
+// May a ship come down at (x, y) facing (fx, fy)? The keel over open ground, and the foot of
+// the ramp somewhere to stand.
+export function canLand(world, x, y, fx, fy) {
+  const map = world.content.map;
+  const [ux, uy] = norm(fx, fy);
+  if (!ux && !uy) return false;
+  for (let d = -HALF_LENGTH; d <= HALF_LENGTH; d += 128) {
+    const px = x + ((ux * d) / 1024 | 0), py = y + ((uy * d) / 1024 | 0);
+    if (!walkable(map, px >> SHIFT, py >> SHIFT)) return false;
+  }
+  const [rx, ry] = rampFoot(x, y, ux, uy);
+  return inMap(map, rx >> SHIFT, ry >> SHIFT) && !hits(map, rx, ry, world.content.rules.radius);
+}
+
+// ---------------------------------------------------------------- what one can ask
+
+export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
+  const P = world.players.cols, sh = world.content.ships;
+  if (!sh) return false;
+  const bad = (code) => { tell(ch, p, [S.NOTE, code]); return true; };
+  switch (op) {
+    case SHIP_DO.BUILD: {
+      const des = sh.designs[a];
+      if (!des) return false;
+      if (P.aboard[p]) return bad(NOTE.NOT_HERE);
+      if (!nearBench(world, p)) return bad(NOTE.NOT_HERE);
+      if (P.shipOwn[p] & (1 << a)) return bad(NOTE.OWNED);
+      if (!canPay(world, p, des.cost)) return bad(NOTE.NEED_MORE);
+      pay(world, ch, p, des.cost);
+      P.shipOwn[p] |= 1 << a;
+      const first = !P.ship[p];
+      P.ship[p] = a + 1;
+      // a first ship stands on the pad; a later one takes the place of the one flown
+      if (first) { P.sx[p] = sh.pad.x; P.sy[p] = sh.pad.y; P.sfx[p] = sh.pad.f[0]; P.sfy[p] = sh.pad.f[1]; }
+      told(world, ch, p);
+      return bad(NOTE.BUILT);
+    }
+    case SHIP_DO.CHOOSE: {
+      if (!sh.designs[a] || !(P.shipOwn[p] & (1 << a))) return false;
+      if (P.aboard[p] || !nearBench(world, p)) return bad(NOTE.NOT_HERE);
+      P.ship[p] = a + 1;
+      told(world, ch, p);
+      return true;
+    }
+    case SHIP_DO.UPGRADE: {
+      const track = sh.upgrades[a];
+      if (!track) return false;
+      if (!P.ship[p]) return bad(NOTE.NO_SHIP);
+      if (!nearBench(world, p) && !nearShip(world, p)) return bad(NOTE.NOT_HERE);
+      const lvl = upgradeLevel(world, p, a);
+      if (lvl >= track.length) return bad(NOTE.TOP);
+      if (!canPay(world, p, track[lvl])) return bad(NOTE.NEED_MORE);
+      pay(world, ch, p, track[lvl]);
+      P.shipUp[p * ups(world) + a] = lvl + 1;
+      told(world, ch, p);
+      return bad(NOTE.UPGRADED);
+    }
+    case SHIP_DO.REPAIR: {
+      if (!P.ship[p]) return bad(NOTE.NO_SHIP);
+      if (P.aboard[p] === SHIP_STATE.FLYING || (!nearBench(world, p) && !nearShip(world, p))) return bad(NOTE.NOT_HERE);
+      if (!P.wear[p]) return bad(NOTE.WHOLE);
+      if (!canPay(world, p, sh.repair)) return bad(NOTE.NEED_MORE);
+      pay(world, ch, p, sh.repair);
+      P.wear[p] = Math.max(0, P.wear[p] - sh.mends);
+      told(world, ch, p);
+      return bad(NOTE.MENDED);
+    }
+    case SHIP_DO.BOARD: {
+      if (!P.ship[p]) return bad(NOTE.NO_SHIP);
+      if (P.aboard[p]) return true;
+      const [rx, ry] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]);
+      if (dist(P.x[p], P.y[p], rx, ry) > world.content.rules.reach * 2 && !nearShip(world, p)) return bad(NOTE.CANNOT_REACH);
+      place(world, ch, p, rx, ry, tick);
+      P.aboard[p] = SHIP_STATE.ABOARD;
+      told(world, ch, p);
+      return true;
+    }
+    case SHIP_DO.LEAVE: {
+      if (P.aboard[p] !== SHIP_STATE.ABOARD) return false;
+      P.aboard[p] = 0;
+      const [rx, ry] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]);
+      place(world, ch, p, rx, ry, tick);
+      told(world, ch, p);
+      return true;
+    }
+    case SHIP_DO.TAKEOFF: {
+      if (P.aboard[p] !== SHIP_STATE.ABOARD) return false;
+      if (P.wear[p] >= sh.most) return bad(NOTE.WORN);
+      P.aboard[p] = SHIP_STATE.FLYING;
+      P.flewAt[p] = tick;
+      told(world, ch, p);
+      return true;
+    }
+    case SHIP_DO.LAND: {
+      if (P.aboard[p] !== SHIP_STATE.FLYING) return false;
+      if (![a, b, c, d].every((v) => Number.isInteger(v) && Math.abs(v) < 0x1000000)) return false;
+      if (!canLand(world, a, b, c, d)) return bad(NOTE.CANNOT_LAND);
+      P.wear[p] = wearNow(world, p, tick);
+      P.aboard[p] = SHIP_STATE.ABOARD;
+      P.flewAt[p] = 0;
+      const before = chunkKeyAt(world.content, 0, P.sx[p], P.sy[p]);
+      const [ux, uy] = norm(c, d);
+      P.sx[p] = a; P.sy[p] = b; P.sfx[p] = ux; P.sfy[p] = uy;
+      // the ones by the place it left see it gone
+      if (before !== chunkKeyAt(world.content, 0, a, b)) emit(ch, before, [S.SHIP, p, P.ship[p] - 1, a, b, ux, uy, SHIP_STATE.NONE]);
+      const [rx, ry] = rampFoot(a, b, ux, uy);
+      place(world, ch, p, rx, ry, tick);
+      told(world, ch, p);
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+// Joining while aboard a ship that was flying when the world was saved: it came down where
+// it stood, and its owner is inside.
+export function settleShip(world, p) {
+  const P = world.players.cols;
+  if (P.aboard[p] === SHIP_STATE.FLYING) {
+    P.wear[p] = wearNow(world, p, world.tick);
+    P.aboard[p] = SHIP_STATE.ABOARD;
+    P.flewAt[p] = 0;
+  }
+}
+
+
+// For trying the ships out (the title's Fly, never a played world): every design owned, this
+// one chosen, each upgrade track at `level` (clamped to its length), the hull whole, the ship on
+// the pad, and its owner inside it.
+export function giveShips(world, ch, p, design, level, tick) {
+  const P = world.players.cols, sh = world.content.ships;
+  if (!sh || !sh.designs[design]) return false;
+  P.shipOwn[p] = (1 << sh.designs.length) - 1;
+  P.ship[p] = design + 1;
+  sh.upgrades.forEach((track, t) => { P.shipUp[p * ups(world) + t] = Math.max(0, Math.min(track.length, level | 0)); });
+  P.wear[p] = 0; P.flewAt[p] = 0;
+  P.sx[p] = sh.pad.x; P.sy[p] = sh.pad.y; P.sfx[p] = sh.pad.f[0]; P.sfy[p] = sh.pad.f[1];
+  const [rx, ry] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]);
+  place(world, ch, p, rx, ry, tick);
+  P.aboard[p] = SHIP_STATE.ABOARD;
+  told(world, ch, p);
+  return true;
+}
+
+// ---------------------------------------------------------------- dev cheats (the Esc menu's Dev page)
+
+// A ship of this design set down on clear ground near the player, owned, chosen, each upgrade
+// track at `level`, the hull whole; the player stays on foot beside it. Not while aboard.
+export function spawnShip(world, ch, p, design, level, tick) {
+  const P = world.players.cols, sh = world.content.ships;
+  const bad = (code) => { tell(ch, p, [S.NOTE, code]); return false; };
+  if (!sh || !sh.designs[design]) return false;
+  if (P.aboard[p]) return bad(NOTE.NOT_HERE);
+  // rings outward from the player; for each spot, the four headings, the ramp's foot facing them
+  const HEADS = [[1024, 0], [0, 1024], [-1024, 0], [0, -1024]];
+  let at = null;
+  for (let r = 6 * UNIT; r <= 40 * UNIT && !at; r += UNIT) {
+    for (let k = 0; k < 24 && !at; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const x = P.x[p] + Math.round(Math.cos(a) * r), y = P.y[p] + Math.round(Math.sin(a) * r);
+      for (const [fx, fy] of HEADS) if (canLand(world, x, y, fx, fy)) { at = [x, y, fx, fy]; break; }
+    }
+  }
+  if (!at) return bad(NOTE.CANNOT_LAND);
+  const before = P.ship[p] ? chunkKeyAt(world.content, 0, P.sx[p], P.sy[p]) : null;
+  P.shipOwn[p] |= 1 << design;
+  P.ship[p] = design + 1;
+  sh.upgrades.forEach((track, t) => { P.shipUp[p * ups(world) + t] = Math.max(0, Math.min(track.length, level | 0)); });
+  P.wear[p] = 0; P.flewAt[p] = 0;
+  [P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]] = at;
+  if (before !== null && before !== chunkKeyAt(world.content, 0, at[0], at[1])) emit(ch, before, [S.SHIP, p, P.ship[p] - 1, at[0], at[1], at[2], at[3], SHIP_STATE.NONE]);
+  told(world, ch, p);
+  tell(ch, p, [S.NOTE, NOTE.SPAWNED]);
+  return true;
+}
+
+// The Esc menu's Dev page: set the player down on the open tile nearest (tx, ty), in tiles.
+// Not aboard a ship: its owner would be left in the air.
+export function devGo(world, ch, p, tx, ty, tick) {
+  const P = world.players.cols, map = world.content.map, R = world.content.rules.radius;
+  if (P.aboard[p]) { tell(ch, p, [S.NOTE, NOTE.NOT_HERE]); return false; }
+  for (let r = 0; r <= 8; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = tx + dx, y = ty + dy;
+        const ux = x * UNIT + UNIT / 2, uy = y * UNIT + UNIT / 2;
+        if (!walkable(map, x, y) || hits(map, ux, uy, R)) continue;
+        place(world, ch, p, ux, uy, tick);
+        return true;
+      }
+    }
+  }
+  tell(ch, p, [S.NOTE, NOTE.CANNOT_REACH]);
+  return false;
+}
+
+// Set the hull's wear to `part` of the most (0 whole, 1 worn out), in the air or on the ground.
+export function setWear(world, ch, p, part) {
+  const P = world.players.cols, sh = world.content.ships;
+  if (!sh || !P.ship[p]) { tell(ch, p, [S.NOTE, NOTE.NO_SHIP]); return false; }
+  P.wear[p] = Math.max(0, Math.min(sh.most, Math.round(sh.most * part)));
+  if (P.aboard[p] === SHIP_STATE.FLYING) P.flewAt[p] = world.tick;
+  told(world, ch, p);
+  tell(ch, p, [S.NOTE, NOTE.HULL_SET]);
+  return true;
+}

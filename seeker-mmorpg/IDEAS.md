@@ -102,9 +102,15 @@ Skill ideas that are ours rather than the genre's:
 - **Brewing**: coffee keeps you awake in Low Pass. Consumables that matter outside combat.
 - The visor as the interface: what you see of the world's numbers is what your visor can read.
 
-Classes: everyone bonds with one of four spirits, and each class sits between tech and magic.
+Classes: everyone bonds with one of eight spirits, and each class sits between tech and magic.
 First ideas for the classes, their skill trees and levels 1 to 50 are in
 [plans/classes.md](plans/classes.md).
+
+Items: families of things, what drops and what is made, coin, storage. First ideas are in
+[plans/items.md](plans/items.md).
+
+The story of the first three hours, from the boat to the pass: its people, scenes and
+quests are a first draft in [plans/story-opening.md](plans/story-opening.md).
 
 SEEKER NET: other games let a holder bring their seeker along by typing an address (read only,
 nothing signed). That could be a companion or a cosmetic here. It must never be power.

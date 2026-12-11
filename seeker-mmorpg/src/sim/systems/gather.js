@@ -11,7 +11,15 @@ import { levelOf } from '../content.js';
 import { inReach, motionOf, moving, STANDING, STOPPING } from './move.js';
 import { addItem, packFull } from './pack.js';
 
-const WHAT_ROLL = 1, WHAT_RARE = 2;
+const WHAT_ROLL = 1, WHAT_RARE = 2, WHAT_LOOT = 3;
+
+// What one success gives: the node's item, or a pick from its loot list by weight.
+function yieldOf(world, kind, p, n, tick) {
+  if (!kind.loot.length) return kind.item;
+  let r = rand(world.seed, tick, p, WHAT_LOOT * 65536 + n) % kind.lootTotal;
+  for (const [item, w] of kind.loot) { if (r < w) return item; r -= w; }
+  return kind.loot[0][0];
+}
 
 export function nodeReady(world, n, tick) {
   return world.nodeReady[n] <= tick;
@@ -71,7 +79,7 @@ export function attempt(world, ch, p, tick) {
   const lvl = levelOf(world.content.levels, P.xp[xi]);
   const chance = Math.min(62000, kind.chance + kind.chancePerLevel * (lvl - 1));
   if (roll(world.seed, tick, p, WHAT_ROLL * 65536 + n, chance)) {
-    if (!addItem(world, ch, p, kind.item, 1)) { tell(ch, p, [S.NOTE, NOTE.PACK_FULL]); stopAct(world, ch, p); return; }
+    if (!addItem(world, ch, p, yieldOf(world, kind, p, n, tick), 1)) { tell(ch, p, [S.NOTE, NOTE.PACK_FULL]); stopAct(world, ch, p); return; }
     if (kind.rareItem && rand(world.seed, tick, p, WHAT_RARE * 65536 + n) % kind.rareIn === 0) {
       if (!addItem(world, ch, p, kind.rareItem, 1)) tell(ch, p, [S.NOTE, NOTE.PACK_FULL]);
     }

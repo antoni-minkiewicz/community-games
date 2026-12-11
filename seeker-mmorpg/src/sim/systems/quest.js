@@ -35,8 +35,11 @@ export function advanceQuest(world, ch, p, q, tick) {
 // A quest this person gives that the player may begin now, or -1.
 export function questToOffer(world, p, kind) {
   const quests = world.content.quests;
+  // while the opening runs, nobody hands out other work
+  const busy = quests.some((x, q) => x.auto && stageOf(world, p, q) >= 1 && !questDone(world, p, q));
+  if (busy) return -1;
   for (const q of world.content.npcKinds[kind].gives) {
-    if (stageOf(world, p, q) !== 0) continue;
+    if (quests[q].auto || stageOf(world, p, q) !== 0) continue;
     if (quests[q].needs >= 0 && !questDone(world, p, quests[q].needs)) continue;
     return q;
   }

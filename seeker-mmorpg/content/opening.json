@@ -1,0 +1,43 @@
+{
+  "about": "The opening (plans/modes.md): where a new Story character comes ashore, the growing vat, and each spirit's spot and trial. A trial is waves that wake around the spot one after another; a wave may bring the tide, which costs health every beat for a while (design measure, beats). Offsets are in tiles from the spot. gives: the spirit ability the trial hands you from that wave on. A trial cannot be lost: at no health the spirit holds you up and it begins again.",
+  "arrive": [61, 46],
+  "vat": "vat",
+  "vatReach": 640,
+  "near": 4,
+  "leave": 16,
+  "pause": 2,
+  "bonded": { "xp": 100, "items": { "substrate": 2 } },
+  "spots": {
+    "warden": {
+      "at": [13, 34],
+      "waves": [
+        { "creatures": [["crawler", -6, 0]] },
+        { "creatures": [["crawler", -7, -2], ["crawler", -7, 2]] },
+        { "creatures": [["hulk", -8, 0]], "gives": "brace" }
+      ]
+    },
+    "cantor": {
+      "at": [61, 66],
+      "waves": [
+        { "tide": [30, 8], "gives": "mend" },
+        { "creatures": [["eel", -3, 4]], "tide": [20, 8] }
+      ]
+    },
+    "lancer": {
+      "at": [9, 69],
+      "waves": [
+        { "creatures": [["drifter", 10, 0]], "gives": "reckon" },
+        { "creatures": [["drifter", 11, -1], ["drifter", 12, 1]] },
+        { "creatures": [["runner", 13, 0]] }
+      ]
+    },
+    "augur": {
+      "at": [40, 12],
+      "waves": [
+        { "creatures": [["wraith", 4, -3], ["shade", -4, -2], ["shade", 3, 3], ["shade", -3, 3]] },
+        { "creatures": [["wraith", -5, 1], ["shade", 4, -3], ["shade", 5, 1], ["shade", -2, -4], ["shade", 0, 5]] },
+        { "creatures": [["wraith", -1, 7]], "gives": "omen" }
+      ]
+    }
+  }
+}

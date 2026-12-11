@@ -197,7 +197,7 @@ test('people, creatures, health and quests survive a save mid-fight, and the wor
   for (const w of [a, b]) {
     const n = spawnOf('marten-2');
     w.world.players.cols.hurt[w.p] = 4;
-    w.world.players.cols.quest[w.p * content.quests.length] = 2;
+    w.world.players.cols.quest[w.p * content.quests.length + content.questId['first-watch']] = 2;
     w.world.players.cols.healAt[w.p] = w.world.tick + 3;
     putAt(w.world, w.p, ...besideNpc(w.world, n));
     run(w.world, 1, () => [[w.p, C.ATTACK, NPC_BASE + n]]);

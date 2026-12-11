@@ -1,0 +1,52 @@
+# The wreck: the last hull piece, where the scar ends in the bay. Its south
+# end lies broken in the water. One door, on the west side. Inside, from north
+# to south: the sickbay with three tables, the middle with the heart behind a
+# panel, and the gun deck looking out to sea.
+@anchor 12 17
+@mark spirit.sickbay 18 10
+@mark wreck.door 12 17
+@mark wreck.heart 23 19
+@mark spirit.gundeck 18 31
+---
+_________a_aaaaaaaaaaaaaa_aa________
+___________aaaaaaaaaaaaaaaa_________
+_________a__aaaaaaaaaaaaaaaa________
+__________a_aaaaCCCCCaaaa_aa________
+____________aaaCtttttCaaa_aa________
+___________aaaCtttttttCaaaa_________
+___________aCtttttttttttC___________
+__________aaCtttttttttttCa__________
+_________aa_CttcttcttcttC_a_________
+____________CtttttttttttCa__________
+____________CtttttttttttCa__________
+___________aCtttttttttttCa__________
+__________a_CCCCCCtCCCCCCaa_________
+__________aaCtttttttttttCaa_________
+____________CtttttttttttCa__________
+__________a_CtttttttttttC___________
+___________aCtttttttttttCaa_________
+____::::::::ttttttttttttCaa_________
+::::________CttttttttttCCa__________
+__________a_CtttttttttttC___________
+____________CtttttttttttC___________
+___________aCtttttttttttCaa_________
+_____:____::CtttttttttttCa________::
+:_::::::_:::CtttttttttttC:a::_::__::
+::::::::::::CCCtCCCCCCCCC:::::::::::
+::::::::::::CtttttttttttC:::::::::::
+:::;:::::;;:CtttttttttttC;:;::::::::
+;;:;;:;;;;;:CtttttttttttC;:;::;:;:;;
+;;;;;;;;;;;;CtttttttttttC;;;;;;;;;;;
+;;;;;;;;;;;;CtttttttttttC;;;;;;;;;;;
+;~~~~~;~;~;~CtttttttttttC~;;~;;;;~~;
+~~~~~~~~~~~~CtttttttttttC~~~~~~~~~~~
+~~~~~~~~~~~~CtttttttttttC~~~~~~~~~~~
+~~~~~~~~~~~~CtttttZtttttC~~~~~~~~~~~
+~~~~~~~~~~~~CtttttttttttC~~~~~~~~~~~
+~~~~~~~~~~~~~Cttttttttt~~~~~~~~~~~~~
+~~~~~~~~~~~~~~CtttttttC~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~C~~~~~C~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

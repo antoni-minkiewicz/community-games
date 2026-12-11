@@ -3,8 +3,8 @@
 // own character, places the others, and draws.
 
 import { loadContent } from '../load-content.js';
-import { C, S, ACT, NPC, NPC_BASE, DIALOG, BARK, PROTOCOL } from '../protocol.js';
-import { STEP } from '../sim/content.js';
+import { C, S, ACT, NPC, NPC_BASE, DIALOG, PROTOCOL, WEAR, WEAR_PLACES, NOTE, TRIAL_IS, BARK, SHIP_STATE } from '../protocol.js';
+import { STEP, AB, classLevelOf, classXpFor } from '../sim/content.js';
 import { UNIT, SHIFT, dist } from '../sim/motion.js';
 import { connect } from './link.js';
 import { createScene } from './gfx/scene.js';
@@ -12,7 +12,12 @@ import { createInput } from './input.js';
 import { createPanels } from './panels.js';
 import { createMe } from './me.js';
 import { createView } from './view.js';
+import { createMenu, loadSettings } from './menu.js';
+import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
+import { createFleet } from './fleet.js';
+import { createTasks, HOLLOW } from './tasks.js';
+import { dress, portrait } from './gfx/gear/index.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -43,9 +48,27 @@ async function boot() {
     if (!r.ok) throw new Error('could not load ' + f);
     return r.text();
   };
-  const content = await loadContent(read);
+  const [content, classes, looks] = await Promise.all([loadContent(read), read('classes.json').then((t) => JSON.parse(t).classes), read('looks.json').then(JSON.parse)]);
   const strings = content.raw.strings, ui = strings.ui, map = content.map;
   document.title = strings.game;
+  // The Dev page's places to go to, in tiles: the camp, each spirit's cairn, the creatures,
+  // and the hollow that only a ship reaches. The rules set you down on open ground nearest.
+  const devPlaces = () => {
+    const tile = (u) => Math.floor(u / UNIT);
+    const out = [['The fire', ...content.rules.start]];
+    const at = (id) => content.spawns.find((s) => s.id === id);
+    for (const [id, name] of [['ise', 'Warden Ise'], ['maro', 'Surveyor Maro'], ['tam', 'Tam'], ['fen', 'Fen']]) if (at(id)) out.push([name, at(id).x, at(id).y]);
+    const vat = map.propNames.indexOf('vat');
+    const v = vat > 0 ? map.prop.indexOf(vat) : -1;
+    if (v >= 0) out.push(['The vat', v % map.w, Math.floor(v / map.w)]);
+    if (content.ships?.pad) out.push(['The landing pad', tile(content.ships.pad.x), tile(content.ships.pad.y)]);
+    if (content.raw.opening?.arrive) out.push(['The boat', ...content.raw.opening.arrive]);
+    content.opening?.spots.forEach((sp, c) => { if (sp) out.push([`${classes[c]?.name || 'A'} cairn`, tile(sp.x), tile(sp.y)]); });
+    if (at('marten')) out.push(['The martens', at('marten').x, at('marten').y]);
+    if (at('thornback')) out.push(['The south valley (thornbacks)', at('thornback').x, at('thornback').y]);
+    out.push(['The hollow (ship only)', ...HOLLOW.at]);
+    return out;
+  };
 
   let link = null, dead = false;
   const lost = () => { dead = true; link?.close(); panels?.trouble(ui.lost, true); };
@@ -57,20 +80,71 @@ async function boot() {
   // Low Pass's music and wind: started by the first key or touch, as browsers ask.
   const audio = new Audio();
   if (params.has('mute')) audio.unlock = () => {};
-  const wake = () => { audio.unlock(); audio.mood.title = 0; audio.mood.fog = 0.8; };
+  const wake = () => { audio.unlock(); audio.mood.title = front?.on ? 1 : 0; audio.mood.fog = 1; audio.mood.night = 0.6; };
+  let front = null;
   window.addEventListener('keydown', wake);
   window.addEventListener('pointerdown', wake);
   let seq = 0;
   const send = (m) => { m[1] = ++seq; link.send(m); };
+  // the character as the character panel shows them, dressed in what they wear
+  let sitter = null;
+  const drawSitter = (worn) => {
+    sitter ??= scene.portraitFigure();
+    worn.forEach((it, w) => dress(sitter.rig, w, it ? content.items[it].id : ''));
+    sitter.pose(!!worn[WEAR.MAIN], !!worn[WEAR.OFF]);
+    return portrait(sitter.g, 120, 200);
+  };
   panels = createPanels(content, {
     onDrop: (slot) => send([C.DROP, 0, slot]),
     onSay: (text) => send([C.SAY, 0, text]),
+    onMove: (a, b) => send([C.MOVE, 0, a, b]),
+    onEquip: (slot) => { send([C.EQUIP, 0, slot]); audio.foley.step({ gain: 0.4 }); },
+    onUnequip: (place, to) => send([C.UNEQUIP, 0, place, to]),
     onEat: (slot) => send([C.EAT, 0, slot]),
+    portrait: drawSitter,
+    onCast: (i) => castSlot(i),
   });
-  for (const [id, key] of [['packTitle', 'backpack'], ['packToggle', 'backpack'], ['drop', 'drop'], ['eat', 'eat'], ['export', 'export'], ['import', 'import'], ['troubleClose', 'close']]) $(id).textContent = ui[key];
+  for (const [id, key] of [['packTitle', 'backpack'], ['packToggle', 'backpack'], ['drop', 'drop'], ['troubleClose', 'close'], ['jump', 'jump']]) $(id).textContent = ui[key];
   $('say').placeholder = ui.talk;
-  $('help').textContent = matchMedia('(pointer: coarse)').matches ? ui.helpTouch : ui.help;
+  const touch = matchMedia('(pointer: coarse)').matches;
+  if (touch) $('help').textContent = ui.helpTouch;
+  else panels.keys($('help'), ui.keys);
   $('troubleClose').onclick = () => { $('trouble').hidden = true; };
+
+  // ---------------------------------------------------------------- the menu and its settings
+  const settings = loadSettings();
+  const applySettings = (st) => {
+    scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov });
+    $('world').style.filter = st.bright === 1 ? '' : `brightness(${st.bright})`;
+    document.body.classList.toggle('nohud', !st.hudOn);
+    $('fps').hidden = !st.fps;
+    input.look = st.look;
+    Object.assign(audio.vol, { master: st.master, music: st.music, sfx: st.sfx, ambience: st.ambience });
+    audio.applyVolumes();
+  };
+  applySettings(settings);
+  // Things to do (tasks.js), ticked from what the host tells the page.
+  const tasks = createTasks({
+    onTick: (name, n, of) => { panels.note(`${ui.ticked || 'Done'}: ${name} · ${n} of ${of}`); audio.play('recorded'); },
+  });
+  const menu = createMenu({
+    tasks,
+    s: settings, apply: applySettings, audio, input, touch, escape: () => fleet?.escape(),
+    atTitle: () => !!front?.on,
+    save: { export: () => link.control({ t: 'export' }) },
+    toTitle: () => { $('trouble').hidden = true; link.control({ t: 'menu' }); },
+    dev: {
+      ships: Object.keys(content.raw.ships.designs).map((id) => strings.ships?.[id]?.name || id),
+      spawn: (design, level) => link.control({ t: 'dev', what: 'ship', design, level }),
+      kit: () => link.control({ t: 'dev', what: 'kit' }),
+      wear: (part) => link.control({ t: 'dev', what: 'wear', part }),
+      places: devPlaces(),
+      go: (x, y) => link.control({ t: 'dev', what: 'go', x, y }),
+    },
+  });
+  if (touch) $('menuBtn').textContent = ui.menu;
+  else panels.keys($('menuBtn'), [['Esc', ui.menu]]);
+  $('menuBtn').onclick = () => menu.toggle();
 
   // ---------------------------------------------------------------- what the page knows
   let you = -1, tickMs = 250, me = null, myFig = null, myFace = 0, myAct = null, waitRelease = false;
@@ -79,11 +153,75 @@ async function boot() {
   const labels = new Map(); // who -> element
   const things = new Map(); // id on the ground -> { mesh, x, y, item }
   const nodeUntil = new Map(); // node -> the tick it is ready again
+  const wornBy = new Map(); // who -> what they wear, per place (item numbers)
+  const wearOn = (who, f) => { const w = wornBy.get(who); if (f && w) w.forEach((it, place) => scene.wear(f, place, it ? content.items[it].id : '')); };
   const mine = { said: '', saidAt: 0 };
   const xpSeen = new Map(); // skill -> total, to hear a gain
   const quests = new Map(); // quest -> [stage, count]
   const questDoneAt = new Map(); // quest -> when it was finished, to show it a little longer
   let joined = false, talkedAt = -1e9, dialogWho = -1;
+  // your class, as the host tells it (systems/class.js): the spirit, bonded yet, experience;
+  // Bond and Heat as stored with their ticks; each ability's ready tick; the trial
+  const klass = { cls: 0, bonded: 0, cxp: 0, bond: 100, bondAt: 0, heat: 0, heatAt: 0, lock: 0, shield: 0, rootUntil: 0, planted: 0, waits: new Map(), trial: false, wave: 0, seen: false };
+  const beat = content.rules.beat;
+  const myClass = () => (klass.cls ? content.classes[klass.cls - 1] : null);
+  const myClassText = () => (klass.cls ? classes[klass.cls - 1] : null);
+  const myLevel = () => classLevelOf(klass.cxp);
+  // the spirit and where it lives, put into the opening's words
+  const fill = (text) => {
+    const c = myClassText();
+    const sp = c?.spirit || 'Your spirit';
+    return (text || '').replaceAll('{Spirit}', sp).replaceAll('{spirit}', sp[0].toLowerCase() + sp.slice(1)).replaceAll('{where}', c?.where || 'nearby');
+  };
+  // What is on the bar, as the rules work it out: learned by your level, as far as the open
+  // slots of each kind go; in a trial before bonding, what the spirit has handed you.
+  function myBar() {
+    const c = myClass();
+    if (!c?.answers) return [];
+    if (!klass.bonded) {
+      const spot = content.opening?.spots[c.i];
+      if (!klass.trial || !spot) return [];
+      return c.abilities.map((_, a) => a).filter((a) => spot.waves.some((w, i) => w.gives === a && klass.wave >= i + 1));
+    }
+    const L = myLevel(), open = [0, 0, 0], out = [];
+    for (const [l, k] of c.slots) if (l <= L) open[k]++;
+    c.abilities.forEach((ab, a) => { if (ab.level <= L && open[ab.kind] > 0) { open[ab.kind]--; out.push(a); } });
+    return out;
+  }
+  const active = () => !!myClass()?.answers && (klass.bonded || klass.trial);
+  const bondNow = (t) => Math.min(100, klass.bond + Math.floor((t - klass.bondAt) / beat) * (myClass()?.bondBack || 0));
+  const heatNow = (t) => Math.max(0, klass.heat - Math.floor((t - klass.heatAt) / beat) * (myClass()?.cool || 0));
+  const rootedNow = (t) => klass.rootUntil > t || klass.planted === 1;
+  // how far your plain attack reaches: an arm, or further for a class that shoots
+  function plainReach() {
+    const c = myClass();
+    if (!active()) return content.rules.reach;
+    const plant = c.abilities.find((a) => a.plant);
+    return Math.max(content.rules.reach, c.plain.reach + (klass.planted && plant ? plant.plant[0] * UNIT : 0));
+  }
+  function showClass() {
+    const c = myClassText();
+    const L = myLevel(), a = classXpFor(L), b = classXpFor(L + 1);
+    panels.setClass(c?.name || '', L, (klass.cxp - a) / (b - a), !!klass.bonded);
+    const ab = myClass();
+    panels.setBar(myBar().map((i) => ({ a: i, name: ab.abilities[i] && (classAbilityText(i)?.name || ab.abilities[i].id), kind: ab.abilities[i].kind, about: classAbilityText(i)?.about || '' })));
+  }
+  const classAbilityText = (i) => myClassText()?.abilities?.find((x) => x.id === myClass()?.abilities[i]?.id);
+
+  // ---------------------------------------------------------------- ships (fleet.js)
+  let helpTimer = 0;
+  const showKeys = (list) => {
+    if (touch) return;
+    panels.keys($('help'), list || ui.keys);
+    $('help').classList.remove('gone');
+    clearTimeout(helpTimer);
+    helpTimer = setTimeout(() => $('help').classList.add('gone'), list ? 9000 : 4000);
+  };
+  let fleet = null;
+  fleet = createFleet({
+    scene, content, send, input, panels, strings, audio, hostNow: () => hostNow(),
+    onMode: (m) => { showKeys(fleet?.keys() || (m === 'foot' ? null : [])); if (m === 'foot') myFig && (myFig.g.visible = true); },
+  });
 
   // ---------------------------------------------------------------- the world's people
   const kindOfEnt = (e) => (e?.npc ? content.npcKinds[e.npc.kind] : null);
@@ -100,8 +238,10 @@ async function boot() {
         if (step.npc === kind && step.type !== STEP.KILL) return '?';
       }
     }
+    if (content.quests.some((qq, q) => qq.auto && stageOf(q) >= 1 && !questDone(q))) return ''; // nothing offered during the opening
     for (const q of content.npcKinds[kind].gives) {
       const quest = content.quests[q];
+      if (quest.auto) continue;
       if (stageOf(q) === 0 && (quest.needs < 0 || questDone(quest.needs))) return '!';
     }
     return '';
@@ -110,10 +250,26 @@ async function boot() {
     const st = stageOf(q), quest = content.quests[q];
     if (st < 1 || st > quest.steps.length) return '';
     const step = quest.steps[st - 1];
-    let goal = questStrings(q).steps[st - 1]?.goal || '';
+    let goal = fill(questStrings(q).steps[st - 1]?.goal || '');
     if (step.type === STEP.KILL) goal += ` (${quests.get(q)[1]}/${step.count})`;
     else if (step.type === STEP.BRING) goal += ` (${Math.min(step.count, panels.countItem(step.item))}/${step.count})`;
     return goal;
+  }
+  // Where the opening sends you next, in tiles: the person to talk to, your spirit's spot, the vat.
+  function goalSpot() {
+    const q = content.questId.opening;
+    if (q === undefined) return null;
+    const st = stageOf(q), quest = content.quests[q];
+    if (st < 1 || st > quest.steps.length) return null;
+    const step = quest.steps[st - 1];
+    if (step.type === STEP.TALK) {
+      for (const e of view.ents.values()) if (e.npc?.kind === step.npc && !e.downAt) return [e.rx, e.ry];
+      const sp = content.spawns.find((x) => x.kind === step.npc);
+      return sp ? [sp.x + 0.5, sp.y + 0.5] : null;
+    }
+    if (step.type === STEP.GO || step.type === STEP.TRIAL) { const sp = content.opening?.spots[klass.cls - 1]; return sp ? [sp.x / UNIT, sp.y / UNIT] : null; }
+    if (step.type === STEP.GROW) return vatAt;
+    return null;
   }
   function refreshQuests() {
     const list = [];
@@ -123,6 +279,7 @@ async function boot() {
       if (st < 1) continue;
       if (questDone(q)) { if (now - (questDoneAt.get(q) ?? -1e9) < 10000) list.push({ name: questStrings(q).name, goal: ui.questDone, done: true }); continue; }
       list.push({ name: questStrings(q).name, goal: goalOf(q) });
+      if (content.quests[q].auto) list.unshift(list.pop()); // the opening first
     }
     panels.setQuests(list);
   }
@@ -137,6 +294,7 @@ async function boot() {
     quests.set(q, [st, n]);
     const now = performance.now();
     if (st > content.quests[q].steps.length && (!before || before[0] <= content.quests[q].steps.length)) questDoneAt.set(q, now);
+    if (st > content.quests[q].steps.length) tasks.tick(content.quests[q].auto ? 'opening' : 'quest', !joined);
     const quiet = !joined || now - talkedAt < 1500; // the dialogue says it already
     if (!quiet && before && st > before[0]) {
       if (questDone(q)) { panels.note(`${ui.questDone}: ${questStrings(q).name}`); audio.play('recorded'); }
@@ -151,6 +309,7 @@ async function boot() {
     const e = view.ents.get(who);
     if (!e) return;
     const ns = npcStrings(e), kind = e.npc.kind, k = content.npcKinds[kind];
+    tasks.talkedTo(k.id);
     const ds = strings.dialogue?.[k.id] || {};
     const qs = q >= 0 ? questStrings(q) : null;
     let text = '', goal = '';
@@ -182,9 +341,10 @@ async function boot() {
       audio.play('gate', { i: s });
     } else if (what === DIALOG.DONE) {
       text = qs.done;
-      goal = `${ui.questDone}: ${qs.name}. ${rewardText(q)}`;
+      goal = `${ui.questDone}: ${qs.name}. ${rewardText(q)}`.replace(/\. $/, '.');
       audio.play('recorded');
     }
+    text = fill(text);
     // the answers: to a quest offered, or those of the node the talk is at
     const answers = [];
     const pick = (i, said) => () => { talkedAt = performance.now(); panels.said(strings.you, said); send([C.CHOOSE, 0, who, i]); };
@@ -196,7 +356,7 @@ async function boot() {
       for (const i of opts) {
         const o = nd.options[i];
         if (!o) continue;
-        const said = ds[nd.id]?.ask?.[o.id] ?? ui[o.id] ?? o.id;
+        const said = ds[nd.id]?.ask?.[o.id] ?? ui.answers?.[o.id] ?? o.id;
         answers.push({ text: said, pick: pick(i, said) });
       }
     }
@@ -216,6 +376,21 @@ async function boot() {
     el.className = 'pop' + (dmg ? '' : ' miss') + (ow && dmg ? ' ow' : '');
     el.textContent = dmg ? String(dmg) : '·';
     el.style.left = s[0] + (Math.random() * 16 - 8) + 'px'; el.style.top = s[1] + 'px';
+    $('labels').append(el);
+    setTimeout(() => el.remove(), 900);
+  }
+
+  // A word rising over whoever an ability of yours touched: its name.
+  function popText(who, text) {
+    if (!text) return;
+    const e = who === you ? null : view.ents.get(who);
+    const x = e ? e.rx : (me.m.x / UNIT), z = e ? e.ry : (me.m.y / UNIT);
+    const s = scene.toScreen(x, scene.groundY(x, z) + (e ? (figs.get(who)?.tall ?? 2) : 2.15) * 1.05, z);
+    if (!s) return;
+    const el = document.createElement('div');
+    el.className = 'pop cast';
+    el.textContent = text;
+    el.style.left = s[0] + 'px'; el.style.top = s[1] + 'px';
     $('labels').append(el);
     setTimeout(() => el.remove(), 900);
   }
@@ -242,8 +417,10 @@ async function boot() {
       case S.WELCOME:
         if (m[1] !== PROTOCOL) { panels.trouble('This page and the game it reached are different versions. Reload the page.', true); return; }
         tickMs = m[4]; you = m[5];
-        me = createMe(content, tickMs, send);
-        myFig = scene.figure(true);
+        me = createMe(content, tickMs, send, fleet.blocked);
+        myFig = scene.figure(true, playing?.look);
+        wearOn(m[5], myFig);
+        fleet.setYou(you);
         clock(m[3]);
         break;
       case S.TICK: clock(m[1] + 1); break;
@@ -253,7 +430,7 @@ async function boot() {
         else view.enter(who, x, y, fx, fy, name);
         break;
       }
-      case S.LEAVE: if (m[1] !== you) view.leave(m[1]); break;
+      case S.LEAVE: if (m[1] !== you) { view.leave(m[1]); wornBy.delete(m[1]); } break;
       case S.MOVE: if (m[1] !== you) view.move(m[1], m[2], m[5], m[6], m[7], m[8], m[9], m[10], m[11]); break;
       case S.FIX: me.place(m[1], m[2], true); break;
       case S.ACT: {
@@ -304,7 +481,10 @@ async function boot() {
         if (set !== BARK.SELF && me?.known && Math.hypot(e.rx * UNIT - me.m.x, e.ry * UNIT - me.m.y) < 10 * UNIT) panels.said(e.name, text);
         break;
       }
-      case S.NODE: nodeUntil.set(m[1], m[2]); break;
+      case S.NODE:
+        nodeUntil.set(m[1], m[2]);
+        if (m[2] > hostNow() && content.nodeKinds[map.nodes.kind[m[1]]]?.id === 'locker') tasks.tick('locker', !joined);
+        break;
       case S.GROUND: {
         const [, id, , x, y, , item] = m;
         removeThing(id);
@@ -312,57 +492,149 @@ async function boot() {
         break;
       }
       case S.GROUND_GONE: removeThing(m[1]); break;
-      case S.PACK: panels.setPack(m[1], m[2], m[3]); refreshQuests(); break;
+      case S.PACK: panels.setPack(m[1], m[2], m[3]); refreshQuests(); if (m[2] && content.items[m[2]].id === 'hammer') tasks.tick('hammer', !joined); break;
       case S.XP: if (xpSeen.has(m[1]) && m[2] > xpSeen.get(m[1])) audio.play('gate', { i: m[2] });
         xpSeen.set(m[1], m[2]); panels.setXp(m[1], m[2]); break;
+      case S.WORN: {
+        const [, who, place, it] = m;
+        if (!wornBy.has(who)) wornBy.set(who, new Array(WEAR_PLACES.length).fill(0));
+        wornBy.get(who)[place] = it;
+        const f = who === you ? myFig : figs.get(who);
+        if (f) scene.wear(f, place, it ? content.items[it].id : '');
+        if (who === you) panels.setWorn(place, it);
+        break;
+      }
+      case S.JUMPED: { const f = m[1] === you ? null : figs.get(m[1]); if (f) scene.hop(f, performance.now()); break; }
       case S.SAID: {
         const e = m[1] === you ? mine : view.ents.get(m[1]);
         panels.said(m[1] === you ? strings.you : e?.name || '?', m[2]);
         if (e) { e.said = m[2]; e.saidAt = performance.now(); }
         break;
       }
-      case S.NOTE: panels.note(strings.notes[m[1]] || ''); break;
+      case S.NOTE:
+        panels.note(strings.notes[m[1]] || '');
+        if (m[1] === NOTE.DOWN) tasks.tick('fall');
+        else if (m[1] === NOTE.BUILT) tasks.tick('build');
+        break;
+      case S.SHIP: fleet.onShip(m); break;
+      case S.HANGAR: fleet.onHangar(m); if (m[8] === SHIP_STATE.FLYING) tasks.tick('fly', !joined); break;
+      case S.CLASS: {
+        const [, cls, bonded, cxp] = m;
+        const before = klass.seen ? myLevel() : -1, wasBonded = klass.bonded;
+        Object.assign(klass, { cls, bonded, cxp, seen: true });
+        const L = myLevel(), name = myClassText()?.name || '';
+        if (bonded && !wasBonded && joined) { panels.note(`${name} ${L}`); audio.play('recorded'); }
+        else if (before > 0 && L > before && bonded) {
+          const c = myClass(), fresh = c.abilities.map((ab, i) => (ab.level > before && ab.level <= L ? classAbilityText(i)?.name : null)).filter(Boolean);
+          panels.note(`${name} ${L}${fresh.length ? ' · ' + ui.learned + ': ' + fresh.join(', ') : ''}`);
+          audio.play('gate', { i: L });
+        }
+        if (bonded && L >= 5) tasks.tick('level', !joined);
+        showClass();
+        break;
+      }
+      case S.METERS: { const [, bond, bondAt, heat, heatAt, lock, shield, rootUntil, planted] = m; Object.assign(klass, { bond, bondAt, heat, heatAt, lock, shield, rootUntil, planted }); break; }
+      case S.WAIT: klass.waits.set(m[1], m[2]); break;
+      case S.TRIAL: {
+        const [, cls, wave, what] = m;
+        const id = classes[cls - 1]?.id, t = strings.trials?.[id] || {}, spirit = classes[cls - 1]?.spirit || '';
+        klass.trial = what === TRIAL_IS.WAVE || what === TRIAL_IS.AGAIN; klass.wave = wave;
+        const text = what === TRIAL_IS.WAVE ? t.lines?.[wave] : what === TRIAL_IS.WON ? t.won : what === TRIAL_IS.AGAIN ? t.again : t.waits;
+        if (text) { panels.dialog(spirit, text, ''); panels.said(spirit, text); dialogWho = -1; }
+        if (what === TRIAL_IS.WON) { audio.play('recorded'); tasks.tick('trial'); }
+        else if (what === TRIAL_IS.WAVE && wave) audio.play('gate', { i: wave });
+        showClass();
+        break;
+      }
+      case S.USED: {
+        const [, who, a, target] = m;
+        if (who === you) popText(target >= NPC_BASE ? target : you, classAbilityText(a)?.name || '');
+        break;
+      }
       default:
     }
   }
 
   link = connect({ lag: Number(params.get('lag')) || 0 });
+  // Questions to the worker answered in turn: the roster, a character made, back at the menu.
+  const waiting = [];
+  const ask = (msg) => new Promise((ok) => { waiting.push(ok); link.control(msg); });
+  let playing = null; // the character being played
   link.onControl((d) => {
-    if (d.t === 'trouble') panels.trouble(d.why, d.fatal);
-    else if (d.t === 'imported') location.reload();
+    if (d.t === 'playing') {
+      playing = d.entry;
+      tasks.start(playing.mode === 'fly' ? null : playing.id);
+      front.hide();
+      input.pause(false);
+      audio.mood.title = 0;
+      $('modeLine').hidden = playing.mode !== 'test' && playing.mode !== 'fly';
+      $('modeLine').textContent = playing.mode === 'test' ? `Test · roll ${playing.roll}` : playing.mode === 'fly' ? `Fly · nothing here is saved` : '';
+    } else if (d.t === 'atMenu') {
+      // a clean page for the next character, without the address's way past the menu
+      const q = new URLSearchParams(location.search);
+      for (const k of ['story', 'test', 'class', 'level', 'fly']) q.delete(k);
+      location.replace(location.pathname + (q.size ? '?' + q : ''));
+    }
     else if (d.t === 'export') {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([d.text], { type: 'text/plain' }));
-      a.download = 'seeker-mmorpg-save.txt';
+      a.download = d.file || 'seeker-save.txt';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    }
+    } else if (waiting.length && ['list', 'created', 'trouble'].includes(d.t)) waiting.shift()(d);
+    else if (d.t === 'trouble') { if (front.on && !d.fatal) front.trouble(d.why); else panels.trouble(d.why, d.fatal); }
+  });
+  // A file chosen for import goes to Story or to Test; the answer is the worker's.
+  let fileInto = null;
+  const importFile = (into) => new Promise((ok) => {
+    fileInto = { into, ok };
+    $('file').click();
+  });
+  front = createFront({
+    scene, audio, touch, ask,
+    start: [content.rules.start[0] + 2.2, content.rules.start[1] + 1.4], // beside the fire, not in it
+    data: { classes, looks, ships: content.raw.ships, shipWords: strings.ships, pad: content.ships.pad },
+    hooks: {
+      play: (c) => link.control({ t: 'play', id: c.id }),
+      fly: (design, level) => { fleet.flyWhenAboard(); link.control({ t: 'fly', design, level }); },
+      settings: () => menu.show(),
+      blocked: () => menu.open,
+      exportChar: (id) => link.control({ t: 'export', id }),
+      importFile,
+    },
   });
   link.onNews((text) => { if (!dead) { for (const m of JSON.parse(text)) on(m); if (you >= 0) joined = true; } });
-  $('export').onclick = () => link.control({ t: 'export' });
-  $('import').onclick = () => $('file').click();
-  $('file').onchange = async () => { const f = $('file').files[0]; if (f) link.control({ t: 'import', text: await f.text() }); $('file').value = ''; };
+  $('file').onchange = async () => {
+    const f = $('file').files[0], w = fileInto;
+    $('file').value = ''; fileInto = null;
+    if (f && w) w.ok(await ask({ t: 'import', text: await f.text(), into: w.into }));
+  };
   const saveNow = () => link.control({ t: 'save' });
   window.addEventListener('pagehide', saveNow);
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 
   // ---------------------------------------------------------------- using things
   const mid = (t) => t * UNIT + UNIT / 2;
-  const nodeName = (n) => strings.nodes[content.nodeKinds[map.nodes.kind[n]].id]?.name || '';
+  const nodeWords = (n) => strings.nodes[content.nodeKinds[map.nodes.kind[n]].id] || {};
+  const nodeName = (n) => nodeWords(n).name || '';
   const itemName = (i) => strings.items[content.items[i].id]?.name || '';
 
   // The nearest thing within reach: a node with something on it, something on the ground, or
   // someone to talk to or fight.
   function nearest() {
-    const reach = content.rules.reach, x = me.m.x, y = me.m.y;
+    const reach = content.rules.reach, x = me.m.x, y = me.m.y, far = plainReach();
     let best = null, bd = Infinity;
     for (const e of view.ents.values()) {
       const k = kindOfEnt(e);
       if (!k || e.downAt || (!k.talk && !k.hp)) continue;
       const ex = e.rx * UNIT, ey = e.ry * UNIT, d = dist(x, y, ex, ey);
-      if (d <= (k.talk ? content.rules.talkReach : reach) && d < bd) { bd = d; best = { npc: e.who, x: ex, y: ey, talk: k.talk, name: e.name }; }
+      // a creature further than an arm counts as further than anything near at hand
+      const dd = k.talk || d <= reach ? d : d + far;
+      if (d <= (k.talk ? content.rules.talkReach : far) && dd < bd) { bd = dd; best = { npc: e.who, x: ex, y: ey, talk: k.talk, name: e.name }; }
     }
+    if (vatAt && klass.bonded) { const vx = vatAt[0] * UNIT, vy = vatAt[1] * UNIT, d = dist(x, y, vx, vy); if (d <= (content.opening?.vatReach || 640) && d < bd) { bd = d; best = { vat: true, x: vx, y: vy }; } }
     for (const [id, t] of things) { const d = dist(x, y, t.x, t.y); if (d <= reach && d < bd) { bd = d; best = { thing: id, x: t.x, y: t.y, item: t.item }; } }
+    for (const t of fleet.targets(x, y)) { const d = dist(x, y, t.x, t.y) - reach; if (d < bd) { bd = d; best = { fleet: t, x: t.x, y: t.y }; } }
     const tx = x >> SHIFT, ty = y >> SHIFT;
     for (let b = ty - 2; b <= ty + 2; b++) for (let a = tx - 2; a <= tx + 2; a++) {
       if (a < 0 || b < 0 || a >= map.w || b >= map.h) continue;
@@ -375,19 +647,66 @@ async function boot() {
   }
   function use(t) {
     if (!t || !me?.known) return;
+    if (t.fleet) { me.stop(performance.now()); t.fleet.go(); return; }
     if (t.npc !== undefined && t.talk) { talkedAt = performance.now(); send([C.TALK, 0, t.npc]); return; }
+    if (t.vat) { send([C.GROW, 0]); return; }
     me.stop(performance.now());
     if (t.npc !== undefined) { waitRelease = input.held(); send([C.ATTACK, 0, t.npc]); return; }
     waitRelease = input.held();
     if (t.node !== undefined) send([C.USE, 0, 0, map.nodes.x[t.node], map.nodes.y[t.node], 0]);
     else send([C.TAKE, 0, t.thing]);
   }
-  input.onUse = () => use(nearest());
-  $('hint').onclick = () => use(nearest());
+  input.onUse = () => { if (me?.known && fleet.use()) return; use(nearest()); };
+  // The vat, from the map: where it stands, in tiles (its middle).
+  const vatAt = (() => {
+    const name = content.opening?.vat;
+    for (let i = 0; name && i < map.w * map.h; i++) if (map.propNames[map.prop[i]] === name) return [(i % map.w) + 0.5, Math.floor(i / map.w) + 0.5];
+    return null;
+  })();
+  // An ability from the bar (its slot, from 0): on what you fight, or the nearest creature it
+  // reaches, or on yourself.
+  function castSlot(i) {
+    if (!me?.known || !active()) return;
+    const a = myBar()[i], ab = myClass()?.abilities[a];
+    if (!ab) return;
+    let who = -1;
+    if (ab.reach && !ab.ally) {
+      if (myAct?.act === ACT.FIGHT && view.ents.get(myAct.target) && !view.ents.get(myAct.target).downAt) who = myAct.target;
+      else {
+        const plant = myClass().abilities.find((x) => x.plant);
+        const reach = ab.reach + (klass.planted && plant && ab.kind === AB.TECH ? plant.plant[0] * UNIT : 0);
+        let bd = Infinity;
+        for (const e of view.ents.values()) {
+          const k = kindOfEnt(e);
+          if (!k?.hp || k.talk || e.downAt) continue;
+          const d = dist(me.m.x, me.m.y, e.rx * UNIT, e.ry * UNIT);
+          if (d <= reach && d < bd) { bd = d; who = e.who; }
+        }
+        if (who < 0) { panels.note(strings.notes[NOTE.NO_TARGET]); return; }
+      }
+    }
+    send([C.CAST, 0, a, who]);
+  }
+  // A hop: yours at once, and the host tells those nearby. It changes nothing in the game.
+  const jump = () => {
+    if (!me?.known || fleet.aboard || scene.hopHeight(myFig, performance.now()) > 0) return;
+    scene.hop(myFig, performance.now());
+    audio.foley.step({ gain: 0.5 });
+    send([C.JUMP, 0]);
+  };
+  input.onJump = jump;
+  $('jump').onclick = jump;
+  $('hint').onclick = () => { if (fleet.use()) return; use(nearest()); };
   input.onChat = () => panels.focusSay();
+  const ROLL_KEYS = { KeyT: 'chat', KeyJ: 'quests', KeyK: 'skills' };
   input.onKey = (code) => {
+    if (fleet.key(code)) return;
     if (code === 'Escape') panels.closeDialog();
-    else if (/^(Digit|Numpad)[1-9]$/.test(code)) panels.answer(Number(code.slice(-1)));
+    else if (/^(Digit|Numpad)[1-9]$/.test(code) && panels.answer(Number(code.slice(-1)))) return;
+    else if (/^Digit[1-8]$/.test(code)) castSlot(Number(code.slice(5)) - 1);
+    else if (code === 'KeyB' || code === 'KeyI') panels.togglePack();
+    else if (code === 'KeyC') panels.toggleChar();
+    else if (ROLL_KEYS[code]) panels.roll(ROLL_KEYS[code]);
   };
   // A click on a shrub or a thing on the ground: use it if it is within reach.
   input.onClick = (px, py) => {
@@ -444,28 +763,41 @@ async function boot() {
 
   // ---------------------------------------------------------------- every frame
   let last = performance.now(), frames = 0, helped = false;
+  let fpsAt = last, fpsN = 0;
   function frame(now) {
     if (dead) return;
     requestAnimationFrame(frame);
+    // a frame-rate limit: skip this frame if it comes too soon (a little early is let through,
+    // as screens' frames do not land exactly)
+    if (settings.cap && now - last < 1000 / settings.cap - 2) return;
     const dt = Math.min(100, now - last);
     last = now;
+    fpsN++;
+    if (now - fpsAt >= 500) { if (settings.fps) $('fps').textContent = `${Math.round((fpsN * 1000) / (now - fpsAt))} fps`; fpsAt = now; fpsN = 0; }
+    if (front.on) { input.pause(true); front.frame(now, dt); scene.render(now, []); return; }
     if (!me?.known) return;
 
     if (waitRelease && !input.held()) waitRelease = false;
-    const [wx, wy] = waitRelease ? [0, 0] : input.want();
+    const aboard = fleet.update(dt, now, me.m.x, me.m.y);
+    const [wx, wy] = waitRelease || aboard || fleet.hangarOpen || rootedNow(hostNow()) ? [0, 0] : input.want();
     if (wx || wy) { myAct = null; if (!helped) { helped = true; setTimeout(() => $('help').classList.add('gone'), 4000); } }
     const bx = me.m.x, by = me.m.y;
     me.update(dt, wx, wy, now);
+    if (!aboard && tasks.on && !tasks.done('hollow')) {
+      const tx = Math.floor(me.m.x / UNIT), ty = Math.floor(me.m.y / UNIT);
+      if (tx >= HOLLOW.x0 && tx <= HOLLOW.x1 && ty >= HOLLOW.y0 && ty <= HOLLOW.y1) tasks.tick('hollow');
+    }
     const [ox, oy] = me.offset();
     const px = (me.m.x + ox) / UNIT, pz = (me.m.y + oy) / UNIT;
     if (myAct?.act === ACT.GATHER) myFace = Math.atan2(map.nodes.x[myAct.target] + 0.5 - px, map.nodes.y[myAct.target] + 0.5 - pz);
     else if (myAct?.act === ACT.FIGHT && view.ents.get(myAct.target)) { const t = view.ents.get(myAct.target); myFace = Math.atan2(t.rx - px, t.ry - pz); }
     else if (me.moving) myFace = Math.atan2(me.m.hx, me.m.hy);
-    const first = scene.aim(px, pz, input.yaw, input.pitch, input.dist, dt);
+    const first = aboard ? true : scene.aim(px, pz, input.yaw, input.pitch, input.dist, dt, scene.hopHeight(myFig, now));
     myFig.g.visible = !first;
     scene.pose(myFig, px, pz, myFace, Math.hypot(me.m.x - bx, me.m.y - by) / UNIT, myAct !== null, now, dt);
     if (myFig.stepped) audio.foley.step({ gain: 0.7 });
-    label(you, mine, px, pz, now);
+    if (myFig.landed) audio.foley.step({ gain: 1 });
+    if (!aboard) label(you, mine, px, pz, now); else labels.get(you) && (labels.get(you).hidden = true);
 
     view.update(hostNow() - 1, dt, now);
     const posOf = (who) => (who === you ? [px, pz] : view.ents.has(who) ? [view.ents.get(who).rx, view.ents.get(who).ry] : null);
@@ -475,6 +807,7 @@ async function boot() {
         const look = kindOfEnt(e)?.look;
         f = e.npc ? (scene.isCritter(look) ? scene.critter(look) : scene.figure(false, look)) : scene.figure(false);
         f.face = Math.atan2(e.m.fx, e.m.fy); f.turn = f.face; figs.set(e.who, f);
+        if (!e.npc) wearOn(e.who, f);
       }
       const sp = Math.hypot(e.vx, e.vy);
       const foe = e.npc ? (e.npc.state === NPC.FIGHT && e.foe != null ? posOf(e.foe) : null) : e.act === ACT.FIGHT ? posOf(e.target) : null;
@@ -484,7 +817,10 @@ async function boot() {
       const acting = e.npc ? !!foe && sp < 0.004 : !!e.act;
       scene.pose(f, e.rx, e.ry, f.face, sp, acting, now, dt);
       if (e.downAt) scene.fall(f, (now - e.downAt) / 1000);
-      label(e.who, e, e.rx, e.ry, now, f.tall);
+      // aboard their ship: not on the land
+      const gone = !e.npc && fleet.hides(e.who);
+      f.g.visible = !gone;
+      if (gone) { const el = labels.get(e.who); if (el) el.hidden = true; } else label(e.who, e, e.rx, e.ry, now, f.tall);
     }
     if (panels.dialogOpen && dialogWho >= 0) {
       const e = view.ents.get(dialogWho);
@@ -496,19 +832,34 @@ async function boot() {
     const t = hostNow();
     for (const [n, until] of nodeUntil) { const ready = t >= until; scene.setNode(n, ready); if (ready) nodeUntil.delete(n); }
 
-    const target = myAct === null ? nearest() : null;
-    if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
-    const hintFor = (t) => (t.npc !== undefined ? `E · ${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `E · ${ui.pick} ${nodeName(t.node)}` : `E · ${ui.take} ${itemName(t.item)}`);
-    panels.hint(myAct ? (myAct.act === ACT.FIGHT ? ui.fighting : ui.picking) : target ? hintFor(target) : '');
+    const target = myAct === null && !aboard ? nearest() : null;
+    if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.fleet ? 0.5 : target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
+    const hintFor = (t) => (t.fleet ? t.fleet.label : t.vat ? ui.grow : t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${nodeWords(t.node).verb || ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
+    if (aboard) { const h = fleet.hint(); panels.hint(h, h && !touch ? 'E' : ''); }
+    else panels.hint(myAct ? (myAct.act === ACT.FIGHT ? ui.fighting : nodeWords(myAct.target).doing || ui.picking) : target ? hintFor(target) : '', !myAct && target && !touch ? 'E' : '');
 
     const meshes = [];
     for (const g of things.values()) meshes.push(g.mesh);
     scene.render(now, meshes);
-    if (frames++ % 6 === 0) panels.drawMini(px, pz, input.yaw, view.ents.values());
+    // the class: Bond and Heat as they come back and cool, each slot's wait and whether it can go
+    if (active()) {
+      const ht = hostNow(), c = myClass(), bond = bondNow(ht), heat = heatNow(ht), locked = klass.lock && heat > 50;
+      panels.setMeters(bond, heat, locked, klass.shield);
+      myBar().forEach((a, i) => {
+        const ab = c.abilities[a], ready = klass.waits.get(a) || 0;
+        const wait = ready > ht ? Math.min(1, (ready - ht) / (Math.max(1, ab.wait) * beat)) : 0;
+        const off = (ab.bond && bond < ab.bond) || (ab.kind === AB.TECH && (locked || !panels.countItem(ab.piece)));
+        panels.barState(i, wait, off);
+      });
+    }
+    const goal = goalSpot();
+    scene.beacon(goal && !klass.trial ? goal[0] : null, goal ? goal[1] : 0);
+    if (frames++ % 6 === 0) panels.drawMini(px, pz, input.yaw, view.ents.values(), goal);
   }
   requestAnimationFrame(frame);
+  await front.show(params);
 
-  if (params.has('debug')) window.game = { content, view, scene, input, audio, get me() { return me; }, hostNow, things, nodeUntil, send };
+  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, fleet, front, ask, tasks, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
 }
 
 boot().catch((e) => {
