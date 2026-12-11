@@ -14,6 +14,7 @@ import { createMe } from './me.js';
 import { createView } from './view.js';
 import { createMenu, loadSettings } from './menu.js';
 import { Audio } from './audio/audio.js';
+import { createFleet } from './fleet.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -88,7 +89,7 @@ async function boot() {
   };
   applySettings(settings);
   const menu = createMenu({
-    s: settings, apply: applySettings, audio, input, touch,
+    s: settings, apply: applySettings, audio, input, touch, escape: () => fleet?.escape(),
     save: { export: () => link.control({ t: 'export' }), import: () => $('file').click() },
   });
   if (touch) $('menuBtn').textContent = ui.menu;
@@ -107,6 +108,21 @@ async function boot() {
   const quests = new Map(); // quest -> [stage, count]
   const questDoneAt = new Map(); // quest -> when it was finished, to show it a little longer
   let joined = false, talkedAt = -1e9, dialogWho = -1;
+
+  // ---------------------------------------------------------------- ships (fleet.js)
+  let helpTimer = 0;
+  const showKeys = (list) => {
+    if (touch) return;
+    panels.keys($('help'), list || ui.keys);
+    $('help').classList.remove('gone');
+    clearTimeout(helpTimer);
+    helpTimer = setTimeout(() => $('help').classList.add('gone'), list ? 9000 : 4000);
+  };
+  let fleet = null;
+  fleet = createFleet({
+    scene, content, send, input, panels, strings, audio, hostNow: () => hostNow(),
+    onMode: (m) => { showKeys(fleet?.keys() || (m === 'foot' ? null : [])); if (m === 'foot') myFig && (myFig.g.visible = true); },
+  });
 
   // ---------------------------------------------------------------- the world's people
   const kindOfEnt = (e) => (e?.npc ? content.npcKinds[e.npc.kind] : null);
@@ -238,8 +254,9 @@ async function boot() {
       case S.WELCOME:
         if (m[1] !== PROTOCOL) { panels.trouble('This page and the game it reached are different versions. Reload the page.', true); return; }
         tickMs = m[4]; you = m[5];
-        me = createMe(content, tickMs, send);
+        me = createMe(content, tickMs, send, fleet.blocked);
         myFig = scene.figure(true);
+        fleet.setYou(you);
         clock(m[3]);
         break;
       case S.TICK: clock(m[1] + 1); break;
@@ -309,6 +326,8 @@ async function boot() {
         break;
       }
       case S.NOTE: panels.note(strings.notes[m[1]] || ''); break;
+      case S.SHIP: fleet.onShip(m); break;
+      case S.HANGAR: fleet.onHangar(m); break;
       default:
     }
   }
@@ -348,6 +367,7 @@ async function boot() {
       if (d <= (k.talk ? content.rules.talkReach : reach) && d < bd) { bd = d; best = { npc: e.who, x: ex, y: ey, talk: k.talk, name: e.name }; }
     }
     for (const [id, t] of things) { const d = dist(x, y, t.x, t.y); if (d <= reach && d < bd) { bd = d; best = { thing: id, x: t.x, y: t.y, item: t.item }; } }
+    for (const t of fleet.targets(x, y)) { const d = dist(x, y, t.x, t.y) - reach; if (d < bd) { bd = d; best = { fleet: t, x: t.x, y: t.y }; } }
     const tx = x >> SHIFT, ty = y >> SHIFT;
     for (let b = ty - 2; b <= ty + 2; b++) for (let a = tx - 2; a <= tx + 2; a++) {
       if (a < 0 || b < 0 || a >= map.w || b >= map.h) continue;
@@ -360,6 +380,7 @@ async function boot() {
   }
   function use(t) {
     if (!t || !me?.known) return;
+    if (t.fleet) { me.stop(performance.now()); t.fleet.go(); return; }
     if (t.npc !== undefined && t.talk) { talkedAt = performance.now(); send([C.TALK, 0, t.npc]); return; }
     me.stop(performance.now());
     if (t.npc !== undefined) { waitRelease = input.held(); send([C.ATTACK, 0, t.npc]); return; }
@@ -367,19 +388,19 @@ async function boot() {
     if (t.node !== undefined) send([C.USE, 0, 0, map.nodes.x[t.node], map.nodes.y[t.node], 0]);
     else send([C.TAKE, 0, t.thing]);
   }
-  input.onUse = () => use(nearest());
+  input.onUse = () => { if (me?.known && fleet.use()) return; use(nearest()); };
   // A hop: yours at once, and the host tells those nearby. It changes nothing in the game.
   const jump = () => {
-    if (!me?.known || scene.hopHeight(myFig, performance.now()) > 0) return;
+    if (!me?.known || fleet.aboard || scene.hopHeight(myFig, performance.now()) > 0) return;
     scene.hop(myFig, performance.now());
     audio.foley.step({ gain: 0.5 });
     send([C.JUMP, 0]);
   };
   input.onJump = jump;
   $('jump').onclick = jump;
-  $('hint').onclick = () => use(nearest());
+  $('hint').onclick = () => { if (fleet.use()) return; use(nearest()); };
   input.onChat = () => panels.focusSay();
-  input.onKey = (code) => { if (code === 'Escape') panels.closeDialog(); };
+  input.onKey = (code) => { if (fleet.key(code)) return; if (code === 'Escape') panels.closeDialog(); };
   // A click on a shrub or a thing on the ground: use it if it is within reach.
   input.onClick = (px, py) => {
     if (!me?.known) return;
@@ -449,7 +470,8 @@ async function boot() {
     if (!me?.known) return;
 
     if (waitRelease && !input.held()) waitRelease = false;
-    const [wx, wy] = waitRelease ? [0, 0] : input.want();
+    const aboard = fleet.update(dt, now, me.m.x, me.m.y);
+    const [wx, wy] = waitRelease || aboard || fleet.hangarOpen ? [0, 0] : input.want();
     if (wx || wy) { myAct = null; if (!helped) { helped = true; setTimeout(() => $('help').classList.add('gone'), 4000); } }
     const bx = me.m.x, by = me.m.y;
     me.update(dt, wx, wy, now);
@@ -458,12 +480,12 @@ async function boot() {
     if (myAct?.act === ACT.GATHER) myFace = Math.atan2(map.nodes.x[myAct.target] + 0.5 - px, map.nodes.y[myAct.target] + 0.5 - pz);
     else if (myAct?.act === ACT.FIGHT && view.ents.get(myAct.target)) { const t = view.ents.get(myAct.target); myFace = Math.atan2(t.rx - px, t.ry - pz); }
     else if (me.moving) myFace = Math.atan2(me.m.hx, me.m.hy);
-    const first = scene.aim(px, pz, input.yaw, input.pitch, input.dist, dt, scene.hopHeight(myFig, now));
+    const first = aboard ? true : scene.aim(px, pz, input.yaw, input.pitch, input.dist, dt, scene.hopHeight(myFig, now));
     myFig.g.visible = !first;
     scene.pose(myFig, px, pz, myFace, Math.hypot(me.m.x - bx, me.m.y - by) / UNIT, myAct !== null, now, dt);
     if (myFig.stepped) audio.foley.step({ gain: 0.7 });
     if (myFig.landed) audio.foley.step({ gain: 1 });
-    label(you, mine, px, pz, now);
+    if (!aboard) label(you, mine, px, pz, now); else labels.get(you) && (labels.get(you).hidden = true);
 
     view.update(hostNow() - 1, dt, now);
     const posOf = (who) => (who === you ? [px, pz] : view.ents.has(who) ? [view.ents.get(who).rx, view.ents.get(who).ry] : null);
@@ -482,7 +504,10 @@ async function boot() {
       const acting = e.npc ? !!foe && sp < 0.004 : !!e.act;
       scene.pose(f, e.rx, e.ry, f.face, sp, acting, now, dt);
       if (e.downAt) scene.fall(f, (now - e.downAt) / 1000);
-      label(e.who, e, e.rx, e.ry, now, f.tall);
+      // aboard their ship: not on the land
+      const gone = !e.npc && fleet.hides(e.who);
+      f.g.visible = !gone;
+      if (gone) { const el = labels.get(e.who); if (el) el.hidden = true; } else label(e.who, e, e.rx, e.ry, now, f.tall);
     }
     if (panels.dialogOpen && dialogWho >= 0) {
       const e = view.ents.get(dialogWho);
@@ -494,10 +519,11 @@ async function boot() {
     const t = hostNow();
     for (const [n, until] of nodeUntil) { const ready = t >= until; scene.setNode(n, ready); if (ready) nodeUntil.delete(n); }
 
-    const target = myAct === null ? nearest() : null;
-    if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
-    const hintFor = (t) => (t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
-    panels.hint(myAct ? (myAct.act === ACT.FIGHT ? ui.fighting : ui.picking) : target ? hintFor(target) : '', !myAct && target && !touch ? 'E' : '');
+    const target = myAct === null && !aboard ? nearest() : null;
+    if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.fleet ? 0.5 : target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
+    const hintFor = (t) => (t.fleet ? t.fleet.label : t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
+    if (aboard) { const h = fleet.hint(); panels.hint(h, h && !touch ? 'E' : ''); }
+    else panels.hint(myAct ? (myAct.act === ACT.FIGHT ? ui.fighting : ui.picking) : target ? hintFor(target) : '', !myAct && target && !touch ? 'E' : '');
 
     const meshes = [];
     for (const g of things.values()) meshes.push(g.mesh);
@@ -506,7 +532,7 @@ async function boot() {
   }
   requestAnimationFrame(frame);
 
-  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, get me() { return me; }, hostNow, things, nodeUntil, send };
+  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, fleet, get me() { return me; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
 }
 
 boot().catch((e) => {

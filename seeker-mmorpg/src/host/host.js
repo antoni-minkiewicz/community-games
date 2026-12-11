@@ -15,6 +15,8 @@ import { viewOf, distribute } from './areas.js';
 
 const MAX_FREE = 4;
 
+import { addItem } from '../sim/systems/pack.js';
+
 export function createHost({ world, now = () => 0, tickMs = 250, recorder = null }) {
   const sessions = new Set();
   let pending = newChanges();
@@ -74,6 +76,12 @@ export function createHost({ world, now = () => 0, tickMs = 250, recorder = null
       if (ch.any || intents.length || busy) host.dirty = true;
       distribute(world, sessions, ch, T);
       lastTickAt = now();
+    },
+
+    // For trying things out in development (the page's ?debug): put things in a backpack.
+    gift(p, item, amt) {
+      addItem(world, pending, p, item, amt);
+      host.dirty = true;
     },
 
     // The world and every character, as one text.

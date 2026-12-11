@@ -1,6 +1,6 @@
 {
   "pad": { "x": 14, "y": 64, "heading": "east" },
-  "benchReach": 640,
+  "benchReach": 900,
   "shipReach": 2560,
   "designs": {
     "seed": { "cost": { "plate": 6, "wire": 4, "cell": 1 }, "speed": 16, "boost": 1.4, "turn": 0.55 },

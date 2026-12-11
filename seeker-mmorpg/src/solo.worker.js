@@ -81,6 +81,8 @@ onmessage = async (e) => {
   const d = e.data;
   if (d.t === 'send') { if (session) session.send(d.m); else early.push(d.m); }
   else if (d.t === 'save') save(true);
+  // the page's ?debug: enough salvage to build and upgrade a ship
+  else if (d.t === 'kit' && host && session) for (const [id, n] of [['plate', 60], ['wire', 40], ['sealant', 20], ['cell', 16], ['pelt', 8], ['spine', 8]]) host.gift(session.p, content.itemId[id], n);
   else if (d.t === 'export') postMessage({ t: 'export', text: host ? host.save() : '' });
   else if (d.t === 'import') {
     try {

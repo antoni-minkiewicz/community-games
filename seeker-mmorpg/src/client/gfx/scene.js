@@ -15,6 +15,7 @@ import { PAL } from './palette.js';
 import { U, worldMaterial, glowMaterial, skyMesh, paint, MAX_LIGHTS } from './materials.js';
 import { createPixelRenderer } from './pixel.js';
 import { treeGeometries } from './trees.js';
+import { Builder, mat } from './build.js';
 import { Seeker, GOLD, NEUTRAL, pose as pose0, mixPose, walkPose, pickPose, hopPose } from './seeker.js';
 
 export const M = 1.5; // meters in a tile
@@ -228,7 +229,7 @@ export function createScene(canvas, content) {
   }
 
   // ------------------------------------------------------------ rocks, shrubs, the camp
-  const spots = { boulder: [], fire: [], post: [], crate: [] };
+  const spots = { boulder: [], fire: [], post: [], crate: [], bench: [] };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const name = map.propNames[map.prop[y * W + x]];
     if (name && spots[name]) spots[name].push([x, y]);
@@ -255,11 +256,39 @@ export function createScene(canvas, content) {
   instances(new THREE.BoxGeometry(0.16, 0.3, 0.16).translate(0, 2.0, 0), glowMaterial(0xd6edf5, { fog: 0.4 }), spots.post, () => ({}));
   instances(paint(new THREE.CylinderGeometry(0.5, 0.6, 0.2, 7).translate(0, 0.1, 0), PAL.stone2), solid, spots.fire, () => ({}));
   const flames = instances(new THREE.ConeGeometry(0.28, 0.85, 5).translate(0, 0.55, 0), glowMaterial(PAL.ember, { fog: 0.3 }), spots.fire, () => ({}));
+  // the ship's bench by the landing pad: a dark slab on two legs, a pale lit edge, a rack of tools
+  instances(paint(new THREE.BoxGeometry(1.5, 0.12, 0.8).translate(0, 0.95, 0), 0x2a2f32), solid, spots.bench, () => ({}));
+  instances(paint(new THREE.BoxGeometry(1.3, 0.9, 0.6).translate(0, 0.45, 0), 0x181c20), solid, spots.bench, () => ({}));
+  instances(paint(new THREE.BoxGeometry(1.5, 1.4, 0.1).translate(0, 1.7, -0.4), 0x353e50), solid, spots.bench, () => ({}));
+  instances(new THREE.BoxGeometry(1.52, 0.03, 0.04).translate(0, 1.02, 0.4), glowMaterial(0x91cbde, { fog: 0.4 }), spots.bench, () => ({}));
   const fires = spots.fire.map((s) => new THREE.Vector3((s[0] + 0.5) * M, groundY(s[0] + 0.5, s[1] + 0.5) + 1.1, (s[1] + 0.5) * M));
 
   // Shrubs: the bush is always there, the berries (a cold glow) only while there is something to pick.
-  const nodeSpots = map.nodes.x.map((x, n) => [x, map.nodes.y[n]]);
-  const bushes = instances(paint(new THREE.IcosahedronGeometry(0.6, 0).translate(0, 0.4, 0), 0xffffff), solid, nodeSpots, (s) => ({ sy: 0.8, turn: hash(s[0], s[1]) * 6 }));
+  const kindName = (n) => content.nodeKinds[map.nodes.kind[n]].id;
+  const allSpots = map.nodes.x.map((x, n) => [x, map.nodes.y[n]]);
+  const nodeSpots = allSpots.map((s, n) => (kindName(n) === 'shrub' ? s : [-999, -999]));
+  // Salvage from the old ship, long fallen: heaps of hull plate, tangles of wire, drums of
+  // sealant. Each shows a cold glint while there is something left to take.
+  const debris = { heap: [], cable: [], drum: [] };
+  allSpots.forEach((s, n) => { if (debris[kindName(n)]) debris[kindName(n)].push(s); });
+  {
+    const plates = new Builder();
+    for (let i = 0; i < 5; i++) plates.box(1.0 - i * 0.12, 0.08, 0.7 - i * 0.06, mat((i % 2) * 0.12 - 0.06, 0.08 + i * 0.16, (i % 3) * 0.08 - 0.08, 0.15 * (i % 2 ? 1 : -1), i * 0.7, 0.2 * (i % 2 ? -1 : 1)), i % 2 ? 0x353e50 : 0x20242a);
+    plates.box(0.12, 0.6, 0.5, mat(0.5, 0.3, 0.1, 0, 0.4, 0.5), 0x313c43);
+    instances(plates.build(), solid, debris.heap, (s) => ({ turn: hash(s[0], s[1]) * 6 }));
+    const wire = new Builder();
+    for (let i = 0; i < 3; i++) wire.torus(0.32 - i * 0.05, 0.05, 4, 10, mat(0, 0.08 + i * 0.1, 0, Math.PI / 2 + i * 0.2, 0, i * 0.3), i === 1 ? 0x627594 : 0x2a2f32);
+    wire.box(0.5, 0.3, 0.4, mat(0.35, 0.15, -0.2, 0, 0.5, 0), 0x20242a);
+    instances(wire.build(), solid, debris.cable, (s) => ({ turn: hash(s[0], s[1]) * 6 }));
+    const drum = new Builder();
+    drum.cyl(0.32, 0.32, 0.85, 8, mat(0, 0.43, 0), 0x3e545b);
+    drum.torus(0.33, 0.03, 3, 10, mat(0, 0.2, 0, Math.PI / 2, 0, 0), 0x181c20);
+    drum.torus(0.33, 0.03, 3, 10, mat(0, 0.66, 0, Math.PI / 2, 0, 0), 0x181c20);
+    drum.cyl(0.28, 0.28, 0.6, 8, mat(0.55, 0.28, 0.2, 0, 0, Math.PI / 2), 0x353e50);
+    instances(drum.build(), solid, debris.drum, (s) => ({ turn: hash(s[0], s[1]) * 6 }));
+  }
+  const glints = instances(new THREE.OctahedronGeometry(0.09, 0).translate(0.15, 0.95, 0.1), glowMaterial(0xd6edf5, { fog: 0.4 }), allSpots, (s, n) => ({ s: kindName(n) === 'shrub' ? 0.0001 : 1 }));
+  const bushes = instances(paint(new THREE.IcosahedronGeometry(0.6, 0).translate(0, 0.4, 0), 0xffffff), solid, nodeSpots, (s) => (s[0] < 0 ? { s: 0.0001 } : { sy: 0.8, turn: hash(s[0], s[1]) * 6 }));
   const bushColor = (ready) => col.setHex(ready ? 0x4f7368 : PAL.moss5).multiplyScalar(ready ? 1 : 0.8);
   if (bushes) { nodeSpots.forEach((s, n) => bushes.setColorAt(n, bushColor(true))); bushes.instanceColor.needsUpdate = true; }
   const berryGeom = (() => {
@@ -270,13 +299,17 @@ export function createScene(canvas, content) {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(out), 3));
     return g;
   })();
-  const berries = instances(berryGeom, glowMaterial(0x91cbde, { fog: 0.5 }), nodeSpots, (s) => ({ turn: hash(s[0], s[1]) * 6 }));
+  const berries = instances(berryGeom, glowMaterial(0x91cbde, { fog: 0.5 }), nodeSpots, (s) => (s[0] < 0 ? { s: 0.0001 } : { turn: hash(s[0], s[1]) * 6 }));
   const nodeReady = new Uint8Array(nodeSpots.length).fill(1);
   function setNode(n, ready) {
     if (!bushes || nodeReady[n] === (ready ? 1 : 0)) return;
     nodeReady[n] = ready ? 1 : 0;
-    const s = nodeSpots[n];
+    const s = allSpots[n];
     Pv.set((s[0] + 0.5) * M, groundY(s[0] + 0.5, s[1] + 0.5), (s[1] + 0.5) * M);
+    if (kindName(n) !== 'shrub') {
+      if (glints) { glints.setMatrixAt(n, M4.compose(Pv, Q.identity(), S.setScalar(ready ? 1 : 0.0001))); glints.instanceMatrix.needsUpdate = true; }
+      return;
+    }
     Q.setFromAxisAngle(UP, hash(s[0], s[1]) * 6);
     berries.setMatrixAt(n, M4.compose(Pv, Q, S.setScalar(ready ? 1 : 0.0001)));
     berries.instanceMatrix.needsUpdate = true;
@@ -498,10 +531,29 @@ export function createScene(canvas, content) {
 
   // the menu's video settings: { pixels, hud, cap } for the pixel renderer, fov in degrees
   function settings({ fov, ...px }) {
+    if (fov) menuFov = fov;
     if (fov && fov !== camera.fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     pixel.set(px);
   }
 
+  // Looking from a point at a point (meters), for the ships; fov in degrees (null: the menu's).
+  let menuFov = camera.fov;
+  function look(from, to, fov = null, up = null) {
+    camera.position.copy(from);
+    camera.up.copy(up || UP);
+    camera.lookAt(to);
+    const f = fov ?? menuFov;
+    if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); }
+  }
+  function onFoot() {
+    camera.up.copy(UP);
+    if (camera.fov !== menuFov) { camera.fov = menuFov; camera.updateProjectionMatrix(); }
+  }
+  // The treetops (or the bare ground) under a point, in meters, for a ship flying over.
+  function canopy(xm, zm) {
+    const x = xm / M, z = zm / M, g = groundY(x, z);
+    return g + (wildness(x, z) > 1.2 ? 36 : 2);
+  }
   const isCritter = (look) => !!CRITTERS[look];
-  return { groundY, setNode, mark, figure, critter, isCritter, fall, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings };
+  return { groundY, setNode, mark, figure, critter, isCritter, fall, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, three: scene, camera, M };
 }

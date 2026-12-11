@@ -49,7 +49,7 @@ function setFullscreen(on) {
 
 // s: the settings (loadSettings()); apply(s): put them into effect; audio: for the menu's
 // sounds; input: paused while the menu is open; save: { export(), import() }; touch: a touch screen.
-export function createMenu({ s, apply, audio, input, save, touch }) {
+export function createMenu({ s, apply, audio, input, save, touch, escape }) {
   const root = el('div', 'menu', document.body);
   const panel = el('div', 'mpanel plate', root);
   let open = false, page = 'main', sel = 0;
@@ -162,7 +162,7 @@ export function createMenu({ s, apply, audio, input, save, touch }) {
     if (typing() || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!open) {
       if (e.repeat) return;
-      if (e.code === 'Escape') { e.preventDefault(); show(); }
+      if (e.code === 'Escape') { e.preventDefault(); if (!escape?.()) show(); }
       else if (e.code === 'KeyF') { e.preventDefault(); setFullscreen(!isFullscreen()); }
       else if (e.code === 'KeyH') { e.preventDefault(); s.hudOn = !s.hudOn; changed(); }
       return;

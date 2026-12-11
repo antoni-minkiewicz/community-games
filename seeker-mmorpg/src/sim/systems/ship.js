@@ -46,7 +46,7 @@ export function shipState(world, p) {
 
 export function hangarMessage(world, p) {
   const P = world.players.cols;
-  return [S.HANGAR, P.shipOwn[p], P.ship[p] - 1, wearNow(world, p, world.tick), upgradeLevel(world, p, 0), upgradeLevel(world, p, 1), upgradeLevel(world, p, 2), P.aboard[p] === SHIP_STATE.FLYING ? P.flewAt[p] : 0];
+  return [S.HANGAR, P.shipOwn[p], P.ship[p] - 1, wearNow(world, p, world.tick), upgradeLevel(world, p, 0), upgradeLevel(world, p, 1), upgradeLevel(world, p, 2), P.aboard[p] === SHIP_STATE.FLYING ? P.flewAt[p] : 0, P.aboard[p]];
 }
 
 // How worn the hull is at this tick, counting the flight it is on.

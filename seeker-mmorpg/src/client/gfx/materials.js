@@ -307,3 +307,58 @@ export function paint(geo, hex) {
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
   return g;
 }
+
+// The ships' material (gfx/ship/): the world's light, fog and dither, plus an emissive value
+// per vertex (the cores, the windows, the guide lights), how far it is lit from within (lift:
+// the cabin is lit well, whatever the dusk outside), how much fog it takes (none inside), and
+// the hull's wear, as scorched plates that spread as it wears.
+const SHIP_VERT = /* glsl */ `
+attribute float emissive;
+varying vec3 vColor;
+varying vec3 vWorld;
+varying vec3 vLocal;
+varying float vEmis;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  vLocal = position;
+  vColor = color;
+  vEmis = emissive;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+const SHIP_FRAG = /* glsl */ `
+${COMMON}
+varying vec3 vColor;
+varying vec3 vWorld;
+varying vec3 vLocal;
+varying float vEmis;
+uniform float uLift, uFogAmount, uEmisBoost, uPulse, uWear, uOpacity;
+void main() {
+  vec3 v = normalize(uCamPos - vWorld);
+  vec3 cr = cross(dFdx(vWorld), dFdy(vWorld));
+  float cl = length(cr);
+  vec3 n = cl > 1e-12 ? cr / cl : v;
+  if (dot(n, v) < 0.0) n = -n;
+  vec3 base = vColor;
+  if (uWear > 0.0 && vEmis < 0.01) {
+    vec3 cell = floor(vLocal * vec3(1.1, 1.4, 0.8));
+    float k = h21(cell.xz + cell.y * 7.13);
+    if (k < uWear * 0.55) base *= 0.45 + 0.2 * h21(cell.zx);
+  }
+  vec3 col = base * (lightAt(vWorld, n, v) * (1.0 - uLift) + uLift) + vColor * vEmis * 1.6 * uEmisBoost * uPulse;
+  col = mix(col, applyFog(col, vWorld), uFogAmount);
+  gl_FragColor = vec4(finalize(col), uOpacity);
+}
+`;
+export function shipMaterial(opts = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...U, uLift: { value: opts.lift ?? 0.12 }, uFogAmount: { value: opts.fog ?? 1 }, uEmisBoost: { value: 1 }, uPulse: { value: 1 }, uWear: { value: 0 }, uOpacity: { value: opts.opacity ?? 1 } },
+    vertexShader: SHIP_VERT,
+    fragmentShader: SHIP_FRAG,
+    vertexColors: true,
+    transparent: !!opts.transparent,
+    depthWrite: opts.depthWrite ?? !opts.transparent,
+    side: opts.side ?? THREE.FrontSide,
+  });
+}

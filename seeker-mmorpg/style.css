@@ -88,6 +88,26 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #questList .done b { color: var(--glow); }
 body:has(#fps:not([hidden])) #left { top: calc(var(--gap) + var(--st) + var(--lh) + var(--u) * 2); }
 
+/* ---------------------------------------------------------------- the ship's bench */
+#hangar { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(calc(var(--u) * 190), calc(100vw - var(--gap) * 2)); max-height: calc(100vh - var(--gap) * 4); overflow-y: auto; padding: calc(var(--u) * 4) calc(var(--u) * 6) calc(var(--u) * 6); z-index: 3; white-space: normal; }
+#hangar .hhead { display: flex; justify-content: space-between; align-items: center; }
+#hangar .hhead b { color: var(--gold); font-weight: normal; letter-spacing: var(--u); text-transform: uppercase; }
+#hangar .hnote { color: var(--muted); margin: var(--u) 0 calc(var(--u) * 2); }
+#hangar h2 { margin: calc(var(--u) * 4) 0 var(--u); font: inherit; letter-spacing: var(--u); text-transform: uppercase; color: var(--muted); border-bottom: var(--u) solid var(--line); }
+#hangar .hrow { display: flex; justify-content: space-between; align-items: center; gap: calc(var(--u) * 4); padding: var(--u) 0; }
+#hangar .hrow b { font-weight: normal; }
+#hangar .muted { color: var(--muted); }
+#hangar .cost { color: var(--text); }
+#hangar .cost .short { color: var(--hp); }
+#hangar .cur { color: var(--glow); }
+#hangar .btn { flex: none; }
+#hangar .btn[disabled] { color: var(--disabled); cursor: default; }
+#hangar .pips { display: inline-flex; gap: var(--u); vertical-align: middle; }
+#hangar .pips i { display: block; width: calc(var(--u) * 4); height: calc(var(--u) * 2); background: var(--empty); }
+#hangar .pips i.on { background: var(--gold); }
+#hangar .hullbar { width: calc(var(--u) * 60); margin: var(--u) 0; }
+#hangar .hullbar.low i.on { background: var(--hp); }
+
 /* ---------------------------------------------------------------- talking with someone */
 #dialog { position: fixed; left: 50%; bottom: calc(var(--gap) + var(--sb) + var(--u) * 26); transform: translateX(-50%); width: min(calc(var(--u) * 150), calc(100vw - var(--gap) * 2)); padding: calc(var(--u) * 4) calc(var(--u) * 6); z-index: 2; }
 #dialog b { display: block; color: var(--gold); }
@@ -134,7 +154,7 @@ body:has(#fps:not([hidden])) #left { top: calc(var(--gap) + var(--st) + var(--lh
 #jump { display: none; }
 
 /* ---------------------------------------------------------------- the interface hidden (H): only the menu's button stays */
-body.nohud #labels, body.nohud #left, body.nohud #dialog, body.nohud .map, body.nohud #chat, body.nohud #pack, body.nohud #packToggle, body.nohud #mid, body.nohud #jump { display: none !important; }
+body.nohud #labels, body.nohud #left, body.nohud #hangar, body.nohud #dialog, body.nohud .map, body.nohud #chat, body.nohud #pack, body.nohud #packToggle, body.nohud #mid, body.nohud #jump { display: none !important; }
 body.nohud #menuBtn { opacity: 0.4; }
 
 /* ---------------------------------------------------------------- the Esc menu (Low Pass's) */

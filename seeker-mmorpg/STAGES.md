@@ -126,7 +126,10 @@ Not now. Roughly in the order they might come. Detail: [plans/future.md](plans/f
 
 - **More game.** The second and third slices in the ideas file: combat, quests, trade, a bigger world.
 - **Buildings, then ships.** Walking indoors, flying, walking inside a flying ship, ships
-  fighting. One system: [plans/places.md](plans/places.md).
+  fighting. One system: [plans/places.md](plans/places.md). A first cut of ships is in (Low Pass's
+  five, built at the bench by the landing pad from salvage, upgraded, mended, boarded, flown and
+  landed; the rules keep who owns what and where it stands, the page flies it). Still to come:
+  seeing other players' ships in the air, and buildings.
 - **A room in the host's browser.** Friends join with a link and install nothing. Same save
   repository. See the architecture file for what is weaker about it.
 - **Tailscale Funnel.** A host publishes their world to anyone with a link.

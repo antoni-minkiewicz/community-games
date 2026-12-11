@@ -43,7 +43,7 @@ export const S = {
   BARK: 121, // who, line: a person says one of their lines aloud
   JUMPED: 122, // who (a hop: only for the picture, it changes nothing)
   SHIP: 123, // who (its owner), design, x, y, facing x, facing y, state (SHIP_STATE)
-  HANGAR: 124, // owned (a bit per design), design, wear, engine, wings, hull, flying since (tick, 0) (to you only)
+  HANGAR: 124, // owned (a bit per design), design, wear, engine, wings, hull, flying since (tick, 0), aboard (SHIP_STATE) (to you only)
 };
 
 export const DIALOG = { CHAT: 0, OFFER: 1, REMIND: 2, STEP: 3, DONE: 4 };

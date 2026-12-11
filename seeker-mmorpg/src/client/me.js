@@ -9,7 +9,7 @@ import { travel, norm, HEAD } from '../sim/motion.js';
 const CLAIM_GAP = 120; // ms between two "my heading changed" messages while turning
 const SLIDE_GAP = 500; // ms between reminders while sliding along something
 
-export function createMe(content, tickMs, send) {
+export function createMe(content, tickMs, send, blocked = null) {
   const map = content.map, R = content.rules.radius;
   const perMs = content.rules.speed / tickMs;
   const m = { x: 0, y: 0, fx: 0, fy: 0, hx: 0, hy: 0, wOn: 0, wx: 0, wy: 0 };
@@ -41,14 +41,17 @@ export function createMe(content, tickMs, send) {
         cx += (hx * d) / HEAD; cy += (hy * d) / HEAD;
         const vx = Math.trunc(cx), vy = Math.trunc(cy);
         cx -= vx; cy -= vy;
+        const bx = m.x, by = m.y;
         if ((vx || vy) && travel(map, m, vx, vy, R)) slid = true;
         m.fx = hx; m.fy = hy;
+        // something the map does not know of (a landed ship): stand where you were
+        if (blocked && blocked(m.x, m.y) && !blocked(bx, by)) { m.x = bx; m.y = by; m.hx = 0; m.hy = 0; cx = 0; cy = 0; }
       } else { cx = 0; cy = 0; }
       const k = Math.exp(-dtMs / 80);
       ox *= k; oy *= k;
-      const changed = hx !== sentHx || hy !== sentHy;
+      const changed = m.hx !== sentHx || m.hy !== sentHy;
       const since = now - sentAt;
-      if (force || (changed && ((!hx && !hy) || since >= CLAIM_GAP)) || (slid && (hx || hy) && since >= SLIDE_GAP)) claim(hx, hy, now);
+      if (force || (changed && ((!m.hx && !m.hy) || since >= CLAIM_GAP)) || (slid && (m.hx || m.hy) && since >= SLIDE_GAP)) claim(m.hx, m.hy, now);
     },
     // Stand, and say so now (before asking to use something).
     stop(now) { m.hx = 0; m.hy = 0; cx = 0; cy = 0; claim(0, 0, now); },
