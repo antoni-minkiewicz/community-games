@@ -51,7 +51,8 @@ function setFullscreen(on) {
 }
 
 // s: the settings (loadSettings()); apply(s): put them into effect; audio: for the menu's
-// sounds; input: paused while the menu is open; save: { export() }; touch: a touch screen;
+// sounds; input: paused while the menu is open; save: { export(), now() }: now() asks for a
+// save, answered through saved({ ok, fly }); touch: a touch screen;
 // atTitle(): true while the title and character screens are up, where Esc belongs to them and
 // this menu is only Settings; toTitle(): save and go back to the title.
 // dev: the Dev page's cheats, for trying things out: { ships: [names], spawn(i, level), kit(), wear(part),
@@ -63,6 +64,13 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   let open = false, page = 'main', sel = 0;
   const devPick = { ship: 0, level: 0, place: 0 };
   const UP_WORDS = ['None', '1', '2', 'Full'];
+  // The Save row's word: what became of the last save asked for here.
+  let saveWord = '', savedAt = 0;
+  const saveDetail = () => {
+    if (saveWord !== 'Saved') return saveWord;
+    const m = Math.floor((Date.now() - savedAt) / 60000);
+    return m < 1 ? 'Saved just now' : `Saved ${m} min ago`;
+  };
   root.addEventListener('pointerdown', (e) => { if (e.target === root) hide(); });
 
   const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(s)); } catch { /* private window */ } };
@@ -129,6 +137,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         { label: 'Back', act: hide },
       ] : [
         { label: 'Resume', act: hide },
+        { label: 'Save', detail: saveDetail(), act: () => { if (saveWord === 'Saving…') return; saveWord = 'Saving…'; save.now(); } },
         { label: 'Guide', dev: true, act: go('guide') },
         { label: 'Video', act: go('video') },
         { label: 'Interface', act: go('interface') },
@@ -243,5 +252,11 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
     if (open) render();
   });
 
-  return { show, hide, get open() { return open; }, toggle: () => (open ? hide() : show()) };
+  function saved({ ok, fly }) {
+    saveWord = fly ? 'Nothing is kept in Fly' : ok ? 'Saved' : 'Could not save';
+    savedAt = Date.now();
+    if (open) render();
+  }
+
+  return { saved, show, hide, get open() { return open; }, toggle: () => (open ? hide() : show()) };
 }

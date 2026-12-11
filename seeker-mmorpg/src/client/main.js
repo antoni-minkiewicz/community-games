@@ -145,7 +145,7 @@ async function boot() {
     tasks,
     s: settings, apply: applySettings, audio, input, touch, escape: () => (atlas?.close() ? true : panels?.spiritOpen ? (panels.toggleSpirit(false), true) : fleet?.escape() || panels.escapeDialog()),
     atTitle: () => !!front?.on,
-    save: { export: () => link.control({ t: 'export' }) },
+    save: { export: () => link.control({ t: 'export' }), now: () => link.control({ t: 'save', reply: true }) },
     toTitle: () => { $('trouble').hidden = true; link.control({ t: 'menu' }); },
     dev: {
       ships: Object.keys(content.raw.ships.designs).map((id) => strings.ships?.[id]?.name || id),
@@ -666,6 +666,10 @@ async function boot() {
       const q = new URLSearchParams(location.search);
       for (const k of ['story', 'test', 'class', 'level', 'fly']) q.delete(k);
       location.replace(location.pathname + (q.size ? '?' + q : ''));
+    }
+    else if (d.t === 'saved') {
+      menu.saved(d);
+      if (d.ok) panels.note(ui.saved || 'Saved');
     }
     else if (d.t === 'export') {
       const a = document.createElement('a');
