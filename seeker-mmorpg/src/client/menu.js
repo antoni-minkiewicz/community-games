@@ -7,10 +7,11 @@
 // Keys: Esc opens and closes it, F switches full screen, H hides the interface.
 
 import { GUIDE } from './guide.js';
+import { GIANTS } from './gfx/horizon.js';
 
 const KEEP = 'seeker-mmorpg-settings';
 const DEFAULTS = {
-  pixels: 'auto', fov: 52, bright: 1, cap: 0, fps: false,
+  pixels: 'auto', fov: 52, bright: 1, cap: 0, fps: false, giants: GIANTS,
   hud: 0.75, hudOn: true, look: 1, text: 'clear',
   master: 0.85, music: 0.85, sfx: 0.8, ambience: 0.5,
 };
@@ -50,7 +51,8 @@ function setFullscreen(on) {
 }
 
 // s: the settings (loadSettings()); apply(s): put them into effect; audio: for the menu's
-// sounds; input: paused while the menu is open; save: { export() }; touch: a touch screen;
+// sounds; input: paused while the menu is open; save: { export(), now() }: now() asks for a
+// save, answered through saved({ ok, fly }); touch: a touch screen;
 // atTitle(): true while the title and character screens are up, where Esc belongs to them and
 // this menu is only Settings; toTitle(): save and go back to the title.
 // dev: the Dev page's cheats, for trying things out: { ships: [names], spawn(i, level), kit(), wear(part),
@@ -62,6 +64,13 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   let open = false, page = 'main', sel = 0;
   const devPick = { ship: 0, level: 0, place: 0 };
   const UP_WORDS = ['None', '1', '2', 'Full'];
+  // The Save row's word: what became of the last save asked for here.
+  let saveWord = '', savedAt = 0;
+  const saveDetail = () => {
+    if (saveWord !== 'Saved') return saveWord;
+    const m = Math.floor((Date.now() - savedAt) / 60000);
+    return m < 1 ? 'Saved just now' : `Saved ${m} min ago`;
+  };
   root.addEventListener('pointerdown', (e) => { if (e.target === root) hide(); });
 
   const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(s)); } catch { /* private window */ } };
@@ -90,7 +99,8 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         { label: 'Brightness', value: `${Math.round(s.bright * 100)}%`, change: (d) => { s.bright = Math.max(0.6, Math.min(1.6, Math.round((s.bright + d * 0.1) * 10) / 10)); changed(); } },
         choice('Frame rate limit', 'cap', CAP),
         onOff('Show frame rate', 'fps'),
-        { label: 'Reset video', act: () => { for (const k of ['pixels', 'fov', 'bright', 'cap', 'fps']) s[k] = DEFAULTS[k]; changed(); render(); } },
+        onOff('Mountains in the fog', 'giants', 'Shown', 'Hidden'),
+        { label: 'Reset video', act: () => { for (const k of ['pixels', 'fov', 'bright', 'cap', 'fps', 'giants']) s[k] = DEFAULTS[k]; changed(); render(); } },
         back,
       ];
       case 'interface': return [
@@ -127,6 +137,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         { label: 'Back', act: hide },
       ] : [
         { label: 'Resume', act: hide },
+        { label: 'Save', detail: saveDetail(), act: () => { if (saveWord === 'Saving…') return; saveWord = 'Saving…'; save.now(); } },
         { label: 'Guide', dev: true, act: go('guide') },
         { label: 'Video', act: go('video') },
         { label: 'Interface', act: go('interface') },
@@ -142,13 +153,13 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   const NOTES = {
     main: 'The world goes on while this is open.',
     guide: 'For trying this build: what is in, what to try, and what is still being made.',
-    video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly.',
+    video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly. Mountains in the fog: far mountains show through the fog as pale shapes, or the fog takes them too.',
     dev: 'Cheats for trying things out. They change this world: a Story character keeps what they do.',
     interface: 'Interface size is the size of the panels and text. Text: Clear sets what is said and described in a smooth font, easier to read; Pixel keeps all of it in pixels. H hides the interface, and shows it again.',
   };
   const KEYS = touch
     ? [['Left thumb', 'move'], ['Drag', 'look'], ['Pinch', 'come closer or step back'], ['Tap', 'pick or take what you tap, when it is near'], ['Jump', 'jump'], ['Menu', 'this menu']]
-    : [['W A S D', 'move (W is away from the camera)'], ['Space', 'jump'], ['E', 'pick, take, talk or fight what is nearest'], ['1 - 6', 'your abilities, on what you fight or the nearest creature'], ['1 - 9', 'in a conversation, choose an answer'], ['Esc', 'in a conversation, go back, then say goodbye'], ['Enter', 'talk'], ['T B J K', 'roll up the talk, the backpack, the quests, the skills'], ['Drag', 'look around'], ['Wheel', 'come closer or step back, all the way to your own eyes'], ['Click', 'pick or take what you click, when it is near'], ['F', 'full screen'], ['H', 'hide the interface'], ['Esc', 'this menu']];
+    : [['W A S D', 'move (W is away from the camera)'], ['Space', 'jump'], ['E', 'pick, take, talk or fight what is nearest'], ['1 - 6', 'your abilities, on what you fight or the nearest creature'], ['1 - 9', 'in a conversation, choose an answer'], ['Esc', 'in a conversation, go back, then say goodbye'], ['Enter', 'talk'], ['M', 'the map: where your quests lead, and your own mark'], ['Click a quest', 'follow it: an arrow, a beam, a place on the map'], ['T B J K', 'roll up the talk, the backpack, the quests, the skills'], ['Drag', 'look around'], ['Wheel', 'come closer or step back, all the way to your own eyes'], ['Click', 'pick or take what you click, when it is near'], ['F', 'full screen'], ['H', 'hide the interface'], ['Esc', 'this menu']];
 
   function render() {
     panel.replaceChildren();
@@ -241,5 +252,11 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
     if (open) render();
   });
 
-  return { show, hide, get open() { return open; }, toggle: () => (open ? hide() : show()) };
+  function saved({ ok, fly }) {
+    saveWord = fly ? 'Nothing is kept in Fly' : ok ? 'Saved' : 'Could not save';
+    savedAt = Date.now();
+    if (open) render();
+  }
+
+  return { saved, show, hide, get open() { return open; }, toggle: () => (open ? hide() : show()) };
 }

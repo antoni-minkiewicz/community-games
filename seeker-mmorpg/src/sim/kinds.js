@@ -11,9 +11,10 @@
 // CHOOSE: who, option (an answer in a conversation with them, from the options they offered)
 // GROW: nothing (at the vat: grow the first piece you lack)
 // SHIP: what (SHIP_DO below), then its numbers: BUILD and CHOOSE a design, UPGRADE a track,
-// LAND x, y, facing x, facing y (where the ship comes down, in units)
+// LAND x, y, facing x, facing y (where the ship comes down, in units), STRIKE how much the hull
+// wore on the trees, CRASH x, y, facing x, facing y (where the wreck comes to rest)
 export const C = { HELLO: 1, GO: 2, USE: 3, MOVE: 4, DROP: 5, SAY: 6, PING: 7, TAKE: 8, TALK: 9, ATTACK: 10, EAT: 11, JUMP: 12, SHIP: 13, EQUIP: 14, UNEQUIP: 15, CAST: 16, GROW: 17, CHOOSE: 18 };
-export const SHIP_DO = { BUILD: 1, UPGRADE: 2, REPAIR: 3, BOARD: 4, LEAVE: 5, TAKEOFF: 6, LAND: 7, CHOOSE: 8 };
+export const SHIP_DO = { BUILD: 1, UPGRADE: 2, REPAIR: 3, BOARD: 4, LEAVE: 5, TAKEOFF: 6, LAND: 7, CHOOSE: 8, STRIKE: 9, CRASH: 10 };
 // Where a ship is: none, standing empty, standing with its owner aboard, flying.
 export const SHIP_STATE = { NONE: 0, LANDED: 1, ABOARD: 2, FLYING: 3 };
 

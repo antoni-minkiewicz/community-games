@@ -12,6 +12,7 @@
 <body>
 <canvas id="world"></canvas>
 <div id="labels"></div>
+<div id="veil"></div>
 <div id="fps" hidden></div>
 <div id="modeLine" hidden></div>
 
@@ -29,7 +30,10 @@
 </div>
 
 <div id="side">
-  <div class="plate map"><canvas id="mini"></canvas></div>
+  <div class="plate map" id="miniBox">
+    <canvas id="mini"></canvas>
+    <div id="miniFoot"><button id="miniOpen" class="btn ghost"><span id="miniKey" class="kc">M</span><span id="miniWord"></span></button><span class="mz"><button id="miniOut" class="btn ghost">-</button><button id="miniIn" class="btn ghost">+</button></span></div>
+  </div>
   <button id="menuBtn" class="btn ghost"></button>
   <input id="file" type="file" accept=".txt,text/plain" hidden>
 </div>
@@ -72,6 +76,21 @@
 <div id="spirit" class="plate" hidden>
   <div class="phead"><h2 id="spiritTitle"></h2><button class="pclose" id="spiritClose"></button></div>
   <div id="spiritBody"></div>
+</div>
+
+<div id="atlas" hidden>
+  <div class="plate" id="atlasPlate">
+    <div class="phead"><h2 id="atlasTitle"></h2><b id="atlasPlace"></b><span class="grow"></span><button id="atlasHere" class="btn ghost"></button><button id="atlasClose" class="btn ghost"></button></div>
+    <div id="atlasBody">
+      <div id="atlasWrap"><canvas id="atlasMap"></canvas><div id="atlasTags"></div></div>
+      <div id="atlasSide">
+        <h2 id="atlasQuestsTitle"></h2>
+        <div id="atlasQuests"></div>
+        <div id="atlasLegend"></div>
+        <div id="atlasKeys"></div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div id="tip" hidden></div>

@@ -4,13 +4,18 @@
 // pilot steers left and right, boosts with W, and asks it higher or lower with Space and
 // Shift. Inside, one walks about the cabin in the first person; the seat takes the controls.
 //
+// Flown low it can touch the trees: a brush scrapes the hull (it wears), and flying into
+// a hillside or the forest's edge, or touching the trees with the hull worn out (a worn-out
+// hull cannot hold its height, so it sinks into them), brings it down: the screen goes dark
+// and the ship lies on the nearest open ground, its hull worn out, its pilot in the cabin.
+//
 // Modes: foot (not aboard), cabin (walking inside, landed or flying), seat (at the controls),
-// up and down (taking off and landing: short, nothing to do but watch).
+// up and down (taking off and landing: short, nothing to do but watch), crash (coming down).
 
 import * as THREE from 'three';
 import { C, SHIP_DO, SHIP_STATE } from '../protocol.js';
 import { UNIT, dist } from '../sim/motion.js';
-import { canLand, rampFoot, TICKS_PER_MINUTE } from '../sim/systems/ship.js';
+import { canLand, crashSite, rampFoot, TICKS_PER_MINUTE } from '../sim/systems/ship.js';
 import { Ship } from './gfx/ship/ship.js';
 import { Interior } from './gfx/ship/interior.js';
 import { shipById } from './gfx/ship/designs.js';
@@ -21,6 +26,10 @@ const UP_S = 3.2, DOWN_S = 4.2; // taking off, landing (seconds)
 const SEAT_EYE = new THREE.Vector3(0, 1.42, 6.25);
 const STAND = { x: 0, z: 5.3 }; // where one stands on getting up from the seat
 const WALK = 2.6, RUN = 4.4; // m/s inside
+const WALL = 4; // meters into the trees in one moment: not a brush but a hillside, and down it comes
+const GRAZE = 0.35; // meters into the trees that only brush the leaves: a bump, no harm
+const SCRAPE_GAP = 1.2; // seconds between two scrapes counted
+const CRASH_S = 2.2; // coming down, before the dark
 
 export function createFleet({ scene, content, send, input, panels, strings, audio, hostNow, me, onMode }) {
   const M = scene.M, sh = content.ships, ui = strings.ui;
@@ -28,6 +37,8 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   const mine = { owned: 0, design: -1, wear: 0, ups: [0, 0, 0], flewAt: 0, aboard: 0, known: false };
   let you = -1, mode = 'foot', cam = 'eyes', interior = null, anim = null, warned = 0;
   let flyOnBoard = false; // the title's Fly: once aboard, straight up and into the seat
+  let shake = 0, scraped = 0; // the camera's shake (meters); when the hull last scraped (seconds)
+  const veil = document.getElementById('veil');
   const fp = { x: 0, z: 0 };
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), up = new THREE.Vector3();
   const designOf = (i) => shipById(Object.keys(content.raw.ships.designs)[i]);
@@ -48,7 +59,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     const [, who, design, x, y, fx, fy, state] = m;
     states.set(who, state);
     let e = ships.get(who);
-    if (who === you && (mode === 'seat' || mode === 'up' || mode === 'down' || (mode === 'cabin' && mine.aboard === SHIP_STATE.FLYING))) {
+    if (who === you && (mode === 'seat' || mode === 'up' || mode === 'down' || mode === 'crash' || (mode === 'cabin' && mine.aboard === SHIP_STATE.FLYING))) {
       // ours, in the air: the page has it
       if (e) Object.assign(e, { design, x, y, fx, fy, state });
       return;
@@ -95,8 +106,9 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   // how it flies: the design's numbers, the upgrades, and a hull worn out
   function flying() {
     const d = content.raw.ships.designs[Object.keys(content.raw.ships.designs)[mine.design]];
-    const worn = wearNow() >= sh.most ? 0.5 : 1;
-    return { speed: d.speed * (1 + 0.12 * mine.ups[0]) * worn, boost: d.boost * (1 + 0.1 * mine.ups[0]) * worn, turn: d.turn * (1 + 0.15 * mine.ups[1]) };
+    const failing = wearNow() >= sh.most, worn = failing ? 0.5 : 1;
+    // high: how far over its usual height it may climb (a first ship keeps low)
+    return { speed: d.speed * (1 + 0.12 * mine.ups[0]) * worn, boost: d.boost * (1 + 0.1 * mine.ups[0]) * worn, turn: d.turn * (1 + 0.15 * mine.ups[1]), high: d.high ?? 70, failing };
   }
 
   function setMode(m) {
@@ -125,18 +137,40 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     const e = own();
     if (!e) return;
     anim = { t: 0, y0: e.ship.y };
-    e.ship.lift = 10;
+    e.ship.lift = Math.min(10, flying().high);
     setMode('up');
     audio.play('ascend');
     say(ui.shipUp);
   }
   function landed() {
+    const crashed = anim?.crash;
     anim = null; // down and done: the chase camera lets go, and the cabin is drawn again
     const e = own();
     if (e) { e.ship.setRamp(0); e.ship.setGear(1); }
     setMode('cabin');
     fp.x = STAND.x; fp.z = STAND.z; input.yaw = 0; input.pitch = 0.1;
-    audio.play('touchdown');
+    if (crashed) { veil?.classList.remove('on'); shake = 0.25; say(ui.crashed); audio.play('fell'); }
+    else audio.play('touchdown');
+  }
+
+  // Into the trees: a brush scrapes the hull; a hillside, or a hull already gone, brings it down.
+  function touched(depth, s, time) {
+    const strike = Math.round(15 + s.speed * 1.2 + depth * 25);
+    if (depth > WALL || flying().failing || wearNow() + strike >= sh.most) { crash(s); return; }
+    shake = Math.max(shake, 0.05 + depth * 0.1);
+    if (depth < GRAZE || time - scraped < SCRAPE_GAP) return;
+    scraped = time;
+    send([C.SHIP, 0, SHIP_DO.STRIKE, strike]);
+    audio.play('hit', { gain: 1.4, low: true });
+    say(ui.scrape);
+  }
+  function crash(s) {
+    if (mode === 'cabin') setMode('seat'); // walking about when it came down: thrown into the seat
+    anim = { crash: true, t: 0, y0: s.y, b0: s.bank, p0: s.pitch, v0: s.speed, roll: Math.random() < 0.5 ? -1 : 1 };
+    setMode('crash');
+    shake = 0.6;
+    audio.play('hit', { gain: 2.5, low: true });
+    audio.play('fell');
   }
 
   // Asking to land: straight down, where it is, the way it faces.
@@ -172,6 +206,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     return ui.spots?.[s.id] || s.id;
   }
   function use() {
+    if (mode === 'crash') return true;
     if (mode === 'seat') { setMode('cabin'); fp.x = STAND.x; fp.z = STAND.z; input.yaw = Math.PI; input.pitch = 0.1; return true; }
     if (mode !== 'cabin') return mode !== 'foot';
     const s = spot();
@@ -317,6 +352,32 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       s.setGear(smoothstep(0.3, 0.7, k));
       if (k >= 1 && !anim.sent) { anim.sent = true; send([C.SHIP, 0, SHIP_DO.LAND, anim.ux, anim.uy, anim.fx, anim.fy]); }
       if (anim.sent && anim.t > DOWN_S + 3) { anim = null; setMode('seat'); say(ui.noLanding); } // the host said no
+    } else if (mode === 'crash') {
+      // nose down into the trees, rolling, slowing; then the dark, and the wreck set down
+      anim.t += dt;
+      const k = Math.min(1, anim.t / CRASH_S);
+      s.speed = anim.v0 * (1 - smoothstep(0, 0.8, k));
+      const [fx, fz] = s.forward();
+      s.x += fx * s.speed * dt; s.z += fz * s.speed * dt;
+      s.y = Math.max(scene.canopy(s.x, s.z) - 6, anim.y0 - 14 * k * k);
+      s.pitch = anim.p0 + (0.35 - anim.p0) * smoothstep(0, 0.4, k) + Math.sin(anim.t * 13) * 0.04 * (1 - k);
+      s.bank = anim.b0 + anim.roll * 0.7 * smoothstep(0, 0.7, k);
+      shake = Math.max(shake, 0.35 * (1 - k));
+      if (anim.t > CRASH_S * 0.55 && !anim.dark) { anim.dark = true; veil?.classList.add('on'); }
+      if (k >= 1 && !anim.sent) {
+        anim.sent = true;
+        const ux = Math.round((s.x / M) * UNIT), uy = Math.round((s.z / M) * UNIT);
+        const [x, y, fx2, fy2] = crashSite({ content }, ux, uy, Math.round(Math.sin(s.heading) * 1024), Math.round(Math.cos(s.heading) * 1024));
+        s.stand((x / UNIT) * M, (y / UNIT) * M, headingOf(fx2, fy2), scene.groundY(x / UNIT, y / UNIT));
+        s.setGear(1); s.setRamp(0); s.lift = Math.min(10, flying().high);
+        send([C.SHIP, 0, SHIP_DO.CRASH, x, y, fx2, fy2]);
+      }
+      if (anim.sent && anim.t > CRASH_S + 4) {
+        // the host said no: up out of the trees, and on
+        anim = null; veil?.classList.remove('on');
+        s.y = scene.canopy(s.x, s.z) + 20; s.vy = 0;
+        setMode('seat'); say(ui.crashLost);
+      }
     } else if (flyingNow) {
       // at the controls, or walking about while it flies on by itself
       const atSeat = mode === 'seat';
@@ -331,9 +392,12 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
         steer = clamp(-d * 2, -1, 1);
         if (now - warned > 6000) { warned = now; say(ui.tooFarOut); }
       }
-      s.fly(dt, steer, boosting, climb, flying(), scene.canopy);
-      audio.engine?.(s.boost);
-      if (wearNow() >= sh.most && now - warned > 8000) { warned = now; say(ui.hullFailing); }
+      const fl = flying();
+      const depth = s.fly(dt, steer, boosting, climb, fl, scene.canopy);
+      if (climb > 0 && fl.high < 70 && s.lift >= fl.high && now - warned > 6000) { warned = now; say(ui.ceiling); }
+      if (depth > 0) touched(depth, s, time);
+      audio.engine?.(mode === 'crash' ? 0 : s.boost);
+      if (mode !== 'crash' && wearNow() >= sh.most && now - warned > 8000) { warned = now; say(ui.hullFailing); }
     }
 
     // walking inside
@@ -352,16 +416,20 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     // the camera
     s.sync(time);
     up.set(0, 1, 0).applyQuaternion(s.root.quaternion);
+    shake = damp(shake, 0, 3, dt);
+    const jolt = (v) => shake > 0.005 && v.set(v.x + (Math.random() - 0.5) * shake, v.y + (Math.random() - 0.5) * shake, v.z + (Math.random() - 0.5) * shake);
     if ((mode === 'seat' || anim) && cam === 'chase') {
       const [fx, fz] = s.forward(), back = 30 + Math.max(0, s.H.extra) + s.boost * 8;
       tmp.set(s.x - fx * back, s.y + 9, s.z - fz * back);
       tmp2.set(s.x + fx * 60, s.y, s.z + fz * 60);
+      jolt(tmp);
       scene.look(tmp, tmp2, 58);
     } else {
       const eye = mode === 'cabin' ? tmp.set(fp.x, EYE, fp.z) : tmp.copy(SEAT_EYE);
       const cp = Math.cos(input.pitch), sp = Math.sin(input.pitch);
       tmp2.set(eye.x + Math.sin(input.yaw) * cp, eye.y - sp, eye.z + Math.cos(input.yaw) * cp);
       s.toWorld(eye); s.toWorld(tmp2);
+      jolt(eye);
       scene.look(eye, tmp2, 74, up);
     }
     if (interior && (now | 0) % 500 < dtMs) interior.drawScreen(name(mine.design), 1 - wearNow() / sh.most, mine.ups, flyingNow);
@@ -376,6 +444,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   }
 
   function key(code) {
+    if (mode === 'crash' && code === 'KeyL') return true;
     if (code === 'KeyC' && (mode === 'seat' || anim)) { cam = cam === 'chase' ? 'eyes' : 'chase'; return true; }
     if (code === 'KeyL' && mode === 'seat') { tryLand(); return true; }
     return false;

@@ -1,0 +1,14 @@
+{
+ "chars": {
+  "q": {
+   "tile": "tundra",
+   "blocked": true,
+   "prop": "old pylon foot"
+  }
+ },
+ "land": {
+  "height": "test/maps/big.height.png",
+  "ox": 8000,
+  "oy": 13600
+ }
+}

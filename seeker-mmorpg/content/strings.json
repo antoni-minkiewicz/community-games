@@ -313,6 +313,10 @@
         "spirit"
       ],
       [
+        "M",
+        "map"
+      ],
+      [
         "Drag",
         "look"
       ],
@@ -380,9 +384,13 @@
     "coffee": "Hot and bitter. The cabin smells of it.",
     "books": "You read a page or two. The fog goes by.",
     "shipUp": "The ramp folds shut. The ship lifts.",
+    "ceiling": "This ship will climb no higher. A larger one will.",
     "noLanding": "There is no room to land here. Find open ground in the clearing.",
     "tooFarOut": "Past here the fog is too thick. The ship turns back.",
-    "hullFailing": "The hull is failing. Land and mend it.",
+    "hullFailing": "The hull is failing. It cannot hold its height: land now.",
+    "scrape": "The hull scrapes the treetops.",
+    "crashed": "The ship came down hard and dragged itself to open ground. The hull is worn out: mend it before you fly again.",
+    "crashLost": "The ship pulls itself up out of the trees.",
     "keysSeat": [
       [
         "A D",
@@ -478,7 +486,80 @@
     "answers": {
       "back": "Something else.",
       "bye": "Goodbye."
-    }
+    },
+    "map": "Map",
+    "mapHere": "Where I am",
+    "here": "here",
+    "vat": "The vat",
+    "yourMark": "Your mark",
+    "markHelp": "Where you marked the map. Click it there to take it away.",
+    "noQuests": "No quests yet. Someone with a quest for you has a mark over their head.",
+    "mapKeys": [
+      [
+        "Click",
+        "set a mark, or follow a quest"
+      ],
+      [
+        "Right click",
+        "take the mark away"
+      ],
+      [
+        "Drag",
+        "move the map"
+      ],
+      [
+        "Wheel",
+        "come closer or step back"
+      ],
+      [
+        "M",
+        "open and close the map"
+      ]
+    ],
+    "mapKeysTouch": [
+      [
+        "Tap",
+        "set a mark, or follow a quest"
+      ],
+      [
+        "Drag",
+        "move the map"
+      ]
+    ],
+    "mapLegend": [
+      [
+        "you",
+        "You"
+      ],
+      [
+        "people",
+        "People"
+      ],
+      [
+        "beast",
+        "Creatures"
+      ],
+      [
+        "foe",
+        "Creatures that come for you"
+      ],
+      [
+        "giver",
+        "Has a quest for you"
+      ],
+      [
+        "goal",
+        "Where a quest leads"
+      ],
+      [
+        "area",
+        "Where a quest's work is"
+      ],
+      [
+        "mark",
+        "Your mark"
+      ]
+    ]
   },
   "npcs": {
     "olun": {
@@ -705,6 +786,10 @@
     }
   },
   "ships": {
+    "skiff": {
+      "name": "Skiff",
+      "line": "Small, light and slow, a first ship to learn on. It keeps low over the trees and will not climb. One seat."
+    },
     "seed": {
       "name": "Seed",
       "line": "The survey craft. Dark, ribbed like a vine. A seat, a coffee machine, a bunk."

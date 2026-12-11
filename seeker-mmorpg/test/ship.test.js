@@ -4,7 +4,7 @@ import { content } from './helpers.js';
 import { createWorld, step, enterWorld, newChanges, toSave, fromSave, C, S, NOTE, SHIP_DO, SHIP_STATE, UNIT } from '../src/sim/index.js';
 import { rebuild } from '../src/sim/world.js';
 import { addItem } from '../src/sim/systems/pack.js';
-import { rampFoot, canLand, wearNow, giveShips, spawnShip, setWear, TICKS_PER_MINUTE } from '../src/sim/systems/ship.js';
+import { rampFoot, canLand, crashSite, wearNow, giveShips, spawnShip, setWear, TICKS_PER_MINUTE } from '../src/sim/systems/ship.js';
 
 const mid = (t) => t * UNIT + UNIT / 2;
 const told = (ch, p, kind) => (ch.player.get(p) || []).filter((m) => m[0] === kind);
@@ -23,31 +23,44 @@ function setup() {
 const give = (world, p, stuff) => { for (const [id, n] of Object.entries(stuff)) addItem(world, newChanges(), p, item(id), n); };
 const ship = (world, p, op, a = 0, b = 0, c = 0, d = 0) => step(world, [[p, C.SHIP, op, a, b, c, d]]);
 
+const SEED = content.ships.designId.seed, SKIFF = content.ships.designId.skiff;
+
 test('a ship is built at the bench from salvage, and stands on the pad', () => {
   const { world, p, P } = setup();
-  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, 0), p), [NOTE.NEED_MORE]);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, SEED), p), [NOTE.NEED_MORE]);
   give(world, p, { plate: 6, wire: 4, cell: 1 });
-  const ch = ship(world, p, SHIP_DO.BUILD, 0);
+  const ch = ship(world, p, SHIP_DO.BUILD, SEED);
   assert.deepEqual(notes(ch, p), [NOTE.BUILT]);
-  assert.equal(P.ship[p], 1);
+  assert.equal(P.ship[p], SEED + 1);
   assert.equal(P.sx[p], content.ships.pad.x);
-  assert.equal(told(ch, p, S.HANGAR)[0][1], 1, 'the seed is owned');
+  assert.equal(told(ch, p, S.HANGAR)[0][1], 1 << SEED, 'the seed is owned');
   assert.ok([...ch.chunk.values()].flat().some((m) => m[0] === S.SHIP), 'those nearby see it');
   // the backpack paid for it
   assert.equal(told(ch, p, S.PACK).every((m) => m[3] === 0), true);
+});
+
+test('the skiff, a first ship, is built from a handful of salvage and flies', () => {
+  const { world, p, P } = setup();
+  give(world, p, { plate: 3, wire: 2 });
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, SKIFF), p), [NOTE.BUILT]);
+  assert.equal(P.ship[p], SKIFF + 1);
+  [P.x[p], P.y[p]] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]); rebuild(world);
+  ship(world, p, SHIP_DO.BOARD);
+  ship(world, p, SHIP_DO.TAKEOFF);
+  assert.equal(P.aboard[p], SHIP_STATE.FLYING);
 });
 
 test('away from the bench nothing is built', () => {
   const { world, p, P } = setup();
   give(world, p, { plate: 6, wire: 4, cell: 1 });
   P.x[p] = mid(31); P.y[p] = mid(47); rebuild(world);
-  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, 0), p), [NOTE.NOT_HERE]);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, SEED), p), [NOTE.NOT_HERE]);
 });
 
 function withShip() {
   const s = setup();
   give(s.world, s.p, { plate: 6, wire: 4, cell: 1 });
-  ship(s.world, s.p, SHIP_DO.BUILD, 0);
+  ship(s.world, s.p, SHIP_DO.BUILD, SEED);
   // walked to the foot of its ramp
   const P = s.P;
   [P.x[s.p], P.y[s.p]] = rampFoot(P.sx[s.p], P.sy[s.p], P.sfx[s.p], P.sfy[s.p]);
@@ -107,7 +120,7 @@ test('a ship flying when the world was saved has come down when its owner return
   enterWorld(back, newChanges(), 'ana', 'Ana');
   const Q = back.players.cols;
   assert.equal(Q.aboard[p], SHIP_STATE.ABOARD);
-  assert.equal(Q.ship[p], 1);
+  assert.equal(Q.ship[p], SEED + 1);
   assert.equal(Q.sx[p], P.sx[p]);
 });
 
@@ -167,4 +180,41 @@ test('Dev: the hull set worn out grounds the ship; mended, it flies again', () =
   // set in the air, it counts from now
   setWear(world, newChanges(), p, 0.5);
   assert.equal(wearNow(world, p, world.tick), content.ships.most / 2);
+});
+
+test('scraping the trees wears the hull, but never brings the ship down by itself', () => {
+  const { world, p, P } = withShip();
+  ship(world, p, SHIP_DO.BOARD);
+  ship(world, p, SHIP_DO.TAKEOFF);
+  ship(world, p, SHIP_DO.STRIKE, 80);
+  assert.equal(P.wear[p], 80);
+  // one strike wears at most so much, and the hull is left a breath short of gone
+  for (let i = 0; i < 10; i++) ship(world, p, SHIP_DO.STRIKE, 9999);
+  assert.equal(P.wear[p], content.ships.most - 1);
+  assert.equal(P.aboard[p], SHIP_STATE.FLYING);
+  // only in the air
+  ship(world, p, SHIP_DO.LAND, mid(40), mid(67), 1024, 0);
+  const before = P.wear[p];
+  ship(world, p, SHIP_DO.STRIKE, 50);
+  assert.equal(P.wear[p], before);
+});
+
+test('a crash out over the forest sets the ship down on the nearest open ground, worn out', () => {
+  const { world, p, P } = withShip();
+  ship(world, p, SHIP_DO.BOARD);
+  ship(world, p, SHIP_DO.TAKEOFF);
+  // far out past the map's west edge, heading west
+  const site = crashSite(world, mid(-60), mid(48), -1024, 0);
+  assert.ok(canLand(world, ...site));
+  assert.ok(site[0] > 0, 'on the map');
+  // where it went down, there is no ground to come down on
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.CRASH, mid(8), mid(5), 1024, 0), p), [NOTE.CANNOT_LAND]);
+  ship(world, p, SHIP_DO.CRASH, ...site);
+  assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
+  assert.equal(P.wear[p], content.ships.most);
+  assert.deepEqual([P.sx[p], P.sy[p]], [site[0], site[1]]);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.TAKEOFF), p), [NOTE.WORN], 'stranded until mended');
+  // over the clearing, it comes down about where it was
+  const near = crashSite(world, mid(40), mid(67), 1024, 0);
+  assert.deepEqual(near, [mid(40), mid(67), 1024, 0]);
 });

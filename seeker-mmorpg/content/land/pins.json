@@ -1,0 +1,16 @@
+{
+  "about": "The places of plans/strip.md, pinned by hand in land tiles. snap: coast (land beside the sea), bank (land beside the river), east or west (on that bank of the river), scar (on the middle of the scar at the same y), river (on the river). flat: level ground this many tiles round. crossing: the road may cross the river here.",
+  "pins": [
+    { "name": "settlement", "x": 8350, "y": 13880, "stamp": "settlement", "snap": "coast", "flat": 60 },
+    { "name": "wreck", "x": 8430, "y": 13920, "stamp": "wreck", "snap": "coast" },
+    { "name": "ferry", "x": 7960, "y": 13870, "stamp": "ferry", "snap": "east", "flat": 40 },
+    { "name": "ford", "x": 7860, "y": 13250, "stamp": "ford", "snap": "river", "crossing": true },
+    { "name": "fogroad", "x": 7760, "y": 12640, "stamp": "fogroad", "flat": 24 },
+    { "name": "village", "x": 7800, "y": 12160, "stamp": "village", "flat": 60 },
+    { "name": "hullfield", "x": 8690, "y": 11780, "stamp": "hullfield", "snap": "scar", "flat": 30 },
+    { "name": "kiln", "x": 8120, "y": 10480, "stamp": "kiln", "flat": 90 },
+    { "name": "lasthut", "x": 8120, "y": 9720, "stamp": "lasthut", "flat": 24 },
+    { "name": "fogtop", "x": 8160, "y": 9280, "stamp": "fogtop", "flat": 16 },
+    { "name": "watch", "x": 8170, "y": 8380, "stamp": "watch", "flat": 80 }
+  ]
+}

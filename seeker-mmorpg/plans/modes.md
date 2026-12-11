@@ -306,8 +306,25 @@ at once into the seat. Main menu in the Esc menu comes back to the title. The ru
 spawn any ship (with its upgrades at a level) on clear ground beside you, a salvage kit, and the
 hull worn out, nearly worn or mended. They are solo only (the worker's `dev` message) and they
 change the world they are used in, Story included. The rules side is `spawnShip` and `setWear`.
-There is no crashing yet: a hull worn out in the air only halves the ship's speed, and a worn
-hull will not take off.
+Useful with the crash below: wear the hull out in the air and the ship comes down.
+
+**Flying low and crashing (built 2026-12-11).** Space and Shift move the ship's height from 3 m
+over the treetops to 70 m above its usual 9 m. Below the usual height it looks a quarter as far
+ahead at the lowest, so the pilot has to see ridges and the forest's edge coming. Brushing the
+leaves (under 35 cm) does nothing; a deeper touch scrapes the hull (`SHIP_DO.STRIKE`, a few
+percent, at most one every 1.2 s, and never the last of it). It crashes if it goes 4 m into the
+trees at once, if a scrape would wear the hull out, or if it touches the trees with the hull
+already worn out (a worn-out hull halves the speed and sinks about 2.5 m/s). Then the screen goes
+dark and the ship lies on the nearest open ground (`crashSite`, `SHIP_DO.CRASH`) with its hull
+worn out and its pilot in the cabin. It will not take off until it is mended.
+
+**The skiff, a first ship (built 2026-12-11).** The first of the designs in `content/ships.json`:
+3 plate and 2 wire at the bench, both salvaged at level 1, so a new character can fly within the
+first minutes. It is slow (speed 8, boost 0.5) and keeps low: `high` in its design caps how far
+over the usual 9 m it may climb (3 m, so 12 m over the treetops; the other ships have no `high`
+and keep 70 m). Holding Space at the cap says it will climb no higher. Its look is the Seed's
+hull cut short at both ends, in salvage grey (`gfx/ship/designs.js`). This answers the question
+below about a ship in the opening hours: a small one, yes; the real ones stay a later reward.
 
 ## What goes where
 
