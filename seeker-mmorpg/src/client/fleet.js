@@ -122,7 +122,18 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   function setMode(m) {
     mode = m;
     input.fp = m !== 'foot';
+    showAssist();
     onMode?.(m);
+  }
+  // While you fly, which height mode it is in stays on screen (#assist), with the key for it.
+  const assistEl = document.getElementById('assist');
+  function showAssist() {
+    if (!assistEl) return;
+    const on = mode === 'seat' || mode === 'up' || mode === 'down';
+    assistEl.hidden = !on;
+    if (!on) return;
+    assistEl.textContent = assist ? ui.assistBadgeOn : ui.assistBadgeOff;
+    assistEl.classList.toggle('manual', !assist);
   }
   function board() {
     if (!own()) return;
@@ -535,6 +546,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       assist = !assist;
       try { globalThis.localStorage?.setItem(ASSIST_KEY, assist ? 'on' : 'off'); } catch { /* no storage */ }
       say(assist ? ui.assistOn : ui.assistOff);
+      showAssist();
       return true;
     }
     return false;

@@ -100,6 +100,8 @@ export function createTrail(content) {
       case STEP.GO: if (step.mark) return spot(step.at && [step.at[0] + 0.5, step.at[1] + 0.5], words.mark?.(q, stage) || step.mark);
       // fall through: your spirit's spot
       case STEP.TRIAL: return spot(ctx.spot, words.spot);
+      // a ship to build: the bench, where the step names it
+      case STEP.SHIP: return step.at ? spot([step.at[0] + 0.5, step.at[1] + 0.5], words.mark?.(q, stage) || step.mark) : null;
       case STEP.GROW: return spot(ctx.vat, words.vat);
       // an ability to use: first where it is to be used, then (standing there) what to face;
       // one to use far from somewhere, out there
