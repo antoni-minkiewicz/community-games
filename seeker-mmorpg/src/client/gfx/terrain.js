@@ -226,7 +226,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
   const glow = (c, o) => glowMaterial(c, { fog: 0.4, ...o });
   const flameMat = glowMaterial(PAL.ember, { fog: 0.3 });
   const raisedAt = (x, y) => T.raised[charAt(x, y)] > 0;
-  const MODELS = createModels({ solid, glow, flameMat, raisedAt });
+  const MODELS = createModels({ solid, glow, flameMat, raisedAt, treeMat, charAt: (x, y) => String.fromCharCode(charAt(x, y)) });
   // a boat on the water floats on it
   const boatY = (x, y) => (T.water[charAt(x, y)] ? surfaceH(x + 0.5, y + 0.5) : groundY(x + 0.5, y + 0.5));
 
@@ -428,6 +428,8 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
       // a lit lamp gives a little cold light of its own
       if (prop === 'lamp') for (const [x, y] of list) { const v = new THREE.Vector3((x + 0.5) * M, groundY(x + 0.5, y + 0.5) + 1.3, (y + 0.5) * M); v.cold = true; ch.fires.push(v); }
       if (prop === 'pylon') for (const [x, y] of list) addTrunk(ch, x + 0.5, y + 0.5, 1.6);
+      if (prop === 'tower') for (const [x, y] of list) addTrunk(ch, x + 0.5, y + 0.5, 2.5);
+      if (prop === 'tied pine') for (const [x, y] of list) addTrunk(ch, x + 0.5, y + 0.5, 0.9);
     }
     // every other prop, as a plain stand-in of its size (legend.props) until it has a model
     for (const [prop, list] of standins) {

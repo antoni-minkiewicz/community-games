@@ -16,6 +16,7 @@ import { createModels, placeInstance } from '../src/client/gfx/models.js';
 //   ?at=400,120        the tiles the five stand on, moved (a pine is of the stand it grows in)
 //   ?clear             almost no fog, to see a model's own colours
 //   ?far               the camera three times as far
+//   ?near              the camera close in, to see a model's making
 //   ?studio            a bright grey light, to see a model's shape (not the game's dusk)
 const M = 1.5;
 const hash = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -25,7 +26,9 @@ const tallMat = worldMaterial({ sway: true, rime: 0.3 });
 const treeMat = worldMaterial({ rime: 0.45, sway: true });
 // the trees and the things with models of their own, from the tables the land draws from;
 // the rest are stand-ins
-const MODELS = createModels({ solid, glow: (c, o) => glowMaterial(c, { fog: 0.4, ...o }), flameMat: glowMaterial(PAL.ember, { fog: 0.3 }) });
+// (the map's characters a model looks round at: the ribs set out in a row, a rib beside each skull)
+const chars = new Map();
+const MODELS = createModels({ solid, treeMat, glow: (c, o) => glowMaterial(c, { fog: 0.4, ...o }), flameMat: glowMaterial(PAL.ember, { fog: 0.3 }), charAt: (x, y) => chars.get(x + ',' + y) || '' });
 const MODELLED = new Set([...treeNames, ...Object.keys(MODELS)]);
 
 const legend = await (await fetch('../content/legend.json')).json();
@@ -86,7 +89,10 @@ names.forEach((name, i) => {
   if (MODELS[name]) {
     // a thing with a model: its parts, each on the tiles that part is for
     const gap = Math.max(1.6, (def.w * 1.7) / M, (def.h * 0.3) / M, name === 'fallen pine' ? 6 : name === 'fallen pylon' ? 10 : 0);
-    const tiles = spots.map(([dx, dz]) => [Math.round(cx + dx * gap), Math.round(dz * gap)]);
+    // the ribs stand in a row going away from the camera, one a tile; each skull has a rib beside it, a different side each
+    const tiles = name === 'rib' ? [-2, -1, 0, 1, 2].map((d) => [cx, d]) : spots.map(([dx, dz]) => [Math.round(cx + dx * gap), Math.round(dz * gap)]);
+    if (name === 'rib') for (const [x, y] of tiles) chars.set(x + AX + ',' + (y + AY), '0');
+    if (name === 'skull') tiles.forEach(([x, y], n) => { const [dx, dy] = [[1, 0], [0, 1], [-1, 0], [0, -1], [2, 0]][n]; chars.set(x + dx + AX + ',' + (y + dy + AY), '0'); });
     const counts = [];
     for (const [geo, material, place, only] of MODELS[name]) {
       const mine = only ? tiles.filter(([x, y]) => only(x + AX, y + AY)) : tiles;
@@ -145,7 +151,7 @@ function frame(t) {
     renderer.setClearColor(sky);
     camera.aspect = (cw - 2) / (chh - 2);
     camera.updateProjectionMatrix();
-    const size = Math.max(c.h, c.w * 2.2, 2.4) * (q.has('far') ? 3 : 1);
+    const size = Math.max(c.h, c.w * 2.2, 2.4) * (q.has('far') ? 3 : q.has('near') ? 0.4 : 1);
     camera.position.set(c.x - size * 0.35, c.h * 0.45 + size * 0.28, c.z + size * 1.35);
     camera.lookAt(c.x, c.h * 0.42, c.z);
     U.uCamPos.value.copy(camera.position);

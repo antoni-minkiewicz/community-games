@@ -39,8 +39,11 @@ const byPlace = (x, y, by) => land.placed.some((s) => x >= s.x0 - by && y >= s.y
 
 test('finds.json: every character is in the legend and blocks, and the numbers are whole', () => {
   const chars = [];
+  // the ribs one walks through, and the old road one walks on
+  assert.ok(legend.chars[table.kinds.bones.char] && !legend.chars[table.kinds.bones.char].blocked, 'the ribs do not block');
+  assert.ok(legend.chars[table.line.road.char] && !legend.chars[table.line.road.char].blocked, 'the old road does not block');
   for (const [n, r] of Object.entries(table.kinds)) {
-    for (const key of ['char', 'with', 'middle', 'light', 'post']) if (r[key]) chars.push([n, r[key]]);
+    for (const key of ['char', 'with', 'middle', 'light', 'post', 'head', 'shelter', 'crate', 'rubble']) if (r[key] && !(n === 'bones' && key === 'char')) chars.push([n, r[key]]);
     for (const c of r.inside || []) chars.push([n, c]);
     assert.ok(r.way || r.far, `${n} is placed neither by the way nor off it`);
   }
@@ -71,10 +74,12 @@ test('every piece is whole in the chunks, those that lie over a chunk border too
   assert.ok(over.length >= 8, 'some pieces lie over a border');
   assert.ok(over.some((p) => p.tiles.length >= 5), 'a large piece among them');
   // one known piece, its four chunks made on a land that has made nothing else
-  const p = over.find((q) => q.tiles.length >= 5), fresh = new Map();
+  const p = over.find((q) => q.tiles.length >= 5 && !q.under), fresh = new Map();
   for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) tileAt(p.x - 16 + cx * 32, p.y - 16 + cy * 32, land, fresh);
   for (const [x, y, c] of p.tiles) assert.equal(tileAt(x, y, land, fresh), c, `the ${p.kind} at ${p.x}, ${p.y} lacks its tile at ${x}, ${y}`);
-  for (const q of all) for (const [x, y, c] of q.tiles) assert.equal(tileAt(x, y), c, `the ${q.kind} at ${q.x}, ${q.y} lacks its tile at ${x}, ${y}`);
+  // (the old road only where the wood has not closed over it)
+  const closed = new Set(Object.entries(legend.chars).filter(([, v]) => v.blocked).map(([k]) => k.charCodeAt(0)));
+  for (const q of all) for (const [x, y, c] of q.tiles) if (!q.under || !closed.has(tileAt(x, y))) assert.equal(tileAt(x, y), c, `the ${q.kind} at ${q.x}, ${q.y} lacks its tile at ${x}, ${y}`);
 });
 
 test('nothing stands on a road, within 2 tiles of one, or in or by a place', () => {
@@ -84,7 +89,7 @@ test('nothing stands on a road, within 2 tiles of one, or in or by a place', () 
   }
   // and looking at the chunks along the roads themselves: no pylon, machine or lamp by the road
   // that the list above does not know of
-  const only = new Set([table.line.pylon, table.line.down, table.kinds.machine.char, table.kinds.lamp.char].map((c) => c.charCodeAt(0)));
+  const only = new Set([table.line.pylon, table.line.down, table.kinds.machine.char, table.kinds.lamp.char, table.kinds.camp.char, table.kinds.camp.shelter].map((c) => c.charCodeAt(0)));
   const known = new Set(all.flatMap((p) => p.tiles.map(([x, y]) => y * 65536 + x)));
   const seen = new Set();
   let found = 0;
@@ -110,11 +115,12 @@ test('each kind over the strip: there, and not everywhere; fewer on the high gro
     pylon: [50, 90], ring: [5, 25], vigil: [2, 12], machine: [6, 40], ruin: [6, 40], shard: [12, 70], cairn: [8, 50], markers: [5, 40],
     'lamp by the way': [15, 45], 'waystone by the way': [2, 15], 'markers by the way': [2, 15], 'machine by the way': [2, 15],
     'ruin by the way': [2, 15], 'shard by the way': [1, 15],
+    'old road': [40, 140], bones: [5, 30], tower: [5, 25], camp: [8, 40], 'camp by the way': [0, 10], 'tied pine': [6, 35],
   };
   for (const [k, [lo, hi]] of Object.entries(BOUNDS)) assert.ok((c[k] | 0) >= lo && (c[k] | 0) <= hi, `${k}: ${c[k] | 0}, outside ${lo} to ${hi}`);
   for (const k of Object.keys(c)) assert.ok(BOUNDS[k], `${k} has no bounds here`);
   const region = (p) => land.region[(p.y >> 4) * land.N + (p.x >> 4)];
-  const per = [1, 2, 3].map((r) => all.filter((p) => region(p) === r).length);
+  const per = [1, 2, 3].map((r) => all.filter((p) => p.kind !== 'old road' && region(p) === r).length);
   console.log(`by region: ${per.join(', ')}`);
   assert.ok(per[2] * 2 < per[0] && per[2] * 2 < per[1], 'the climb is the quiet one');
   // the old line: fallen about one in four, and a line long enough to run out of sight

@@ -10,11 +10,11 @@ import { facing, bough } from './trees.js';
 // forty metres high is not a thing to stretch from a unit shape. Each is made once.
 
 const BARK = 0x353b44;
-const count = (B) => B.pos.length / 9; // triangles so far
+export const count = (B) => B.pos.length / 9; // triangles so far
 // Colours the faces a Builder has had since `from` (a count of triangles) by which way they
 // face: fn(up, y, r) gives a colour, or nothing to leave the face as it is. up: 1 to the
 // sky, -1 to the ground; y: the face's height; r: a random number.
-function weather(B, from, fn, seed) {
+export function weather(B, from, fn, seed) {
   const R = rng(seed), p = B.pos, c = B.col;
   for (let i = from * 9; i < p.length; i += 9) {
     const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2], vx = p[i + 6] - p[i], vy = p[i + 7] - p[i + 1], vz = p[i + 8] - p[i + 2];
@@ -25,13 +25,13 @@ function weather(B, from, fn, seed) {
     for (let k = 0; k < 9; k++) c[i + k] = q[k % 3];
   }
 }
-function done(B) {
+export function done(B) {
   const g = B.build();
   g.deleteAttribute('emissive');
   return g;
 }
 // a face over the points round the end of a limb
-function close(B, from, round, color) {
+export function close(B, from, round, color) {
   for (let k = 1; k < round.length - 1; k++) facing(B, from, round[0], round[k], round[k + 1], color);
 }
 

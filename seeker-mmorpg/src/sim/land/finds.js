@@ -128,7 +128,26 @@ function shape(land, name, row, x, y) {
       put(x0 + 1 + (h2 % (w - 2)), y0 + 1 + ((h2 >>> 8) % (d - 2)), code(row.inside[(h2 >>> 16) % row.inside.length]));
       break;
     }
-    case 'cairn': case 'waystone': { // one stone; an offering at its foot, always or sometimes
+    case 'bones': { // a row of ribs along x or y, the head two tiles past the last
+      const [dx, dy] = DIRS[h & 1], n = between(h >>> 4, row.ribs), back = (h >>> 8) & 1 ? 1 : -1;
+      for (let i = 0; i < n; i++) put((i - (n >> 1)) * dx * back, (i - (n >> 1)) * dy * back, ch);
+      put((n - (n >> 1) + 1) * dx * back, (n - (n >> 1) + 1) * dy * back, code(row.head));
+      break;
+    }
+    case 'tower': { // the tower, and what fell from it lying a few tiles off
+      put(0, 0, ch);
+      const ring = RING[3], n = between(h >>> 4, row.stones), turn = (h >>> 8) % ring.length;
+      for (let i = 0; i < n; i++) put(...ring[(turn + i * 3) % ring.length], code(row.rubble));
+      break;
+    }
+    case 'camp': { // a cold fire, the shelter two tiles off it, sometimes a crate left
+      put(0, 0, ch);
+      const [dx, dy] = BESIDE[h & 3];
+      put(2 * dx, 2 * dy, code(row.shelter));
+      if ((h >>> 4) % row.crates === 0) put(-dy - dx, dx - dy, code(row.crate));
+      break;
+    }
+    case 'cairn': case 'waystone': case 'tied pine': { // one stone; an offering at its foot, always or sometimes
       put(0, 0, ch);
       if (row.with && (!row.offering || (h >>> 4) % row.offering === 0)) put(...BESIDE[h & 3], code(row.with));
       break;
@@ -191,7 +210,38 @@ function pylons(F, land) {
         break;
       }
     }
+    if (t.road) oldRoad(F, land, line, n, at, L);
   });
+}
+
+// The old road beside a line: dead straight, as wide as the table says and a few tiles to one
+// side of the pylons, in stretches with gaps between where it has gone under. Each stretch is
+// a piece laid under what grows (under: only where nothing stands), so the wood that closed
+// over the road keeps it.
+function oldRoad(F, land, line, n, at, L) {
+  const r = F.table.line.road, seed = land.seed, c = code(r.char);
+  const [ax, ay] = line.from, [bx, by] = line.to;
+  // the side step, a whole tile across the line
+  const sx = -Math.round((by - ay) / L), sy = Math.round((bx - ax) / L);
+  const nx = sx || (Math.abs(by - ay) > Math.abs(bx - ax) ? 1 : 0), ny = sy || (nx ? 0 : 1);
+  let d = between(dice(seed, n, 0, P.LINE + 2), r.gap), k = 1;
+  while (d < L) {
+    const on = between(dice(seed, n, k, P.LINE + 3), r.on), tiles = [];
+    for (let i = 0; i < on && d + i < L; i++) {
+      const [x, y] = at(d + i);
+      for (let w = 0; w < r.width; w++) {
+        const tx = x + nx * (r.off + w), ty = y + ny * (r.off + w);
+        if (dice(seed, tx, ty, P.LINE + 4) % r.worn === 0 || !stands(F, land, tx, ty)) continue;
+        if (!tiles.some(([px, py]) => px === tx && py === ty)) tiles.push([tx, ty, c]);
+      }
+    }
+    if (tiles.length) {
+      const [mx, my] = tiles[tiles.length >> 1];
+      F.fixed.push({ kind: 'old road', line: line.name, x: mx, y: my, tiles, clear: 0, under: true });
+    }
+    d += on + between(dice(seed, n, k, P.LINE + 5), r.gap);
+    k++;
+  }
 }
 
 // Pieces by the way: walking each road from its start, one is due after so many tiles (dice
@@ -319,6 +369,7 @@ export function placeFinds(k, land, X0, Y0) {
     if (x < X0 || y < Y0 || x >= X0 + CHUNK || y >= Y0 + CHUNK) continue;
     const t = (y - Y0) * CHUNK + x - X0, v = ch[t];
     if (v === WATER || v === CLIFF || v === ROAD || (k.onLine[t] & 7) || k.road[t] < F.keep.road) continue;
+    if (HERE[i].under && k.blocked[v]) continue; // the old road, under the wood that closed over it
     ch[t] = c;
   }
   HERE.length = 0;
