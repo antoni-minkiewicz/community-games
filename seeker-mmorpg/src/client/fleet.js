@@ -31,6 +31,8 @@ const GRAZE = 0.35; // meters into the trees that only brush the leaves: a bump,
 const SCRAPE_GAP = 1.2; // seconds between two scrapes counted
 const CRASH_S = 2.2; // coming down, before the dark
 const LAND_REACH = 40; // tiles: asked to land over the trees, the ship comes down on open ground this near
+const GRACE_S = 1.5; // seconds after taking off (or a landing refused) when the trees only push it up
+const OVER = 2.5; // meters over the treetops a ship landing keeps until over its clearing
 
 export function createFleet({ scene, content, send, input, panels, strings, audio, hostNow, me, onMode }) {
   const M = scene.M, sh = content.ships, ui = strings.ui;
@@ -39,6 +41,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   let you = -1, mode = 'foot', cam = 'eyes', interior = null, anim = null, warned = 0;
   let flyOnBoard = false; // the title's Fly: once aboard, straight up and into the seat
   let shake = 0, scraped = 0; // the camera's shake (meters); when the hull last scraped (seconds)
+  let grace = 0; // seconds left in which touching the trees neither scrapes nor brings it down
   const veil = document.getElementById('veil');
   const fp = { x: 0, z: 0 };
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), up = new THREE.Vector3();
@@ -137,8 +140,9 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   function takeOff() {
     const e = own();
     if (!e) return;
-    anim = { t: 0, y0: e.ship.y };
     e.ship.lift = Math.min(10, flying().high);
+    // up to the height it will fly at (over the trees round the clearing), never less than 14 m
+    anim = { t: 0, y0: e.ship.y, goal: e.ship.y + 14 };
     setMode('up');
     audio.play('ascend');
     say(ui.shipUp);
@@ -156,6 +160,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
 
   // Into the trees: a brush scrapes the hull; a hillside, or a hull already gone, brings it down.
   function touched(depth, s, time) {
+    if (grace > 0) return; // just up and away: the trees push it up, no harm
     const strike = Math.round(15 + s.speed * 1.2 + depth * 25);
     if (depth > WALL || flying().failing || wearNow() + strike >= sh.most) { crash(s); return; }
     shake = Math.max(shake, 0.05 + depth * 0.1);
@@ -357,29 +362,41 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     if (!e) { setMode('foot'); return false; }
     const s = e.ship;
     const flyingNow = mine.aboard === SHIP_STATE.FLYING;
+    grace = Math.max(0, grace - dt);
 
     if (mode === 'up') {
       anim.t += dt;
       const k = anim.t / UP_S;
       s.setRamp(0);
       s.setGear(1 - smoothstep(0.55, 0.95, k));
-      s.y = anim.y0 + smoothstep(0, 1, k) * 14;
-      s.speed = smoothstep(0.5, 1, k) * flying().speed * 0.6;
+      anim.goal = Math.max(anim.goal, s.target(scene.canopy));
+      s.y = anim.y0 + smoothstep(0, 1, k) * (anim.goal - anim.y0);
+      // forward only once clear of the trees just round it
+      const clear = s.y > scene.canopy(s.x, s.z) + OVER;
+      s.speed = clear ? smoothstep(0.5, 1, k) * flying().speed * 0.6 : 0;
       const [fx, fz] = s.forward();
       s.x += fx * s.speed * dt; s.z += fz * s.speed * dt;
-      if (k >= 1) { anim = null; s.vy = 0; setMode('seat'); input.yaw = 0; input.pitch = 0.08; }
+      if (k >= 1) { anim = null; s.vy = 0; grace = GRACE_S; setMode('seat'); input.yaw = 0; input.pitch = 0.08; }
     } else if (mode === 'down') {
       anim.t += dt;
       const k = Math.min(1, anim.t / anim.len), ease = smoothstep(0, 1, k);
       s.heading = anim.h0 + angleDelta(anim.h0, anim.h) * smoothstep(0.1, 0.7, k);
       s.x = anim.x0 + (anim.x - anim.x0) * smoothstep(0, 0.6, k);
       s.z = anim.z0 + (anim.z - anim.z0) * smoothstep(0, 0.6, k);
-      s.y = anim.y0 + (anim.ground + s.rest - anim.y0) * ease;
+      // eased down, but kept over the treetops on the way to the clearing (eased off them, not dropped)
+      const path = anim.y0 + (anim.ground + s.rest - anim.y0) * ease;
+      const floor = scene.canopy(s.x, s.z) + OVER;
+      anim.floor = Math.max(floor, damp(anim.floor ?? floor, floor, 2.5, dt));
+      s.y = path + Math.max(0, anim.floor - path) * (1 - smoothstep(0.5, 0.85, k));
       s.bank = anim.b0 * (1 - ease); s.pitch = anim.p0 * (1 - ease);
       s.speed = 0; s.boost = 0;
       s.setGear(smoothstep(0.3, 0.7, k));
       if (k >= 1 && !anim.sent) { anim.sent = true; send([C.SHIP, 0, SHIP_DO.LAND, anim.ux, anim.uy, anim.fx, anim.fy]); }
-      if (anim.sent && anim.t > anim.len + 3) { anim = null; setMode('seat'); say(ui.noLanding); } // the host said no
+      if (anim.sent && anim.t > anim.len + 3) {
+        // the host said no: back up over the trees, and on
+        anim = null; s.y = Math.max(s.y, scene.canopy(s.x, s.z) + OVER); s.vy = 4; grace = GRACE_S;
+        setMode('seat'); say(ui.noLanding);
+      }
     } else if (mode === 'crash') {
       // nose down into the trees, rolling, slowing; then the dark, and the wreck set down
       anim.t += dt;
@@ -403,7 +420,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       if (anim.sent && anim.t > CRASH_S + 4) {
         // the host said no: up out of the trees, and on
         anim = null; veil?.classList.remove('on');
-        s.y = scene.canopy(s.x, s.z) + 20; s.vy = 0;
+        s.y = scene.canopy(s.x, s.z) + 20; s.vy = 0; grace = GRACE_S;
         setMode('seat'); say(ui.crashLost);
       }
     } else if (flyingNow) {
