@@ -390,7 +390,6 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .front .fline { color: var(--muted); }
 .front .fpre { color: var(--muted); margin: 0 0 calc(var(--u) * 3); max-width: calc(var(--u) * 150); }
 .front .fcall { color: var(--glow2); border-left: var(--u) solid var(--glow); padding-left: calc(var(--u) * 3); }
-.front .fmarks { font-size: 0.92em; }
 .front .flight { display: inline-block; width: calc(var(--u) * 4); height: calc(var(--u) * 4); margin-right: calc(var(--u) * 3); vertical-align: middle; clip-path: var(--cut1); box-shadow: 0 0 calc(var(--u) * 3) currentColor; }
 .front .fbig { margin-bottom: calc(var(--u) * 3); }
 .front .ftree { display: flex; justify-content: space-between; gap: calc(var(--u) * 4); border-bottom: var(--u) solid rgba(41, 48, 62, 0.6); }
@@ -425,7 +424,7 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 
 /* ---------------------------------------------------------------- the Guide: for whoever tests this build, marked as a dev thing */
 :root { --dev: #e39a3b; --dev-dark: #1a1206; }
-.devtag { display: inline-block; margin-left: calc(var(--u) * 3); padding: 0 calc(var(--u) * 2); background: repeating-linear-gradient(-45deg, var(--dev) 0 calc(var(--u) * 2), #c97f22 calc(var(--u) * 2) calc(var(--u) * 4)); color: var(--dev-dark); text-shadow: none; letter-spacing: calc(var(--t) * 0.5); text-transform: uppercase; font-size: 0.8em; line-height: 1.4; vertical-align: middle; clip-path: var(--cut1); }
+.devtag { display: inline-block; margin-left: calc(var(--u) * 3); padding: 0 calc(var(--u) * 2); background: repeating-linear-gradient(-45deg, var(--dev) 0 calc(var(--u) * 2), #c97f22 calc(var(--u) * 2) calc(var(--u) * 4)); color: var(--dev-dark); text-shadow: none; letter-spacing: calc(var(--t) * 0.5); text-transform: uppercase; line-height: 1.4; vertical-align: middle; clip-path: var(--cut1); }
 .mrow.dev { color: var(--dev) !important; box-shadow: inset var(--u) 0 0 var(--dev); }
 .mrow.dev.sel { background: rgba(227, 154, 59, 0.12); }
 .mrow.dev .dia, .mrow.dev .mdet { color: var(--dev) !important; }
@@ -438,7 +437,7 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .gitem:last-child { border-bottom: none; }
 .gitem b { font-weight: normal; color: var(--text); }
 .gitem.task { position: relative; padding-left: calc(var(--u) * 9); }
-.gitem.task .tick { position: absolute; left: 0; top: calc(var(--u) * 2); width: calc(var(--u) * 5); height: calc(var(--u) * 5); border: var(--u) solid rgba(227, 154, 59, 0.5); color: var(--dev); text-align: center; line-height: calc(var(--u) * 5); font-size: 0.9em; }
+.gitem.task .tick { position: absolute; left: 0; top: calc(var(--u) * 2); width: calc(var(--u) * 5); height: calc(var(--u) * 5); border: var(--u) solid rgba(227, 154, 59, 0.5); color: var(--dev); text-align: center; line-height: calc(var(--u) * 5); }
 .gitem.task.ticked b { color: var(--dev); }
 .gitem.task.ticked .tick { border-color: var(--dev); background: rgba(227, 154, 59, 0.14); }
 .menu .mrow .muted { justify-self: end; }
@@ -456,7 +455,6 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .front .flad { display: flex; flex-direction: column; }
 .front .frung { display: grid; grid-template-columns: calc(var(--u) * 10) 1fr auto; align-items: center; column-gap: calc(var(--u) * 3); color: var(--muted); cursor: pointer; border-left: var(--u) solid transparent; padding-left: calc(var(--u) * 2); }
 .front .frung .flv { color: var(--disabled); text-align: right; }
-.front .frung .fkind { font-size: 0.8em; }
 .front .frung.kS .fkind { color: var(--glow); }
 .front .frung.kT .fkind { color: var(--hp); }
 .front .frung.sel { color: var(--text); background: rgba(185, 168, 123, 0.08); border-left-color: var(--gold); }
@@ -486,18 +484,17 @@ button.pclose { min-width: calc(var(--u) * 8); height: calc(var(--u) * 8); line-
 #spirit .sptrack i { background: var(--empty); }
 #spirit .sptrack i.on { background: var(--gold); }
 #spirit .spfacts { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 2); margin: calc(var(--u) * 3) 0 calc(var(--u) * 2); }
-#spirit .spfact { display: flex; flex-direction: column; padding: var(--u) calc(var(--u) * 3); background: var(--well); border-left: var(--u) solid var(--line); line-height: calc(var(--u) * 10); }
+#spirit .spfact { display: flex; flex-direction: column; padding: var(--u) calc(var(--u) * 3); background: var(--well); border-left: var(--u) solid var(--line); line-height: var(--lh); }
 #spirit .spfact b { font-weight: normal; }
 #spirit .spfact.bond { border-left-color: var(--glow); } #spirit .spfact.bond b { color: var(--glow2); }
 #spirit .spfact.heat { border-left-color: var(--hp); } #spirit .spfact.heat b { color: #eea27f; }
-#spirit .spfact span { font-size: 0.8em; white-space: normal; }
+#spirit .spfact span { white-space: normal; }
 #spirit .spslots { white-space: normal; }
 #spirit .spsec { display: flex; justify-content: space-between; margin: calc(var(--u) * 4) 0 var(--u); color: var(--gold); letter-spacing: var(--t); text-transform: uppercase; }
 #spirit .spsec .muted { letter-spacing: 0; text-transform: none; }
 #spirit .sprung { display: grid; grid-template-columns: calc(var(--u) * 10) 1fr auto calc(var(--u) * 30); align-items: center; column-gap: calc(var(--u) * 3); color: var(--muted); border-left: var(--u) solid transparent; padding-left: calc(var(--u) * 2); cursor: default; }
 #spirit .sprung .flv { color: var(--disabled); text-align: right; }
 #spirit .sprung .fan { color: var(--text); }
-#spirit .sprung .fkind { font-size: 0.8em; }
 #spirit .sprung.kS .fkind { color: var(--glow); }
 #spirit .sprung.kT .fkind { color: var(--hp); }
 #spirit .sprung .spst { text-align: right; white-space: nowrap; }
