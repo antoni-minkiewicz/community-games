@@ -6,7 +6,7 @@
 //   const bot = makeBot(content, seed);
 //   const message = bot(world, p);     // the next thing player p sends
 
-import { C } from '../src/protocol.js';
+import { C, NPC_BASE } from '../src/protocol.js';
 import { UNIT } from '../src/sim/motion.js';
 
 export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
@@ -33,7 +33,8 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
     const u = r();
     if (u < nonsense) {
       const junk = [[C.GO, seq, 3, x, y, 0, 1, 1], [C.GO, seq, 0, x + 99999, y, 0, 1, 0], [C.GO, seq, 0, 1.5, 2, 0, 0, 0], [C.GO, seq, 0, x, y, 0, 1e9, 1],
-        [C.USE, seq, 0, -5, 9999, 0], [C.DROP, seq, 99], [C.MOVE, seq, -1, 3], [42, seq], [C.TAKE, seq, 12345], [C.TAKE, seq, 'x'], [C.SAY, seq, { evil: 1 }]];
+        [C.USE, seq, 0, -5, 9999, 0], [C.DROP, seq, 99], [C.MOVE, seq, -1, 3], [42, seq], [C.TAKE, seq, 12345], [C.TAKE, seq, 'x'], [C.SAY, seq, { evil: 1 }],
+        [C.ATTACK, seq, -1], [C.ATTACK, seq, NPC_BASE + 9999], [C.TALK, seq, 'x'], [C.TALK, seq, 3], [C.EAT, seq, 1e9]];
       return junk[(r() * junk.length) | 0];
     }
     if (u < 0.4) { // make for the nearest of three nodes
@@ -45,6 +46,17 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
     }
     if (u < 0.7) return [C.GO, seq, 0, x, y, 0, ((r() * 2 - 1) * 1000) | 0, ((r() * 2 - 1) * 1000) | 0];
     if (u < 0.78) return [C.GO, seq, 0, x, y, 0, 0, 0];
+    if (u < 0.83) { // fight or talk to whoever is nearest, or eat
+      const N = world.npcs.cols;
+      let best = -1, bd = Infinity;
+      for (let n = 0; n < world.npcs.count; n++) {
+        const dd = Math.abs(N.x[n] - x) + Math.abs(N.y[n] - y);
+        if (dd < bd) { bd = dd; best = n; }
+      }
+      const v = r();
+      if (v < 0.2) return [C.EAT, seq, (r() * 28) | 0];
+      return [v < 0.6 ? C.ATTACK : C.TALK, seq, NPC_BASE + best];
+    }
     if (u < 0.86) return [C.DROP, seq, (r() * 28) | 0];
     if (u < 0.9) return [C.MOVE, seq, (r() * 28) | 0, (r() * 28) | 0];
     if (u < 0.97) { // take the nearest thing lying about

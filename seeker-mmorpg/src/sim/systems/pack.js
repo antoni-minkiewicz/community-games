@@ -55,16 +55,52 @@ export function dropSlot(world, ch, p, slot, tick) {
   const P = world.players.cols;
   const i = p * n + slot;
   if (!P.packItem[i]) return false;
-  const G = world.ground.cols;
-  const g = addRow(world.ground);
-  G.place[g] = P.place[p]; G.x[g] = P.x[p]; G.y[g] = P.y[p]; G.level[g] = P.level[p];
-  G.item[g] = P.packItem[i]; G.amt[g] = P.packAmt[i];
-  G.goneAt[g] = tick + world.content.rules.groundTicks;
-  schedule(world, G.goneAt[g], DUE.GROUND, g);
+  putOnGround(world, ch, P.place[p], P.x[p], P.y[p], P.level[p], P.packItem[i], P.packAmt[i], tick);
   P.packItem[i] = 0; P.packAmt[i] = 0;
   tell(ch, p, [S.PACK, slot, 0, 0]);
-  emit(ch, chunkKeyAt(world.content, G.place[g], G.x[g], G.y[g]), groundMessage(world, g));
   return true;
+}
+
+export function putOnGround(world, ch, place, x, y, level, item, amt, tick) {
+  const G = world.ground.cols;
+  const g = addRow(world.ground);
+  G.place[g] = place; G.x[g] = x; G.y[g] = y; G.level[g] = level;
+  G.item[g] = item; G.amt[g] = amt;
+  G.goneAt[g] = tick + world.content.rules.groundTicks;
+  schedule(world, G.goneAt[g], DUE.GROUND, g);
+  emit(ch, chunkKeyAt(world.content, place, x, y), groundMessage(world, g));
+  return g;
+}
+
+// Into the backpack, or onto the ground at their feet if it is full.
+export function give(world, ch, p, item, amt, tick) {
+  const P = world.players.cols;
+  if (world.content.items[item].stack) { if (addItem(world, ch, p, item, amt)) return; }
+  else { while (amt > 0 && addItem(world, ch, p, item, 1)) amt--; if (!amt) return; }
+  putOnGround(world, ch, P.place[p], P.x[p], P.y[p], P.level[p], item, amt, tick);
+  tell(ch, p, [S.NOTE, NOTE.PACK_FULL]);
+}
+
+export function countItem(world, p, item) {
+  const P = world.players.cols;
+  const n = world.content.rules.packSlots;
+  let c = 0;
+  for (let i = 0; i < n; i++) if (P.packItem[p * n + i] === item) c += P.packAmt[p * n + i];
+  return c;
+}
+
+// Take so many of an item out of the backpack, last slots first. Assumes there are enough.
+export function removeItems(world, ch, p, item, amt) {
+  const P = world.players.cols;
+  const n = world.content.rules.packSlots;
+  for (let i = n - 1; i >= 0 && amt > 0; i--) {
+    const s = p * n + i;
+    if (P.packItem[s] !== item) continue;
+    const take = Math.min(amt, P.packAmt[s]);
+    P.packAmt[s] -= take; amt -= take;
+    if (!P.packAmt[s]) P.packItem[s] = 0;
+    tell(ch, p, [S.PACK, i, P.packItem[s], P.packAmt[s]]);
+  }
 }
 
 export function groundMessage(world, g) {

@@ -95,7 +95,7 @@ export function createHost({ world, now = () => 0, tickMs = 250, recorder = null
     if (!Number.isInteger(seq)) return;
     s.seqIn = seq;
     const intent = [s.p, kind, ...msg.slice(2)];
-    if (kind === C.SAY || kind === C.MOVE || kind === C.DROP || kind === C.JUMP) { if (s.free.length < MAX_FREE) s.free.push(intent); }
+    if (kind === C.SAY || kind === C.MOVE || kind === C.DROP || kind === C.EAT || kind === C.JUMP) { if (s.free.length < MAX_FREE) s.free.push(intent); }
     else if (kind === C.GO) s.go = intent;
     else s.main = intent;
   }
