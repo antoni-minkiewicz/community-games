@@ -291,8 +291,11 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
       const wet = near > 3.5 ? 0 : ch === SAND ? [0, 0.62, 0.4, 0.18][Math.round(near)] : [0, 0.3, 0.12, 0][Math.round(near)];
       for (let t = 0; t < 2; t++) {
         col.setHex(T.colour[ch]).multiplyScalar(0.92 + 0.12 * hash(tx * 2 + t, tz));
-        // needles and shade under the trees; rock in the steep and the high
-        if (T.shade[ch]) col.lerp(tmp.setHex(0x2a2f32), 0.35);
+        // needles and shade under the trees, darker than the crowns over them; the open
+        // ground a step paler than both, so from the air a wood is pale tops on a dark floor
+        if (T.shade[ch]) col.lerp(tmp.setHex(0x20242a), 0.45);
+        else if (!T.water[ch]) col.lerp(tmp.setHex(PAL.snow2), 0.14);
+        // rock in the steep and the high
         const slope = Math.max(Math.abs(d - a), Math.abs(b - c)) / (step * M * 1.41);
         if (slope > 0.75 && !T.water[ch]) col.lerp(tmp.setHex(PAL.stone3), Math.min(0.7, (slope - 0.75) * 1.5));
         if (wet) col.lerp(ch === SAND ? WET_SAND : WET, wet);

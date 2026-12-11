@@ -27,6 +27,7 @@ export const U = {
   // the whole picture a little lifted: the dusk is kept, but one can see by it (scene.js
   // lifts it a little more in the air, where the land is far below and the fog between)
   uExposure: { value: EXPOSURE },
+  uViewH: { value: 300 }, // the picture's height in art pixels (pixel.js keeps it)
 };
 
 export const COMMON = /* glsl */ `
@@ -79,14 +80,25 @@ vec3 finalize(vec3 col) {
 const WORLD_VERT = /* glsl */ `
 varying vec3 vColor;
 varying vec3 vWorld;
+varying vec3 vTint;
 varying float vLocalY;
 #ifdef SWAY
 uniform float uTime;
+#endif
+#ifdef LEAST
+uniform float uViewH;
 #endif
 void main() {
   vec4 p = vec4(position, 1.0);
   vLocalY = position.y;
 #ifdef USE_INSTANCING
+#ifdef LEAST
+  // a far tree is never thinner than a pixel and a half: widened round its own stem (the
+  // tree is about half a unit across, before the instance scales it)
+  mat4 im = modelMatrix * instanceMatrix;
+  float px = 2.0 * distance(im[3].xyz, cameraPosition) / (projectionMatrix[1][1] * uViewH);
+  p.xz *= max(1.0, 1.5 * px / (length(im[0].xyz) * 0.5));
+#endif
   p = instanceMatrix * p;
 #endif
   vec4 w = modelMatrix * p;
@@ -99,8 +111,9 @@ void main() {
 #endif
   vWorld = w.xyz;
   vColor = color;
+  vTint = vec3(1.0);
 #ifdef USE_INSTANCING_COLOR
-  vColor *= instanceColor;
+  vTint = instanceColor;
 #endif
   gl_Position = projectionMatrix * viewMatrix * w;
 }
@@ -110,6 +123,7 @@ const WORLD_FRAG = /* glsl */ `
 ${COMMON}
 varying vec3 vColor;
 varying vec3 vWorld;
+varying vec3 vTint;
 varying float vLocalY;
 uniform float uOpacity, uRime;
 uniform vec3 uTint;
@@ -119,25 +133,43 @@ void main() {
   vec3 v = normalize(uCamPos - vWorld);
   vec3 n = cl > 1e-12 ? cr / cl : v;
   if (dot(n, v) < 0.0) n = -n;
-  vec3 base = vColor * uTint;
+  vec3 base = vColor * vTint * uTint;
+  vec3 ln = n; // the normal the light sees
   if (uRime > 0.0) {
-    // rime on the boughs that face the sky, more of it higher up; the foot in shade
-    float r = smoothstep(0.35, 0.8, n.y) * smoothstep(0.25, 0.9, vLocalY) * (0.55 + 0.45 * h21(floor(vWorld.xz * 2.0)));
-    base = mix(base, vec3(0.62, 0.68, 0.72), r * uRime);
+    // far off a tree takes more of its stand's cast (the instance's colour) and less of its
+    // own, and the cast is drawn wider, so one stand is told from the next from the air
+    float far = smoothstep(60.0, 320.0, length(uCamPos - vWorld));
+    vec3 stand = max(mix(vec3(dot(vTint, vec3(0.3333))), vTint, 1.0 + 1.2 * far), 0.0);
+    vec3 own = mix(vColor, vec3(dot(vColor, vec3(0.3333))), far * 0.6);
+    base = own * stand * uTint;
+    // rime on the boughs that face the sky, more of it higher up, and on the top of the
+    // crown whichever way it faces, so the far tree's steep faces get it too; the foot in shade
+    float up = smoothstep(0.35, 0.8, n.y) * smoothstep(0.25, 0.9, vLocalY);
+    float top = smoothstep(0.4, 0.95, vLocalY) * (0.6 + 0.4 * far);
+    float r = max(up, top) * (0.55 + 0.45 * h21(floor(vWorld.xz * 2.0)));
+    float rime = min(0.85, r * uRime * (1.3 + 0.7 * far));
+    base = mix(base, vec3(0.62, 0.68, 0.72) * mix(vec3(1.0), stand, far), rime);
+    // the rime lies on top of the boughs and takes the sky's light, whichever way they face
+    ln = normalize(mix(n, vec3(0.0, 1.0, 0.0), rime));
     base *= mix(0.55, 1.0, smoothstep(0.0, 0.25, vLocalY));
   }
-  vec3 col = base * lightAt(vWorld, n, v);
+  vec3 col = base * lightAt(vWorld, ln, v);
   col = applyFog(col, vWorld);
   gl_FragColor = vec4(finalize(col), uOpacity);
 }
 `;
 
 // Vertex-colored (every geometry carries a color attribute: see paint), flat-faceted,
-// lit and fogged. Options: transparent, opacity, tint, rime, sway, depthWrite, side.
+// lit and fogged. Options: transparent, opacity, tint, rime, sway, least, depthWrite, side.
+// least: instances are widened far off so none is thinner than a pixel and a half (on by
+// default for what wears rime: the trees).
 export function worldMaterial(opts = {}) {
+  const defines = {};
+  if (opts.sway) defines.SWAY = '';
+  if (opts.least ?? opts.rime > 0) defines.LEAST = '';
   return new THREE.ShaderMaterial({
     uniforms: { ...U, uOpacity: { value: opts.opacity ?? 1 }, uTint: { value: new THREE.Color(opts.tint ?? 0xffffff) }, uRime: { value: opts.rime ?? 0 } },
-    defines: opts.sway ? { SWAY: '' } : {},
+    defines,
     vertexShader: WORLD_VERT,
     fragmentShader: WORLD_FRAG,
     vertexColors: true,

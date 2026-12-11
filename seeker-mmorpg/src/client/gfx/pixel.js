@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { U } from './materials.js';
+import { createEdge } from './edge.js';
 
 // Renders the world at a low resolution and lets the browser scale the canvas up by a
 // whole number with nearest-neighbor sampling (CSS image-rendering: pixelated): the
@@ -18,6 +20,8 @@ export function createPixelRenderer(canvas) {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   // pixels: one of PIXELS; hud: the interface's pixel against the standard world pixel; cap: a
   // frame-rate limit (0 for none), so that auto does not read a limit as a struggle
+  // the pale line between a crown and what is behind it (gfx/edge.js); ?edge=0 leaves it out
+  const edge = new URLSearchParams(location.search).get('edge') === '0' ? null : createEdge();
   const st = { renderer, width: 1, height: 1, scale: 4, dirty: true, bias: 0, ft: [], win: 0, good: 0, pixels: 'auto', hud: 1, cap: 0 };
   st.set = (o) => { Object.assign(st, o); if (st.pixels !== 'auto') st.bias = 0; st.dirty = true; };
   const again = () => { st.dirty = true; };
@@ -49,6 +53,8 @@ export function createPixelRenderer(canvas) {
     if (w !== st.width || h !== st.height || css !== st.css) {
       Object.assign(st, { scale, width: w, height: h, css });
       renderer.setSize(w, h, false);
+      edge?.resize(w, h);
+      U.uViewH.value = h;
       canvas.style.width = `${w * css}px`;
       canvas.style.height = `${h * css}px`;
       st.onResize?.(w, h);
@@ -70,7 +76,8 @@ export function createPixelRenderer(canvas) {
   };
 
   // far: { scene, camera }, drawn first with its own depth range (the sky and the horizon);
-  // its camera follows the near one
+  // its camera follows the near one. With it, the world is drawn into the edge pass's target
+  // and from there onto the canvas, with a pale line where a near thing stands against a far one.
   st.render = (scene, camera, far) => {
     if (st.dirty) st.resize();
     if (!far) { renderer.render(scene, camera); return; }
@@ -78,11 +85,13 @@ export function createPixelRenderer(canvas) {
     fc.position.copy(camera.position);
     fc.quaternion.copy(camera.quaternion);
     if (fc.fov !== camera.fov || fc.aspect !== camera.aspect) { fc.fov = camera.fov; fc.aspect = camera.aspect; fc.updateProjectionMatrix(); }
+    if (edge) renderer.setRenderTarget(edge.target);
     renderer.render(far.scene, fc);
     renderer.autoClear = false;
     renderer.clearDepth();
     renderer.render(scene, camera);
     renderer.autoClear = true;
+    edge?.draw(renderer, camera);
   };
   return st;
 }
