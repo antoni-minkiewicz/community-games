@@ -47,6 +47,11 @@ Detail: [plans/stage-1-solo.md](plans/stage-1-solo.md).
 
 Done when: you can open the page, walk, gather, close the tab, come back, and carry on.
 
+Two ways in, planned in [plans/modes.md](plans/modes.md): **Story**, where you make a
+character (spirit, look, name) and start at level 1 with an opening, and **Test**, where you
+load in as a rolled level 40 to 50 character with random gear and a ship. Each Story
+character keeps its own save.
+
 After that, stage 1 grows by adding to the game itself (skills, items, creatures) from the
 first slice in the ideas file. Whatever is added shows up in stage 2 for free, because it is
 the same simulation.

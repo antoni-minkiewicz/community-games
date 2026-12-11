@@ -21,7 +21,9 @@ gathering. The backpack fills.
 Close the tab in the middle of anything. Open it tomorrow: you are where you were, with what
 you had.
 
-No title screen that has to be clicked through, no name to enter, no account.
+No account. Changed on 2026-12-11: there is now a title screen with Story and Test, and
+Story has a character to make. Enter on the title still puts you back where you were. See
+[modes.md](modes.md).
 
 ## What is built
 
