@@ -175,5 +175,15 @@
       "...b....",
       "...b...."
     ]
-  }
+  },
+  "rope": {"family": "raw", "kind": "kept"},
+  "lamp-oil": {"stack": true, "family": "kept", "kind": "kept"},
+  "dead-pine": {"stack": true, "family": "raw", "kind": "made"},
+  "clay": {"stack": true, "family": "raw", "kind": "made"},
+  "hide": {"stack": true, "family": "raw", "kind": "made"},
+  "wool": {"stack": true, "family": "raw", "kind": "made"},
+  "juniper": {"family": "raw", "kind": "kept"},
+  "beacon-oil": {"family": "raw", "kind": "kept"},
+  "ram-cheese": {"stack": true, "family": "food", "kind": "made", "heal": 8},
+  "hide-coat": {"family": "worn", "kind": "made", "wear": "coat", "armour": 3, "needs": {"fight": 5}}
 }

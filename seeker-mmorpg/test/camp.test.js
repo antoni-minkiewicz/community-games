@@ -41,8 +41,9 @@ test('a camp stands at each mark strip.md names, with a fire, open ground to wak
     assert.ok(k.stone && map.propNames[map.propAt(...k.stone)] === 'offering stone', `${k.id}: an offering stone`);
     assert.ok(dist(mid(k.wake[0]), mid(k.wake[1]), k.x, k.y) <= content.camps.reach, `${k.id}: you wake by the fire, near enough to rest`);
   }
-  // a test map has camps only at the marks it names: the old camp has its start fire
-  assert.deepEqual(campContent.camps.list.map((k) => k.mark), ['start.fire']);
+  // a test map has camps only at the marks it names: the old camp has its start fire, and the
+  // marks the quests name stand round it, the camps among them sharing its one fire
+  assert.deepEqual(campContent.camps.list.map((k) => k.mark), ['start.fire', 'fogroad.hut', 'hull.camp', 'kiln.yard', 'hut.door', 'watch.gate']);
 });
 
 test('resting by a fire makes it where you wake, and mends you; away from one, or mid-fight, it does not', () => {

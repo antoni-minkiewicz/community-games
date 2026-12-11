@@ -384,10 +384,15 @@
           "lines": [{ "id": "again" }],
           "options": [
             { "id": "turn", "to": "turn", "if": { "quest": "last-boat", "is": "done" } },
+            { "id": "line", "to": "line", "if": { "quest": "odas-line", "is": "done" } },
             { "id": "bye" }
           ]
         },
         "turn": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "quay" }]
+        },
+        "line": {
           "lines": [{ "id": "say" }],
           "options": [{ "id": "back", "to": "quay" }]
         }

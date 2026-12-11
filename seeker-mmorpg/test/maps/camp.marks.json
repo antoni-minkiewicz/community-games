@@ -17,5 +17,20 @@
   "tide.pool": [58, 68],
   "camp.travellers": [33, 49],
   "wreck.bow": [70, 70],
-  "fogroad.cairn": [44, 3]
+  "fogroad.cairn": [44, 3],
+  "ford.cairn": [42, 6],
+  "hollow.middle": [22, 22],
+  "fogroad.hut": [33, 44],
+  "village.well": [35, 6],
+  "hull.camp": [30, 50],
+  "hull.heart": [37, 6],
+  "kiln.gate": [25, 6],
+  "kiln.yard": [27, 48],
+  "kiln.furnace": [29, 6],
+  "kiln.stone": [31, 6],
+  "hut.door": [33, 48],
+  "fogtop.cairn": [39, 6],
+  "watch.gate": [27, 44],
+  "watch.beacon": [44, 6],
+  "watch.far": [46, 6]
 }

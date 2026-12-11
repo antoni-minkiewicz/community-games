@@ -61,7 +61,7 @@
       { "talk": "oda" }
     ],
     "onAccept": { "items": { "rain-hat": 1 } },
-    "reward": { "classXp": 300 }
+    "reward": { "xp": { "forage": 150 }, "classXp": 300 }
   },
   "three-posts": {
     "giver": "spirit",
@@ -113,5 +113,393 @@
       { "go": "start.fire", "near": 4 }
     ],
     "reward": { "items": { "substrate": 3 }, "classXp": 400, "sets": "first-task" }
+  },
+  "plate-and-wire": {
+    "giver": "tam",
+    "needs": "first-watch",
+    "steps": [
+      { "have": "plate", "count": 3 },
+      { "have": "wire", "count": 2 },
+      { "go": "settle.pad" },
+      { "talk": "tam" }
+    ],
+    "reward": { "xp": { "salvage": 200 }, "items": { "sealant": 2 }, "classXp": 200 }
+  },
+  "the-hollow": {
+    "giver": "tam",
+    "needs": "plate-and-wire",
+    "ship": true,
+    "steps": [
+      { "go": "hollow.middle", "near": 8 },
+      { "talk": "tam" }
+    ],
+    "reward": { "xp": { "salvage": 250 }, "items": { "cell": 1 }, "classXp": 300 }
+  },
+  "odas-line": {
+    "giver": "oda",
+    "needs": "last-boat",
+    "steps": [
+      { "talk": "hale", "gives": { "rope": 1 } },
+      { "go": "ferry.quay", "near": 2, "takes": { "rope": 1 } },
+      { "talk": "oda" }
+    ],
+    "reward": { "xp": { "fight": 150 }, "items": { "boat-hook": 1 }, "classXp": 350 }
+  },
+  "winter-stores": {
+    "giver": "oda",
+    "needs": "last-boat",
+    "steps": [
+      { "bring": "berries", "count": 8, "to": "oda" }
+    ],
+    "reward": { "xp": { "forage": 300 }, "items": { "pouch-belt": 1 }, "classXp": 250 }
+  },
+  "fine-thread": {
+    "giver": "hale",
+    "needs": "last-boat",
+    "steps": [
+      { "kill": "marten", "count": 4 },
+      { "bring": "pelt", "count": 4, "to": "hale" }
+    ],
+    "reward": { "xp": { "fight": 300 }, "items": { "wool-gloves": 1 }, "classXp": 300 }
+  },
+  "up-the-road": {
+    "giver": "hale",
+    "needs": "fine-thread",
+    "steps": [
+      { "away": "ferry.quay", "far": 60 },
+      { "talk": "hale" }
+    ],
+    "reward": { "xp": { "forage": 200 }, "items": { "ration-tin": 2 }, "classXp": 350 }
+  },
+  "keep-to-the-cairns": {
+    "giver": "hale",
+    "needs": "up-the-road",
+    "ship": true,
+    "steps": [
+      { "go": "ford.cairn", "near": 6 },
+      { "talk": "sorrel" }
+    ],
+    "reward": { "xp": { "forage": 300 }, "items": { "soft-boots": 1 }, "classXp": 500 }
+  },
+  "lamps": {
+    "giver": "sorrel",
+    "needs": "keep-to-the-cairns",
+    "steps": [
+      { "go": "fogroad.cairn", "near": 2, "takes": { "lamp-oil": 1 } },
+      { "away": "fogroad.hut", "far": 200 },
+      { "kill": "marten", "count": 3 },
+      { "go": "village.well", "near": 64, "takes": { "lamp-oil": 1 }, "gives": { "hand-lamp": 1 } },
+      { "bring": "hand-lamp", "count": 1, "to": "sorrel" }
+    ],
+    "onAccept": { "items": { "lamp-oil": 2 } },
+    "reward": { "xp": { "fight": 300 }, "items": { "hobnail-boots": 1 }, "classXp": 500, "sets": "lamps-lit" }
+  },
+  "lamp-hoods": {
+    "giver": "sorrel",
+    "needs": "keep-to-the-cairns",
+    "steps": [
+      { "kill": "marten", "count": 4 },
+      { "bring": "pelt", "count": 3, "to": "sorrel" }
+    ],
+    "reward": { "xp": { "fight": 300 }, "items": { "wool-gloves": 1 }, "classXp": 300 }
+  },
+  "the-well": {
+    "giver": "sorrel",
+    "needs": "lamps",
+    "steps": [
+      { "have": "shard", "count": 1 },
+      { "go": "village.well", "near": 3, "takes": { "shard": 1 } },
+      { "away": "village.well", "far": 40 },
+      { "talk": "sorrel" }
+    ],
+    "reward": { "xp": { "forage": 300 }, "items": { "ration-tin": 2 }, "classXp": 400, "sets": "well-answered" }
+  },
+  "up-the-scar": {
+    "giver": "sorrel",
+    "needs": "the-well",
+    "ship": true,
+    "steps": [
+      { "go": "hull.camp", "near": 6 },
+      { "bring": "lamp-oil", "count": 1, "to": "dov" }
+    ],
+    "onAccept": { "items": { "lamp-oil": 1 } },
+    "reward": { "xp": { "salvage": 100 }, "classXp": 400 }
+  },
+  "plates": {
+    "giver": "dov",
+    "needs": "up-the-scar",
+    "steps": [
+      { "bring": "plate", "count": 6, "to": "dov" }
+    ],
+    "reward": { "xp": { "salvage": 500 }, "items": { "frame-pack": 1 }, "classXp": 500 }
+  },
+  "the-nests": {
+    "giver": "dov",
+    "needs": "up-the-scar",
+    "steps": [
+      { "kill": "thornback", "count": 4 },
+      { "bring": "spine", "count": 4, "to": "dov" }
+    ],
+    "reward": { "xp": { "fight": 600 }, "items": { "gauntlets": 1 }, "classXp": 600 }
+  },
+  "the-names": {
+    "giver": "dov",
+    "needs": "up-the-scar",
+    "steps": [
+      { "bring": "crew-tag", "count": 2, "to": "dov" }
+    ],
+    "reward": { "xp": { "salvage": 300 }, "items": { "ration-tin": 3 }, "classXp": 400 }
+  },
+  "the-birch": {
+    "giver": "dov",
+    "needs": "up-the-scar",
+    "steps": [
+      { "kill": "boar", "count": 3 },
+      { "talk": "dov" }
+    ],
+    "reward": { "xp": { "fight": 400 }, "items": { "hide-leggings": 1 }, "classXp": 400 }
+  },
+  "listen-for-it": {
+    "giver": "dov",
+    "needs": "the-nests",
+    "steps": [
+      { "go": "hull.heart", "near": 3 },
+      { "talk": "ember" },
+      { "talk": "dov" }
+    ],
+    "reward": { "classXp": 800, "sets": "heart-heard" }
+  },
+  "to-the-kiln": {
+    "giver": "dov",
+    "needs": "listen-for-it",
+    "ship": true,
+    "steps": [
+      { "go": "kiln.gate", "near": 6 },
+      { "talk": "bren" }
+    ],
+    "reward": { "xp": { "salvage": 200 }, "classXp": 500 }
+  },
+  "hold-the-door": {
+    "giver": "spirit",
+    "class": "warden",
+    "level": 6,
+    "needs": "up-the-scar",
+    "where": "hull.camp",
+    "steps": [
+      { "use": "brace", "at": "hull.heart", "near": 3, "hold": 10 }
+    ],
+    "reward": { "items": { "substrate": 4 }, "classXp": 600 }
+  },
+  "a-warm-hand": {
+    "giver": "spirit",
+    "class": "cantor",
+    "level": 6,
+    "needs": "up-the-scar",
+    "where": "hull.camp",
+    "steps": [
+      { "go": "hull.camp", "near": 2, "gives": { "warm-stone": 1 } },
+      { "go": "hull.heart", "near": 3, "keep": { "use": "mend", "every": 4 }, "takes": { "warm-stone": 1 } }
+    ],
+    "reward": { "items": { "substrate": 4 }, "classXp": 600 }
+  },
+  "two-ranges": {
+    "giver": "spirit",
+    "class": "lancer",
+    "level": 6,
+    "needs": "up-the-scar",
+    "where": "hull.camp",
+    "steps": [
+      { "use": "reckon", "at": "hull.camp", "near": 3, "face": "hull.heart" },
+      { "use": "reckon", "at": "hull.camp", "near": 3, "face": "kiln.furnace" }
+    ],
+    "reward": { "items": { "substrate": 4 }, "classXp": 600 }
+  },
+  "beside-it": {
+    "giver": "spirit",
+    "class": "augur",
+    "level": 6,
+    "needs": "up-the-scar",
+    "where": "hull.camp",
+    "steps": [
+      { "go": "hull.heart", "near": 3 },
+      { "use": "withdraw", "at": "hull.heart", "near": 4 }
+    ],
+    "reward": { "items": { "substrate": 4 }, "classXp": 600 }
+  },
+  "feeding-the-fire": {
+    "giver": "bren",
+    "needs": "to-the-kiln",
+    "steps": [
+      { "away": "kiln.furnace", "far": 150, "gives": { "dead-pine": 8 } },
+      { "bring": "dead-pine", "count": 8, "to": "bren" }
+    ],
+    "reward": { "xp": { "forage": 500 }, "items": { "quarry-cap": 1 }, "classXp": 1200, "sets": "fire-fed" }
+  },
+  "clay": {
+    "giver": "marl",
+    "needs": "to-the-kiln",
+    "steps": [
+      { "kill": "adder", "count": 4, "gives": { "clay": 6 } },
+      { "bring": "clay", "count": 6, "to": "marl" }
+    ],
+    "reward": { "xp": { "fight": 300, "forage": 400 }, "items": { "hide-leggings": 1, "ration-tin": 4 }, "classXp": 1000 }
+  },
+  "something-that-grew": {
+    "giver": "ine",
+    "needs": "to-the-kiln",
+    "steps": [
+      { "have": "berries", "count": 5 },
+      { "go": "kiln.furnace", "near": 3, "takes": { "berries": 5 } },
+      { "talk": "ine" }
+    ],
+    "reward": { "xp": { "forage": 400 }, "classXp": 900, "sets": "grew-given" }
+  },
+  "a-coat-for-the-climb": {
+    "giver": "marl",
+    "needs": "clay",
+    "steps": [
+      { "kill": "boar", "count": 4 },
+      { "bring": "hide", "count": 4, "to": "marl" }
+    ],
+    "reward": { "xp": { "fight": 500 }, "items": { "hide-coat": 1 }, "classXp": 1200 }
+  },
+  "up-to-the-hut": {
+    "giver": "marl",
+    "needs": "a-coat-for-the-climb",
+    "ship": true,
+    "steps": [
+      { "go": "hut.door", "near": 4 },
+      { "talk": "ketil" }
+    ],
+    "onAccept": { "items": { "ration-tin": 3 } },
+    "reward": { "classXp": 800 }
+  },
+  "strays": {
+    "giver": "ketil",
+    "needs": "up-to-the-hut",
+    "steps": [
+      { "away": "hut.door", "far": 120 },
+      { "go": "hut.door", "near": 4, "takes": { "juniper": 1 } }
+    ],
+    "onAccept": { "items": { "juniper": 1 } },
+    "reward": { "xp": { "forage": 600 }, "items": { "ram-cheese": 4 }, "classXp": 1800 }
+  },
+  "the-top-of-the-fog": {
+    "giver": "ketil",
+    "needs": "up-to-the-hut",
+    "steps": [
+      { "go": "fogtop.cairn", "near": 3 },
+      { "talk": "ketil" }
+    ],
+    "reward": { "classXp": 1200, "items": { "ram-cheese": 2 }, "sets": "fog-top-seen" }
+  },
+  "the-old-ram": {
+    "giver": "ketil",
+    "needs": "the-top-of-the-fog",
+    "steps": [
+      { "kill": "ram", "count": 1 },
+      { "bring": "wool", "count": 1, "to": "ketil" }
+    ],
+    "reward": { "xp": { "fight": 400 }, "classXp": 1500, "sets": "old-ram" }
+  },
+  "oil-for-the-beacon": {
+    "giver": "ketil",
+    "needs": "the-top-of-the-fog",
+    "ship": true,
+    "steps": [
+      { "go": "watch.gate", "near": 4 },
+      { "bring": "beacon-oil", "count": 1, "to": "aun" }
+    ],
+    "onAccept": { "items": { "beacon-oil": 1 } },
+    "reward": { "xp": { "fight": 400 }, "classXp": 2000, "sets": "oil-carried" }
+  },
+  "the-white-floor": {
+    "giver": "spirit",
+    "class": "warden",
+    "level": 6,
+    "needs": "up-to-the-hut",
+    "where": "fogtop.cairn",
+    "steps": [
+      { "use": "brace", "at": "fogtop.cairn", "near": 3, "hold": 10 },
+      { "use": "grind", "at": "fogtop.cairn", "near": 3 }
+    ],
+    "reward": { "items": { "substrate": 3 }, "classXp": 800, "sets": "fog-top-task" }
+  },
+  "as-far-as-the-shore": {
+    "giver": "spirit",
+    "class": "cantor",
+    "level": 6,
+    "needs": "up-to-the-hut",
+    "where": "fogtop.cairn",
+    "steps": [
+      { "use": "mend", "at": "fogtop.cairn", "near": 3, "face": "start.fire" },
+      { "use": "mend", "at": "fogtop.cairn", "near": 3, "face": "watch.beacon" }
+    ],
+    "reward": { "items": { "substrate": 3 }, "classXp": 800, "sets": "fog-top-task" }
+  },
+  "ranges-from-the-top": {
+    "giver": "spirit",
+    "class": "lancer",
+    "level": 6,
+    "needs": "up-to-the-hut",
+    "where": "fogtop.cairn",
+    "steps": [
+      { "use": "reckon", "at": "fogtop.cairn", "near": 3, "face": "kiln.furnace" },
+      { "use": "reckon", "at": "fogtop.cairn", "near": 3, "face": "hut.door" },
+      { "use": "reckon", "at": "fogtop.cairn", "near": 3, "face": "watch.beacon" }
+    ],
+    "reward": { "items": { "substrate": 3 }, "classXp": 800, "sets": "fog-top-task" }
+  },
+  "nothing-to-hide-in": {
+    "giver": "spirit",
+    "class": "augur",
+    "level": 6,
+    "needs": "up-to-the-hut",
+    "where": "fogtop.cairn",
+    "steps": [
+      { "use": "withdraw", "at": "fogtop.cairn", "near": 12 },
+      { "go": "fogtop.cairn", "near": 2 }
+    ],
+    "reward": { "items": { "substrate": 3 }, "classXp": 800, "sets": "fog-top-task" }
+  },
+  "wolves-at-the-wall": {
+    "giver": "aun",
+    "needs": "oil-for-the-beacon",
+    "steps": [
+      { "go": "watch.gate", "near": 4 },
+      { "kill": "wolf", "count": 4 },
+      { "talk": "aun" }
+    ],
+    "reward": { "xp": { "fight": 1000 }, "items": { "maul": 1 }, "classXp": 3000, "sets": "wolves-driven" }
+  },
+  "the-end-house": {
+    "giver": "aun",
+    "needs": "oil-for-the-beacon",
+    "steps": [
+      { "bring": "wool", "count": 4, "to": "aun" }
+    ],
+    "reward": { "classXp": 1500, "sets": "families-found" }
+  },
+  "where-alder-sat": {
+    "giver": "aun",
+    "needs": "wolves-at-the-wall",
+    "steps": [
+      { "away": "watch.beacon", "far": 90 },
+      { "go": "watch.far", "near": 3 },
+      { "talk": "aun" }
+    ],
+    "reward": { "classXp": 1500, "sets": "alder-traced" }
+  },
+  "the-far-gate": {
+    "giver": "aun",
+    "needs": "where-alder-sat",
+    "steps": [
+      { "go": "watch.far", "near": 2 },
+      { "talk": "aun" },
+      { "go": "watch.gate", "near": 4 },
+      { "go": "watch.beacon", "near": 3 },
+      { "talk": "aun" }
+    ],
+    "reward": { "classXp": 3000, "sets": "other-beacon" }
   }
 }

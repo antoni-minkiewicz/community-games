@@ -185,6 +185,46 @@
     "hammer": {
       "name": "Tam's hammer",
       "about": "A mender's hammer with a cord wound round the handle. It is not yours."
+    },
+    "rope": {
+      "name": "Hale's line",
+      "about": "Marten thread, twisted and tarred. The longest line at Ferry. Hale wants it back."
+    },
+    "lamp-oil": {
+      "name": "Lamp oil",
+      "about": "A stoppered flask of Sorrel's oil. It smells of pine, and it burns a long time."
+    },
+    "dead-pine": {
+      "name": "Dead pine",
+      "about": "A length of grey pine that has stood dry for thirty years. It burns slow and clean. Bren wants it."
+    },
+    "clay": {
+      "name": "Vent clay",
+      "about": "Grey and greasy, and still warm from the ground. Marl wants it."
+    },
+    "hide": {
+      "name": "Boar hide",
+      "about": "Thick felt off a boar of the burn, with the face plate cut away. Marl sews it."
+    },
+    "wool": {
+      "name": "White wool",
+      "about": "The pale fibre that grows between a ram's plates. It is warm, and stays warm."
+    },
+    "juniper": {
+      "name": "Juniper sprig",
+      "about": "A dark sprig with hard blue beads that do not crush. Rams follow it. They are not following you."
+    },
+    "beacon-oil": {
+      "name": "Cask of beacon oil",
+      "about": "Heavy, and it sloshes. For the lamp on the Watch's tower. Do not put it down."
+    },
+    "ram-cheese": {
+      "name": "Ram cheese",
+      "about": "Hard and pale, and it smells of the hut. Ketil makes it, not well. Eat one to mend."
+    },
+    "hide-coat": {
+      "name": "Hide coat",
+      "about": "Hide out, felt in. Marl made it for the climb. Up there it is a compliment to look like a herder."
     }
   },
   "skills": {
@@ -880,6 +920,10 @@
       "greets": [
         "…"
       ]
+    },
+    "ember": {
+      "name": "The light in the hull",
+      "greets": ["…is someone there."]
     }
   },
   "quests": {
@@ -1040,7 +1084,7 @@
           "nudge": "Oda keeps the quay at Ferry, at the river mouth."
         }
       ],
-      "done": "Olun sent you to ask if it sails. He sends everybody. It does not sail. I took it out the day the fog came down. Rowed straight out for an hour, and came in at this quay. The same quay. I did not turn.",
+      "done": "Olun sent you to ask if it sails. He sends everybody. It does not sail. I took it out the day the fog came down. Rowed straight out for an hour, and came in at this quay. The same quay. I did not turn. … Stay a while, if you like. There are two of us left here, and work enough for four.",
       "accept": "And if it will not?",
       "accepted": "Then follow the river. Somebody should see what is up there, and it will not be me. I have a fire. Here. It was mine when I had somewhere to go.",
       "declined": "Then sit. The fire does not mind."
@@ -1123,6 +1167,803 @@
         }
       ],
       "done": "I closed the sea. Do not ask me why yet."
+    },
+    "plate-and-wire": {
+      "name": "Plate and wire",
+      "offer": "You have seen the pad by the landing? The Office's people set their boats down on it, before. There is a bench beside it, and nobody uses it. Three plates and two lengths of wire make a skiff. A small one. I would do it myself, but I am meant to be mending the posts.",
+      "steps": [
+        {
+          "goal": "Salvage 3 hull plates",
+          "remind": "Three plates. The heaps along the shore by the wreck have them, if you pull.",
+          "nudge": "Hull plate comes off the heaps along the shore by the wreck."
+        },
+        {
+          "goal": "Salvage 2 lengths of wire",
+          "remind": "Two of wire. The cable lies by the wreck, where it tore out.",
+          "nudge": "Wire comes off the torn cable by the wreck."
+        },
+        {
+          "goal": "Take them to the ship's bench by the landing pad",
+          "remind": "The bench is by the pad, east of the fire.",
+          "nudge": "The bench is by the landing pad, east of the fire.",
+          "done": "A bench under a cloth. Tools laid out on it, oiled, with nobody's name on them."
+        },
+        {
+          "goal": "Tell Tam you found the bench",
+          "nudge": "Tam is by the posts. Somewhere by the posts."
+        }
+      ],
+      "done": "You found it! It is a good bench. Build the skiff there. It flies low and it flies slow, but it flies. Take this paste for the cracks. There are always cracks.",
+      "accept": "I will see what the wreck has left.",
+      "accepted": "Lovely. Pull, do not cut. The plates come away cleaner.",
+      "declined": "That is all right. It has waited thirty years. It is good at waiting."
+    },
+    "the-hollow": {
+      "name": "The hollow",
+      "offer": "You built it? You did. North of the camp there is a hollow in the pines. The trees stand too close to walk between, so nobody has been in it. Not on foot. Set the skiff down in it and tell me what is there.",
+      "steps": [
+        {
+          "goal": "Fly to the hollow in the pines north of camp, and land in it",
+          "remind": "North, in the pines. Come down slow, nose to the east, and it fits.",
+          "nudge": "The hollow is a clearing in the pines just north of the camp. Only a ship can set down in it.",
+          "done": "A clearing, ringed close. Moss, a heap of old plate, and on the north side a locker, sealed. Nobody walked here. Somebody flew."
+        },
+        {
+          "goal": "Tell Tam what is in the hollow",
+          "nudge": "Tam will want to hear about the hollow."
+        }
+      ],
+      "done": "A locker? Somebody flew in there and left it. So somebody flew before us. I like that. Here, a cell. It was in my coat. I do not know why it was in my coat.",
+      "accept": "I will fly up and look.",
+      "accepted": "Come down slow. And come back, or Ise will ask me where you went, and I will have to say.",
+      "declined": "It is not going anywhere. Nothing here is."
+    },
+    "odas-line": {
+      "name": "Oda's line",
+      "offer": "I try it once a year. Not to cross. I know better. Only to see it again, so I know I am not wrong. Fetch me a line from Hale, the longest he has. You hold the end on the quay, and I row out along it.",
+      "steps": [
+        {
+          "goal": "Ask Hale for his longest line",
+          "remind": "The longest line. Hale has it.",
+          "nudge": "Hale sits by the nets, at the north end of the quay.",
+          "done": "She wants to try again. She tries every year. Here. It is the longest I have, and the best. Bring it back, if it comes back."
+        },
+        {
+          "goal": "Hold the line at the end of the quay",
+          "remind": "Stand at the end, by the boat. Hold on. Do not pull.",
+          "nudge": "Take Hale's line to the end of the quay, by the boat."
+        },
+        {
+          "goal": "Talk to Oda",
+          "nudge": "Oda is at the quay. Behind you."
+        }
+      ],
+      "done": "You saw. I did not turn, and the line did not break, and here I am. Take the hook. A boat that does not sail does not need one.",
+      "accept": "I will hold it.",
+      "accepted": "Do not pull. Whatever it feels like, do not pull.",
+      "declined": "Next year, then. It will still be here. So will I."
+    },
+    "winter-stores": {
+      "name": "Winter stores",
+      "offer": "Two of us, and a winter coming. Hale will not stop mending to eat, so I eat for both and he gets the rest. The shrubs up the bank still carry. Bring me eight berries and I will dry them.",
+      "steps": [
+        {
+          "goal": "Bring 8 frost berries to Oda",
+          "remind": "Eight. The shrubs are up the bank, behind the houses.",
+          "nudge": "Oda wants eight frost berries. The shrubs grow up the bank behind the houses."
+        }
+      ],
+      "done": "Eight. That is a week of Hale not eating them. Take this belt. It was my sister's. She went up the river with the rest, and left it on the hook.",
+      "accept": "I will pick some.",
+      "accepted": "The red ones are no sweeter. Pick them anyway.",
+      "declined": "Then I will pick them. My knees will tell me about it."
+    },
+    "fine-thread": {
+      "name": "Fine thread",
+      "offer": "The martens in the pines carry thread, not fur. Pale, and fine, and the fog stands in it. Twisted, it is the best net cord there is. Nets of it come up wet in a dry week. Bring me four pelts. The martens will not give them up.",
+      "steps": [
+        {
+          "goal": "Fell 4 fog martens in the pines inland of Ferry",
+          "remind": "Four. They keep to the pines behind the houses, up the bank.",
+          "nudge": "The martens keep to the fog pines inland of Ferry, up the bank."
+        },
+        {
+          "goal": "Bring 4 marten pelts to Hale",
+          "remind": "Four pelts. Not torn, if you can. A torn one twists short.",
+          "nudge": "Hale is waiting on four pelts, by the nets."
+        }
+      ],
+      "done": "Good thread. I will twist it tonight. Here: gloves. I have no use for them. My hands are cold whatever I put on them.",
+      "accept": "I will bring you pelts.",
+      "accepted": "Mind them. They are quick, and they do not like the road.",
+      "declined": "The nets will keep. Nets always keep."
+    },
+    "up-the-road": {
+      "name": "Up the road",
+      "offer": "Oda's water turns you round. You saw it. I want to know if the road does. Walk up it, north, until you cannot see our fire. Then come back and tell me what it did.",
+      "steps": [
+        {
+          "goal": "Walk up the road until Ferry's fire is out of sight",
+          "remind": "Until the fire is gone. Then come back.",
+          "nudge": "The road leaves Ferry to the north, along the river.",
+          "done": "The fire is gone behind the pines. The road goes on, north, by the river, and it does not bend back."
+        },
+        {
+          "goal": "Tell Hale what the road did",
+          "nudge": "Hale will want to know what the road did."
+        }
+      ],
+      "done": "It held. Then they got somewhere, the ones who went. I did not know that until now. … If you go after them, keep to the cairns. Sorrel keeps them, at the hut where the fog road starts. It is a long way, further than legs like to go in fog. If you have no ship, the camp has a bench by its pad. Here. Tins. Oda does not know I kept them.",
+      "accept": "I will walk it.",
+      "accepted": "North. Do not run. If it turns you, you will want to know where.",
+      "declined": "It will be the same road tomorrow. Or it will not. That is the question."
+    },
+    "keep-to-the-cairns": {
+      "name": "Keep to the cairns",
+      "offer": "You have a ship. Then you can go after them, and come back, which they did not. Follow the river up to the ford. There is a cairn on the far bank. Past it the road goes into the fog, and Sorrel keeps the lamps on it. Tell her Hale is still here.",
+      "steps": [
+        {
+          "goal": "Follow the river north to the ford",
+          "remind": "Up the river, to the ford. Set down where the road crosses.",
+          "nudge": "The ford is where the road crosses the river, north of Ferry. A cairn stands on its east bank.",
+          "done": "The river runs wide and shallow over the stones. On the east bank, a cairn, stacked fresh. Someone keeps it."
+        },
+        {
+          "goal": "Find Sorrel at the hut where the fog road begins",
+          "nudge": "The fog road starts north of the ford. Sorrel's hut is at its start, by the first cairn."
+        }
+      ],
+      "done": "Hale is still there? Then someone is. You came over the ford, so you saw my cairn. I stack it when it falls. Sit by the fire. When you are warm, there is work, and not much light to do it by.",
+      "accept": "I will find her.",
+      "accepted": "Keep to the cairns. Each one is in sight of the next, if you stand still and look.",
+      "declined": "Then stay. I do."
+    },
+    "lamps": {
+      "name": "The line of lamps",
+      "offer": "My brother kept the lamps from the far end, at the village. A week ago his lamps went out. I have lit them as far as I dare. Take my oil. Light the one by my door, then walk the line north and light what is out. The last cairn stands where the village begins.",
+      "steps": [
+        {
+          "goal": "Light the lamp on the cairn by Sorrel's door",
+          "remind": "The near one first. It is ten steps from the fire.",
+          "nudge": "The first cairn is just south of Sorrel's hut.",
+          "done": "The wick takes. The light is small, and the fog stands back from it a little."
+        },
+        {
+          "goal": "Walk the line north, lighting the lamps that are out",
+          "remind": "Keep the next cairn in sight. If you cannot see it, stand still until you can.",
+          "nudge": "The cairns go north along the road, each in sight of the next."
+        },
+        {
+          "goal": "Drive off the martens on the far stretch",
+          "remind": "The far stretch is thick with them. They were never there when his lamps were lit.",
+          "nudge": "Three martens, at least. They are in the pines either side of the road."
+        },
+        {
+          "goal": "Light the last lamp, where the village begins",
+          "remind": "The last cairn is his. Light it.",
+          "nudge": "The last cairn stands south of the empty village, at the end of the road.",
+          "done": "His pole is there, and his lamp, cold. His hand lamp lies in the grass beside it, still lit. Nobody."
+        },
+        {
+          "goal": "Take the hand lamp back to Sorrel",
+          "remind": "You found it lit. It does not go out. He never let it.",
+          "nudge": "Sorrel is at her hut, at the south end of the road."
+        }
+      ],
+      "done": "I will keep this. No, do not tell me how it lay. Here. These were his, for the road. He will not want them now. The line is lit. That is what matters.",
+      "accept": "I will light them.",
+      "accepted": "Two flasks. One for mine, one for his. The ones between will take a spark from yours.",
+      "declined": "Then I will light them tomorrow. I say that every day."
+    },
+    "lamp-hoods": {
+      "name": "Hoods for the lamps",
+      "offer": "The martens have come down to my door since his lamps went out. I line the lamp hoods with their coats. The thread keeps the fog off the flame. Drive some off, and bring me three pelts.",
+      "steps": [
+        {
+          "goal": "Drive off 4 fog martens around the hut",
+          "remind": "Four, in the pines by the road. They come in close at dusk.",
+          "nudge": "The martens keep to the pines either side of the road."
+        },
+        {
+          "goal": "Bring 3 marten pelts to Sorrel",
+          "remind": "Three pelts. Whole ones. The fog gets in at the tears.",
+          "nudge": "Sorrel wants the pelts for her lamp hoods."
+        }
+      ],
+      "done": "Good. These will keep a flame through a wet week. Take the gloves. Your hands will want them on the road.",
+      "accept": "I will bring you pelts.",
+      "accepted": "Mind their teeth. They are small, and they do not know it.",
+      "declined": "Then the flames gutter. They have before."
+    },
+    "the-well": {
+      "name": "Something for the well",
+      "offer": "You have seen the village now. They had a custom. Before a long road, you dropped something down the well, and you did not wait to hear it land. They all left the same night, up the road, past my lamp. I do not know what they dropped. Drop something for them. A rime shard. The shrubs give them up.",
+      "steps": [
+        {
+          "goal": "Find a rime shard",
+          "remind": "A shard. The frost shrubs by the road give one up now and then.",
+          "nudge": "The frost shrubs give up a rime shard now and then."
+        },
+        {
+          "goal": "Drop the shard down the well in the empty village",
+          "remind": "The well is in the middle of the village, on the old paving.",
+          "nudge": "The well is in the middle of the empty village, at the north end of the road.",
+          "done": "It falls a long way. No sound. The rope hangs still."
+        },
+        {
+          "goal": "Walk on, and do not wait",
+          "nudge": "That was the custom. You do not wait to hear it land.",
+          "done": "Behind you, far down, a sound like a bell struck once under water."
+        },
+        {
+          "goal": "Tell Sorrel it answered",
+          "nudge": "Sorrel will want to know if it answered."
+        }
+      ],
+      "done": "It answered. It answered them too, then, and they did not wait for it. I have stood at that well and heard nothing. Thank you. Eat these on the road.",
+      "accept": "I will drop one for them.",
+      "accepted": "And walk on. That is the part they never got wrong.",
+      "declined": "Then the well keeps what it has. It is patient."
+    },
+    "up-the-scar": {
+      "name": "Up the scar",
+      "offer": "Dov keeps a camp at the hull field, up the scar where the ground runs hot. He buys oil from me and has not come down for it. Too far to walk from here: take your ship. Bring him a flask, and see that he is still there.",
+      "steps": [
+        {
+          "goal": "Fly up the scar to Dov's camp at the hull field",
+          "remind": "Up the scar, past the burn. The largest piece of hull. His fire is by its door.",
+          "nudge": "The hull field lies up the scar, where the ground runs hot. Dov's fire is by the largest piece."
+        },
+        {
+          "goal": "Bring the lamp oil to Dov",
+          "remind": "Oil? From Sorrel? Then she is still lighting them. Good.",
+          "nudge": "Dov is by his fire, at the door of the largest piece."
+        }
+      ],
+      "done": "She sent you up with one flask. That is Sorrel. Sit, if you mean to stay. There is work here, if you are not too proud to cut plate.",
+      "accept": "I will take it up.",
+      "accepted": "Tell him the line is lit. He will pretend not to care.",
+      "declined": "Then he will come down for it when he is cold enough."
+    },
+    "plates": {
+      "name": "Plates",
+      "offer": "Thirty years I have cut plate off these pieces. The inspectors stopped paying, and I did not stop cutting. Kiln will take it for the furnace doors. The loose plate is heaped along the side of the hull. Bring me six.",
+      "steps": [
+        {
+          "goal": "Salvage 6 hull plates and bring them to Dov",
+          "remind": "Six. From the heaps along the hull, not off the hull. The hull is still holding something up.",
+          "nudge": "The heaps of loose plate lie along the west side of the largest piece, near Dov's fire."
+        }
+      ],
+      "done": "Six. You cut clean. Take the pack: a man with one back does not need two. You will carry more than plate in it.",
+      "accept": "I will cut plate.",
+      "accepted": "Mind the edges. They cut.",
+      "declined": "Suit yourself. The plate is not going anywhere. Nor am I."
+    },
+    "the-nests": {
+      "name": "The nests",
+      "offer": "The thornbacks nest round the big piece. More every year. They come further north than they used to, up the scar, as if the fog pushes them. Thin them out. Four, and bring me the spines. I want to walk to my own door.",
+      "steps": [
+        {
+          "goal": "Fell 4 thornbacks around the largest hull piece",
+          "remind": "Four. They go for anyone who comes near. Eat when you are hurt.",
+          "nudge": "The thornbacks nest round the hull, on the burn."
+        },
+        {
+          "goal": "Bring 4 thornback spines to Dov",
+          "remind": "The spines. I burn them. They burn blue.",
+          "nudge": "Dov wants the spines, by his fire."
+        }
+      ],
+      "done": "Four. The way in is clearer than it has been in years. I have not been in to the far end since I was young. Take the gauntlets. The spines do not go through them.",
+      "accept": "I will thin them.",
+      "accepted": "They will not follow you far from the hull. Remember that when it goes badly.",
+      "declined": "Then I go round. I always go round."
+    },
+    "the-names": {
+      "name": "The names",
+      "offer": "The crew of this ship wore tags with their names on. I have a tin of them. Thirty years. I never sold one: the inspectors did not want them. The thornbacks swallow bright things. Bring me what they have taken, and I will put them with the rest.",
+      "steps": [
+        {
+          "goal": "Bring 2 crew tags to Dov",
+          "remind": "Two. The thornbacks have them. Do not ask me how I know.",
+          "nudge": "The thornbacks round the hull carry crew tags in them, now and then."
+        }
+      ],
+      "done": "I cannot read them either. The names wore off before I was born. I keep them anyway. Somebody should. Here. Food. It is the same age as the tags.",
+      "accept": "I will look for them.",
+      "accepted": "Do not look at what you find them in.",
+      "declined": "They have waited this long."
+    },
+    "the-birch": {
+      "name": "In the birch",
+      "offer": "Boars come out of the birch at night and into my tins. Three of them would do. They keep to the young birch, down toward the river.",
+      "steps": [
+        {
+          "goal": "Fell 3 boars in the birch",
+          "remind": "Three boars. They charge if you come close. Let them.",
+          "nudge": "The boars keep to the birch and the burn, toward the river."
+        },
+        {
+          "goal": "Tell Dov",
+          "nudge": "Dov will want to know his tins are safe."
+        }
+      ],
+      "done": "Three fewer. They will be back by spring. So will I. Take the leggings. They are boar, as it happens.",
+      "accept": "I will go into the birch.",
+      "accepted": "Go in daylight. They do not see well, but they hear.",
+      "declined": "Then I sleep on the tins again."
+    },
+    "listen-for-it": {
+      "name": "Listen for it",
+      "offer": "Something still has power in there. I hear it at night, through the plate. With the nests thin, you can get to the far end. Go in. Tell me what you hear. If it is a cell, I want to know it answers before I take a bar to it.",
+      "steps": [
+        {
+          "goal": "Go to the heart of the largest hull piece",
+          "remind": "The far end. Five bulkheads, and each gap is on the other side.",
+          "nudge": "The heart is at the north end of the largest piece. Each bulkhead's gap is on the other side from the last.",
+          "done": "Dark, and the floor leans. Motes drift past you and go out. Behind a panel, a light. The same as in the wreck, dimmer, and slower."
+        },
+        {
+          "goal": "Listen to the light",
+          "nudge": "The light behind the panel is very faint.",
+          "done": "We were many. The ships came and we were fewer. I kept still. I kept so still. Is the light in the bay still on? Tell it I am here. Tell it I did not go out."
+        },
+        {
+          "goal": "Tell Dov what you heard",
+          "nudge": "Dov is by his fire, at the door."
+        }
+      ],
+      "done": "It spoke. To you. Thirty years, and it never said a word to me. Maybe I never stood still long enough. That is a cell, then. A cell that answers. That would buy a winter at Kiln. I need to think.",
+      "accept": "I will go in.",
+      "accepted": "Do not touch it. Not yet. Just listen.",
+      "declined": "Then it keeps humming, and I keep not sleeping."
+    },
+    "to-the-kiln": {
+      "name": "To Kiln",
+      "offer": "I have been thinking. I am not going to take a bar to a thing that talks. Not this one. That leaves me cutting plate for nobody. Kiln is warm, and Bren keeps the one furnace still lit. Go ahead of me. Tell Bren that Dov is coming up from the hull field, and to keep a place by the fire. Too far to walk: take your ship.",
+      "steps": [
+        {
+          "goal": "Fly up the scar to Kiln",
+          "remind": "Up the scar, north, where the smoke is.",
+          "nudge": "Kiln lies up the scar, north. There is always smoke over it."
+        },
+        {
+          "goal": "Find Bren at the furnace and tell him Dov is coming",
+          "remind": "Bren keeps the furnace. The one that is lit.",
+          "nudge": "Bren keeps the one lit furnace, in the middle of Kiln."
+        }
+      ],
+      "done": "Dov. Coming here. After thirty years of telling us he would rather freeze. Then something changed his mind. There is room by the furnace. There is always room by this one. And there is work, if you are staying.",
+      "accept": "I will go ahead.",
+      "accepted": "Tell Bren I am bringing plate. Bren will say it is not wanted, and take it.",
+      "declined": "Then I will tell him myself. Slowly."
+    },
+    "hold-the-door": {
+      "name": "Hold still",
+      "offer": "Something in the far end has kept still a long time. Stand in front of it, braced, so it does not have to.",
+      "steps": [
+        {
+          "goal": "At the heart of the hull: Brace, and stand",
+          "nudge": "The heart is at the far end of the largest piece.",
+          "done": "You do not move. Neither does it. It is easier, with two."
+        }
+      ],
+      "done": "It kept still. So can we."
+    },
+    "a-warm-hand": {
+      "name": "A warm hand",
+      "offer": "It is cold in there, and it has been cold a long time. Take a stone from Dov's fire and carry it in.",
+      "steps": [
+        {
+          "goal": "Take a warm stone from Dov's fire",
+          "nudge": "The stones ring Dov's fire."
+        },
+        {
+          "goal": "Carry the stone to the heart of the hull. Mend keeps it warm",
+          "nudge": "The stone cools. Mend your hands, and it keeps warm.",
+          "lost": "It has gone cold. Take another."
+        }
+      ],
+      "done": "It will not warm it. Leave it anyway. It will know someone came."
+    },
+    "two-ranges": {
+      "name": "Two ranges",
+      "offer": "Two marks from this fire. Take the range of each. Do not fire.",
+      "steps": [
+        {
+          "goal": "From Dov's fire, face the heart of the hull and Reckon",
+          "nudge": "The heart is at the far end of the largest piece, north.",
+          "done": "A hundred and twenty-six. Something there is awake."
+        },
+        {
+          "goal": "Face Kiln's furnace and Reckon",
+          "nudge": "Kiln is up the scar, north and west.",
+          "done": "Two thousand two hundred and eighty. It is lit."
+        }
+      ],
+      "done": "One that is going out, and one that will not. Learn where they are."
+    },
+    "beside-it": {
+      "name": "Beside it",
+      "offer": "Go to the light in the far end. Then be nothing, beside it.",
+      "steps": [
+        {
+          "goal": "Go to the heart of the hull",
+          "nudge": "The far end of the largest piece."
+        },
+        {
+          "goal": "Withdraw beside the light",
+          "nudge": "Let the fog take you, there.",
+          "done": "For a moment there is no one to keep still for. The light breathes out."
+        }
+      ],
+      "done": "That is what I do for you. Now you know what it is for."
+    },
+    "feeding-the-fire": {
+      "name": "Feeding the fire",
+      "offer": "Dead pine. The grey ones standing at the edge of the burn, below the town. Thirty years dry. They burn slow and clean, no spit in them. Eight lengths. Birch is no good to it. Birch is half stone. It spits birch back.",
+      "steps": [
+        {
+          "goal": "Cut 8 lengths of dead pine at the burn's edge, below Kiln",
+          "remind": "The grey ones, standing. Not the birch.",
+          "nudge": "Walk down out of the town until the ground goes black. The dead pine stands at the edge of the burn.",
+          "done": "Grey columns, scaled, with no fronds left on them. They come down easily. Eight lengths, light for their size."
+        },
+        {
+          "goal": "Bring the pine to Bren at the furnace",
+          "remind": "Eight lengths. Hand them over one at a time.",
+          "nudge": "Bren is at the lit furnace. He will not leave the door."
+        }
+      ],
+      "done": "There. Watch. Not at it. Beside it. It likes that. You can tell because the street is warmer. That is two days. Here, it is a furnace cap. It has turned a few falling bricks. You are going up, they say. Things fall up there too.",
+      "accept": "Eight lengths.",
+      "accepted": "There is boar in the birch. They do not like you between them and wherever they have decided to be.",
+      "declined": "Then I will burn the shutters. I have burned most of the shutters."
+    },
+    "clay": {
+      "name": "Clay",
+      "offer": "Vent clay. Grey, greasy, warm when you dig it. Six lumps. The trouble is the adders: they lie on the warm ground by the vents, and the clay is under the warm ground. Move them on and dig. I will swap you something off the shelf, and you will think you got the better of it, and so will I. That is a good trade.",
+      "steps": [
+        {
+          "goal": "Clear 4 adders from the warm ground by the vents, and dig",
+          "remind": "If the ground hisses, that is the ground. If it hisses and moves, that is an adder.",
+          "nudge": "The vents steam on the hot ground round the town. The adders lie on the rock beside them.",
+          "done": "The ground is still. You dig where it is warmest, and the clay comes up grey and soft. Six lumps."
+        },
+        {
+          "goal": "Bring 6 lumps of clay to Marl",
+          "remind": "Six. I counted the shelf, I know what I can spare.",
+          "nudge": "Marl is in the yard, clay to the elbows."
+        }
+      ],
+      "done": "Good. Leggings, and four tins. I would have given you three tins. They were all good choices, I do not stock bad ones. Come back when you have something that clinks.",
+      "accept": "Six lumps.",
+      "accepted": "North side of the town is best. Mind your ankles.",
+      "declined": "Then look at the shelf and suffer."
+    },
+    "something-that-grew": {
+      "name": "Something that grew",
+      "offer": "It says you have come a long way to stand near it. If you want to give it something, give it something that grew. Not wood. Bren gives it wood. Something small. Frost berries, from the shrubs below the town. Five. Lay them at the mouth, a little to one side.",
+      "steps": [
+        {
+          "goal": "Pick 5 frost berries",
+          "remind": "Five. It does not count. I do.",
+          "nudge": "Frost shrubs grow on the slopes below the town, where the ground is not hot."
+        },
+        {
+          "goal": "Lay the berries at the furnace mouth, a little to one side",
+          "remind": "Do not look into it. Beside it.",
+          "nudge": "The lit furnace is at the top of the street. Bren will move his feet for you.",
+          "done": "The fire leans toward them, the way Olun's leaned. Then they are gone. Bren does not look round."
+        },
+        {
+          "goal": "Tell Ine it is done",
+          "nudge": "Ine stands at the stone by the furnace."
+        }
+      ],
+      "done": "It says thank you. It does not say that. I say it for it. It says one more thing. There is a gate in the pass, and it shut the same day the sea did. It felt both. The sea it understands. The gate it does not. If you go up, ask the watchman why.",
+      "accept": "Five berries.",
+      "accepted": "It will not thank you. It is not that kind.",
+      "declined": "It does not mind. It has had a great deal of nothing."
+    },
+    "a-coat-for-the-climb": {
+      "name": "A coat for the climb",
+      "offer": "That thing you are wearing is for fog. Up there it is for nothing. Four boar hides and I will have you a coat by the time you have finished telling me you do not need one.",
+      "steps": [
+        {
+          "goal": "Fell 4 boars in the birch of the burn",
+          "remind": "They come face first. The plate takes the first blow, so make it the second.",
+          "nudge": "The boars root in the birch below the town, where the ground goes black."
+        },
+        {
+          "goal": "Bring 4 boar hides to Marl",
+          "remind": "Whole ones. I can sew round a hole, but I charge for it.",
+          "nudge": "Four hides. Not every boar gives a good one."
+        }
+      ],
+      "done": "There. Hide out, felt in. You look like a herder. That is a compliment up there and nowhere else. Edda's lot went up in shawls. If you see them, tell them I have a coat each on the shelf and no price on them.",
+      "accept": "Four hides.",
+      "accepted": "Whole ones, if you can.",
+      "declined": "Then I will see you when you come back down blue."
+    },
+    "up-to-the-hut": {
+      "name": "The road up",
+      "offer": "You have a coat. Now you want the road. Everybody does, this month. It goes on from the north gate, past the last hut and up into the fog. There is a herder at the hut, Ketil, with a low opinion of everybody. He sees who goes up. Ask him if Edda's lot went past. Take these. Nobody up there has a shop.",
+      "steps": [
+        {
+          "goal": "Climb the road from Kiln's north gate to the last hut",
+          "remind": "Trees, then little trees, then no trees. Then the hut.",
+          "nudge": "The road leaves Kiln by the north gate and climbs. The last hut is the highest roof below the fog."
+        },
+        {
+          "goal": "Ask Ketil if Edda's family went past",
+          "remind": "Ask Ketil if Edda's family went past.",
+          "nudge": "Ketil walks about the hut with his goats.",
+          "done": "Another one. That is eight up this season, and three and a half down. Edda? The woman with two children. She is in my loft. She will not come out and she will not go down. The other family went on up. The fog has a top. Did nobody tell you?"
+        }
+      ],
+      "done": "Rest at my fire, if you mean to stay. The goats will not mind. I mind a little.",
+      "accept": "I will ask him.",
+      "accepted": "Go in daylight. And if you come out above the fog, stop a moment. People say it is worth stopping for. I went once. Too much sky.",
+      "declined": "It is still open. Only thing in town that is."
+    },
+    "strays": {
+      "name": "Strays",
+      "offer": "Three of mine are up on the scree and will not come down. They can smell the wolves, and they are being stupid about it, which for a ram is saying something. Bring them in. Do not hit them. I should not have to say that. I have had to say that.",
+      "steps": [
+        {
+          "goal": "Climb onto the scree above the hut and find the strays",
+          "remind": "Up. Where the heather stops.",
+          "nudge": "The scree is above the hut, where the heather gives out.",
+          "done": "Three of them, standing apart, facing nothing. One looks at the sprig. Then at you. Then, with great suspicion, at the sprig."
+        },
+        {
+          "goal": "Walk back down to the hut with the juniper held out. Do not run",
+          "remind": "Walk. Do not run, they will think you know something.",
+          "nudge": "The hut is below you. The rams are behind you, pretending not to be."
+        }
+      ],
+      "done": "Three. Good. Here. Cheese. It is the only thing I make, and I do not make it well.",
+      "accept": "How?",
+      "accepted": "Juniper. Here, I have broken you a sprig. Hold it where they can see. They will follow the sprig. They are not following you. Do not take it to heart.",
+      "declined": "Then they will come down when they are hungry. Or they will not."
+    },
+    "the-top-of-the-fog": {
+      "name": "The top of the fog",
+      "offer": "The fog is higher. A hand a week, on that rock. When they built this hut it stood in the sun all summer. Now I am under it by noon. Go up the road to the cairn at the top and look down. Then come and tell me how far under it my roof is now. I do not go up any more. I do not like what it shows me.",
+      "steps": [
+        {
+          "goal": "Climb to the cairn at the top of the fog",
+          "remind": "Keep moving in the thick part. It is thickest just below the top. It always is.",
+          "nudge": "The road goes on up from the hut, into the fog and out of it. The cairn is at the top.",
+          "done": "The white thins. Then there is no white. Below you, a floor of fog with the whole land under it. A thread of smoke comes up through it far to the south: Kiln's one chimney. Ketil's roof is gone."
+        },
+        {
+          "goal": "Tell Ketil what you saw",
+          "nudge": "Ketil is at the hut, below the fog.",
+          "done": "Gone. Not even the chimney. Well. That is what the rock said too."
+        }
+      ],
+      "done": "It is not weather. Weather goes away. Here. More cheese. You have eaten the other, I can tell by your face.",
+      "accept": "I will go up and look.",
+      "accepted": "Go in daylight. Come out the top, and stand there a while. It is the only place I know where you can see how much there is.",
+      "declined": "Then I will look at the rock. It says the same thing every week."
+    },
+    "the-old-ram": {
+      "name": "The old ram",
+      "offer": "You went up past the rams and did not hit them. So I can ask you this. There is an old one up on the scree. Mine, once. He has stopped eating, and he stands facing nothing, and he will not come in and he will not lie down. I cannot do it. I have tried. Do it quickly. Then bring me a handful of his wool. There is a woman in my loft with two cold children. It will go over the gaps.",
+      "steps": [
+        {
+          "goal": "Find the old ram on the scree, and end it quickly",
+          "remind": "Quickly. He has been patient long enough.",
+          "nudge": "The rams stand about on the scree above the hut and up toward the fog.",
+          "done": "He does not run. He turns his head to you, slowly, and then he is down. The white between his plates is warm under your hand."
+        },
+        {
+          "goal": "Bring the white wool to Ketil",
+          "remind": "The wool. For the loft.",
+          "nudge": "Ketil is at the hut."
+        }
+      ],
+      "done": "Yes. That is his. He was older than the hut. I will put it over the gaps tonight. The woman in the loft is called Edda. She came up with another family, and at the thick part she turned round and they did not. If you go on up, they are at the top.",
+      "accept": "I will do it.",
+      "accepted": "Do not tell me which one. I will know.",
+      "declined": "Then he will stand there until he does not. That is also a way."
+    },
+    "oil-for-the-beacon": {
+      "name": "Oil for the beacon",
+      "offer": "The carrier left three casks under my eaves a season ago, and did not come back for them. They are for the tower at the Watch. I am not going up. I have been up. Take one. It is heavy and it sloshes, and when you are in the thick part you will want to put it down. Do not put it down. You will not find it again.",
+      "steps": [
+        {
+          "goal": "Carry the cask up through the fog to the Watch",
+          "remind": "Keep the hill on your right hand, and keep climbing.",
+          "nudge": "The road goes up from the hut, through the fog, past the cairn at the top, to the wall in the pass.",
+          "done": "A street with a gate at each end. One of them is the wrong way round: the bar is on the other side."
+        },
+        {
+          "goal": "Give the oil to Aun, on the tower",
+          "remind": "Is that Ketil's? Bring it here.",
+          "nudge": "Aun keeps the beacon on the tower, on the east side of the street."
+        }
+      ],
+      "done": "Ketil's eaves. I knew it. I have been burning the lamp at half for forty nights so it would last. Do you know what a beacon is for? Not for seeing by. It is so that something else can find you. There. Full. That is the first thing anyone has carried up here that was not a question.",
+      "accept": "I will carry one.",
+      "accepted": "If you hear music in the thick part, that is not the fog. Go toward it.",
+      "declined": "Then he will burn what he has. He has been burning what he has."
+    },
+    "the-white-floor": {
+      "name": "The white floor",
+      "offer": "Stand on the top of it. Brace. Let the wind try.",
+      "steps": [
+        {
+          "goal": "At the cairn above the fog, Brace, and stand",
+          "nudge": "The wind comes over the top from the north.",
+          "done": "Below you, everything. You are the only thing standing up out of it."
+        },
+        {
+          "goal": "Grind, so the rock under you knows you",
+          "nudge": "This rock is mine too. It has not heard me in a long time."
+        }
+      ],
+      "done": "It heard. All of it is one stone, under the fog. Remember that when you are under it again."
+    },
+    "as-far-as-the-shore": {
+      "name": "As far as the shore",
+      "offer": "I do not come this high. Face where the sea was, and Mend. I will feel it.",
+      "steps": [
+        {
+          "goal": "At the cairn, face south toward the camp, and Mend",
+          "nudge": "The camp is far to the south, under the fog, by the wreck.",
+          "done": "Faint. But there. They are still by the fire."
+        },
+        {
+          "goal": "Face north toward the Watch, and Mend",
+          "nudge": "The Watch is on the pass, north, above the fog.",
+          "done": "People up there too. I did not know. Nobody carried me there."
+        }
+      ],
+      "done": "Two fires, and you between them. That is the most of me there has been in one place for a long time."
+    },
+    "ranges-from-the-top": {
+      "name": "Ranges from the top",
+      "offer": "Three marks, from the top. Take the range of each. Do not fire.",
+      "steps": [
+        {
+          "goal": "From the cairn, face Kiln and Reckon",
+          "nudge": "Kiln is south, down the road, under the fog.",
+          "done": "One thousand seven hundred and forty-six. One chimney. It is the only one drawing."
+        },
+        {
+          "goal": "Face the last hut and Reckon",
+          "nudge": "The hut is below you on the road, under the white.",
+          "done": "Six hundred and sixty-three. Under. The herder is looking up."
+        },
+        {
+          "goal": "Face the Watch's beacon and Reckon",
+          "nudge": "The Watch is north, on the pass.",
+          "done": "One thousand four hundred and twenty-four. It turns. Nobody is turning it."
+        }
+      ],
+      "done": "Three more I will never fire on. That is six. Learn where they are."
+    },
+    "nothing-to-hide-in": {
+      "name": "Nothing to hide in",
+      "offer": "Withdraw. There is nothing up here to take you. Try anyway.",
+      "steps": [
+        {
+          "goal": "At the cairn above the fog, Withdraw",
+          "nudge": "Here. On the top of me.",
+          "done": "You are still in plain sight. Above me, nobody hides. Not even me."
+        },
+        {
+          "goal": "Stand at the cairn and look down at it",
+          "nudge": "The cairn. Look down.",
+          "done": "That is all of me. From here you can see where I end. Nobody has seen that."
+        }
+      ],
+      "done": "Now you know how big I am. Do not tell the others. They think I am bigger."
+    },
+    "wolves-at-the-wall": {
+      "name": "Wolves at the wall",
+      "offer": "They come to the near gate at dusk. Pale ones, in pairs, and behind them an old one who does not come close. There is a child in the end house who is not allowed out of it, because of them. I cannot leave the lamp. I have a maul in the gatehouse that was my mother's, for the quarry. It is yours if you drive them off.",
+      "steps": [
+        {
+          "goal": "Go out by the near gate",
+          "remind": "Stay near the wall.",
+          "nudge": "The near gate is at the south end of the street, where you came in."
+        },
+        {
+          "goal": "Drive the wolves from the wall: fell 4",
+          "remind": "Put stone behind you. With your back to the wall, only two can reach you.",
+          "nudge": "They come out of the snow above the wall, two at a time. They go to whatever is warm."
+        },
+        {
+          "goal": "Tell Aun it is done",
+          "nudge": "Aun is on the tower."
+        }
+      ],
+      "done": "I saw. The old one went up. She will not be back this season, she is not a fool. Next season is next season. Take the maul.",
+      "accept": "I will go out at dusk.",
+      "accepted": "I will have the horn. I cannot help you, but I can tell you where they are.",
+      "declined": "Then the gate stays barred after dark. It is barred after dark anyway."
+    },
+    "the-end-house": {
+      "name": "The end house",
+      "offer": "There are three in the end house, waiting for the gate. A man, his wife, and a girl of about seven. They came up with another family and lost them in the thick part. They came up in shawls. The rams on the scree below the wall carry the only warm thing on this mountain. Bring me four handfuls of their wool and I will pass it through the shutter. They will not open it to me. I bar the gate on them every night.",
+      "steps": [
+        {
+          "goal": "Bring 4 handfuls of white wool to Aun",
+          "remind": "Four. The girl first.",
+          "nudge": "The rams stand on the scree below the near gate."
+        }
+      ],
+      "done": "The shutter opened a hand. The man asked if you came up past the herder's. If there was a woman there, with two children. I said I would ask you. ...Under a roof. Good. He said: good. Then he said it again. The girl says the beacon is not calling. She says it is counting.",
+      "accept": "Four handfuls.",
+      "accepted": "Do not take it to heart if the shutter does not open for you. It does not open for me.",
+      "declined": "Then they will wait in shawls. They are good at waiting. So am I."
+    },
+    "where-alder-sat": {
+      "name": "Where he sat",
+      "offer": "A lamp keeper came up the road eight days ago. No lamp. He asked for the gate. I told him. He sat by it two nights with his back against it, like a man waiting for a door he knows. On the third morning he was gone, and the gate was still shut. I keep a wall. I know where its holes are. Walk the outside of it, now the wolves are off it, and tell me I am wrong.",
+      "steps": [
+        {
+          "goal": "Walk the outside of the wall, on the snow side",
+          "remind": "All the way round, to where it meets the rock.",
+          "nudge": "Out by the near gate, and along the wall on the snow side.",
+          "done": "The wall is whole. Where it meets the mountain it goes on up as rock, and the rock is sheer. Nobody went this way."
+        },
+        {
+          "goal": "Look at the ground by the far gate",
+          "remind": "Where he sat.",
+          "nudge": "The far gate is at the north end of the street. It is the tall one.",
+          "done": "Low down, where someone sat against the gate, the snow has not settled. There are no tracks away from it. Not one."
+        },
+        {
+          "goal": "Tell Aun",
+          "nudge": "Aun is on the tower."
+        }
+      ],
+      "done": "No tracks. No. I looked too, the first morning. I wanted somebody else to look. I do not know how. That is the whole of what I know.",
+      "accept": "I will walk it.",
+      "accepted": "Keep your back to the stone if anything comes.",
+      "declined": "Then I will go on not knowing. I have got good at it."
+    },
+    "the-far-gate": {
+      "name": "The far gate",
+      "offer": "You have walked my wall and stood where he sat. You have been asking me about the gate since you came up, and so has the cantor at Kiln, with the carrier, before the carrier stopped. Put your hand on it. Then come and ask me properly. Then stay tonight. I will show you where the other light was.",
+      "steps": [
+        {
+          "goal": "Put your hand on the far gate",
+          "remind": "Your hand on it. Not a knock.",
+          "nudge": "The far gate is at the north end of the street.",
+          "done": "Oak, banded with iron, twice your height. No handle on this side. No hinge on this side. It is warm. Nothing in this street is warm. It is warm low down on the other side too. Someone is sitting against it now."
+        },
+        {
+          "goal": "Ask Aun why the gate is shut",
+          "nudge": "Aun is on the tower.",
+          "done": "From the other side, the day the fog came down. Why? I have had a season to think about that, and nights to do it in. The sea closed. The same day, the gate closed. I do not believe in two things happening on one day. That is all I have. It is not an answer."
+        },
+        {
+          "goal": "Wait for dark by the fire at the near gate",
+          "remind": "Come up when it is dark.",
+          "nudge": "The fire is at the near gate, at the south end of the street.",
+          "done": "The light goes out of the fog below. It turns grey under the stars. Up the street, the beacon has not been lit yet."
+        },
+        {
+          "goal": "Climb the tower after dark",
+          "nudge": "Aun is waiting on the tower with a taper.",
+          "done": "Night one hundred and three since the gate. He lights it. The beam goes out over the fog where the sea was, and round over the pass. There. Past the gate, on the shoulder of that hill. That is where the other one was. Nothing. From the street below, small: One. Then, very far off, a light comes on. It turns, once. Two! It is gold. It goes out."
+        },
+        {
+          "goal": "Speak to Aun",
+          "nudge": "Aun has not moved."
+        }
+      ],
+      "done": "That is not theirs. Theirs was white. Forty years. I know every lamp on this mountain. I do not know that one.",
+      "accept": "I will ask you properly.",
+      "accepted": "Do not knock. Nobody answers knocking.",
+      "declined": "It will still be shut. Come back when you want to know."
     }
   },
   "ships": {
@@ -1179,7 +2020,16 @@
     "leave": "Behind you someone puts wood on the fire. You do not need to look to know who.",
     "steps": {
       "first-watch/1": "The fire leans toward them, and then they are gone. Olun watches you watch it.",
-      "a-warm-stone/2": "There is no thanks from anyone. Olun looks at the stone, and at you, and says nothing."
+      "a-warm-stone/2": "There is no thanks from anyone. Olun looks at the stone, and at you, and says nothing.",
+      "odas-line/2": "She rows out along the line into the fog. It runs through your hands, slow, then not at all. Then it goes slack. Behind you, oars. She comes in at the quay. The same quay. The line is coiled at her feet.",
+      "lamps/4": "The fog thins above you for a moment. Far up and far ahead, high on the mountain, a light turns slowly. Seen from here, it looks like it is calling. Then the fog closes.",
+      "the-well/3": "You do not look back. Nobody from the village did either.",
+      "listen-for-it/2": "Behind you, at the door, someone has stopped. A pry bar scrapes the deck, and is still.",
+      "feeding-the-fire/1": "Everything here is thirty years old. The birches. The ash under them. Nothing is older and nothing is younger.",
+      "the-top-of-the-fog/1": "No words. One sound: the wind.",
+      "the-old-ram/1": "Somewhere below, a goat's shell rings, once, and stops.",
+      "the-far-gate/4": "Aun has not moved. The beacon turns.",
+      "the-far-gate/5": "The far gate stays shut. For now."
     }
   },
   "trials": {
@@ -1540,11 +2390,15 @@
       "quay": {
         "again": "Still here. So is the boat. So is the water.",
         "ask": {
-          "turn": "You did not turn?"
+          "turn": "You did not turn?",
+          "line": "What did it feel like, out there?"
         }
       },
       "turn": {
         "say": "I have rowed this mouth since I could lift an oar. I know when I turn. The water turned. Or the quay did. I have stopped caring which."
+      },
+      "line": {
+        "say": "Like rowing. That is the trouble with it. Nothing pulls, nothing pushes. You row out, and you row in, and you never once turn the boat."
       }
     }
   },
