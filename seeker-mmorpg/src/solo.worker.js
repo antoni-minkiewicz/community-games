@@ -1,13 +1,27 @@
 // Solo: the host in a worker in the page. The page talks to it by messages exactly as it
-// would to a server. The save is kept in the browser (IndexedDB) under this game's own name.
+// would to a server. Everything is kept in the browser (IndexedDB) under this game's own name:
+// the roster (roster.js), one world per Story character under 'story:<id>', the test
+// character's under 'test'. No host runs until the page asks to play.
 //
-// From the page: { t: 'send', m }  a protocol message      { t: 'save' }  save now
-//                { t: 'export' }   ask for the save text   { t: 'import', text }
-// To the page:   { t: 'news', text }  { t: 'export', text }  { t: 'imported' }  { t: 'trouble', why }
+// From the page:
+//   { t: 'list' }                              answer with the roster
+//   { t: 'create', name, cls, look }           a new Story character; answer 'created'
+//   { t: 'setClass', id, cls }                 give a character made before classes its class
+//   { t: 'rollGo', card }                      make the test character from a roll, replacing the last
+//   { t: 'play', id }                          load that world, start the host, join; answer 'playing'
+//   { t: 'menu' }                              save, stop the host; answer 'atMenu'
+//   { t: 'delete', id }                        remove a character and its world
+//   { t: 'export', id }                        answer 'export' with the file and its name
+//   { t: 'import', text, into }                into 'story' adds a character; into 'test' replaces it
+//   { t: 'send', m }  a protocol message       { t: 'save' }  save now
+// To the page:
+//   { t: 'list', roster }  { t: 'created', id }  { t: 'playing', entry }  { t: 'atMenu' }
+//   { t: 'news', text }  { t: 'export', text, file }  { t: 'trouble', why, fatal }
 
 import { loadContent } from './load-content.js';
-import { createWorld, fromSave, unpackSave } from './sim/index.js';
+import { createWorld, fromSave, unpackSave, toSave, packSave } from './sim/index.js';
 import { createHost } from './host/host.js';
+import * as R from './roster.js';
 
 const KEY = 'solo';
 const TICK_MS = 250;
@@ -27,69 +41,163 @@ function db() {
     q.onerror = () => no(q.error);
   });
 }
+// fn(store) runs in one transaction; whatever it returns (a request or a value) is the answer.
 async function kv(mode, fn) {
   const d = await db();
   return new Promise((ok, no) => {
     const tx = d.transaction('kv', mode);
     const q = fn(tx.objectStore('kv'));
-    tx.oncomplete = () => { d.close(); ok(q.result); };
+    tx.oncomplete = () => { d.close(); ok(q instanceof IDBRequest ? q.result : q); };
     tx.onerror = () => { d.close(); no(tx.error); };
   });
 }
-const loadText = () => kv('readonly', (s) => s.get('save')).catch(() => null);
-const storeText = (text) => kv('readwrite', (s) => s.put(text, 'save'));
+const get = (key) => kv('readonly', (s) => s.get(key));
+// The roster and a world are written in one transaction, so the list never disagrees with a world.
+const put = (pairs, drop = []) => kv('readwrite', (s) => { for (const [k, v] of pairs) s.put(v, k); for (const k of drop) s.delete(k); });
 
-let host = null, session = null, content = null;
+let content = null, classes = null, roster = null;
+let host = null, session = null, entry = null, loop = 0, timer = 0;
 const early = [];
+const now = () => Date.now();
 
 async function start() {
   content = await loadContent(read);
-  const text = await loadText();
-  let world;
-  if (text) {
-    try { world = fromSave(content, unpackSave(text)); }
-    catch (e) { postMessage({ t: 'trouble', why: String(e.message || e), fatal: true }); return; }
-  } else {
-    world = createWorld(content, (Date.now() % 2147483647) | 0);
+  classes = JSON.parse(await read('classes.json')).classes;
+  roster = await get('roster');
+  if (!roster) {
+    roster = R.emptyRoster();
+    const old = await get('save'); // the one world kept before characters
+    if (old) {
+      const e = R.fromOldSave(roster, now());
+      await put([['roster', roster], [R.worldKey(e), old]], ['save']);
+    }
   }
+}
+const ready = start();
+
+async function play(id) {
+  const e = roster.chars.find((c) => c.id === id);
+  if (!e) throw new Error('That character is not here any more.');
+  const text = await get(R.worldKey(e));
+  const world = text ? fromSave(content, unpackSave(text)) : createWorld(content, (now() % 2147483647) | 0);
+  entry = e;
   host = createHost({ world, now: () => performance.now(), tickMs: TICK_MS });
-  session = host.join(KEY, 'Wanderer');
+  session = host.join(KEY, e.name);
   session.onNews((t) => postMessage({ t: 'news', text: t }));
   for (const m of early.splice(0)) session.send(m);
+  R.played(roster, e.id, now());
+  await save(true);
 
   let due = performance.now() + TICK_MS;
-  const loop = () => {
-    const now = performance.now();
+  const tick = () => {
+    const t = performance.now();
     let n = 0;
-    while (now >= due && n < CATCH_UP) { host.tick(); due += TICK_MS; n++; }
-    if (now >= due) due = now + TICK_MS; // hidden for longer than that: the world rested
-    setTimeout(loop, Math.max(0, due - performance.now()));
+    while (t >= due && n < CATCH_UP) { host.tick(); due += TICK_MS; n++; }
+    if (t >= due) due = t + TICK_MS; // hidden for longer than that: the world rested
+    loop = setTimeout(tick, Math.max(0, due - performance.now()));
   };
-  setTimeout(loop, TICK_MS);
-  setInterval(save, 1000);
+  loop = setTimeout(tick, TICK_MS);
+  timer = setInterval(() => save(), 1000);
+  postMessage({ t: 'playing', entry: e });
 }
 
-let saving = false;
+async function stop() {
+  if (!host) return;
+  clearTimeout(loop); clearInterval(timer);
+  await save(true);
+  session?.close();
+  host = null; session = null; entry = null;
+}
+
+let saving = null;
 async function save(force = false) {
-  if (!host || saving || (!host.dirty && !force)) return;
-  saving = true;
-  try { await storeText(host.save()); } catch (e) { postMessage({ t: 'trouble', why: 'The game could not be saved in this browser: ' + (e?.message || e) }); }
-  saving = false;
+  if (!host || (!host.dirty && !force)) return;
+  if (saving) { await saving; if (!force) return; }
+  const h = host, e = entry;
+  saving = (async () => {
+    try { await put([['roster', roster], [R.worldKey(e), h.save()]]); }
+    catch (err) { postMessage({ t: 'trouble', why: 'The game could not be saved in this browser: ' + (err?.message || err) }); }
+  })();
+  await saving;
+  saving = null;
 }
 
-onmessage = async (e) => {
-  const d = e.data;
-  if (d.t === 'send') { if (session) session.send(d.m); else early.push(d.m); }
-  else if (d.t === 'save') save(true);
-  else if (d.t === 'export') postMessage({ t: 'export', text: host ? host.save() : '' });
-  else if (d.t === 'import') {
-    try {
-      fromSave(content, unpackSave(d.text)); // refuse what would not load
-      host = null; // nothing more is saved over it
-      await storeText(d.text);
-      postMessage({ t: 'imported' });
-    } catch (err) { postMessage({ t: 'trouble', why: 'That file is not a save this game can read: ' + (err?.message || err) }); }
+// Refuses what would not load; returns the world's text.
+function check(text) { fromSave(content, unpackSave(text)); return text; }
+
+const handlers = {
+  list: async () => postMessage({ t: 'list', roster }),
+  create: async (d) => {
+    const e = R.addStory(roster, d, now());
+    await put([['roster', roster]]);
+    postMessage({ t: 'created', id: e.id });
+  },
+  setClass: async (d) => {
+    const e = roster.chars.find((c) => c.id === d.id);
+    if (e) { e.cls = d.cls; await put([['roster', roster]]); }
+    postMessage({ t: 'list', roster });
+  },
+  rollGo: async (d) => {
+    if (host?.world && entry?.mode === 'test') await stop();
+    const e = R.setTest(roster, d.card, now());
+    const world = createWorld(content, d.card.seed | 0);
+    await put([['roster', roster], ['test', packSave(toSave(world))]]);
+    postMessage({ t: 'created', id: e.id });
+  },
+  play: async (d) => { await stop(); await play(d.id); },
+  menu: async () => { await stop(); postMessage({ t: 'atMenu' }); },
+  delete: async (d) => {
+    const e = roster.chars.find((c) => c.id === d.id);
+    if (!e) return;
+    if (entry?.id === e.id) await stop();
+    R.remove(roster, e.id);
+    await put([['roster', roster]], [R.worldKey(e)]);
+    postMessage({ t: 'list', roster });
+  },
+  export: async (d) => {
+    const e = roster.chars.find((c) => c.id === (d.id ?? entry?.id));
+    if (!e) return;
+    if (entry?.id === e.id) await save(true);
+    const text = (await get(R.worldKey(e))) || packSave(toSave(createWorld(content, 1)));
+    postMessage({ t: 'export', text: R.packFile(e, text), file: R.fileName(e, classes) });
+  },
+  import: async (d) => {
+    let file;
+    try { file = R.unpackFile(d.text); check(file.text); }
+    catch (err) { throw new Error('That file is not a save this game can read: ' + (err?.message || err)); }
+    const head = file.head || { mode: 'story' };
+    if (d.into === 'test') {
+      // a Story character can be looked at in Test; the Story save it came from is not touched
+      const card = { roll: head.roll || 'from a file', seed: 0, pins: head.pins || {}, cls: head.cls || null, level: head.level || null, points: head.points || null, name: head.name || 'Wanderer', look: head.look || R.defaultLook(), ship: head.ship || null };
+      if (entry?.mode === 'test') await stop();
+      const e = R.setTest(roster, card, now());
+      await put([['roster', roster], ['test', file.text]]);
+      postMessage({ t: 'created', id: e.id });
+      return;
+    }
+    if (head.mode === 'test') throw new Error('That is a Test character. It can be opened in Test, not in Story.');
+    const e = R.addStory(roster, { name: R.freeName(head.name || nameInSave(file.text) || 'Wanderer', roster), cls: head.cls, look: head.look }, now());
+    await put([['roster', roster], [R.worldKey(e), file.text]]);
+    postMessage({ t: 'created', id: e.id });
+  },
+};
+
+// The name a save from before characters gave its one player.
+function nameInSave(text) {
+  const m = /^\{[^\n]*"name":"([^"]+)"/m.exec(text.split('#player')[1] || '');
+  return m ? m[1] : null;
+}
+
+onmessage = async (ev) => {
+  const d = ev.data;
+  if (d.t === 'send') { if (session) session.send(d.m); else early.push(d.m); return; }
+  if (d.t === 'save') { save(true); return; }
+  try {
+    await ready;
+    await handlers[d.t]?.(d);
+  } catch (err) {
+    postMessage({ t: 'trouble', why: String(err?.message || err), fatal: d.t === 'play' });
   }
 };
 
-start().catch((e) => postMessage({ t: 'trouble', why: String(e?.message || e), fatal: true }));
+ready.catch((e) => postMessage({ t: 'trouble', why: String(e?.message || e), fatal: true }));

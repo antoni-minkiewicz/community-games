@@ -15,7 +15,7 @@ import { PAL } from './palette.js';
 import { U, worldMaterial, glowMaterial, skyMesh, paint, MAX_LIGHTS } from './materials.js';
 import { createPixelRenderer } from './pixel.js';
 import { treeGeometries } from './trees.js';
-import { Seeker, GOLD, NEUTRAL, pose as pose0, mixPose, walkPose, pickPose, hopPose } from './seeker.js';
+import { Seeker, GOLD, NEUTRAL, CLOAKS, pose as pose0, mixPose, walkPose, pickPose, hopPose } from './seeker.js';
 
 export const M = 1.5; // meters in a tile
 const PAD = 270; // how far the land goes past the map, in tiles (about 405 m: past the fog)
@@ -300,10 +300,14 @@ export function createScene(canvas, content) {
   const SCALE = 1.6 / 1.75, STEP = 1000 / 12, HOP_MS = 620, HOP_M = 0.62, CYCLE = 1.9; // meters per two steps
   const shadowGeom = paint(new THREE.CircleGeometry(0.34, 12).rotateX(-Math.PI / 2), 0x05060a);
   const shadowMat = worldMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
-  function figure(self) {
+  // look (yours only): { height, build, cloak } from content/looks.json. The cloak is always
+  // the gold, new, worn or faded, so it stays the one yellowish thing in view.
+  const HEIGHT = { short: 0.94, middling: 1, tall: 1.06 }, BUILD = { slight: 0.9, even: 1, broad: 1.12 };
+  function figure(self, look = null) {
     const g = new THREE.Group();
-    const rig = new Seeker(g, self ? GOLD : NEUTRAL, self ? 0.4 : 0.15);
-    rig.root.scale.setScalar(SCALE);
+    const rig = new Seeker(g, self ? (CLOAKS[look?.cloak] || GOLD) : NEUTRAL, self ? 0.4 : 0.15);
+    const h = HEIGHT[look?.height] || 1, b = BUILD[look?.build] || 1;
+    rig.root.scale.set(SCALE * b, SCALE * h, SCALE * (1 + (b - 1) * 0.6));
     const shadow = new THREE.Mesh(shadowGeom, shadowMat);
     shadow.position.y = 0.04;
     g.add(shadow);

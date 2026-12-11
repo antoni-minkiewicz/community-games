@@ -3,6 +3,24 @@
 Status: a plan, written on 2026-12-11. Nothing built. Read [DECISIONS.md](DECISIONS.md),
 [stage-1-solo.md](stage-1-solo.md) and [classes.md](classes.md) first.
 
+**Built on 2026-12-11: the menus.** The title, the Story character list, making a character
+and the Test roll are in (`src/client/front.js`, `src/roster.js`, `src/solo.worker.js`,
+`content/classes.json`, `content/looks.json`). How it differs from the plan below, for now:
+
+- **The save keeps format 2.** The roster (one line per character) and one world per
+  character are in; the class, look and roll live on the roster and on a `#character` line
+  at the head of an exported file, which older versions skip. Format 3 comes with the class
+  system, which is when the player record needs them.
+- **Look is height, build and the cloak's weather** (new, worn, faded). The cloak stays the
+  Seeker's gold, because the Codex keeps it the one yellowish thing in view, so there is no
+  coat colour. One cowl, so no choice of head yet.
+- **Test's Go makes a fresh world** with the rolled name and look. The level, points and ship
+  are on the card and in the list, but nothing in the world uses them until the class system
+  exists. No gear line and no F2 panel yet.
+- **Settings on the title is the Esc menu's settings.** In the world, the Esc menu has
+  Main menu (saves, then back to the title) and Export character; import is in the
+  character list and the Test screen.
+
 This changes one line of the stage 1 plan: "No title screen that has to be clicked through,
 no name to enter, no account." There is now a title screen with two ways in. It still
 gets you playing within seconds: the title opens with **Continue** chosen, so Enter puts

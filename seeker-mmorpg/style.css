@@ -142,3 +142,68 @@ body.nohud #menuBtn { opacity: 0.4; }
   #hint { padding: calc(var(--u) * 3) calc(var(--u) * 7); }
   #mid { bottom: calc(var(--gap) + var(--sb) + var(--u) * 18); }
 }
+
+/* ---------------------------------------------------------------- the way in: title, characters, test (front.js)
+   The Esc menu's rows on plates at the left, the chosen row's words on a plate at the right,
+   buttons along the bottom, and the character standing free in the middle. */
+body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packToggle, body.atfront #mid, body.atfront #jump, body.atfront #labels, body.atfront #fps { display: none !important; }
+.front { position: fixed; inset: 0; z-index: 4; display: none; pointer-events: none; }
+.front.on { display: block; }
+.front .plate { --edge: #6b6258; pointer-events: auto; }
+.front .fleft { position: absolute; left: calc(var(--u) * 12 + var(--sl)); top: 50%; transform: translateY(-50%); width: calc(var(--u) * 120); display: flex; flex-direction: column; gap: calc(var(--u) * 8); }
+.front .fright { position: absolute; right: calc(var(--u) * 12 + var(--sr)); top: 50%; transform: translateY(-50%); width: calc(var(--u) * 110); }
+.front .ffoot { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 10 + var(--sb)); display: flex; justify-content: center; flex-wrap: wrap; gap: calc(var(--u) * 3); pointer-events: auto; padding: 0 calc(var(--u) * 6); }
+.front .ffoot .btn { display: inline-flex; align-items: center; padding: var(--u) calc(var(--u) * 4) var(--u) var(--u); }
+.front .ffoot .btn .kc { margin-right: calc(var(--u) * 2); }
+.front .ffoot .btn.off { color: var(--disabled); cursor: default; }
+.front .ffoot .btn.off .kc { color: var(--disabled); }
+.front .fplate { padding: calc(var(--u) * 5) calc(var(--u) * 7) calc(var(--u) * 6); }
+.front .fhead { display: flex; justify-content: space-between; align-items: center; color: var(--gold); letter-spacing: var(--u); text-transform: uppercase; margin-bottom: calc(var(--u) * 3); }
+.front .muted { color: var(--muted); }
+.front .mtext { margin: 0 0 calc(var(--u) * 3); }
+.front .mrow { display: grid; grid-template-columns: calc(var(--u) * 8) 1fr auto; align-items: center; color: var(--muted); cursor: pointer; min-height: var(--lh); column-gap: calc(var(--u) * 3); }
+.front .mrow.sel { color: var(--gold); }
+.front .mrow.dim, .front .mrow.dim .mdet { color: var(--disabled); }
+.front .mrow.dim.sel { color: var(--muted); }
+.front .dia { color: var(--gold); }
+.front .mdet { color: var(--muted); white-space: nowrap; }
+.front .mrow.sel .mdet { color: var(--text); }
+.front .mv { display: flex; gap: calc(var(--u) * 2); align-items: center; }
+.front .mv .val { min-width: calc(var(--u) * 34); text-align: center; color: var(--text); }
+.front .arr { color: inherit; padding: 0 calc(var(--u) * 2); }
+.front .mrow .field { grid-column: 2 / 4; width: 100%; margin: var(--u) 0; }
+.front .fplate > .field { width: 100%; margin-bottom: calc(var(--u) * 2); }
+.front .fnote { margin-top: calc(var(--u) * 3); color: var(--text); }
+.front p { margin: 0 0 calc(var(--u) * 2); }
+.front .fspirit { color: var(--text); }
+.front .fline { color: var(--muted); }
+.front .fbig { margin-bottom: calc(var(--u) * 3); }
+.front .ftree { display: flex; justify-content: space-between; gap: calc(var(--u) * 4); border-bottom: var(--u) solid rgba(41, 48, 62, 0.6); }
+.front .ftree .val { color: var(--text); }
+.front .ftree.desc { display: block; }
+.front .fout { margin-top: calc(var(--u) * 3); }
+/* magic and tech as one track of eight: cold glow for magic, the pale shell for tech */
+.front .fmt { display: flex; align-items: center; gap: calc(var(--u) * 3); margin: calc(var(--u) * 2) 0 calc(var(--u) * 4); }
+.front .fbar { display: grid; grid-template-columns: repeat(8, calc(var(--u) * 6)); gap: var(--u); height: calc(var(--u) * 3); }
+.front .fbar i { background: var(--empty); }
+.front .fbar i.m { background: var(--glow); }
+.front .fbar i.t { background: #c2c9c9; }
+.front .fsteps { display: inline-grid; grid-template-columns: repeat(3, calc(var(--u) * 8)); gap: var(--u); height: calc(var(--u) * 2); }
+.front .fsteps i { background: var(--empty); }
+.front .fsteps i.on { background: var(--gold); }
+/* the title: Low Pass's name in Tektur Pixel 30 */
+.front .ftitle { display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
+.front .ftitle .tname { font-family: 'Tektur Pixel 30', 'Tektur', sans-serif; font-size: calc(var(--u) * 30); line-height: 1; letter-spacing: calc(var(--u) * 3); }
+.front .ftitle .tsub { color: var(--muted); letter-spacing: var(--u); white-space: nowrap; }
+.front[data-screen="title"] .fplate { background: none; border-color: transparent; clip-path: none; padding-left: 0; }
+.front[data-screen="title"] .fplate .mrow { min-height: calc(var(--lh) * 1.25); }
+.front[data-screen="title"] .ffoot { display: none; }
+#modeLine { position: fixed; left: 50%; top: calc(var(--gap) + var(--st)); transform: translateX(-50%); color: var(--muted); pointer-events: none; z-index: 3; }
+
+@media (max-width: 760px), (pointer: coarse) {
+  .front .fleft { left: calc(var(--u) * 5 + var(--sl)); top: calc(var(--u) * 5 + var(--st)); transform: none; width: min(calc(var(--u) * 110), calc(55vw)); }
+  .front .fright { right: calc(var(--u) * 5 + var(--sr)); top: calc(var(--u) * 5 + var(--st)); transform: none; width: min(calc(var(--u) * 100), 40vw); }
+  .front .mrow { padding: calc(var(--u) * 1.5) 0; }
+  .front .arr { padding: var(--u) calc(var(--u) * 5); }
+  .front .ffoot .btn { padding: calc(var(--u) * 2) calc(var(--u) * 4); }
+}
