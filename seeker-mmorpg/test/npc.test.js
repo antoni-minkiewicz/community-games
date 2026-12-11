@@ -119,7 +119,10 @@ test('a marten fought to the end drops its pelt, gives experience, and comes bac
   assert.ok([...Array(world.ground.count).keys()].some((g) => world.ground.alive[g] && G.item[g] === pelt), 'a pelt lies on the ground');
   assert.ok(told(chs, p, S.XP).length > 0, 'experience was told');
   run(world, content.npcKinds[content.npcKindId.marten].respawn + 5);
-  assert.equal(N.state[n] === NPC.DEAD, false, 'it came back');
+  assert.equal(N.state[n], NPC.DEAD, 'not while Ana stands by its home');
+  putAt(world, p, P.x[p] + 40 * UNIT, P.y[p]);
+  run(world, 25);
+  assert.equal(N.state[n] === NPC.DEAD, false, 'it came back once she left');
   assert.equal(N.hurt[n], 0, 'whole again');
 });
 
@@ -199,7 +202,10 @@ test('the first quest, from Warden Ise to the end, then the next one opens', () 
   assert.ok(has(content.itemId.token), 'the reward is in the backpack');
 
   d = talkTo(ise);
-  assert.equal(d[2], DIALOG.OFFER, 'she has more work');
+  assert.notEqual(d[2], DIALOG.OFFER, 'the thornbacks are too far to walk to: nothing yet without a ship');
+  P.ship[p] = 1;
+  d = talkTo(ise);
+  assert.equal(d[2], DIALOG.OFFER, 'with a ship, she has more work');
   assert.equal(d[3], content.questId.thorns);
 });
 

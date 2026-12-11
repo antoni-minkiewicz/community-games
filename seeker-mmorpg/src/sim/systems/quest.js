@@ -96,9 +96,21 @@ export function questToOffer(world, p, kind) {
     if (quests[q].auto || stageOf(world, p, q) !== 0) continue;
     if (quests[q].cls && quests[q].cls !== world.players.cols.cls[p]) continue;
     if (quests[q].needs >= 0 && !questDone(world, p, quests[q].needs)) continue;
+    if (quests[q].ship && !world.players.cols.ship[p]) continue;
     return q;
   }
   return -1;
+}
+
+// Does player p still need this item for a step they are on (to bring someone, or to carry)?
+// What they need turns up more often for them (npc.js drops, gather.js rare finds).
+export function questWants(world, p, item) {
+  const quests = world.content.quests;
+  for (let q = 0; q < quests.length; q++) {
+    const step = stepOf(world, p, q);
+    if ((step?.type === STEP.BRING || step?.type === STEP.HAVE) && step.item === item && countItem(world, p, item) < step.count) return true;
+  }
+  return false;
 }
 
 // Player p felled a creature of this kind: it counts toward any step asking for that.

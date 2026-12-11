@@ -760,7 +760,7 @@
         "Warm yourself at the fire. Rest a while. It will still be here when you wake."
       ],
       "barks": ["The tide is turning.", "Nobody crosses today.", "Hm."],
-      "greets": ["A traveller. We do not get many.", "Come off the road a while.", "The fire is lit."]
+      "greets": ["A traveller. We do not get many.", "Come off the road a while.", "The fire is lit.", "Still here. So is the boat. So is the water."]
     },
     "hale": {
       "name": "Hale",
@@ -863,8 +863,8 @@
     "wraith": {
       "name": "Shape"
     },
-    "crab": {
-      "name": "Crab",
+    "slate-crab": {
+      "name": "Slate crab",
       "first": "Plates, laid on like slate on a roof, and under the newest plate a line of wet new stone. It is still building."
     },
     "lodger": {
@@ -877,12 +877,6 @@
       "name": "The light in the wreck",
       "greets": [
         "…"
-      ]
-    },
-    "oda": {
-      "name": "Oda",
-      "greets": [
-        "Still here. So is the boat. So is the water."
       ]
     }
   },
@@ -913,12 +907,12 @@
     },
     "thorns": {
       "name": "Thorns up the scar",
-      "offer": "There is worse than martens. Thornbacks have come down the scar, and they go for anyone who walks near. Thin them out: two will do. Maro wants their spines.",
+      "offer": "There is worse than martens. Thornbacks nest up the scar, by the first piece of hull past the stream. It is too far to walk: take your ship. They go for anyone who comes near. Thin them out: two will do. Maro wants their spines.",
       "steps": [
         {
           "goal": "Fell 2 thornbacks up the scar",
           "remind": "Two thornbacks. Eat when you are hurt, and if it goes badly, walk away: they will not follow far from home.",
-          "nudge": "The scar runs inland from the bay. Follow it past the stream to the first piece of hull. They nest round it."
+          "nudge": "The scar runs inland from the bay. Fly up it, past the stream, to the first piece of hull. They nest round it."
         },
         {
           "goal": "Bring 2 thornback spines to Surveyor Maro",

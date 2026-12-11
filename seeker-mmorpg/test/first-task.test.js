@@ -139,7 +139,7 @@ test('the Tide: a stone from the pool to where the three slept, kept warm with M
 // The gun deck is beside the store: its crabs and the Lodger, felled long ago, for these tests.
 function storeEmpty(world) {
   const N = world.npcs.cols;
-  c.spawns.forEach((s, n) => { if (s.kind === c.npcKindId.crab || s.kind === c.npcKindId.lodger) N.state[n] = NPC.DEAD; });
+  c.spawns.forEach((s, n) => { if (s.kind === c.npcKindId['slate-crab'] || s.kind === c.npcKindId.lodger) N.state[n] = NPC.DEAD; });
   rebuild(world);
 }
 

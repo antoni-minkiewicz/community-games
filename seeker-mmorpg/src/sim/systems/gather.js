@@ -10,6 +10,10 @@ import { roll, rand } from '../rng.js';
 import { levelOf } from '../content.js';
 import { inReach, motionOf, moving, STANDING, STOPPING } from './move.js';
 import { addItem, packFull } from './pack.js';
+import { questWants } from './quest.js';
+
+// A rare find a quest of yours asks for: one in this many at most.
+const WANTED_IN = 4;
 
 const WHAT_ROLL = 1, WHAT_RARE = 2, WHAT_LOOT = 3;
 
@@ -81,7 +85,8 @@ export function attempt(world, ch, p, tick) {
   const chance = Math.min(62000, kind.chance + kind.chancePerLevel * (lvl - 1));
   if (roll(world.seed, tick, p, WHAT_ROLL * 65536 + n, chance)) {
     if (!addItem(world, ch, p, yieldOf(world, kind, p, n, tick), 1)) { tell(ch, p, [S.NOTE, NOTE.PACK_FULL]); stopAct(world, ch, p); return; }
-    if (kind.rareItem && rand(world.seed, tick, p, WHAT_RARE * 65536 + n) % kind.rareIn === 0) {
+    const rareIn = kind.rareItem && questWants(world, p, kind.rareItem) ? Math.min(kind.rareIn, WANTED_IN) : kind.rareIn;
+    if (kind.rareItem && rand(world.seed, tick, p, WHAT_RARE * 65536 + n) % rareIn === 0) {
       if (!addItem(world, ch, p, kind.rareItem, 1)) tell(ch, p, [S.NOTE, NOTE.PACK_FULL]);
     }
     P.xp[xi] += kind.xp;

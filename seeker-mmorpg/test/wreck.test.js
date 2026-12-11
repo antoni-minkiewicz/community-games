@@ -133,7 +133,7 @@ test('its shell turns most of a blow from in front, none from the side', () => {
   // to its side
   P.x[p] = N.x[n] - ((N.fy[n] * 220) >> 10); P.y[p] = N.y[n] + ((N.fx[n] * 220) >> 10);
   assert.equal(throughFront(world, n, p, 10), 10, 'from the side, all of it');
-  const crab = kindAt('crab');
+  const crab = kindAt('slate-crab');
   assert.equal(throughFront(world, crab, p, 10), 10, 'a crab has no hard front');
 });
 
@@ -141,13 +141,13 @@ test('the crabs of the store wake when the Lodger does, and come for the same pl
   const { world, p } = facing();
   const N = world.npcs.cols;
   for (let i = 0; i < 4; i++) {
-    const k = kindAt('crab', i);
+    const k = kindAt('slate-crab', i);
     assert.equal(N.state[k], NPC.FIGHT, `crab ${i + 1}`);
     assert.equal(N.target[k], p + 1);
   }
   // and a crab struck first does not wake the Lodger
   const { world: w2, p: p2 } = player(9);
-  startFight(w2, newChanges(), kindAt('crab'), p2, w2.tick);
+  startFight(w2, newChanges(), kindAt('slate-crab'), p2, w2.tick);
   assert.notEqual(w2.npcs.cols.state[kindAt('lodger')], NPC.FIGHT);
 });
 

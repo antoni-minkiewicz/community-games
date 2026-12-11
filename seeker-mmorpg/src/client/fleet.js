@@ -509,6 +509,8 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     // the title's Fly: take off as soon as we are aboard
     flyWhenAboard() { flyOnBoard = true; },
     get cabin() { return { at: fp, spots: interior?.spots }; },
+    // you have built a ship (some quests wait for one: systems/quest.js)
+    get hasShip() { return !!mine.owned; },
     get mode() { return mode; },
     // in the air (your ship flying, or taking off, landing, coming down): where it is in tiles
     // and its heading (0 faces +z, growing toward +x); null on the ground

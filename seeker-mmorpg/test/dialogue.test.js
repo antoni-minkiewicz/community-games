@@ -205,6 +205,7 @@ test('Ise asks why you came, and Olun remembers the answer', () => {
   t.say('decline');
   assert.ok(!t.answers().includes('why'), 'not before the first watch');
   world.players.cols.quest[p * Q + content.questId['first-watch']] = content.quests[content.questId['first-watch']].steps.length + 1;
+  world.players.cols.ship[p] = 1; // the next quest is up the scar, for those with a ship
   t.talk('ise');
   t.say('decline'); // she offers the next quest; turn it down to talk
   t.say('why');

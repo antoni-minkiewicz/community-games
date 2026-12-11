@@ -23,6 +23,7 @@
   "thorns": {
     "giver": "ise",
     "needs": "first-watch",
+    "ship": true,
     "steps": [
       { "kill": "thornback", "count": 2 },
       { "bring": "spine", "count": 2, "to": "maro" }

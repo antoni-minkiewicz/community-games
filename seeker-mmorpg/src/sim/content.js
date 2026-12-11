@@ -288,6 +288,7 @@ function compileNpcs(raw, itemId, map) {
 // giver hands over as you take the quest on: "onAccept": { items: { item: n } }.
 // "giver": "spirit" is your spirit: such a quest is for one class ("class"), from a class level
 // ("level"), and begins by itself when you come within the opening's near of its mark ("where").
+// "ship": true, a quest whose work is too far to walk to: nobody offers it until you have a ship.
 export const STEP = { TALK: 1, KILL: 2, BRING: 3, GO: 4, TRIAL: 5, GROW: 6, HAVE: 7, USE: 8, AWAY: 9 };
 export const SPIRIT = -1; // the giver of a quest your spirit gives
 export const FACE_DEG = 20;
@@ -339,6 +340,7 @@ function compileQuests(raw, itemId, skillId, npcKindId, map, classes, classId) {
       auto: !!q.auto, // begun by itself for a new Story character; while it runs, nobody offers another
       cls: cls + 1, // 0 for any class
       level: q.level | 0, // the class level it waits for
+      ship: !!q.ship, // offered only once you have a ship: its work is too far to walk to
       where: spirit ? mark(q.where) : null, // where your spirit gives it (null: not on this map)
       steps,
       xp: Object.entries(q.reward?.xp || {}).map(([s, v]) => [skillId[s], v | 0]),

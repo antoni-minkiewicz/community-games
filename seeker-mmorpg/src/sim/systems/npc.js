@@ -17,13 +17,13 @@
 
 import { S, NPC, NPC_BASE, BARK } from '../kinds.js';
 import { emit } from '../changes.js';
-import { schedule, DUE, chunkOfNpc, indexNpc, unindexNpc, npcHome } from '../world.js';
+import { schedule, DUE, chunkOfNpc, chunkKeyAt, indexNpc, unindexNpc, npcHome } from '../world.js';
 import { advance, dist, norm, hits, UNIT, RESTING } from '../motion.js';
 import { walkable } from '../map.js';
 import { rand, roll, between } from '../rng.js';
 import { fightLevel, hurtPlayer, maxHp } from './fight.js';
 import { putOnGround, armourOf } from './pack.js';
-import { questKill } from './quest.js';
+import { questKill, questWants } from './quest.js';
 import { blowChance, softenBlow, addClassXp, poison } from './class.js';
 
 const WHAT_WANDER = 30, WHAT_PAUSE = 31, WHAT_BARK = 32, WHAT_HIT = 33, WHAT_DMG = 34, WHAT_DROP = 35, WHAT_GO = 36;
@@ -553,17 +553,54 @@ export function killNpc(world, ch, n, p, tick) {
   const key = chunkOfNpc(world, n);
   emit(ch, key, [S.DOWN, who]);
   k.drops.forEach((d, i) => {
-    if (roll(world.seed, tick, who, WHAT_DROP * 16 + i, d.chance)) putOnGround(world, ch, 0, N.x[n], N.y[n], 0, d.item, d.amt, tick);
+    // what a quest of the one who felled it asks for drops more often (a rime shard, for Maro)
+    const chance = p >= 0 && questWants(world, p, d.item) ? Math.max(d.chance, WANTED_DROP) : d.chance;
+    if (roll(world.seed, tick, who, WHAT_DROP * 16 + i, chance)) putOnGround(world, ch, 0, N.x[n], N.y[n], 0, d.item, d.amt, tick);
   });
   unindexNpc(world, n, key);
   N.state[n] = NPC.DEAD; N.target[n] = 0; N.hurt[n] = 0; N.wOn[n] = 0; N.wx[n] = 0; N.wy[n] = 0;
-  N.blows[n] = 0; N.heavyAt[n] = 0; N.dived[n] = 0;
+  N.blows[n] = 0; N.heavyAt[n] = 0; N.dived[n] = 0; N.diedAt[n] = tick;
   if (!world.content.spawns[n].trial) wake(world, n, tick + Math.max(1, k.respawn));
   questKill(world, ch, p, world.content.spawns[n].kind);
   addClassXp(world, ch, p, k.xp);
 }
 
-function respawn(world, ch, n, tick) {
+// ---------------------------------------------------------------- coming back
+//
+// A creature comes back at home once its respawn has passed, but not in front of anyone: while
+// a player stands near its home it waits, up to twice its respawn, so a place you have cleared
+// stays clear while you are in it. One that wakes with another (the store's slate crabs with
+// the Lodger) stays gone while that one is down, and comes back with it.
+
+const WANTED_DROP = 22000; // of 65536: the least chance of a drop a quest of yours asks for
+const SIGHT = 10 * UNIT; // a player this close to its home keeps it from coming back
+const RETRY = 20; // ticks before it tries again
+
+function playerNear(world, x, y, range) {
+  const P = world.players.cols;
+  const key = chunkKeyAt(world.content, 0, x, y);
+  const cy = (key >> 8) & 255, cx = key & 255;
+  for (let yy = cy - 1; yy <= cy + 1; yy++) for (let xx = cx - 1; xx <= cx + 1; xx++) {
+    if (xx < 0 || yy < 0) continue;
+    for (const p of world.inChunk.get(yy * 256 + xx) || []) if (validFoe(world, p) && dist(x, y, P.x[p], P.y[p]) <= range) return true;
+  }
+  return false;
+}
+
+// The one it wakes with, near its home and down, or -1.
+function leaderDown(world, n) {
+  const lead = kindOf(world, n).wakesWith;
+  if (!lead) return -1;
+  const [hx, hy] = npcHome(world, n);
+  for (let i = 0; i < world.content.spawns.length; i++) {
+    if (world.content.spawns[i].kind !== lead || npcAlive(world, i) || world.content.spawns[i].trial) continue;
+    const [lx, ly] = npcHome(world, i);
+    if (dist(hx, hy, lx, ly) <= ROUSE) return i;
+  }
+  return -1;
+}
+
+function rise(world, ch, n, tick) {
   const N = world.npcs.cols;
   const [hx, hy] = npcHome(world, n);
   N.x[n] = hx; N.y[n] = hy; N.state[n] = NPC.IDLE; N.hurt[n] = 0; N.swingAt[n] = 0;
@@ -571,6 +608,21 @@ function respawn(world, ch, n, tick) {
   indexNpc(world, n, key);
   emit(ch, key, npcMessage(world, n));
   wake(world, n, tick + 10);
+}
+
+function respawn(world, ch, n, tick) {
+  const N = world.npcs.cols, k = kindOf(world, n);
+  if (leaderDown(world, n) >= 0) return; // asleep: its leader brings it back
+  const [hx, hy] = npcHome(world, n);
+  if (tick - N.diedAt[n] < 2 * k.respawn && playerNear(world, hx, hy, SIGHT)) { wake(world, n, tick + RETRY); return; }
+  rise(world, ch, n, tick);
+  // those that wake with it and lie dead near its home come back with it
+  const kind = world.content.spawns[n].kind;
+  for (let i = 0; i < world.content.spawns.length; i++) {
+    if (i === n || world.content.spawns[i].trial || !world.npcs.alive[i] || N.state[i] !== NPC.DEAD || kindOf(world, i).wakesWith !== kind) continue;
+    const [fx, fy] = npcHome(world, i);
+    if (dist(hx, hy, fx, fy) <= ROUSE) rise(world, ch, i, tick);
+  }
 }
 
 
