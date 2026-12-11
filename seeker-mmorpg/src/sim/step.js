@@ -13,7 +13,7 @@ import { newChanges, emit, tell } from './changes.js';
 import { rows } from './table.js';
 import { DUE, chunkOfPlayer, indexPlayer, unindexPlayer, addPlayer } from './world.js';
 import { inMap } from './map.js';
-import { SHIFT } from './motion.js';
+import { SHIFT, UNIT } from './motion.js';
 import { go, stepMover, moving, forgetMotion, moveMessage } from './systems/move.js';
 import { useNode, nodeInReach, begin, attempt, stopAct } from './systems/gather.js';
 import { moveSlots, dropSlot, take, pickUp, removeGround, groundMessage, equip, unequip, wornMessage, slotCount, addItem } from './systems/pack.js';
@@ -25,6 +25,7 @@ import { talk, choose } from './systems/dialogue.js';
 import { shipIntent, shipMessage, hangarMessage, settleShip } from './systems/ship.js';
 import { cast, dueBeat, rooted, classMessage, metersMessage, makeLevel, nextPiece } from './systems/class.js';
 import { beginOpening, openingMoved, trialLeave, grow } from './systems/trial.js';
+import { createSeen, markSeen, packSeen, sightAt } from './seen.js';
 
 const FREE = new Set([C.SAY, C.MOVE, C.DROP, C.EAT, C.JUMP, C.EQUIP, C.UNEQUIP]);
 const MAX_FREE = 4;
@@ -78,8 +79,18 @@ export function step(world, intents, ch = newChanges()) {
     }
   }
 
+  // then what each player has now seen of the map (only the save and the map screen read it)
+  for (const p of rows(world.players)) if (P.here[p] && !P.place[p]) see(world, p);
+
   world.tick = T + 1;
   return ch;
+}
+
+function see(world, p) {
+  const P = world.players.cols, map = world.content.map;
+  const s = world.seen[p] || (world.seen[p] = createSeen(map.w, map.h));
+  const x = P.x[p] / UNIT, y = P.y[p] / UNIT;
+  markSeen(s, x, y, sightAt(map, x, y));
 }
 
 function duePlayer(world, ch, p, T) {
@@ -337,6 +348,7 @@ export function describeSelf(world, p) {
     const A = world.content.abilityMax;
     for (let a = 0; a < A; a++) if (P.ready[p * A + a] > world.tick) out.push([S.WAIT, a, P.ready[p * A + a]]);
   }
+  if (world.seen[p]) out.push([S.SEEN, packSeen(world.seen[p])]);
   return out;
 }
 

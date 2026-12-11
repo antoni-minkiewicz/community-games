@@ -524,6 +524,7 @@ async function boot() {
       case S.WELCOME:
         if (m[1] !== PROTOCOL) { panels.trouble('This page and the game it reached are different versions. Reload the page.', true); return; }
         tickMs = m[4]; you = m[5]; asked.clear();
+        atlas?.resetSeen();
         me = createMe(content, tickMs, send, fleet.blocked);
         myFig = scene.figure(true, playing?.look, playing?.cls);
         wearOn(m[5], myFig);
@@ -531,6 +532,7 @@ async function boot() {
         clock(m[3]);
         break;
       case S.TICK: clock(m[1] + 1); break;
+      case S.SEEN: atlas?.setSeen(m[1]); break;
       case S.ENTER: {
         const [, who, , x, y, , , fx, fy, name] = m;
         if (who === you) { if (!me.known) { me.place(x, y, false); myFace = Math.atan2(fx, fy); } }
@@ -987,7 +989,7 @@ async function boot() {
   requestAnimationFrame(frame);
   await front.show(params);
 
-  if (params.has('debug')) window.game = { content, view, scene, fx, input, audio, menu, settings, fleet, front, ask, tasks, atlas, trail, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
+  if (params.has('debug')) window.game = { content, view, scene, fx, input, audio, menu, settings, fleet, front, ask, tasks, atlas, trail, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }), go: (x, y) => link.control({ t: 'dev', what: 'go', x, y }) };
 }
 
 boot().catch((e) => {

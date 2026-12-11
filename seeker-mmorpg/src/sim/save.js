@@ -17,6 +17,7 @@ import { saveTable, loadTable } from './table.js';
 import { createWorld, rebuild, settle, NPC_FIELDS } from './world.js';
 import { WEAR_PLACES, NPC } from './kinds.js';
 import { UNIT } from './motion.js';
+import { packSeen, unpackSeen } from './seen.js';
 
 export const FORMAT = 6;
 
@@ -121,7 +122,9 @@ export function toSave(world) {
     }
     if (rec.flag) rec.flag = world.content.flags.filter((f, i) => rec.flag[i]);
     delete rec.talkN; delete rec.talkNode; delete rec.talkQ;
-    players[key] = lines([{ format: FORMAT, key, name: world.names[rec.row] || key }, { player: rec }]);
+    // what they have seen of the map (seen.js), as a line of its own
+    const seen = world.seen[rec.row]?.count ? [{ seen: packSeen(world.seen[rec.row]) }] : [];
+    players[key] = lines([{ format: FORMAT, key, name: world.names[rec.row] || key }, { player: rec }, ...seen]);
   }
   return { world: lines(recs), players };
 }
@@ -204,6 +207,9 @@ export function fromSave(content, save) {
     if (rec.row < P.count && P.alive[rec.row]) rec.row = firstFree(P);
     loadTable(P, [rec]);
     world.keys[rec.row] = key;
+    // what they had seen, unless the land is another one or the map another size
+    const seen = recs.find((r) => r.seen !== undefined)?.seen;
+    world.seen[rec.row] = (!moved && seen && unpackSeen(seen, map.w, map.h)) || null;
     world.names[rec.row] = head.name || key;
   }
   settle(world);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FOG_U, FOG_GLSL } from './fog.js';
 
 // One lighting model for the whole world, shared by every material through the same
 // uniform objects: a sky and ground hemisphere, a low sun, a few point lights (fires),
@@ -17,11 +18,7 @@ export const U = {
   uSkyColor: { value: new THREE.Color(0x6a7486) },
   uGroundColor: { value: new THREE.Color(0x30353f) },
   uRimColor: { value: new THREE.Color(0x343e4e) },
-  uFogColor: { value: new THREE.Color(0x585e6d) },
-  uFogLow: { value: new THREE.Color(0x3a3f4b) },
-  uFogDensity: { value: 0.024 },
-  uFogHeight: { value: 0.03 },
-  uFogFar: { value: 380 },
+  ...FOG_U, // the fog (gfx/fog.js)
   uCamPos: { value: new THREE.Vector3() },
   uPointPos: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4(0, -999, 0, 0)) },
   uPointColor: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Color(0, 0, 0)) },
@@ -30,8 +27,8 @@ export const U = {
 
 export const COMMON = /* glsl */ `
 uniform float uTime;
-uniform vec3 uSunDir, uSunColor, uSkyColor, uGroundColor, uRimColor, uFogColor, uFogLow, uCamPos;
-uniform float uFogDensity, uFogHeight, uFogFar, uLevels;
+uniform vec3 uSunDir, uSunColor, uSkyColor, uGroundColor, uRimColor, uCamPos;
+uniform float uLevels;
 uniform vec4 uPointPos[${MAX_LIGHTS}];
 uniform vec3 uPointColor[${MAX_LIGHTS}];
 
@@ -66,24 +63,8 @@ vec3 lightAt(vec3 pos, vec3 n, vec3 v) {
   return c;
 }
 
-// How much fog stands between the eye and a point: thick near the ground, drifting in
-// slow banks, and total before the end of the world.
-float fogAmount(vec3 pos) {
-  float dist = length(pos - uCamPos);
-  float lo = min(pos.y, uCamPos.y);
-  float hf = exp(-max(lo, 0.0) * uFogHeight);
-  vec2 q = pos.xz * 0.012 + uTime * vec2(0.018, 0.007);
-  float drift = vnoise(q) * 0.65 + vnoise(q * 2.7 - uTime * 0.01) * 0.35;
-  float dens = uFogDensity * (0.3 + 0.7 * hf) * (0.55 + drift * 0.9);
-  float f = 1.0 - exp(-dist * dens);
-  return max(f, smoothstep(uFogFar * 0.55, uFogFar, dist));
-}
-vec3 applyFog(vec3 col, vec3 pos) {
-  float f = fogAmount(pos);
-  vec3 fc = mix(uFogColor, uFogLow, clamp(1.0 - pos.y * 0.04, 0.0, 1.0) * 0.5);
-  return mix(col, fc, f);
-}
-
+// the fog, a layer with a top (gfx/fog.js): fogAmount, fogColor, applyFog
+${FOG_GLSL}
 vec3 finalize(vec3 col) {
   col = clamp(col, 0.0, 4.0);
   float d = bayer4(gl_FragCoord.xy) - 0.5;

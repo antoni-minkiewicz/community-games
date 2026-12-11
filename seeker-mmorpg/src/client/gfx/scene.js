@@ -21,6 +21,7 @@ import { WEAR } from '../../sim/kinds.js';
 import { createTerrain } from './terrain.js';
 import { createPerf } from './perf.js';
 import { createHorizon, GIANTS } from './horizon.js';
+import { setFogTop } from './fog.js';
 
 export const M = 1.5; // meters in a tile
 const HOLE_M = 400; // the horizon sinks within this many metres of the camera, where the near land is drawn
@@ -31,6 +32,8 @@ export function createScene(canvas, content) {
   const t0 = performance.now(), laps = [];
   const lap = (name) => laps.push(name + ' ' + Math.round(performance.now() - t0));
   const map = content.map, legend = content.raw.legend, W = map.w, H = map.h;
+  // the fog's top is the land's own line (plan.json, climate.fogTop), when there is a land
+  if (map.land?.plan?.climate?.fogTop) setFogTop(map.land.plan.climate.fogTop);
   canvas.style.imageRendering = 'pixelated';
   const pixel = createPixelRenderer(canvas);
   const scene = new THREE.Scene();
