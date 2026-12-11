@@ -14,6 +14,6 @@
     "wings": [{ "plate": 3, "wire": 2 }, { "plate": 5, "wire": 3, "spine": 2 }, { "plate": 8, "wire": 5, "spine": 4 }],
     "hull": [{ "plate": 4, "sealant": 2 }, { "plate": 6, "sealant": 3, "pelt": 2 }, { "plate": 10, "sealant": 5, "pelt": 4 }]
   },
-  "wear": { "most": 1000, "perMinute": 125, "hullEases": 50 },
+  "wear": { "most": 1000, "perMinute": 125, "hullEases": 50, "strikeMost": 300 },
   "repair": { "sealant": 1, "plate": 1, "mends": 250 }
 }

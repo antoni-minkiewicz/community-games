@@ -382,7 +382,10 @@
     "shipUp": "The ramp folds shut. The ship lifts.",
     "noLanding": "There is no room to land here. Find open ground in the clearing.",
     "tooFarOut": "Past here the fog is too thick. The ship turns back.",
-    "hullFailing": "The hull is failing. Land and mend it.",
+    "hullFailing": "The hull is failing. It cannot hold its height: land now.",
+    "scrape": "The hull scrapes the treetops.",
+    "crashed": "The ship came down hard and dragged itself to open ground. The hull is worn out: mend it before you fly again.",
+    "crashLost": "The ship pulls itself up out of the trees.",
     "keysSeat": [
       [
         "A D",
