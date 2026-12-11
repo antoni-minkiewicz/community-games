@@ -291,7 +291,10 @@ export function exteriorParts(design) {
 const CLEARANCE = 9; // over the treetops ahead
 const CLIMB = 0.45; // the steepest it climbs (a ridge ahead is seen this far off)
 const LOW = 6; // how far under its usual height the pilot may take it (3 m over the trees)
-const HIGH = 70; // and how far over
+const HIGH = 70; // and how far over (a design may say otherwise: content/ships.json, high)
+// how fast Space and Shift move it up and down (m/s): quicker the higher it is, so a big ship
+// reaches its ceiling, hundreds of meters up, in a few breaths
+const climbRate = (over) => 9 + clamp(over, 0, 320) * 0.08;
 const KEEL = 1.5; // the hull's underside, under its middle: lower and it is in the trees
 const SINK = 2.5; // m/s: a hull worn out in the air cannot hold its height
 // The hull seen from outside, at this size of the drawn design (the cabin inside keeps its
@@ -405,7 +408,7 @@ export class Ship {
   // standing on the ground at (x, z) meters, ground height g
   stand(x, z, heading, g) {
     this.x = x; this.z = z; this.heading = heading; this.y = g + this.rest;
-    this.vy = 0; this.yawRate = 0; this.bank = 0; this.pitch = 0; this.speed = 0; this.boost = 0;
+    this.vy = 0; this.yawRate = 0; this.bank = 0; this.pitch = 0; this.speed = 0; this.boost = 0; this.roof = undefined;
   }
 
   forward() { return [Math.sin(this.heading), Math.cos(this.heading)]; }
@@ -459,22 +462,25 @@ export class Ship {
     this.speed = damp(this.speed, want, 1.2, dt);
     // a failing hull sinks whatever the pilot asks; holding Space only slows it
     const high = fly.high ?? HIGH;
+    const rate = climbRate(this.assist ? this.lift : this.y - canopy(this.x, this.z));
     if (this.assist) {
-      if (fly.failing) this.lift -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * 9;
-      else this.lift = clamp(this.lift + climb * dt * 9, -LOW, Math.max(high, this.lift));
+      if (fly.failing) this.lift -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * rate;
+      else this.lift = clamp(this.lift + climb * dt * rate, -LOW, Math.max(high, this.lift));
       // over a low ceiling (a ship flown higher before it), it eases down to it
       if (this.lift > high) this.lift = Math.max(high, this.lift - dt * 9);
     } else {
       // by hand: Space and Shift move the height it holds, as low as just over the ground and as high
       // as its ceiling over the trees under it
       const ground = canopy.ground ? canopy.ground(this.x, this.z) : -Infinity;
-      if (fly.failing) this.hold -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * 12;
-      else this.hold += climb * dt * 12;
+      if (fly.failing) this.hold -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * Math.max(12, rate);
+      else this.hold += climb * dt * Math.max(12, rate);
       const roof = canopy(this.x, this.z) + CLEARANCE + high;
       if (this.hold > roof) this.hold = Math.max(roof, this.hold - dt * 9);
       // (open ground counts as 2 m of brush under the keel: see terrain.js, canopy)
       this.hold = Math.max(this.hold, ground + 2 + KEEL + 0.5);
     }
+    // at its ceiling (for the page: a word when the pilot asks for more)
+    this.atCeiling = this.assist ? this.lift >= high - 0.5 : this.hold >= canopy(this.x, this.z) + CLEARANCE + high - 0.5;
     // heading grows toward +x, which is to the left when facing +z: steering right turns it down
     this.yawRate = damp(this.yawRate, -clamp(steer, -1, 1) * fly.turn, 2.0, dt);
     this.heading += this.yawRate * dt;
@@ -487,12 +493,15 @@ export class Ship {
     const t = this.assist ? this.target(canopy) + Math.sin(this._t * 0.37) * 0.8 : this.hold + Math.sin(this._t * 0.37) * 0.3;
     const err = t - this.y, k = this.assist ? (err > 0 ? 1.4 : 0.8) : 1.8;
     this.vy += (err * k * k - 2 * k * this.vy) * dt;
-    this.vy = clamp(this.vy, -9, Math.max(12, this.speed * 0.6));
+    this.vy = clamp(this.vy, -Math.max(9, rate), Math.max(12, this.speed * 0.6, rate * 1.15));
     this.y += this.vy * dt;
     // into the trees under it? Then back on top of them, bounced up
     const floor = canopy(this.x, this.z) + KEEL;
     let depth = 0;
     if (this.y < floor) { depth = floor - this.y; this.y = floor; this.vy = Math.max(this.vy, 0) + Math.min(6, depth * 2); }
+    // which part met them (this.side: -1 the left side, 1 the right, 0 the nose): banked, the
+    // low wing; level, the nose (turning right, it banks right: bank > 0, the right side low)
+    if (depth > 0) this.side = this.bank > 0.12 ? 1 : this.bank < -0.12 ? -1 : 0;
     // by hand, put back on top of them it holds there, not sinking back in
     if (depth > 0 && !this.assist) this.hold = Math.max(this.hold, floor + 1);
     this.pitch = damp(this.pitch, clamp(-this.vy / Math.max(6, this.speed), -0.25, 0.3), 1.6, dt);
@@ -500,7 +509,8 @@ export class Ship {
   }
 
   // Flying a small craft: down among the trunks, its belly HOVER over the ground (the pilot
-  // may lift it up and over the crowns, to fly.high). Under the crowns it feels ahead for
+  // may lift it up and over the crowns, to fly.overTrees meters over the treetops ahead, and
+  // no higher: the open sky is for the big ships). Under the crowns it feels ahead for
   // the trunks and leans away from them, and a trunk it touches all the same knocks it aside
   // and slows it, as hard as it was going into it. Returns, as fly does, how hard it hit
   // (this.hit says what: 'trunk' or 'ground').
@@ -510,13 +520,21 @@ export class Ship {
     // (it eases off by itself where the trunks crowd ahead: this.wary, from the whiskers)
     this.wary = this.wary || 0;
     this.speed = damp(this.speed, fly.speed * (fly.throttle ?? 1) * (1 + fly.boost * this.boost) * (1 - 0.35 * this.wary), 1.5, dt);
-    const high = fly.high ?? HIGH;
-    if (fly.failing) this.lift -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * 6;
-    else this.lift = clamp(this.lift + climb * dt * 7, -UNDER_LIFT, Math.max(high, this.lift));
+    // its ceiling: just over the tallest crowns about it and ahead, let down only slowly where
+    // the woods thin, so it is not pulled down and up again over every gap
+    let [fx, fz] = this.forward();
+    let roof = -Infinity;
+    for (const d of [0, 8, 16, 26, 40]) roof = Math.max(roof, canopy(this.x + fx * d, this.z + fz * d));
+    roof += fly.overTrees ?? 9;
+    this.roof = Math.max(roof, (this.roof ?? roof) - dt * 3);
+    roof = this.roof;
+    const high = fly.overTrees === undefined && fly.high !== undefined ? fly.high : roof - (this.target(canopy, land) - this.lift);
+    if (fly.failing) this.lift -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * 10;
+    else this.lift = clamp(this.lift + climb * dt * 13, -UNDER_LIFT, Math.max(high, this.lift));
     this.lift = Math.max(this.lift, -UNDER_LIFT);
     if (this.lift > high) this.lift = Math.max(high, this.lift - dt * 7);
+    this.atCeiling = this.lift >= high - 0.5;
     const amid = () => this.y - this.keel < canopy(this.x, this.z) - 3;
-    let [fx, fz] = this.forward();
     // the whiskers: the nearest trunk ahead, and away from it (right is (-fz, fx))
     let lean = 0, near = 0;
     if (amid()) {
@@ -547,7 +565,7 @@ export class Ship {
     let depth = 0;
     this.hit = 'ground';
     const floor = land.ground(this.x, this.z) + this.keel + 0.2;
-    if (this.y < floor) { depth = floor - this.y; this.y = floor; this.vy = Math.max(this.vy, 0) + Math.min(4, depth * 2); }
+    if (this.y < floor) { depth = floor - this.y; this.y = floor; this.vy = Math.max(this.vy, 0) + Math.min(4, depth * 2); this.side = 0; }
     // a trunk: pushed out of it, slowed, and turned along it
     if (amid()) {
       const tr = land.trunk(this.x, this.z, this.radius);
@@ -564,7 +582,12 @@ export class Ship {
           this.heading += angleDelta(this.heading, Math.atan2(tx, tz)) * 0.6;
           this.yawRate *= 0.3;
           this.bank += (Math.random() - 0.5) * 0.5;
-          if (into / 10 > depth) { depth = into / 10; this.hit = 'trunk'; }
+          if (into / 10 > depth) {
+            depth = into / 10; this.hit = 'trunk';
+            // head on, the nose; else the side the trunk was on (right of the way it goes: (-fz, fx))
+            const lat = -nx * -fz + -nz * fx;
+            this.side = -(fx * nx + fz * nz) > 0.85 ? 0 : lat > 0 ? 1 : -1;
+          }
         }
       }
     }

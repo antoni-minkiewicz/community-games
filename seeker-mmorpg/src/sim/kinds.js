@@ -13,8 +13,9 @@
 // REST: nothing (by a camp's fire: rest, and wake here when you fall)
 // OFFER: slot (by a camp's fire: leave what is in it on the offering stone)
 // SHIP: what (SHIP_DO below), then its numbers: BUILD and CHOOSE a design, UPGRADE a track,
-// LAND x, y, facing x, facing y (where the ship comes down, in units), STRIKE how much the hull
-// wore on the trees, CRASH x, y, facing x, facing y (where the wreck comes to rest)
+// REPAIR a part (content.js, PARTS), LAND x, y, facing x, facing y (where the ship comes down,
+// in units), STRIKE how much and which part wore on the trees, CRASH x, y, facing x, facing y
+// (where the wreck comes to rest) and the part it came down on
 export const C = { HELLO: 1, GO: 2, USE: 3, MOVE: 4, DROP: 5, SAY: 6, PING: 7, TAKE: 8, TALK: 9, ATTACK: 10, EAT: 11, JUMP: 12, SHIP: 13, EQUIP: 14, UNEQUIP: 15, CAST: 16, GROW: 17, CHOOSE: 18, REST: 19, OFFER: 20 };
 export const SHIP_DO = { BUILD: 1, UPGRADE: 2, REPAIR: 3, BOARD: 4, LEAVE: 5, TAKEOFF: 6, LAND: 7, CHOOSE: 8, STRIKE: 9, CRASH: 10 };
 // Where a ship is: none, standing empty, standing with its owner aboard, flying.
@@ -53,7 +54,7 @@ export const S = {
   BARK: 121, // who, line, set (BARK below), exchange: a person says something aloud
   JUMPED: 122, // who (a hop: only for the picture, it changes nothing)
   SHIP: 123, // who (its owner), design, x, y, facing x, facing y, state (SHIP_STATE)
-  HANGAR: 124, // owned (a bit per design), design, wear, engine, wings, hull, flying since (tick, 0), aboard (SHIP_STATE) (to you only)
+  HANGAR: 124, // owned (a bit per design), design, wear (the most worn part's), engine, wings, hull, flying since (tick, 0), aboard (SHIP_STATE), then each part's wear (PARTS) (to you only)
   WORN: 125, // who, place on the body (WEAR), item (0: nothing): what someone wears or holds
   CLASS: 126, // class (index + 1, 0 none), bonded (0, 1), class experience (to you only)
   METERS: 127, // Bond, at tick, Heat, at tick, locked (0, 1), shield left, rooted until, planted (to you only)

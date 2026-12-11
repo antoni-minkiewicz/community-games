@@ -375,7 +375,7 @@ body:has(#bar:not([hidden])) #dialog { bottom: calc(var(--gap) + var(--sb) + var
 #labels div i.thread { color: var(--glow); }
 
 /* ---------------------------------------------------------------- the interface hidden (H): only the menu's button stays */
-body.nohud #labels, body.nohud #left, body.nohud #hangar, body.nohud #dialog, body.nohud .map, body.nohud #atlas, body.nohud #chat, body.nohud #pack, body.nohud #char, body.nohud #tip, body.nohud #spirit, body.nohud #packToggle, body.nohud #mid, body.nohud #jump, body.nohud #bar, body.nohud #levelUp { display: none !important; }
+body.nohud #labels, body.nohud #left, body.nohud #hangar, body.nohud #shipcheck, body.nohud #plan, body.nohud #dialog, body.nohud .map, body.nohud #atlas, body.nohud #chat, body.nohud #pack, body.nohud #char, body.nohud #tip, body.nohud #spirit, body.nohud #packToggle, body.nohud #mid, body.nohud #jump, body.nohud #bar, body.nohud #levelUp { display: none !important; }
 body.nohud #menuBtn { opacity: 0.4; }
 
 /* ---------------------------------------------------------------- the Esc menu (Low Pass's) */
@@ -493,6 +493,47 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 #assist { background: var(--soft); clip-path: var(--cut1); padding: 0 calc(var(--u) * 4); letter-spacing: calc(var(--t) * 0.5); }
 #assist.manual { color: var(--gold); }
 #assist[hidden] { display: none; }
+/* landed, aboard: how to get out (fleet.js, showOutside) */
+#outside { display: flex; align-items: center; gap: calc(var(--u) * 3); background: var(--soft); clip-path: var(--cut1); padding: var(--u) calc(var(--u) * 5); letter-spacing: calc(var(--t) * 0.5); color: var(--glow2); }
+#outside.bad { color: var(--foe); }
+#outside[hidden] { display: none; }
+/* the plan of your ship, its parts lit by their wear (repair.js) */
+#plan { position: fixed; right: calc(var(--gap) + var(--sr)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2); background: var(--soft); clip-path: var(--cut1); padding: calc(var(--u) * 3) calc(var(--u) * 4); pointer-events: none; }
+#plan[hidden] { display: none; }
+#plan svg { width: calc(var(--u) * 22); height: calc(var(--u) * 30); }
+#plan .pwords { display: flex; flex-direction: column; align-items: center; color: var(--gold); white-space: nowrap; }
+#plan .pwords .ok { color: var(--muted); }
+#plan .pwords .bad, #plan .pwords .broken { color: var(--hp); }
+svg.plan path { stroke: #04060a; stroke-width: 0.8; fill: #3c6170; }
+svg.plan path.ok { fill: #4f8394; }
+svg.plan path.worn { fill: var(--gold); }
+svg.plan path.bad { fill: var(--hp); }
+svg.plan path.broken { fill: #ff4a3a; animation: partblink 0.6s steps(2) infinite; }
+svg.plan path.hit { fill: #ffffff !important; animation: none; }
+@keyframes partblink { 50% { fill: #5a1a14; } }
+/* the ship's computer, by its door (repair.js) */
+#shipcheck { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(calc(var(--u) * 170), calc(100vw - var(--gap) * 2)); max-height: calc(100vh - var(--gap) * 4); overflow-y: auto; padding: calc(var(--u) * 4) calc(var(--u) * 6) calc(var(--u) * 5); z-index: 3; white-space: normal; }
+#shipcheck .hhead { display: flex; justify-content: space-between; align-items: center; }
+#shipcheck .hhead b { color: var(--glow); font-weight: normal; letter-spacing: var(--t); text-transform: uppercase; }
+#shipcheck .cbody { display: flex; gap: calc(var(--u) * 6); margin-top: calc(var(--u) * 3); align-items: flex-start; }
+#shipcheck .cbody > div { flex: 1; }
+#shipcheck svg.plan { flex: none; width: calc(var(--u) * 30); height: calc(var(--u) * 40); }
+#shipcheck .csum { color: var(--glow2); margin-bottom: calc(var(--u) * 3); }
+#shipcheck .csum.bad { color: var(--foe); }
+#shipcheck .crow { padding: calc(var(--u) * 1.5) 0 calc(var(--u) * 1.5) calc(var(--u) * 3); border-left: var(--u) solid var(--line); margin-bottom: calc(var(--u) * 1.5); }
+#shipcheck .crow.worn { border-left-color: var(--gold); }
+#shipcheck .crow.bad, #shipcheck .crow.broken { border-left-color: var(--hp); }
+#shipcheck .cname { display: flex; justify-content: space-between; gap: calc(var(--u) * 4); }
+#shipcheck .cname b { font-weight: normal; }
+#shipcheck .cstate { color: var(--muted); }
+#shipcheck .crow.worn .cstate { color: var(--gold); }
+#shipcheck .crow.bad .cstate, #shipcheck .crow.broken .cstate { color: var(--hp); }
+#shipcheck .ctrack { margin: var(--u) 0; }
+#shipcheck .crow.worn .ctrack i.on { background: var(--gold); }
+#shipcheck .crow.bad .ctrack i.on, #shipcheck .crow.broken .ctrack i.on { background: var(--hp); }
+#shipcheck .muted { color: var(--muted); }
+#shipcheck .short { color: var(--hp); }
+#shipcheck .hnote { color: var(--muted); margin-top: calc(var(--u) * 3); }
 
 @media (max-width: 760px), (pointer: coarse) {
   .front .fleft { left: calc(var(--u) * 5 + var(--sl)); top: calc(var(--u) * 5 + var(--st)); transform: none; width: min(calc(var(--u) * 110), calc(55vw)); }

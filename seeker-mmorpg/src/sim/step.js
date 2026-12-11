@@ -197,8 +197,8 @@ function handle(world, ch, p, it, T) {
       return;
     }
     case C.SHIP: {
-      const [, , op, a, b, c, d] = it;
-      if (!okInt(op) || !shipIntent(world, ch, p, op, a | 0, b | 0, c | 0, d | 0, T)) bad(ch, p);
+      const [, , op, a, b, c, d, e] = it;
+      if (!okInt(op) || !shipIntent(world, ch, p, op, a | 0, b | 0, c | 0, d | 0, T, e | 0)) bad(ch, p);
       return;
     }
     case C.CAST: {

@@ -13,7 +13,12 @@
 // up and down (taking off and landing: short, nothing to do but watch), crash (coming down).
 //
 // The small craft (designs.js, under) have no cabin: aboard is in the seat, E takes off and
-// L steps out again; and they fly down among the trunks, not over the crowns (Ship.flyUnder).
+// L steps out again; and they fly down among the trunks, or a little over the crowns, never
+// higher (Ship.flyUnder). The big ships fly faster, and climb hundreds of meters up.
+//
+// Landed, L steps outside from anywhere aboard. A ship wears part by part (sim/content.js,
+// PARTS): the flight panel shows which, and outside, the ship's computer by the door says
+// what is broken and what it takes; each part is mended standing by it (repair.js).
 
 import * as THREE from 'three';
 import { C, SHIP_DO, SHIP_STATE } from '../protocol.js';
@@ -24,6 +29,8 @@ import { Interior } from './gfx/ship/interior.js';
 import { shipById } from './gfx/ship/designs.js';
 import { createShipPreview } from './gfx/ship/preview.js';
 import { damp, clamp, smoothstep, angleDelta } from './gfx/ship/math.js';
+import { PARTS, ENGINE } from '../sim/content.js';
+import { createRepair, planSvg, lightPlan } from './repair.js';
 
 const EYE = 1.58; // eye height inside, meters
 const UP_S = 3.2, DOWN_S = 4.2; // taking off, landing (seconds)
@@ -37,10 +44,11 @@ const GRACE_S = 1.5; // seconds after taking off (or a landing refused) when the
 const OVER = 2.5; // meters over the treetops a ship landing keeps until over its clearing
 const THROTTLE_RATE = 0.7; // how quickly S and W move the throttle (its whole way in 1.4 s)
 
-export function createFleet({ scene, content, send, input, panels, strings, audio, hostNow, me, onMode }) {
+export function createFleet({ scene, content, send, input, panels, strings, audio, fx, hostNow, me, onMode }) {
   const M = scene.M, sh = content.ships, ui = strings.ui;
   const ships = new Map(); // who -> { ship, design, x, y, fx, fy, state }
-  const mine = { owned: 0, design: -1, wear: 0, ups: [0, 0, 0], flewAt: 0, aboard: 0, known: false };
+  const mine = { owned: 0, design: -1, wear: 0, parts: PARTS.map(() => 0), ups: [0, 0, 0], flewAt: 0, aboard: 0, known: false };
+  const repair = createRepair({ scene, content, strings, panels, audio, fx, send });
   let you = -1, mode = 'foot', cam = 'eyes', interior = null, anim = null, warned = 0;
   // the height assist (V; H hides the interface): on, the ship keeps itself over the trees; off, it is flown by hand.
   // Kept in this browser.
@@ -99,9 +107,9 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   }
 
   function onHangar(m) {
-    const [, owned, design, wear, e, w, h, flewAt, aboard] = m;
+    const [, owned, design, wear, e, w, h, flewAt, aboard, ...parts] = m;
     const was = mine.aboard, first = !mine.known;
-    Object.assign(mine, { owned, design, wear, ups: [e, w, h], flewAt, aboard, known: true });
+    Object.assign(mine, { owned, design, wear, parts: parts.length === PARTS.length ? parts : PARTS.map(() => wear), ups: [e, w, h], flewAt, aboard, known: true });
     refreshInterior();
     hangarUi?.refresh();
     if (first) { if (aboard) board(); return; }
@@ -122,17 +130,24 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     e.ship.setWear(mine.wear / sh.most);
     interior.drawScreen(name(mine.design), 1 - wearNow() / sh.most, mine.ups, mine.aboard === SHIP_STATE.FLYING);
   }
-  function wearNow() {
-    if (mine.aboard !== SHIP_STATE.FLYING || !mine.flewAt) return mine.wear;
+  // how worn part k is now (the engine counting the flight it is on), and the most worn part
+  function partNow(k) {
+    const w = mine.parts[k];
+    if (k !== ENGINE || mine.aboard !== SHIP_STATE.FLYING || !mine.flewAt) return w;
     const add = (((hostNow() - mine.flewAt) * 100) / TICKS_PER_MINUTE) * sh.perMinute / (100 + sh.hullEases * mine.ups[2]);
-    return Math.min(sh.most, mine.wear + Math.max(0, add));
+    return Math.min(sh.most, w + Math.max(0, add));
   }
-  // how it flies: the design's numbers, the upgrades, and a hull worn out
+  const partsNow = () => PARTS.map((t, k) => partNow(k) / sh.most);
+  function wearNow() { let w = 0; for (let k = 0; k < PARTS.length; k++) w = Math.max(w, partNow(k)); return w; }
+  // how it flies: the design's numbers, the upgrades, and its parts: an engine worn out cannot
+  // hold it up (failing), a worn engine is slower, a worn side drags it that way (pull)
   function flying() {
     const d = content.raw.ships.designs[Object.keys(content.raw.ships.designs)[mine.design]];
-    const failing = wearNow() >= sh.most, worn = failing ? 0.5 : 1;
-    // high: how far over its usual height it may climb (a first ship keeps low)
-    return { speed: d.speed * (1 + 0.12 * mine.ups[0]) * worn, boost: d.boost * (1 + 0.1 * mine.ups[0]) * worn, turn: d.turn * (1 + 0.15 * mine.ups[1]), high: d.high ?? 70, failing };
+    const failing = wearNow() >= sh.most, worn = (failing ? 0.5 : 1) * (1 - 0.3 * partNow(ENGINE) / sh.most);
+    const pull = ((partNow(2) - partNow(1)) / sh.most) * 0.22;
+    // high: how far over its usual height a big ship may climb; overTrees: how far over the
+    // treetops a small craft may
+    return { speed: d.speed * (1 + 0.12 * mine.ups[0]) * worn, boost: d.boost * (1 + 0.1 * mine.ups[0]) * worn, turn: d.turn * (1 + 0.15 * mine.ups[1]), high: d.high ?? 70, overTrees: d.small ? d.overTrees ?? 9 : undefined, failing, pull };
   }
 
   function setMode(m) {
@@ -140,6 +155,8 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     input.fp = m !== 'foot';
     showAssist();
     showFlight();
+    showOutside();
+    showPlan();
     onMode?.(m);
   }
   // At the controls in the air: the speed, the throttle, and the keys for height and speed, in
@@ -167,6 +184,40 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     flightEl.querySelector('.fspeed b').textContent = `${kmh} km/h`;
     flightEl.querySelector('.fspeed span').textContent = words;
     flightEl.querySelector('.track').innerHTML = Array.from({ length: 10 }, (_, i) => `<i class="${i < pips ? 'on' : ''}"></i>`).join('');
+  }
+  // Landed with you aboard: how to get out (#outside), plain, for as long as you are in.
+  const outsideEl = document.getElementById('outside');
+  function showOutside() {
+    if (!outsideEl) return;
+    const on = (mode === 'seat' || mode === 'cabin') && mine.aboard === SHIP_STATE.ABOARD;
+    outsideEl.hidden = !on;
+    if (!on) return;
+    const broken = wearNow() >= sh.most;
+    outsideEl.innerHTML = `<span class="kc">L</span>${broken ? ui.outsideBroken : ui.outside}`;
+    outsideEl.classList.toggle('bad', broken);
+  }
+  // Aboard: the plan of the ship, each part lit by its wear (#plan); the part just struck flashes.
+  const planEl = document.getElementById('plan');
+  let planShown = '';
+  function showPlan() {
+    if (!planEl) return;
+    const on = mode !== 'foot' && !!own();
+    planEl.hidden = !on;
+    if (!on) { planShown = ''; return; }
+    if (!planEl.firstChild) planEl.innerHTML = `${planSvg()}<div class="pwords"></div>`;
+    const w = partsNow(), key = w.map((x) => Math.round(x * 100)).join();
+    if (key === planShown) return;
+    planShown = key;
+    lightPlan(planEl.querySelector('svg'), w);
+    // under it, the parts that are not whole: how much of each is left
+    const words = w.map((x, k) => (x >= 0.05 ? `<span class="${x >= 1 ? 'broken' : x >= 0.6 ? 'bad' : ''}">${repair.partName(k)} ${Math.max(0, Math.round((1 - x) * 100))}%</span>` : '')).join('');
+    planEl.querySelector('.pwords').innerHTML = words || `<span class="ok">${ui.allWhole}</span>`;
+  }
+  function flashPart(k) {
+    const p = planEl?.querySelector(`[data-part="${k}"]`);
+    if (!p) return;
+    p.classList.remove('hit'); void p.getBoundingClientRect(); p.classList.add('hit');
+    setTimeout(() => p.classList.remove('hit'), 700);
   }
   // While you fly, which height mode it is in stays on screen (#assist), with the key for it.
   const assistEl = document.getElementById('assist');
@@ -225,31 +276,40 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     return best;
   }
   function landed() {
-    const crashed = anim?.crash;
+    const crashed = anim?.crash ? anim : null;
     anim = null; // down and done: the chase camera lets go, and the cabin is drawn again
     const e = own();
     if (e) { e.ship.setRamp(0); e.ship.setGear(1); }
     if (small()) { setMode('seat'); input.yaw = 0; input.pitch = interior.seatPitch; }
     else { setMode('cabin'); fp.x = interior.stand.x; fp.z = interior.stand.z; input.yaw = 0; input.pitch = 0.1; }
-    if (crashed) { veil?.classList.remove('on'); shake = 0.25; say(ui.crashed); audio.play('fell'); }
+    if (crashed) {
+      veil?.classList.remove('on'); shake = 0.25; audio.play('fell');
+      say(ui.crashed.replace('{part}', repair.partName(crashed.part ?? 0).toLowerCase()));
+    }
     else audio.play('touchdown');
   }
 
   // Into the trees: a brush scrapes the hull; a hillside, or a hull already gone, brings it down.
+  // the part that met them (Ship.side: -1 the left side, 1 the right, 0 the nose)
+  const struck = (s) => (s.side === 1 ? 2 : s.side === -1 ? 1 : 0);
   function touched(depth, s, time) {
     if (grace > 0) return; // just up and away: the trees push it up, no harm
-    const strike = Math.round(15 + s.speed * 1.2 + depth * 25);
-    if (depth > WALL || flying().failing || wearNow() + strike >= sh.most) { crash(s); return; }
+    const strike = Math.round(15 + s.speed * 1.2 + depth * 25), part = struck(s);
+    if (depth > WALL || flying().failing || partNow(part) + strike >= sh.most) { crash(s); return; }
     shake = Math.max(shake, 0.05 + depth * 0.1);
     if (depth < GRAZE || time - scraped < SCRAPE_GAP) return;
     scraped = time;
-    send([C.SHIP, 0, SHIP_DO.STRIKE, strike]);
+    send([C.SHIP, 0, SHIP_DO.STRIKE, strike, part]);
+    // (shown at once; the host's word follows)
+    mine.parts[part] = Math.min(sh.most - 1, mine.parts[part] + Math.min(strike, sh.strikeMost));
+    flashPart(part);
     audio.play('hit', { gain: 1.4, low: true });
-    say(s.hit === 'trunk' ? ui.trunk : ui.scrape);
+    say((s.hit === 'trunk' ? ui.trunk : ui.scrape).replace('{part}', repair.partName(part).toLowerCase()));
   }
   function crash(s) {
     if (mode === 'cabin') setMode('seat'); // walking about when it came down: thrown into the seat
-    anim = { crash: true, t: 0, y0: s.y, b0: s.bank, p0: s.pitch, v0: s.speed, roll: Math.random() < 0.5 ? -1 : 1 };
+    anim = { crash: true, part: struck(s), t: 0, y0: s.y, b0: s.bank, p0: s.pitch, v0: s.speed, roll: Math.random() < 0.5 ? -1 : 1 };
+    flashPart(anim.part);
     setMode('crash');
     shake = 0.6;
     audio.play('hit', { gain: 2.5, low: true });
@@ -309,6 +369,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   }
   function use() {
     if (mode === 'crash') return true;
+    if (mode === 'foot' && repair.busy) return true; // mending: E waits until it is done
     if (mode === 'seat' && small()) {
       // no cabin to stand up into: landed, E takes off
       if (mine.aboard === SHIP_STATE.ABOARD) send([C.SHIP, 0, SHIP_DO.TAKEOFF]);
@@ -337,7 +398,14 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       if (dist(x, y, rx, ry) < content.rules.reach * 2) out.push({ x: rx, y: ry, label: `${ui.board} ${name(mine.design)}`, go: () => send([C.SHIP, 0, SHIP_DO.BOARD]) });
     }
     for (const b of benches) if (dist(x, y, b[0], b[1]) <= sh.benchReach) out.push({ x: b[0], y: b[1], label: ui.shipBench, go: () => openHangar(true) });
+    out.push(...repair.targets(x, y, standing()));
     return out;
+  }
+  // Your ship, standing with you out of it, for repair.js: { name, wear, ship, door } (or null)
+  function standing() {
+    const e = own();
+    if (!e || e.state !== SHIP_STATE.LANDED || mine.aboard || mine.design < 0) return null;
+    return { name: name(mine.design), wear: partsNow(), ship: e.ship, door: rampFoot(e.x, e.y, e.fx, e.fy, !!sh.designs[e.design]?.small) };
   }
   // The benches: by the landing pad (its mark), or anywhere on a small map without marks. The
   // land is never looked over whole.
@@ -429,10 +497,14 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
           const pips = [0, 1, 2].map((i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
           H.push(`<div class="hrow"><div><b>${ui.tracks[t]}</b> <span class="pips">${pips}</span> <span class="muted">${ui.trackHelp[t]}</span>${next ? `<div class="cost">${costText(next)}</div>` : ''}</div>${next ? btn(ui.upgrade, `up:${k}`, pay(next) && mine.aboard !== SHIP_STATE.FLYING) : `<span class="cur">${ui.full}</span>`}</div>`);
         });
-        // the hull
-        const w = wearNow(), whole = Math.round((1 - w / sh.most) * 100);
-        const steps = Array.from({ length: 10 }, (_, i) => `<i class="${i < Math.ceil(whole / 10) ? 'on' : ''}"></i>`).join('');
-        H.push(`<h2>${ui.hull}</h2><div class="hrow"><div><div class="track hullbar ${whole < 30 ? 'low' : ''}">${steps}</div><span class="muted">${whole}% · ${ui.mendHelp}</span><div class="cost">${costText(sh.repair)}</div></div>${btn(ui.mend, 'mend', w > 0 && pay(sh.repair) && mine.aboard !== SHIP_STATE.FLYING)}</div>`);
+        // the parts, each mended on its own (less for less wear: as the rules' mendCost)
+        H.push(`<h2>${ui.hull}</h2><p class="hnote">${ui.mendHelp}</p>`);
+        PARTS.forEach((t, k) => {
+          const w = partNow(k), whole = Math.round((1 - w / sh.most) * 100);
+          const steps = Array.from({ length: 10 }, (_, i) => `<i class="${i < Math.ceil(whole / 10) ? 'on' : ''}"></i>`).join('');
+          const cost = sh.parts[k].map(([i, n]) => [i, Math.max(1, Math.ceil((n * w) / sh.most))]);
+          H.push(`<div class="hrow"><div><b>${repair.partName(k)}</b> <span class="muted">${whole}%</span><div class="track hullbar ${whole < 30 ? 'low' : ''}">${steps}</div>${w > 0 ? `<div class="cost">${costText(cost)}</div>` : ''}</div>${w > 0 ? btn(ui.mend, `mend:${k}`, pay(cost) && mine.aboard !== SHIP_STATE.FLYING) : `<span class="cur">${ui.partStates.ok}</span>`}</div>`);
+        });
       }
       list.innerHTML = H.join('');
     }
@@ -451,7 +523,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       if (what === 'build') send([C.SHIP, 0, SHIP_DO.BUILD, Number(n)]);
       else if (what === 'choose') send([C.SHIP, 0, SHIP_DO.CHOOSE, Number(n)]);
       else if (what === 'up') send([C.SHIP, 0, SHIP_DO.UPGRADE, Number(n)]);
-      else if (what === 'mend') send([C.SHIP, 0, SHIP_DO.REPAIR]);
+      else if (what === 'mend') send([C.SHIP, 0, SHIP_DO.REPAIR, Number(n)]);
     });
     function close() { el.hidden = true; preview?.stop(); }
     return {
@@ -482,6 +554,8 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     }
     if (hangarUi?.on && mode === 'foot' && myX !== undefined && !benches.some((b) => dist(myX, myY, b[0], b[1]) <= sh.benchReach * 1.5)) hangarUi.close();
     if (mode === 'foot' || mine.aboard !== SHIP_STATE.FLYING) audio.engine?.(0);
+    repair.update(dt, now, mode === 'foot' ? standing() : null, mode === 'foot', myX, myY);
+    if (mode !== 'foot' && (now | 0) % 250 < dtMs) { showPlan(); showOutside(); }
     // in the air, the fog thins off the horizon (scene.js, setAir)
     scene.setAir?.(mode !== 'foot' && (mine.aboard === SHIP_STATE.FLYING || !!anim));
     if (mode === 'foot') return false;
@@ -544,7 +618,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
         const [x, y, fx2, fy2] = crashSite({ content }, ux, uy, Math.round(Math.sin(s.heading) * 1024), Math.round(Math.cos(s.heading) * 1024), small());
         s.stand((x / UNIT) * M, (y / UNIT) * M, headingOf(fx2, fy2), scene.groundY(x / UNIT, y / UNIT));
         s.setGear(1); s.setRamp(0); s.lift = Math.min(10, flying().high);
-        send([C.SHIP, 0, SHIP_DO.CRASH, x, y, fx2, fy2]);
+        send([C.SHIP, 0, SHIP_DO.CRASH, x, y, fx2, fy2, anim.part]);
       }
       if (anim.sent && anim.t > CRASH_S + 4) {
         // the host said no: up out of the trees, and on
@@ -563,23 +637,25 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       const climb = atSeat ? (input.down('Space') ? 1 : 0) - (input.down('ShiftLeft') || input.down('ShiftRight') ? 1 : 0) : 0;
       // the fog past the map's edge is too thick: well out past it, the ship turns back by itself
       // toward the nearest point of the map
+      const fl0 = flying();
       const cx = clamp(s.x, 0, content.map.w * M), cz = clamp(s.z, 0, content.map.h * M), far = Math.hypot(s.x - cx, s.z - cz);
-      let steer = r;
+      // (a worn side drags it toward that side)
+      let steer = clamp(r + fl0.pull, -1, 1);
       if (far > 250) {
         const home = Math.atan2(cx - s.x, cz - s.z), d = angleDelta(s.heading, home);
         steer = clamp(-d * 2, -1, 1);
         throttle = Math.max(throttle, 0.5);
         if (now - warned > 6000) { warned = now; say(ui.tooFarOut); }
       }
-      const fl = flying();
+      const fl = fl0;
       fl.throttle = throttle;
       if (s.assist !== assist) s.setAssist(assist, scene.canopy, fl.high);
       const depth = s.fly(dt, steer, boosting, climb, fl, scene.canopy, land);
-      if (climb > 0 && fl.high < 70 && s.lift >= fl.high && now - warned > 6000) { warned = now; say(ui.ceiling); }
+      if (climb > 0 && s.atCeiling && now - warned > 6000) { warned = now; say(s.under ? ui.ceilingSmall : ui.ceiling); }
       if (depth > 0) touched(depth, s, time);
       audio.engine?.(mode === 'crash' ? 0 : s.boost);
       if (atSeat) showFlight(s);
-      if (mode !== 'crash' && wearNow() >= sh.most && now - warned > 8000) { warned = now; say(ui.hullFailing); }
+      if (mode !== 'crash' && wearNow() >= sh.most && now - warned > 8000) { warned = now; say(ui.hullFailing); flashPart(ENGINE); }
     }
 
     // walking inside
@@ -634,7 +710,8 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   function key(code) {
     if (mode === 'crash' && code === 'KeyL') return true;
     if (code === 'KeyC' && (mode === 'seat' || anim)) { cam = cam === 'chase' ? 'eyes' : 'chase'; return true; }
-    if (code === 'KeyL' && mode === 'seat' && small() && mine.aboard === SHIP_STATE.ABOARD) { send([C.SHIP, 0, SHIP_DO.LEAVE]); return true; }
+    // landed, from the seat or anywhere in the cabin: out
+    if (code === 'KeyL' && (mode === 'seat' || mode === 'cabin') && mine.aboard === SHIP_STATE.ABOARD) { send([C.SHIP, 0, SHIP_DO.LEAVE]); return true; }
     if (code === 'KeyL' && mode === 'seat') { tryLand(); return true; }
     if (code === 'KeyV' && mode === 'seat') {
       assist = !assist;
@@ -649,7 +726,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   // the keys for each mode, for the help line
   function keys() {
     if (mode === 'seat' && small()) return mine.aboard === SHIP_STATE.FLYING ? ui.keysPerchFlying : ui.keysPerch;
-    if (mode === 'seat') return ui.keysSeat;
+    if (mode === 'seat') return mine.aboard === SHIP_STATE.FLYING ? ui.keysSeat : ui.keysSeatLanded;
     if (mode === 'cabin') return mine.aboard === SHIP_STATE.FLYING ? ui.keysCabinFlying : ui.keysCabin;
     return null;
   }
@@ -679,8 +756,11 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     },
     get aboard() { return mode !== 'foot'; },
     get hangarOpen() { return !!hangarUi?.on; },
-    // Esc: shuts the bench's panel if it is open (true), else the menu may have it
-    escape() { if (!hangarUi?.on) return false; hangarUi.close(); return true; },
+    // mending a part (repair.js): what, and how far along, for the hint line; '' when not
+    get busy() { return repair.busy; },
+    // Esc: shuts the bench's panel or the computer's if one is open, or stops the mending
+    // (true), else the menu may have it
+    escape() { if (hangarUi?.on) { hangarUi.close(); return true; } return repair.escape(); },
     // a player whose ship they are inside, or flying: not drawn on the land
     hides(who) { const st = states.get(who); return st === SHIP_STATE.ABOARD || st === SHIP_STATE.FLYING; },
     get mine() { return mine; },

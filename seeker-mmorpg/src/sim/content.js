@@ -496,6 +496,12 @@ export function classLevelOf(xp) {
 // of [item, count]. A small design (one seat, flown among the trunks) comes down on a
 // shorter keel, its step-out close beside it (systems/ship.js). How each design flies is for the page (the rules never fly it).
 export const UPGRADES = ['engine', 'wings', 'hull'];
+// The parts of a ship that wear and break, each mended on its own, standing by it: the nose
+// (and the belly under it), its left and right sides, the engine at its tail. A scrape wears
+// the part that met the trees; the minutes in the air wear the engine; a crash breaks the part
+// it came down on and wears the rest. A ship with any part broken will not fly.
+export const PARTS = ['nose', 'left', 'right', 'engine'];
+export const ENGINE = 3;
 function compileShips(raw, itemId, map) {
   const S = raw.ships;
   if (!S) return null;
@@ -516,8 +522,9 @@ function compileShips(raw, itemId, map) {
     perMinute: S.wear.perMinute | 0,
     hullEases: S.wear.hullEases | 0,
     strikeMost: (S.wear.strikeMost ?? 300) | 0,
-    repair: cost('mending', { sealant: S.repair.sealant, plate: S.repair.plate }),
-    mends: S.repair.mends | 0,
+    crashSpread: (S.wear.crashSpread ?? 350) | 0,
+    // what mends each part (PARTS) from broken to whole: less, for less wear (systems/ship.js, mendCost)
+    parts: PARTS.map((t) => cost(`mending the ${t}`, S.parts?.[t] || { plate: 1 })),
   };
 }
 

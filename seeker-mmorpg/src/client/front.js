@@ -465,7 +465,8 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       for (const [name, v] of [['Speed', d.speed * (1 + 0.12 * up('engine'))], ['Boost', d.boost * (1 + 0.1 * up('engine'))], ['Turn', d.turn * (1 + 0.15 * up('wings'))]]) {
         const t = el('div', 'ftree', p); el('span', null, t, name); el('span', 'val', t, v.toFixed(v < 5 ? 2 : 1));
       }
-      if (d.high != null) { const t = el('div', 'ftree', p); el('span', null, t, 'Ceiling'); el('span', 'val', t, `${9 + d.high} m`); }
+      const roof = d.small ? `${d.overTrees ?? 9} m over the trees` : `${9 + (d.high ?? 70)} m over the trees`;
+      { const t = el('div', 'ftree', p); el('span', null, t, 'Ceiling'); el('span', 'val', t, roof); }
       el('p', 'muted fout', p, 'A fresh world, nowhere saved, with every ship built. You start in the air. L lands, C turns the camera, Esc and Main menu come back here.');
       return;
     }

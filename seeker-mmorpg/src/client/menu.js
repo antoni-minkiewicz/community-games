@@ -141,9 +141,9 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         { label: 'Spawn ship beside me', act: () => { hide(); dev.spawn(devPick.ship, devPick.level); } },
         { label: 'Salvage kit', act: () => { dev.kit(); } },
         { label: 'Gain a level', act: () => { hide(); dev.level(); } },
-        { label: 'Wear the hull out', act: () => { hide(); dev.wear(1); } },
-        { label: 'Hull nearly worn', act: () => { hide(); dev.wear(0.9); } },
-        { label: 'Mend the hull', act: () => { hide(); dev.wear(0); } },
+        { label: 'Break every part', act: () => { hide(); dev.wear(1); } },
+        { label: 'Every part nearly worn', act: () => { hide(); dev.wear(0.9); } },
+        { label: 'Mend every part', act: () => { hide(); dev.wear(0); } },
         ...(dev.places?.length ? [
           { label: 'Place', value: dev.places[devPick.place][0], change: (d) => { devPick.place = (devPick.place + d + dev.places.length) % dev.places.length; } },
           { label: 'Go there', act: () => { hide(); const [, x, y] = dev.places[devPick.place]; dev.go(x, y); } },

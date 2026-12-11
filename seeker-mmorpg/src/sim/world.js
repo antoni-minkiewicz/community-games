@@ -28,9 +28,10 @@ export function playerFields(content) {
     ['questN', Math.max(1, content.quests.length)], // per quest: how far into a step that counts
     ['questAt'], // the tick the step being held or kept up last began or was kept (systems/quest.js)
     // the ship (systems/ship.js): 0 for none, else the design flown + 1; the designs built,
-    // a bit each; where it stands and which way it faces; how worn its hull is; its upgrades;
+    // a bit each; where it stands and which way it faces; how worn each of its parts is
+    // (content.js, PARTS: nose, left, right, engine); its upgrades;
     // where its owner is (SHIP_STATE: 2 aboard, 3 flying); the tick it took off
-    ['ship'], ['shipOwn'], ['sx'], ['sy'], ['sfx'], ['sfy'], ['wear'], ['shipUp', 3], ['aboard'], ['flewAt'],
+    ['ship'], ['shipOwn'], ['sx'], ['sy'], ['sfx'], ['sfy'], ['wear', 4], ['shipUp', 3], ['aboard'], ['flewAt'],
     // the class (systems/class.js): which spirit (index + 1), bonded to it yet, class experience
     ['cls'], ['bonded'], ['cxp'],
     // Bond spent and Heat made, each with the tick it was last set: what has come back or cooled

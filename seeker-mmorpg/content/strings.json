@@ -328,14 +328,14 @@
     "9": "Too far away.",
     "10": "You do not have what that needs.",
     "11": "You have no ship yet. Build one at the bench by the landing pad.",
-    "12": "The hull is too worn to fly. Mend it first.",
+    "12": "Something on the ship is broken. It will not fly. Step outside (L) and check the ship's computer by the door.",
     "13": "There is no room to land here.",
     "14": "The ship is built. It stands on the pad.",
     "15": "Upgraded.",
-    "16": "The hull is mended a little.",
+    "16": "Mended. It holds.",
     "17": "That is as far as it goes.",
     "18": "You need to be at the ship's bench, or by your ship.",
-    "19": "The hull is whole.",
+    "19": "That part is whole.",
     "20": "You have built that one already.",
     "21": "That is not something to wear.",
     "22": "Empty that pocket first.",
@@ -474,28 +474,46 @@
     },
     "hull": "Hull",
     "mend": "Mend",
-    "mendHelp": "it wears by the minute in the air",
+    "mendHelp": "Each part wears on its own: the engine by the minute in the air, the nose and sides on the trees. Mend them here, or standing by the ship.",
+    "parts": { "nose": "Nose", "left": "Left side", "right": "Right side", "engine": "Engine" },
+    "partWhere": { "nose": "At the front of the ship.", "left": "Along the left side, behind the middle.", "right": "Along the right side, behind the door.", "engine": "At the tail, behind the ship." },
+    "partStates": { "ok": "whole", "worn": "worn", "bad": "badly worn", "broken": "broken" },
+    "allWhole": "every part whole",
+    "computer": "Ship's computer",
+    "checkWhole": "Every part holds. The ship is ready to fly.",
+    "checkWorn": "Worn in places. It will fly, but a worn engine is slow and a worn side drags.",
+    "checkBroken": "Broken: the {parts}. The ship will not fly until it is mended.",
+    "notEnough": "not enough with you",
+    "checkHelp": "Each worn part is marked on the ship. Walk to the marker and press E to mend it.",
+    "checkReady": "Board by the ramp and take off.",
+    "mendPart": "Mend the {part}",
+    "mending": "Mending the {part}…",
+    "mendStopped": "You stepped away. The mending stops.",
+    "needToMend": "You need {need} to mend the {part}.",
+    "outside": "Landed · step outside",
+    "outsideBroken": "Something is broken · step outside and check the computer",
     "takeOff": "Take off",
     "takeControls": "Take the controls",
     "standUp": "Stand up",
     "spots": {
       "coffee": "Make coffee",
       "bench": "The ship's bench",
-      "hatch": "Go outside",
+      "hatch": "Go outside (or L)",
       "books": "Read a book"
     },
     "coffee": "Hot and bitter. The cabin smells of it.",
     "books": "You read a page or two. The fog goes by.",
     "shipUp": "The ramp folds shut. The ship lifts.",
-    "ceiling": "This ship will climb no higher. A larger one will.",
+    "ceiling": "This ship will climb no higher.",
     "noLanding": "There is no open ground near enough to land. Fly on to a clearing.",
     "landHere": "L · land here",
     "landNear": "L · land on open ground {d} m off",
     "landNone": "Over the trees: no ground to land on near",
     "tooFarOut": "Past here the fog is too thick. The ship turns back.",
-    "hullFailing": "The hull is failing. It cannot hold its height: land now.",
-    "scrape": "The hull scrapes the treetops.",
-    "trunk": "The hull glances off a trunk.",
+    "ceilingSmall": "A small craft keeps close over the trees. The big ships climb higher.",
+    "hullFailing": "The engine is failing. It cannot hold its height: land now.",
+    "scrape": "The {part} scrapes the treetops.",
+    "trunk": "The {part} glances off a trunk.",
     "stepOut": "Step out",
     "keysPerch": [["E", "take off"], ["L", "step out"], ["Drag", "look"]],
     "keysPerchFlying": [["A D", "steer"], ["W S", "faster, slower"], ["Space Shift", "higher, lower"], ["L", "land"], ["C", "camera"], ["Drag", "look"]],
@@ -508,7 +526,7 @@
     "bigShips": "Big ships",
     "smallShips": "Small craft",
     "boosting": "boost",
-    "crashed": "The ship came down hard and dragged itself to open ground. The hull is worn out: mend it before you fly again.",
+    "crashed": "The ship came down hard and dragged itself to open ground. The {part} is broken. Step outside (L): the ship's computer by the door says what it needs.",
     "crashLost": "The ship pulls itself up out of the trees.",
     "keysSeat": [
       [
@@ -544,24 +562,8 @@
         "look"
       ]
     ],
-    "keysCabin": [
-      [
-        "WASD",
-        "walk"
-      ],
-      [
-        "Shift",
-        "run"
-      ],
-      [
-        "E",
-        "use"
-      ],
-      [
-        "Drag",
-        "look"
-      ]
-    ],
+    "keysCabin": [["WASD", "walk"], ["Shift", "run"], ["E", "use"], ["L", "step outside"], ["Drag", "look"]],
+    "keysSeatLanded": [["E", "stand up"], ["L", "step outside"], ["Drag", "look"]],
     "keysCabinFlying": [
       [
         "WASD",
@@ -2053,7 +2055,7 @@
   "ships": {
     "skiff": {
       "name": "Skiff",
-      "line": "Small, light and slow, a first ship to learn on. It keeps low over the trees and will not climb. One seat."
+      "line": "Small, light and the slowest of the big ships, a first ship to learn on. It climbs only a little way over the trees. One seat."
     },
     "seed": {
       "name": "Seed",

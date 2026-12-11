@@ -1,8 +1,13 @@
 // Ships: built at the bench by the landing pad out of what the old wreck left (hull plate,
 // wire, sealant, cells), upgraded there, mended there or beside the ship, boarded by its
 // ramp, flown, and landed wherever the ground is clear. Flown too low it scrapes the trees,
-// and a hard strike, or a hull worn out in the air, brings it down: it comes to rest on the
-// nearest open ground, its hull worn out, and flies again only once mended.
+// and a hard strike, or an engine worn out in the air, brings it down: it comes to rest on the
+// nearest open ground, the part it came down on broken, and flies again only once that is mended.
+//
+// A ship wears part by part (content.js, PARTS: nose, left side, right side, engine): a scrape
+// wears the part that met the trees (the page says which), the minutes in the air the engine,
+// and a crash breaks the part it struck and wears the others. Each is mended on its own,
+// beside the ship or at the bench, for what that part takes (less for less wear).
 //
 // The rules never fly a ship. While it flies its owner's page moves it, and the rules only
 // know that it is up and since which tick: the hull wears by the minute in the air, counted
@@ -23,6 +28,7 @@ import { hits, dist, norm, UNIT, SHIFT } from '../motion.js';
 import { stopAct } from './gather.js';
 import { forgetMotion, moveMessage } from './move.js';
 import { questShip } from './quest.js';
+import { PARTS, ENGINE } from '../content.js';
 
 export const TICKS_PER_MINUTE = 240;
 // (the drawn hull is 0.72 of its design's size: client/gfx/ship/ship.js, SHIP_SCALE)
@@ -58,18 +64,37 @@ export function shipState(world, p) {
   return P.aboard[p] || SHIP_STATE.LANDED;
 }
 
+// (then each part's wear as last set, the engine's not counting the flight it is on: the page
+// counts that on from `flying since`)
 export function hangarMessage(world, p) {
   const P = world.players.cols;
-  return [S.HANGAR, P.shipOwn[p], P.ship[p] - 1, wearNow(world, p, world.tick), upgradeLevel(world, p, 0), upgradeLevel(world, p, 1), upgradeLevel(world, p, 2), P.aboard[p] === SHIP_STATE.FLYING ? P.flewAt[p] : 0, P.aboard[p]];
+  return [S.HANGAR, P.shipOwn[p], P.ship[p] - 1, wearNow(world, p, world.tick), upgradeLevel(world, p, 0), upgradeLevel(world, p, 1), upgradeLevel(world, p, 2), P.aboard[p] === SHIP_STATE.FLYING ? P.flewAt[p] : 0, P.aboard[p],
+    ...PARTS.map((t, k) => P.wear[p * PARTS.length + k])];
 }
 
-// How worn the hull is at this tick, counting the flight it is on.
-export function wearNow(world, p, tick) {
-  const P = world.players.cols, sh = world.content.ships;
-  if (P.aboard[p] !== SHIP_STATE.FLYING) return P.wear[p];
+// How worn one part is at this tick (PARTS), the engine counting the flight it is on.
+export function partWear(world, p, k, tick) {
+  const P = world.players.cols, sh = world.content.ships, w = P.wear[p * PARTS.length + k];
+  if (k !== ENGINE || P.aboard[p] !== SHIP_STATE.FLYING) return w;
   const minutes100 = ((tick - P.flewAt[p]) * 100) / TICKS_PER_MINUTE;
   const add = (minutes100 * sh.perMinute) / (100 + sh.hullEases * upgradeLevel(world, p, 2)) | 0;
-  return Math.min(sh.most, P.wear[p] + add);
+  return Math.min(sh.most, w + add);
+}
+// How worn the ship is at this tick: its most worn part.
+export function wearNow(world, p, tick) {
+  let w = 0;
+  for (let k = 0; k < PARTS.length; k++) w = Math.max(w, partWear(world, p, k, tick));
+  return w;
+}
+const setPart = (world, p, k, v) => { world.players.cols.wear[p * PARTS.length + k] = v; };
+const setAllParts = (world, p, v) => { for (let k = 0; k < PARTS.length; k++) setPart(world, p, k, v); };
+// The engine's wear in this flight, kept (on landing, or coming down).
+const foldFlight = (world, p, tick) => setPart(world, p, ENGINE, partWear(world, p, ENGINE, tick));
+
+// What mending part k takes now: its cost, scaled by how worn it is (at least one of each).
+export function mendCost(world, p, k) {
+  const sh = world.content.ships, w = partWear(world, p, k, world.tick);
+  return sh.parts[k].map(([item, n]) => [item, Math.max(1, Math.ceil((n * w) / sh.most))]);
 }
 
 // ---------------------------------------------------------------- what costs what
@@ -172,7 +197,7 @@ export function canLand(world, x, y, fx, fy, small = false) {
 
 // ---------------------------------------------------------------- what one can ask
 
-export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
+export function shipIntent(world, ch, p, op, a, b, c, d, tick, e = 0) {
   const P = world.players.cols, sh = world.content.ships;
   if (!sh) return false;
   const bad = (code) => { tell(ch, p, [S.NOTE, code]); return true; };
@@ -217,12 +242,15 @@ export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
       return bad(NOTE.UPGRADED);
     }
     case SHIP_DO.REPAIR: {
+      // a: the part (PARTS)
       if (!P.ship[p]) return bad(NOTE.NO_SHIP);
+      if (!(a >= 0 && a < PARTS.length)) return false;
       if (P.aboard[p] === SHIP_STATE.FLYING || (!nearBench(world, p) && !nearShip(world, p))) return bad(NOTE.NOT_HERE);
-      if (!P.wear[p]) return bad(NOTE.WHOLE);
-      if (!canPay(world, p, sh.repair)) return bad(NOTE.NEED_MORE);
-      pay(world, ch, p, sh.repair);
-      P.wear[p] = Math.max(0, P.wear[p] - sh.mends);
+      if (!partWear(world, p, a, tick)) return bad(NOTE.WHOLE);
+      const cost = mendCost(world, p, a);
+      if (!canPay(world, p, cost)) return bad(NOTE.NEED_MORE);
+      pay(world, ch, p, cost);
+      setPart(world, p, a, 0);
       told(world, ch, p);
       return bad(NOTE.MENDED);
     }
@@ -246,17 +274,18 @@ export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
     }
     case SHIP_DO.TAKEOFF: {
       if (P.aboard[p] !== SHIP_STATE.ABOARD) return false;
-      if (P.wear[p] >= sh.most) return bad(NOTE.WORN);
+      if (wearNow(world, p, tick) >= sh.most) return bad(NOTE.WORN);
       P.aboard[p] = SHIP_STATE.FLYING;
       P.flewAt[p] = tick;
       told(world, ch, p);
       return true;
     }
     case SHIP_DO.STRIKE: {
-      // the page felt the trees: the hull wears by that much (a strike never brings it down
+      // the page felt the trees: part b (PARTS) wears by a (a strike never brings it down
       // here: the page asks CRASH for that)
-      if (P.aboard[p] !== SHIP_STATE.FLYING || !Number.isInteger(a) || a <= 0) return false;
-      P.wear[p] = Math.min(sh.most - 1, P.wear[p] + Math.min(a, sh.strikeMost));
+      if (P.aboard[p] !== SHIP_STATE.FLYING || !Number.isInteger(a) || a <= 0 || !(b >= 0 && b < PARTS.length)) return false;
+      // (the engine's wear in this flight is counted on top, from flewAt)
+      setPart(world, p, b, Math.min(sh.most - 1, P.wear[p * PARTS.length + b] + Math.min(a, sh.strikeMost)));
       told(world, ch, p);
       return true;
     }
@@ -265,7 +294,12 @@ export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
       if (P.aboard[p] !== SHIP_STATE.FLYING) return false;
       if (![a, b, c, d].every((v) => Number.isInteger(v) && Math.abs(v) < 0x1000000)) return false;
       if (!canLand(world, a, b, c, d, smallShip(world, p))) return bad(NOTE.CANNOT_LAND);
-      P.wear[p] = op === SHIP_DO.CRASH ? sh.most : wearNow(world, p, tick);
+      foldFlight(world, p, tick);
+      if (op === SHIP_DO.CRASH) {
+        // e: the part it came down on (PARTS), broken; the others shaken
+        const hit = e >= 0 && e < PARTS.length ? e : 0;
+        for (let k = 0; k < PARTS.length; k++) setPart(world, p, k, k === hit ? sh.most : Math.min(sh.most - 1, partWear(world, p, k, tick) + sh.crashSpread));
+      }
       P.aboard[p] = SHIP_STATE.ABOARD;
       P.flewAt[p] = 0;
       const before = chunkKeyAt(world.content, 0, P.sx[p], P.sy[p]);
@@ -312,7 +346,7 @@ export function crashSite(world, x, y, fx, fy, small = false) {
 export function settleShip(world, p) {
   const P = world.players.cols;
   if (P.aboard[p] === SHIP_STATE.FLYING) {
-    P.wear[p] = wearNow(world, p, world.tick);
+    foldFlight(world, p, world.tick);
     P.aboard[p] = SHIP_STATE.ABOARD;
     P.flewAt[p] = 0;
   }
@@ -328,7 +362,7 @@ export function giveShips(world, ch, p, design, level, tick) {
   P.shipOwn[p] = (1 << sh.designs.length) - 1;
   P.ship[p] = design + 1;
   sh.upgrades.forEach((track, t) => { P.shipUp[p * ups(world) + t] = Math.max(0, Math.min(track.length, level | 0)); });
-  P.wear[p] = 0; P.flewAt[p] = 0;
+  setAllParts(world, p, 0); P.flewAt[p] = 0;
   P.sx[p] = sh.pad.x; P.sy[p] = sh.pad.y; P.sfx[p] = sh.pad.f[0]; P.sfy[p] = sh.pad.f[1];
   const [rx, ry] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p], smallShip(world, p));
   place(world, ch, p, rx, ry, tick);
@@ -353,7 +387,7 @@ export function spawnShip(world, ch, p, design, level, tick) {
   P.shipOwn[p] |= 1 << design;
   P.ship[p] = design + 1;
   sh.upgrades.forEach((track, t) => { P.shipUp[p * ups(world) + t] = Math.max(0, Math.min(track.length, level | 0)); });
-  P.wear[p] = 0; P.flewAt[p] = 0;
+  setAllParts(world, p, 0); P.flewAt[p] = 0;
   [P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]] = at;
   if (before !== null && before !== chunkKeyAt(world.content, 0, at[0], at[1])) emit(ch, before, [S.SHIP, p, P.ship[p] - 1, at[0], at[1], at[2], at[3], SHIP_STATE.NONE]);
   told(world, ch, p);
@@ -383,11 +417,11 @@ export function devGo(world, ch, p, tx, ty, tick) {
   return false;
 }
 
-// Set the hull's wear to `part` of the most (0 whole, 1 worn out), in the air or on the ground.
+// Set every part's wear to `part` of the most (0 whole, 1 broken), in the air or on the ground.
 export function setWear(world, ch, p, part) {
   const P = world.players.cols, sh = world.content.ships;
   if (!sh || !P.ship[p]) { tell(ch, p, [S.NOTE, NOTE.NO_SHIP]); return false; }
-  P.wear[p] = Math.max(0, Math.min(sh.most, Math.round(sh.most * part)));
+  setAllParts(world, p, Math.max(0, Math.min(sh.most, Math.round(sh.most * part))));
   if (P.aboard[p] === SHIP_STATE.FLYING) P.flewAt[p] = world.tick;
   told(world, ch, p);
   tell(ch, p, [S.NOTE, NOTE.HULL_SET]);

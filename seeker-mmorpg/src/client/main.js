@@ -214,7 +214,7 @@ async function boot() {
       kit: () => link.control({ t: 'dev', what: 'kit' }),
       wear: (part) => link.control({ t: 'dev', what: 'wear', part }),
       places: devPlaces(),
-      go: (x, y) => link.control({ t: 'dev', what: 'go', x, y }),
+      go: (x, y) => link.control({ t: 'dev', what: 'go', x, y }), ship: (design, level = 0) => link.control({ t: 'dev', what: 'ship', design, level }), wear: (part) => link.control({ t: 'dev', what: 'wear', part }),
       level: () => link.control({ t: 'dev', what: 'level' }),
     },
   });
@@ -381,7 +381,7 @@ async function boot() {
   };
   let fleet = null;
   fleet = createFleet({
-    scene, content, send, input, panels, strings, audio, hostNow: () => hostNow(),
+    scene, content, send, input, panels, strings, audio, fx, hostNow: () => hostNow(),
     onMode: (m) => { showKeys(fleet?.keys() || (m === 'foot' ? null : [])); if (m === 'foot') myFig && (myFig.g.visible = true); },
   });
 
@@ -1362,6 +1362,7 @@ async function boot() {
     if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.fleet || target.camp !== undefined ? 0.5 : target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
     const hintFor = (t) => (t.fleet ? t.fleet.label : t.vat ? ui.grow : t.camp !== undefined ? ui.rest : t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${nodeWords(t.node).verb || ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
     if (aboard) { const h = fleet.hint(); panels.hint(h, h && !touch ? 'E' : ''); }
+    else if (fleet.busy) panels.hint(fleet.busy, '');
     else if (!myAct && !target && lockE) panels.hint(`${ui.target} ${lockE.name}`, '');
     else panels.hint(myAct ? (myAct.act === ACT.FIGHT ? ui.fighting : nodeWords(myAct.target).doing || ui.picking) : target ? hintFor(target) : '', !myAct && target && !touch ? 'E' : '');
 
@@ -1433,7 +1434,7 @@ async function boot() {
   requestAnimationFrame(frame);
   await front.show(params);
 
-  if (params.has('debug')) window.game = { content, view, scene, fx, input, audio, menu, panels, settings, fleet, front, ask, tasks, atlas, trail, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }), go: (x, y) => link.control({ t: 'dev', what: 'go', x, y }), stuck: () => stuck.open(stuckWork()) };
+  if (params.has('debug')) window.game = { content, view, scene, fx, input, audio, menu, panels, settings, fleet, front, ask, tasks, atlas, trail, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }), go: (x, y) => link.control({ t: 'dev', what: 'go', x, y }), ship: (design, level = 0) => link.control({ t: 'dev', what: 'ship', design, level }), wear: (part) => link.control({ t: 'dev', what: 'wear', part }), stuck: () => stuck.open(stuckWork()) };
 }
 
 boot().catch((e) => {

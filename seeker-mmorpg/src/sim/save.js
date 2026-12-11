@@ -192,6 +192,8 @@ export function fromSave(content, save) {
     const rec = { ...recs.find((r) => r.player).player };
     if (rec.packItem) rec.packItem = rec.packItem.map((id) => (id ? content.itemId[id] || 0 : 0));
     if (rec.worn) rec.worn = rec.worn.map((id, w) => { const i = id ? content.itemId[id] || 0 : 0; return i && content.items[i].wear === w ? i : 0; });
+    // from before a ship's parts wore apart: the one hull's wear, on every part
+    if (typeof rec.wear === 'number') rec.wear = [rec.wear, rec.wear, rec.wear, rec.wear];
     if (rec.packItem && rec.packAmt) rec.packAmt = rec.packAmt.map((a, i) => (rec.packItem[i] ? a : 0));
     if (rec.xp) rec.xp = content.skills.map((s) => rec.xp[s.id] | 0);
     if (rec.quest) {

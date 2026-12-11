@@ -4,7 +4,8 @@ import { content } from './helpers.js';
 import { createWorld, step, enterWorld, newChanges, toSave, fromSave, C, S, NOTE, SHIP_DO, SHIP_STATE, UNIT } from '../src/sim/index.js';
 import { rebuild } from '../src/sim/world.js';
 import { addItem } from '../src/sim/systems/pack.js';
-import { rampFoot, canLand, crashSite, wearNow, giveShips, spawnShip, setWear, TICKS_PER_MINUTE } from '../src/sim/systems/ship.js';
+import { rampFoot, canLand, crashSite, wearNow, partWear, mendCost, giveShips, spawnShip, setWear, TICKS_PER_MINUTE } from '../src/sim/systems/ship.js';
+import { PARTS, ENGINE } from '../src/sim/content.js';
 
 const mid = (t) => t * UNIT + UNIT / 2;
 const map = content.map;
@@ -40,7 +41,10 @@ function setup() {
   return { world, p, P };
 }
 const give = (world, p, stuff) => { for (const [id, n] of Object.entries(stuff)) addItem(world, newChanges(), p, item(id), n); };
-const ship = (world, p, op, a = 0, b = 0, c = 0, d = 0) => step(world, [[p, C.SHIP, op, a, b, c, d]]);
+const ship = (world, p, op, a = 0, b = 0, c = 0, d = 0, e = 0) => step(world, [[p, C.SHIP, op, a, b, c, d, e]]);
+// each part's wear, as stored
+const parts = (P, p) => Array.from(P.wear.subarray(p * PARTS.length, (p + 1) * PARTS.length));
+const LEFT = PARTS.indexOf('left');
 
 const SEED = content.ships.designId.seed, SKIFF = content.ships.designId.skiff;
 
@@ -103,20 +107,30 @@ test('boarding, flying, landing elsewhere: the hull wears with the minutes flown
   ship(world, p, SHIP_DO.LAND, x, y, 1024, 0);
   assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
   assert.equal(P.sx[p], x);
-  assert.ok(P.wear[p] >= 240 && P.wear[p] <= 260, `two minutes wore it about a quarter: ${P.wear[p]}`);
+  const eng = parts(P, p)[ENGINE];
+  assert.ok(eng >= 240 && eng <= 260, `two minutes wore the engine about a quarter: ${eng}`);
+  assert.deepEqual(parts(P, p).filter((w, k) => k !== ENGINE), [0, 0, 0], 'and nothing else');
   ship(world, p, SHIP_DO.LEAVE);
   assert.equal(P.aboard[p], 0);
   assert.deepEqual([P.x[p], P.y[p]], rampFoot(x, y, 1024, 0));
 });
 
-test('a worn hull is mended with sealant and plate, and a worn-out one will not fly', () => {
+test('a broken part is mended on its own, for what that part takes, and a ship with one broken will not fly', () => {
   const { world, p, P } = withShip();
-  P.wear[p] = content.ships.most;
+  P.wear[p * PARTS.length + LEFT] = content.ships.most;
+  P.wear[p * PARTS.length + ENGINE] = content.ships.most / 4;
   ship(world, p, SHIP_DO.BOARD);
   assert.deepEqual(notes(ship(world, p, SHIP_DO.TAKEOFF), p), [NOTE.WORN]);
-  give(world, p, { sealant: 2, plate: 2 });
-  assert.deepEqual(notes(ship(world, p, SHIP_DO.REPAIR), p), [NOTE.MENDED]);
-  assert.equal(P.wear[p], content.ships.most - content.ships.mends);
+  // the left side, broken: all its cost (2 plate, 1 wire)
+  assert.deepEqual(mendCost(world, p, LEFT), [[item('plate'), 2], [item('wire'), 1]]);
+  // a part that is whole needs nothing
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.REPAIR, PARTS.indexOf('nose')), p), [NOTE.WHOLE]);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.REPAIR, LEFT), p), [NOTE.NEED_MORE]);
+  give(world, p, { plate: 2, wire: 1 });
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.REPAIR, LEFT), p), [NOTE.MENDED]);
+  assert.deepEqual(parts(P, p), [0, 0, 0, content.ships.most / 4], 'the left side whole, the engine as it was');
+  // a quarter worn costs less: one of each
+  assert.deepEqual(mendCost(world, p, ENGINE), [[item('wire'), 1], [item('sealant'), 1]]);
   ship(world, p, SHIP_DO.TAKEOFF);
   assert.equal(P.aboard[p], SHIP_STATE.FLYING);
 });
@@ -191,7 +205,7 @@ test('Dev: the hull set worn out grounds the ship; mended, it flies again', () =
   const { world, p, P } = withShip();
   ship(world, p, SHIP_DO.BOARD);
   setWear(world, newChanges(), p, 1);
-  assert.equal(P.wear[p], content.ships.most);
+  assert.deepEqual(parts(P, p), PARTS.map(() => content.ships.most));
   assert.deepEqual(notes(ship(world, p, SHIP_DO.TAKEOFF), p), [NOTE.WORN]);
   setWear(world, newChanges(), p, 0);
   ship(world, p, SHIP_DO.TAKEOFF);
@@ -205,17 +219,18 @@ test('scraping the trees wears the hull, but never brings the ship down by itsel
   const { world, p, P } = withShip();
   ship(world, p, SHIP_DO.BOARD);
   ship(world, p, SHIP_DO.TAKEOFF);
-  ship(world, p, SHIP_DO.STRIKE, 80);
-  assert.equal(P.wear[p], 80);
-  // one strike wears at most so much, and the hull is left a breath short of gone
-  for (let i = 0; i < 10; i++) ship(world, p, SHIP_DO.STRIKE, 9999);
-  assert.equal(P.wear[p], content.ships.most - 1);
+  // the left side met the trees
+  ship(world, p, SHIP_DO.STRIKE, 80, LEFT);
+  assert.deepEqual(parts(P, p), [0, 80, 0, 0]);
+  // one strike wears at most so much, and the part is left a breath short of broken
+  for (let i = 0; i < 10; i++) ship(world, p, SHIP_DO.STRIKE, 9999, LEFT);
+  assert.equal(parts(P, p)[LEFT], content.ships.most - 1);
   assert.equal(P.aboard[p], SHIP_STATE.FLYING);
   // only in the air
   ship(world, p, SHIP_DO.LAND, mid(OPEN[0]), mid(OPEN[1]), 1024, 0);
-  const before = P.wear[p];
-  ship(world, p, SHIP_DO.STRIKE, 50);
-  assert.equal(P.wear[p], before);
+  const before = parts(P, p);
+  ship(world, p, SHIP_DO.STRIKE, 50, 0);
+  assert.deepEqual(parts(P, p), before);
 });
 
 test('a crash out over the forest sets the ship down on the nearest open ground, worn out', () => {
@@ -228,11 +243,21 @@ test('a crash out over the forest sets the ship down on the nearest open ground,
   assert.ok(site[0] > 0, 'on the map');
   // where it went down, there is no ground to come down on
   assert.deepEqual(notes(ship(world, p, SHIP_DO.CRASH, mid(FOREST[0]), mid(FOREST[1]), 1024, 0), p), [NOTE.CANNOT_LAND]);
-  ship(world, p, SHIP_DO.CRASH, ...site);
+  ship(world, p, SHIP_DO.CRASH, ...site, LEFT);
   assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
-  assert.equal(P.wear[p], content.ships.most);
+  // the left side, which it came down on, broken; the rest shaken
+  assert.equal(partWear(world, p, LEFT, world.tick), content.ships.most);
+  assert.equal(wearNow(world, p, world.tick), content.ships.most);
+  for (let k = 0; k < PARTS.length; k++) if (k !== LEFT) assert.ok(parts(P, p)[k] >= content.ships.crashSpread && parts(P, p)[k] < content.ships.most, PARTS[k]);
   assert.deepEqual([P.sx[p], P.sy[p]], [site[0], site[1]]);
   assert.deepEqual(notes(ship(world, p, SHIP_DO.TAKEOFF), p), [NOTE.WORN], 'stranded until mended');
+  // mended where it lies, the broken side only, it flies again
+  ship(world, p, SHIP_DO.LEAVE);
+  give(world, p, { plate: 2, wire: 1 });
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.REPAIR, LEFT), p), [NOTE.MENDED]);
+  ship(world, p, SHIP_DO.BOARD);
+  ship(world, p, SHIP_DO.TAKEOFF);
+  assert.equal(P.aboard[p], SHIP_STATE.FLYING);
   // over the clearing, it comes down about where it was
   const near = crashSite(world, mid(OPEN[0]), mid(OPEN[1]), 1024, 0);
   assert.deepEqual(near, [mid(OPEN[0]), mid(OPEN[1]), 1024, 0]);
@@ -280,4 +305,15 @@ test('a big ship still will not come down in that gap', () => {
   const gap = smallGap(world);
   assert.deepEqual(notes(ship(world, p, SHIP_DO.LAND, ...gap), p), [NOTE.CANNOT_LAND]);
   assert.equal(P.aboard[p], SHIP_STATE.FLYING);
+});
+
+test('a save from before the parts: its one hull wear goes on every part', () => {
+  const { world, p, P } = withShip();
+  P.wear[p * PARTS.length + LEFT] = 300;
+  const save = toSave(world);
+  const [key] = Object.keys(save.players);
+  assert.match(save.players[key], /"wear":\[0,300\]/, 'saved part by part');
+  save.players[key] = save.players[key].replace(/"wear":\[[^\]]*\]/, '"wear":420');
+  const back = fromSave(content, save), q = back.keys.indexOf(key);
+  assert.deepEqual(Array.from(back.players.cols.wear.subarray(q * PARTS.length, (q + 1) * PARTS.length)), [420, 420, 420, 420]);
 });
