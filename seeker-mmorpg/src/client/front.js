@@ -101,7 +101,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
 
   // ---------------------------------------------------------------- each screen's rows
   const last = () => roster.chars.find((c) => c.id === roster.last);
-  // Continue: the character last played (or, failing that, the one played most lately)
+  // the character last played (or, failing that, the one played most lately)
   const cont = () => last() || [...roster.chars].sort((a, b) => (b.played || 0) - (a.played || 0))[0];
   const lastSaved = (c) => ago(c.saved || c.played);
   const describe = (c) => {
@@ -115,9 +115,9 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       case 'title': {
         const l = cont(), n = storyChars(roster).length;
         return [
-          // Continue opens the character screen, the last one played chosen: Enter goes in
-          ...(n ? [{ label: 'Continue', cont: l, act: () => open('list') }] : []),
-          ...(n < MAX_CHARS ? [{ label: 'New character', detail: n ? 'your game is kept' : '', make: true, act: () => newChar() }] : []),
+          // Story opens the characters, the last one played chosen (Enter goes in), with
+          // + New character under them
+          { label: 'Story', cont: n ? l : null, act: () => open('list') },
           { label: 'Settings', act: () => hooks.settings() },
           { label: 'Guide', detail: 'what is in', dev: true, act: () => open('guide') },
           { label: 'Test', detail: 'a rolled character', dev: true, act: () => open('test') },
@@ -127,7 +127,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       case 'list': {
         const chars = storyChars(roster);
         const r = chars.map((c) => ({ label: c.name, detail: describe(c) + (c.id === roster.last ? ' · last played' : ''), act: () => go(c), char: c }));
-        if (chars.length < MAX_CHARS) r.push({ label: 'New character', make: true, act: () => newChar() });
+        if (chars.length < MAX_CHARS) r.push({ label: '+ New character', make: true, act: () => newChar() });
         return r;
       }
       case 'delete': return [];
@@ -221,7 +221,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (screen === 'saves') { open('list'); savesOf = null; return; }
     if (screen === 'create') {
       if (made.step > 0 && !made.only) { made.step--; sel = 0; draw(true); return; }
-      open(made.only || !storyChars(roster).length ? 'title' : 'list');
+      open(made.only ? 'title' : 'list');
       return;
     }
     if (screen !== 'title') open('title');
@@ -313,7 +313,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       devRows = el('div', 'mrows', dp);
     }
     const plate = el('div', 'fplate plate', left);
-    const head = { title: null, list: 'Choose your character', saves: savesOf ? `${savesOf.name}: saves` : 'Saves', create: ['Spirit', 'Look', 'Past', 'Name'][made.step], test: 'Test', fly: 'Fly', delete: 'Delete', guide: 'Guide' }[screen];
+    const head = { title: null, list: 'Story', saves: savesOf ? `${savesOf.name}: saves` : 'Saves', create: ['Spirit', 'Look', 'Past', 'Name'][made.step], test: 'Test', fly: 'Fly', delete: 'Delete', guide: 'Guide' }[screen];
     if (head) {
       const h = el('div', 'fhead', plate);
       el('span', null, h, head);
@@ -330,7 +330,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (screen === 'delete') drawDelete(plate);
     const box = el('div', 'mrows', plate);
     list.forEach((r, i) => {
-      const row = el('div', 'mrow' + (i === sel ? ' sel' : '') + (r.dim ? ' dim' : '') + (r.dev ? ' dev' : ''), r.dev && devRows ? devRows : box);
+      const row = el('div', 'mrow' + (i === sel ? ' sel' : '') + (r.make && i ? ' fadd' : '') + (r.dim ? ' dim' : '') + (r.dev ? ' dev' : ''), r.dev && devRows ? devRows : box);
       el('span', 'dia', row, i === sel ? '◆' : '');
       if (r.field) { drawField(row, i, i === sel, refocus); return; }
       const ml = el('span', 'ml', row, r.label);
@@ -351,7 +351,6 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       row.onpointerenter = (e) => { if (e.pointerType === 'mouse' && sel !== i) { sel = i; disarm(); draw(); } };
       row.onclick = () => { if (sel !== i && touch) { sel = i; disarm(); draw(); return; } sel = i; activate(r); };
     });
-    if (screen === 'list' && !storyChars(roster).length) el('p', 'mtext muted', plate, 'No characters yet.');
     if (screen === 'saves') el('p', 'mtext muted', plate, savesOf.slots?.length ? 'Latest is where you left off: the game saves as you play. Slots are the saves you made in the Esc menu.' : 'No slots yet. In the world, Esc and Save game keeps one. Latest is where you left off.');
     if (note) el('p', 'fnote', plate, note);
 
@@ -480,11 +479,11 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       if (c.mode === 'story') line('Slots', `${c.slots?.length || 0} of ${MAX_SLOTS}`);
       return;
     }
-    if ((screen === 'list' || screen === 'title') && r?.make) {
+    if (screen === 'list' && r?.make) {
       const n = storyChars(roster).length;
       el('div', 'fhead', p, 'New character');
       el('p', null, p, 'Choose a spirit, a look, a past and a name. Then the last boat brings you ashore.');
-      if (n) el('p', 'fline', p, `This does not restart your game. ${n === 1 ? `${storyChars(roster)[0].name} and their world stay` : `Your ${n} characters and their worlds stay`} just as they are: Continue goes back to them any time.`);
+      if (n) el('p', 'fline', p, `This does not restart your game. ${n === 1 ? `${storyChars(roster)[0].name} and their world stay` : `Your ${n} characters and their worlds stay`} just as they are.`);
       el('p', 'muted', p, 'Each character has a world of their own, saved apart from the others.');
       return;
     }
@@ -575,7 +574,6 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       if (c) {
         b('Play', 'Enter', () => go(c));
         b('Saves', 'L', () => openSaves(c), !c.slots?.length);
-        if (storyChars(roster).length < MAX_CHARS) b('New character', 'N', newChar);
         b('Export', 'X', () => hooks.exportChar(c.id));
         b('Delete', 'Del', () => askDelete(c));
       } else if (r?.make) b('New character', 'Enter', newChar);
@@ -624,7 +622,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     const a = await ask({ t: 'delete', id: doomed.id });
     if (a.roster) roster = a.roster;
     doomed = null; sound('close');
-    open(storyChars(roster).length ? 'list' : 'title');
+    open('list');
   }
 
   function disarm() { if (armed) { armed = ''; note = ''; } }

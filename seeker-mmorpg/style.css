@@ -408,6 +408,7 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .front .mrow.sel { color: var(--gold); }
 .front .mrow.dim, .front .mrow.dim .mdet { color: var(--disabled); }
 .front .mrow.dim.sel { color: var(--muted); }
+.front .mrow.fadd { margin-top: var(--u); padding-top: var(--u); border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
 .front .dia { color: var(--gold); }
 .front .mdet { color: var(--muted); white-space: nowrap; }
 .front .mrow.sel .mdet { color: var(--text); }
