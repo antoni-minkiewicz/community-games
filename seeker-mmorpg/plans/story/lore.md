@@ -11,14 +11,15 @@ It has four layers, and they must not be mixed up:
    it where it fits, and say where it came from.
 3. **Ours.** What the MMORPG's plans and this story add. Most of this file.
 4. **Hidden truths.** The answers behind the story's open questions. Proposals, for
-   writers only. No player is told any of them in the opening.
+   writers only. They were meant to stay untold in the opening. Three of them do not
+   (section 6, point 7).
 
 ## 1. Canon we stand on
 
 Source: `docs/design/lore.md` in TheSeekerGame/the-seeker, read on 2026-12-11. The plans
 say "the Codex wins". The Seeker Codex itself (the repository `seeker-codex`, a guide for
-style and atmosphere) has still not been read for this. The lore page has, and these are
-its facts:
+style and atmosphere) was read afterwards, on the same day, and the script was checked
+against both. What that check found is in section 6. These are the lore page's facts:
 
 - **Theorem** is a vast organisation that discovers and formalises knowledge.
 - **A Seeker** is an explorer in Theorem's service. It is a role, not a species. Seekers
@@ -259,7 +260,10 @@ is why it comes in thicker each evening and why Olun says it is "breathing harde
 knows the cost to the people (no food, no ships) and did it anyway. "It is kind, in its
 way" is true, and so is Fen's count.
 
-**Truth 2. Why Seekers were called.** The Fog can hold a season or two. When it lifts, the
+**Truth 2. Why Seekers were called.** This is a second call, and not canon's. The pull
+that brings a Seeker to the planet comes from near the core, and it stays the main
+story's. The spirits' call only reaches someone who is already on the planet, in the low
+country, and puts them on the boat. The Fog can hold a season or two. When it lifts, the
 south will come. The spirits that answer each reached for one person who knows a thing by
 attunement and not by the glass: someone who could stand between a spirit and a reading.
 They did not choose fighters. They chose people who can look beside a thing. "Something at
@@ -273,7 +277,9 @@ as well. Every reckoner aboard was forced to one answer at once. It stopped answ
 crew, and it came down. **The ship read itself to death.** The few spirits that lived were
 in parts the glass did not face: the last gun, the sickbay, two cells.
 
-**Truth 4. The gold light.** Every survey ship carries a Seeker. The *Patience*'s Seeker
+**Truth 4. The gold light.** The *Patience* carried one Seeker, as a passenger and not as
+crew: canon's Seekers travel and work alone, so a Seeker on every ship would be wrong.
+This is a Seeker of our own and not the main game's. The *Patience*'s Seeker
 lived through the fall, led the crew who could walk north over the pass, and stayed with
 them. They stopped seeking. They are old now. The light beyond the far gate was white
 because the far side's keeper lit it. Six nights ago that keeper could not. On the night of
@@ -320,12 +326,80 @@ core, the Guardians or Theorem's purpose.
 | Six nights ago | The far beacon stops answering Aun |
 | Now | You land |
 
-## 6. To check, and not to touch
+## 6. Checked against canon, and not to touch
 
-- **To check against the Seeker Codex** before any of this is built: the Law, the word
-  "spirit", the gold light, and whether a Survey ship may be said to have fallen.
-- **Not to touch:** what calls from the core, what the Guardians are, how the main story
-  ends, what Theorem is for. One line in Part 4 points at "older watchers" on the mountain
-  and says no more.
-- **Relationship to canon:** a compatible extension, like Low Pass and Soundings. It adds
-  a shore, a law and a kind of being, and claims nothing about the main story.
+Checked on 2026-12-11 against the lore page and the Seeker Codex guide (`SKILL.md` in
+`seeker-codex`). Nothing in the script contradicts a stated fact of canon. The borrowed
+lines from Soundings, Low Pass and kinetic bounce were checked against those games' source
+and are quoted correctly.
+
+**What fits**
+
+- The four canon questions the story leans on are real ones, and the script asks them
+  through play and people, not lectures.
+- The quiet horror is the Codex's kind: the page on reading, the village that felt
+  "expected", the gate barred from the far side.
+- No creature exists only as an enemy. Each boss has a reason to be where it is.
+- Up is colder and low is warmer, which is canon's own rule (heat comes from below).
+- The Law, the word "spirit" and a fallen Survey ship are all additions that canon leaves
+  room for. Canon says nothing against any of them.
+
+**What does not fit yet** (each is a decision, none is fixed in the script)
+
+1. **The surface is Earth.** Canon's planet is alien: ice, mineral, fungal, shell, "shapes
+   nobody can name". The strip has martens, hares, crabs, herons, adders, boars, rams,
+   wolves, goats, pine, birch, juniper and an oak gate. Only the thornback and the lantern
+   moth are the planet's own.
+2. **The people are a northern fishing village.** Names and trades (net mender, potter,
+   herder, cooper) carry no trace of Theorem, of the Survey, or of anyone who is not
+   human. Canon's Seekers are "humans, aliens, and machines alike", and it names four
+   travellers. Only the Vagrant appears.
+3. **The player is hardly a Seeker.** They have the cloak and the visor, and nobody asks
+   what Theorem sent them for. Nothing they do uses the Codex.
+4. **Who answers to whom is not settled.** Theorem, the Survey Office, the low country's
+   court and its inspectors all appear, and the script never says how they stand to each
+   other. Maro is a Survey man at a post the Survey supplies, beside a Survey ship, and
+   "nobody knows whose ship it was". The inspectors' glass and the *Patience*'s long glass
+   are the same instrument in two different hands.
+5. **The giving scenes have a right answer.** No reward is hidden, which keeps canon's
+   rule. But canon also asks that neither path be "obviously right", that there be no
+   "moral lectures", and that those who receive do not "exist to test the giver". Taking
+   the cell is met by the light's "Oh.", every mote going out, and reproach from Ine, Aun,
+   Olun and Sorrel in turn. That is a virtue meter written as dialogue. The same holds for
+   the wolf's pelt and for walking past Edda's hatch.
+6. **The gold cloak is one Seeker's in canon.** The Codex says the hooded gold figure is
+   the main game's protagonist and "any other Seeker can look like anything". Here every
+   player wears it and "gold belongs to the Seeker alone". That is allowed, and it should
+   be said to be our choice, so that the gold light is not taken for the main game's
+   Seeker.
+7. **The hidden truths are not hidden.** Truth 1 is told outright by Dov, the ledger, Ine
+   and the Fog between them. Truth 4 is told by Ine after Scene 7 ("there was one of you
+   on the ship... it thought that one was dead"), which answers the ending's question one
+   walk later. Truth 6 is told by Olun to anyone who answered "for the spirits".
+8. **The beat is off the tuning.** A combat beat of 1.5 seconds is 40 beats a minute,
+   which is not in canon's series. 1.33 seconds (every second beat at 90) is.
+
+**Errors found in the script and their state**
+
+- Fixed: Oda rowed "north" out to sea. The sea is south (strip.md).
+- Fixed: Hale's "nine last spring" against the ten he names as having left, plus Oda and
+  himself. It is twelve.
+- Fixed: the spirit's first task claimed to teach the level 4 ability. Only the Fog's does.
+- Open: "Thorns in the south" sends you to a south valley, and south of the camp is now
+  the sea. It is a built line from when the camp was inland.
+- Open: boss health is on the built game's scale (a thornback has 16). classes.md gives a
+  plain creature 80 at level 1, so every boss here is weaker than one ordinary creature
+  would be under the class rules.
+- Open: Ketil counts "nine up this season". The people the script sends up come to eight
+  with you.
+- Open: the Lamp Moth drinks every lamp on the road and leaves Alder's hand lamp, lit,
+  at its feet for eight days.
+- Open: Olun "knew one who wore that colour", but he landed a season after that Seeker
+  had gone over the pass.
+
+**Not to touch:** what calls from the core, what the Guardians are, how the main story
+ends, what Theorem is for. One line in Part 4 points at "older watchers" on the mountain
+and says no more.
+
+**Relationship to canon:** a compatible extension, like Low Pass and Soundings. It adds
+a shore, a law and a kind of being, and claims nothing about the main story.

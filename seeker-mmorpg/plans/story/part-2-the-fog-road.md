@@ -89,19 +89,19 @@ looks at the water more than at you. She is not sad. She is working a problem.
 - Step 3, *Hold the line*. You stand at the ring. She rows out. The scene, in the game,
   about 50 seconds:
 
-  > *She rows straight out. The line runs through your hands, north, and does not
+  > *She rows straight out. The line runs through your hands, south, and does not
   > waver.*
   >
   > *The boat is a shape. Then a darker place in the white. Then nothing.*
   >
-  > *The line goes on running north. Twenty fathoms. Forty.*
+  > *The line goes on running south. Twenty fathoms. Forty.*
   >
   > *It stops.*
   >
   > *Oars. You hear them before you see her. She comes out of the fog bow first, rowing
   > hard, straight at the quay.*
   >
-  > *The line in your hands still runs north, into the fog, taut. The other end of it is
+  > *The line in your hands still runs south, into the fog, taut. The other end of it is
   > tied to the boat in front of you.*
 
 - Step 4, *Talk to Oda*.
@@ -157,7 +157,7 @@ a net nobody will use, and he knows it.
 **First meeting**
 
 > Sit down, you are in my light. *(You are not.)* Thirty people here, the year the ship
-> came down. Nine last spring. When the boats stopped, the rest went up the river to Kiln,
+> came down. Twelve last spring. When the boats stopped, the rest went up the river to Kiln,
 > where it is warm. I stayed. Someone should be here when the boats come back.
 
 **Each time after**: "Still mending. It is a long net."
