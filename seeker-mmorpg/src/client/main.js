@@ -8,6 +8,7 @@ import { STEP, AB, classLevelOf, classXpFor } from '../sim/content.js';
 import { UNIT, SHIFT, dist } from '../sim/motion.js';
 import { connect } from './link.js';
 import { createScene } from './gfx/scene.js';
+import { createFx } from './gfx/fx.js';
 import { createInput } from './input.js';
 import { createPanels } from './panels.js';
 import { createMe } from './me.js';
@@ -207,6 +208,12 @@ async function boot() {
     panels.setBar(myBar().map((i) => ({ a: i, name: ab.abilities[i] && (classAbilityText(i)?.name || ab.abilities[i].id), kind: ab.abilities[i].kind, about: classAbilityText(i)?.about || '' })));
   }
   const classAbilityText = (i) => myClassText()?.abilities?.find((x) => x.id === myClass()?.abilities[i]?.id);
+  // what abilities and blows look like (gfx/fx.js); only your own class is known here
+  const fx = createFx(scene.three, {
+    groundY: scene.groundY, M: scene.M, ent: (w) => view.ents.get(w), tall: (w) => figs.get(w)?.tall ?? 2, you: () => you,
+    beatMs: () => beat * tickMs, plain: (w) => (w === you && active() ? myClassText()?.abilities?.find((x) => x.kind === 'plain') : null),
+    shield: () => klass.shield, rooted: () => rootedNow(hostNow()), planted: () => klass.planted === 1,
+  });
 
   // ---------------------------------------------------------------- ships (fleet.js)
   let helpTimer = 0;
@@ -453,6 +460,7 @@ async function boot() {
         if (a?.npc) { a.foe = to; a.npc.state = NPC.FIGHT; }
         const mineToo = from === you || to === you;
         pop(to, dmg, to === you);
+        fx.hit(from, to, dmg);
         if (dmg) audio.play('hit', { gain: mineToo ? 1 : 0.4, low: to === you });
         else if (mineToo) audio.play('miss');
         break;
@@ -549,6 +557,7 @@ async function boot() {
       case S.USED: {
         const [, who, a, target] = m;
         if (who === you) popText(target >= NPC_BASE ? target : you, classAbilityText(a)?.name || '');
+        fx.used(who, who === you ? classAbilityText(a) : null, target);
         break;
       }
       default:
@@ -838,6 +847,7 @@ async function boot() {
     if (aboard) { const h = fleet.hint(); panels.hint(h, h && !touch ? 'E' : ''); }
     else panels.hint(myAct ? (myAct.act === ACT.FIGHT ? ui.fighting : nodeWords(myAct.target).doing || ui.picking) : target ? hintFor(target) : '', !myAct && target && !touch ? 'E' : '');
 
+    fx.update(dt, px, pz);
     const meshes = [];
     for (const g of things.values()) meshes.push(g.mesh);
     scene.render(now, meshes);
@@ -859,7 +869,7 @@ async function boot() {
   requestAnimationFrame(frame);
   await front.show(params);
 
-  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, fleet, front, ask, tasks, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
+  if (params.has('debug')) window.game = { content, view, scene, fx, input, audio, menu, settings, fleet, front, ask, tasks, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
 }
 
 boot().catch((e) => {
