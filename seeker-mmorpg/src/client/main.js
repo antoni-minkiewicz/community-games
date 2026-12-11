@@ -223,6 +223,14 @@ async function boot() {
   // your class, as the host tells it (systems/class.js): the spirit, bonded yet, experience;
   // Bond and Heat as stored with their ticks; each ability's ready tick; the trial
   let mostHp = 0, levelHp = 0; // most health as last told; what it was when a level was just gained
+  let heldLevel = null; // a level gained while talking, shown when the talk is over
+  // going up: the card, the light, its own sound, and the new abilities glowing on the bar
+  function showLevel(card) {
+    panels.levelUp(card);
+    fx.rise(you);
+    audio.play('level');
+    panels.freshen(card.fresh);
+  }
   const klass = { cls: 0, bonded: 0, cxp: 0, bond: 100, bondAt: 0, heat: 0, heatAt: 0, lock: 0, shield: 0, rootUntil: 0, planted: 0, waits: new Map(), trial: false, wave: 0, seen: false };
   const beat = content.rules.beat;
   const myClass = () => (klass.cls ? content.classes[klass.cls - 1] : null);
@@ -572,6 +580,14 @@ async function boot() {
       audio.play('recorded');
     }
     text = fill(text);
+    // taking a quest on or finishing one ends the talk: their last word over their head and
+    // in the talk log, what it means in a note
+    if (what === DIALOG.ACCEPT || what === DIALOG.DONE) {
+      panels.closeDialog(); dialogWho = -1;
+      if (text) { panels.said(e.name, text); e.said = text; e.saidAt = performance.now(); }
+      if (goal) panels.note(goal);
+      return;
+    }
     // the answers: to a quest offered, or those of the node the talk is at
     const answers = [];
     const pick = (i, said) => () => { talkedAt = performance.now(); panels.said(strings.you, said); send([C.CHOOSE, 0, who, i]); };
@@ -704,7 +720,8 @@ async function boot() {
         break;
       }
       case S.HP:
-        if (levelHp && m[2] > levelHp) panels.levelLine({ text: `${ui.levelHealth || 'Health'} ${levelHp} → ${m[2]}`, kind: 'hp' });
+        if (levelHp && m[2] > levelHp && heldLevel) heldLevel.lines.push({ text: `${ui.levelHealth || 'Health'} ${levelHp} → ${m[2]}`, kind: 'hp' });
+        else if (levelHp && m[2] > levelHp) panels.levelLine({ text: `${ui.levelHealth || 'Health'} ${levelHp} → ${m[2]}`, kind: 'hp' });
         levelHp = 0; mostHp = m[2];
         panels.setHp(m[1], m[2]);
         break;
@@ -781,17 +798,16 @@ async function boot() {
         if (bonded && wasBonded && seenBefore && joined && cxp > xpBefore) panels.xpGain(cxp - xpBefore);
         if (bonded && !wasBonded && joined) { panels.note(`${name} ${L}`); audio.play('recorded'); }
         else if (before > 0 && L > before && bonded) {
-          // going up: the card, the light, its own sound, and the new ability glowing on the bar
+          // going up: the card and what it brings (showLevel)
           const g = gained(before, L);
           const lines = [
             ...g.abilities.map((x) => ({ text: `${ui.learned}: ${x.name}`, key: x.key, kind: x.kind === AB.TECH ? 'tech' : 'spirit' })),
             ...g.slots.map((k) => ({ text: slotWords(k), kind: 'slot' })),
           ];
-          panels.levelUp({ level: L, name: myClassText()?.spirit ? `${name} · ${myClassText().spirit}` : name, lines });
+          const card = { level: L, name: myClassText()?.spirit ? `${name} · ${myClassText().spirit}` : name, lines, fresh: g.abilities.map((x) => x.a) };
           levelHp = mostHp;
-          fx.rise(you);
-          audio.play('level');
-          panels.freshen(g.abilities.map((x) => x.a));
+          // never in the middle of a conversation: held until it is over
+          if (panels.dialogOpen) heldLevel = card; else showLevel(card);
         }
         if (bonded && L >= 5) tasks.tick('level', !joined);
         showClass();
@@ -1182,6 +1198,7 @@ async function boot() {
       const e = view.ents.get(dialogWho);
       if (!e || Math.hypot(e.rx - px, e.ry - pz) * UNIT > content.rules.talkReach * 1.6) { panels.closeDialog(); dialogWho = -1; }
     }
+    if (heldLevel && !heldLevel.due && !panels.dialogOpen) { const c = heldLevel; c.due = true; setTimeout(() => { if (heldLevel === c) heldLevel = null; showLevel(c); }, 450); }
     if (frames % 120 === 0) refreshQuests();
     if (panels.spiritOpen && frames % 30 === 0) panels.setSpirit(spiritModel()); // the pack changes what can be used
     for (const [who, f] of figs) if (!view.ents.has(who)) { scene.drop(f); figs.delete(who); labels.get(who)?.remove(); labels.delete(who); }

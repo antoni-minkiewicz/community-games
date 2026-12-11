@@ -146,6 +146,8 @@ test('a quest can be turned down, and is offered again', () => {
   d = t.say('accept').d;
   assert.equal(d[2], DIALOG.ACCEPT);
   assert.equal(world.players.cols.quest[p * content.quests.length + q], 1);
+  assert.equal(world.players.cols.talkN[p], 0, 'taking it on ends the talk');
+  assert.deepEqual(t.answers(), [], 'with nothing more to answer');
 });
 
 test('Tam\'s hammer: what one person says opens an answer with another, and things change hands', () => {
