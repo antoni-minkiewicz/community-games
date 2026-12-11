@@ -1,0 +1,23 @@
+# The last hut: the highest roof below the snow. A herder's hut on the heather,
+# its door to the south, a fire before it, juniper on the scree above.
+@anchor 8 9
+@mark hut.door 8 9
+---
+_____________-______
+_______e___e_-______
+_______eeeeex-_Jx___
+_____eWWWWWW-xxx_x__
+__e_eeW....W-xxx_xx_
+___JeeW....Wexxxx_x_
+_eeeeeW....WxxxxxJe_
+__eeeeW....Wexxxeee_
+__eeeeWW.WWWeeeeee__
+__eeeeeee-eeeeeeeeee
+_eeeeeee-eeeeeeeee__
+_eeeeee-eefeeeeeeeee
+___eee-eeeeeeeeeee__
+__Leee-eeeeeeeeeLee_
+__e__-eeeeeeeeee____
+____-eeeeeeeeeLe____
+____-e_e_eee_eee____
+___-__e____e________
