@@ -150,6 +150,17 @@ async function boot() {
   let you = -1, tickMs = 250, me = null, myFig = null, myFace = 0, myAct = null, waitRelease = false;
   const view = createView(content);
   const figs = new Map(); // who -> figure
+  const figOf = (who) => (who === you ? myFig : figs.get(who));
+  // A blow by who at target, for the body: on yourself a call, from afar a cast or a shot,
+  // up close a swing. reach (paces), when known, settles it; else how far apart they stand.
+  const blow = (who, target, reach) => {
+    const f = figOf(who);
+    if (!f) return;
+    const at = (w) => (w === you ? me && [me.m.x / UNIT, me.m.y / UNIT] : view.ents.has(w) && [view.ents.get(w).rx, view.ents.get(w).ry]);
+    const a = at(who), b = at(target);
+    const far = reach !== undefined ? reach > 2 : a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) > 2;
+    scene.strike(f, performance.now(), target === who || reach === 0 ? 'call' : far ? 'cast' : 'swing');
+  };
   const labels = new Map(); // who -> element
   const things = new Map(); // id on the ground -> { mesh, x, y, item }
   const nodeUntil = new Map(); // node -> the tick it is ready again
@@ -452,6 +463,9 @@ async function boot() {
         const a = view.ents.get(from);
         if (a?.npc) { a.foe = to; a.npc.state = NPC.FIGHT; }
         const mineToo = from === you || to === you;
+        // bodies: the attacker strikes (not when it is its own doing), the one struck flinches
+        if (from !== to) blow(from, to);
+        if (dmg) { const f = figOf(to); if (f) scene.hurt(f, performance.now()); }
         pop(to, dmg, to === you);
         if (dmg) audio.play('hit', { gain: mineToo ? 1 : 0.4, low: to === you });
         else if (mineToo) audio.play('miss');
@@ -549,6 +563,7 @@ async function boot() {
       case S.USED: {
         const [, who, a, target] = m;
         if (who === you) popText(target >= NPC_BASE ? target : you, classAbilityText(a)?.name || '');
+        blow(who, target, who === you ? myClass()?.abilities[a]?.reach : undefined);
         break;
       }
       default:
@@ -794,7 +809,7 @@ async function boot() {
     else if (me.moving) myFace = Math.atan2(me.m.hx, me.m.hy);
     const first = aboard ? true : scene.aim(px, pz, input.yaw, input.pitch, input.dist, dt, scene.hopHeight(myFig, now));
     myFig.g.visible = !first;
-    scene.pose(myFig, px, pz, myFace, Math.hypot(me.m.x - bx, me.m.y - by) / UNIT, myAct !== null, now, dt);
+    scene.pose(myFig, px, pz, myFace, Math.hypot(me.m.x - bx, me.m.y - by) / UNIT, myAct?.act === ACT.FIGHT ? 'fight' : myAct ? 'gather' : false, now, dt);
     if (myFig.stepped) audio.foley.step({ gain: 0.7 });
     if (myFig.landed) audio.foley.step({ gain: 1 });
     if (!aboard) label(you, mine, px, pz, now); else labels.get(you) && (labels.get(you).hidden = true);
@@ -814,7 +829,7 @@ async function boot() {
       if (foe) f.face = Math.atan2(foe[0] - e.rx, foe[1] - e.ry);
       else if (e.act === ACT.GATHER) f.face = Math.atan2(map.nodes.x[e.target] + 0.5 - e.rx, map.nodes.y[e.target] + 0.5 - e.ry);
       else if (sp > 0.002) f.face = Math.atan2(e.vx, e.vy);
-      const acting = e.npc ? !!foe && sp < 0.004 : !!e.act;
+      const acting = e.npc ? !!foe && 'fight' : e.act === ACT.FIGHT ? 'fight' : e.act ? 'gather' : false;
       scene.pose(f, e.rx, e.ry, f.face, sp, acting, now, dt);
       if (e.downAt) scene.fall(f, (now - e.downAt) / 1000);
       // aboard their ship: not on the land
