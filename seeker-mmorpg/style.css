@@ -155,6 +155,7 @@ body:has(#fps:not([hidden])) #left { top: calc(var(--gap) + var(--st) + var(--lh
 #hangar h2 { margin: calc(var(--u) * 4) 0 var(--u); font: inherit; letter-spacing: var(--t); text-transform: uppercase; color: var(--muted); border-bottom: var(--u) solid var(--line); }
 #hangar .hrow { display: flex; justify-content: space-between; align-items: center; gap: calc(var(--u) * 4); padding: var(--u) 0; }
 #hangar .hrow b { font-weight: normal; }
+#hangar .hgroup { margin: calc(var(--u) * 3) 0 0; color: var(--gold); font-size: 0.85em; letter-spacing: var(--t); text-transform: uppercase; }
 #hangar .muted { color: var(--muted); }
 #hangar .cost { color: var(--text); }
 #hangar .cost .short { color: var(--hp); }
@@ -449,6 +450,8 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .front .mrow.fadd { margin-top: var(--u); padding-top: var(--u); border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
 .front .dia { color: var(--gold); }
 .front .mdet { color: var(--muted); white-space: nowrap; }
+.front .mgroup { margin: calc(var(--u) * 3) 0 var(--u) calc(var(--u) * 8); color: var(--gold); font-size: 0.85em; letter-spacing: var(--t); text-transform: uppercase; }
+.front .mgroup:first-child { margin-top: 0; }
 .front .mrow.sel .mdet { color: var(--text); }
 .front .mv { display: flex; gap: calc(var(--u) * 2); align-items: center; }
 .front .mv .val { min-width: calc(var(--u) * 34); text-align: center; color: var(--text); }

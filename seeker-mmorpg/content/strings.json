@@ -505,6 +505,8 @@
     "assistBadgeOff": "Manual height · Space Shift · H for assist",
     "flightKeys": [["Space", "increase elevation"], ["Shift", "drop elevation"], ["W", "faster"], ["S", "slower, to a hover"]],
     "hovering": "hovering",
+    "bigShips": "Big ships",
+    "smallShips": "Small craft",
     "boosting": "boost",
     "crashed": "The ship came down hard and dragged itself to open ground. The hull is worn out: mend it before you fly again.",
     "crashLost": "The ship pulls itself up out of the trees.",

@@ -204,11 +204,25 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     // up to the height it will fly at (over the trees round the clearing), never less than 14 m;
     // a small craft only lifts off its legs, to fly on among the trunks
     e.ship.lift = e.ship.under ? 0 : Math.min(10, flying().high);
-    anim = { t: 0, y0: e.ship.y, goal: e.ship.y + (e.ship.under ? 1 : 14) };
-    throttle = 1;
+    anim = { t: 0, y0: e.ship.y, goal: e.ship.y + (e.ship.under ? 1 : 14), h0: e.ship.heading, h: e.ship.under ? openWay(e.ship) : e.ship.heading };
+    // a small craft lifts off and hangs there, still, among the trunks: the pilot sets off with W
+    throttle = e.ship.under ? 0 : 1;
     setMode('up');
     audio.play('ascend');
     say(ui.shipUp);
+  }
+  // The way with the most room before a trunk, from where a small craft stands (meters ahead
+  // looked over: 40), so it lifts off facing away from the trees.
+  function openWay(s) {
+    let best = s.heading, room = -1;
+    for (let k = 0; k < 24; k++) {
+      const h = s.heading + (k / 24) * Math.PI * 2, fx = Math.sin(h), fz = Math.cos(h);
+      let d = 1.5;
+      while (d < 40 && !land.trunk(s.x + fx * d, s.z + fz * d, s.radius + 0.6)) d += 1;
+      // (the way it already faces wins a tie)
+      if (d > room + 0.5) { room = d; best = h; }
+    }
+    return best;
   }
   function landed() {
     const crashed = anim?.crash;
@@ -395,7 +409,11 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       const H = [];
       // the ships
       H.push(`<h2>${ui.ships}</h2>`);
-      sh.designs.forEach((d, i) => {
+      // the big ships, then the small craft, each under its heading
+      const order = sh.designs.map((d, i) => i).sort((a, b) => !!sh.designs[a].small - !!sh.designs[b].small);
+      order.forEach((i, n) => {
+        const d = sh.designs[i];
+        if (!n || !!d.small !== !!sh.designs[order[n - 1]].small) H.push(`<div class="hgroup">${d.small ? ui.smallShips : ui.bigShips}</div>`);
         const S = strings.ships?.[d.id] || {}, have = mine.owned & (1 << i), cur = mine.design === i;
         let act = '';
         if (cur) act = `<span class="cur">${ui.yours}</span>`;
@@ -478,11 +496,13 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       const k = anim.t / UP_S;
       s.setRamp(0);
       s.setGear(1 - smoothstep(0.55, 0.95, k));
+      // (a small craft turns, as it rises, to face the open way: openWay)
+      s.heading = anim.h0 + angleDelta(anim.h0, anim.h) * smoothstep(0.2, 0.9, k);
       anim.goal = Math.max(anim.goal, s.target(scene.canopy, land));
       s.y = anim.y0 + smoothstep(0, 1, k) * (anim.goal - anim.y0);
       // forward only once clear of the trees just round it (a small craft goes among them)
       const clear = s.under || s.y > scene.canopy(s.x, s.z) + OVER;
-      s.speed = clear ? smoothstep(0.5, 1, k) * flying().speed * 0.6 : 0;
+      s.speed = clear && !s.under ? smoothstep(0.5, 1, k) * flying().speed * 0.6 : 0;
       const [fx, fz] = s.forward();
       s.x += fx * s.speed * dt; s.z += fz * s.speed * dt;
       if (k >= 1) { anim = null; s.vy = 0; s.hold = s.y; grace = GRACE_S; setMode('seat'); input.yaw = 0; input.pitch = interior?.seatPitch ?? 0.08; }
