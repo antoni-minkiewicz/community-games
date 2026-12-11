@@ -8,7 +8,9 @@
   water, shores, cliffs. Serve the game (npm run serve) and open
     tools/ground-view.html?at=x,z&to=x,z&up=6&toh=0&t=10&pixels=300
   at, to: the eye and what it looks at, in map tiles; up, toh: metres above the ground there;
-  t: the time in seconds (still, for pictures; leave it out to see the water move).
+  t: the time in seconds (still, for pictures; leave it out to see the water move);
+  shadows=0: without the crowns' shadows (gfx/canopy.js); far: with the land past the near
+  land (gfx/horizon.js), as the game draws it.
   The page sets document.title to "ready" once the chunks round the eye are made.
 -->
 <style>html, body { margin: 0; background: #000; overflow: hidden; } canvas { display: block; }</style>
@@ -23,6 +25,9 @@ import { inflateBrowser } from '../src/sim/land/png.js';
 import { U, skyMesh } from '../src/client/gfx/materials.js';
 import { createPixelRenderer } from '../src/client/gfx/pixel.js';
 import { createTerrain } from '../src/client/gfx/terrain.js';
+import { setFogTop, createGroundFog } from '../src/client/gfx/fog.js';
+import { createCanopy } from '../src/client/gfx/canopy.js';
+import { createHorizon, loadHeights } from '../src/client/gfx/horizon.js';
 
 const M = 1.5;
 const q = new URLSearchParams(location.search);
@@ -40,6 +45,17 @@ pixel.resize();
 const sky = skyMesh();
 back.scene.add(sky);
 const terrain = createTerrain({ map: content.map, legend: content.raw.legend, nodeKinds: content.nodeKinds, scene, M });
+// the fog and the crowns' shadows as the game sets them up (gfx/scene.js)
+const map = content.map;
+if (map.land?.plan?.climate?.fogTop) setFogTop(map.land.plan.climate.fogTop);
+const groundFog = createGroundFog({ land: map.land, ox: map.ox, oy: map.oy, M });
+const crowns = q.get('shadows') === '0' ? { update() {} } : createCanopy({ terrain, M });
+let far = null;
+if (q.has('far') && map.ox !== undefined) {
+  const h = await loadHeights(new URL('../content/land/world/small/height.png', import.meta.url));
+  far = createHorizon({ ...h, cellTiles: 16384 / h.size, originX: map.ox, originY: map.oy, hole: 400 });
+  back.scene.add(far);
+}
 const [ax, az] = pair('at', content.rules.start.join(','));
 const [bx, bz] = pair('to', `${ax},${az - 20}`);
 const up = Number(q.get('up') ?? 6), toh = Number(q.get('toh') ?? 0);
@@ -52,7 +68,10 @@ function frame(now) {
   U.uTime.value = still ?? now / 1000;
   U.uCamPos.value.copy(camera.position);
   sky.position.copy(camera.position);
+  groundFog.update(camera.position, terrain.groundY(camera.position.x / M, camera.position.z / M));
   terrain.update(camera.position);
+  crowns.update(camera.position);
+  far?.follow(camera.position);
   const t0 = performance.now();
   pixel.render(scene, camera, back);
   times.push(performance.now() - t0);

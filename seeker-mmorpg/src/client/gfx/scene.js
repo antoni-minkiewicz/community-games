@@ -22,7 +22,8 @@ import { createTerrain } from './terrain.js';
 import { LAMP_LIGHT } from './models.js';
 import { createPerf } from './perf.js';
 import { createHorizon, GIANTS } from './horizon.js';
-import { setFogTop } from './fog.js';
+import { setFogTop, createGroundFog } from './fog.js';
+import { createCanopy } from './canopy.js';
 import { createStudio, STUDIO_Y } from './studio.js';
 
 const UP = new THREE.Vector3(0, 1, 0); // the camera's up, put back by look() and the menu view
@@ -53,6 +54,9 @@ export function createScene(canvas, content) {
   // drawn a chunk at a time round the camera, at the land's own height (gfx/terrain.js)
   const terrain = createTerrain({ map, legend, nodeKinds: content.nodeKinds, scene, M });
   const { groundY, setNode, fires } = terrain;
+  // the ground fog's depth and the crowns' heights, in textures round the camera (fog.js, canopy.js)
+  const groundFog = createGroundFog({ land: map.land, ox: map.ox, oy: map.oy, M });
+  const crowns = createCanopy({ terrain, M });
   const flames = { material: terrain.flames };
   const solid = worldMaterial();
   lap('terrain');
@@ -441,8 +445,10 @@ export function createScene(canvas, content) {
     const above = camera.position.y - groundY(camera.position.x / M, camera.position.z / M);
     const k = Math.min(1, Math.max(0, (above - 8) / 30)), want = EXPOSURE + (EXPOSURE_AIR - EXPOSURE) * k * k * (3 - 2 * k);
     U.uExposure.value += (want - U.uExposure.value) * Math.min(1, dt / 600);
+    groundFog.update(camera.position, camera.position.y - above);
     sky.position.copy(camera.position);
     terrain.update(camera.position);
+    crowns.update(camera.position);
     horizonMesh?.follow(camera.position);
     const flick = 1 + 0.18 * Math.sin(time * 0.013) + 0.1 * Math.sin(time * 0.031);
     if (flames) flames.material.uniforms.uTint.value.setHex(PAL.ember).multiplyScalar(flick);
