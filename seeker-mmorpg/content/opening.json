@@ -1,6 +1,6 @@
 {
-  "about": "The opening (plans/modes.md): where a new Story character comes ashore, the growing vat, and each spirit's spot and trial. A trial is waves that wake around the spot one after another; a wave may bring the tide, which costs health every beat for a while (design measure, beats). Offsets are in tiles from the spot. gives: the spirit ability the trial hands you from that wave on. A trial cannot be lost: at no health the spirit holds you up and it begins again.",
-  "arrive": [61, 46],
+  "about": "The opening (plans/modes.md): where a new Story character comes ashore, the growing vat, and each spirit's spot and trial. A trial is waves that wake around the spot one after another; a wave may bring the tide, which costs health every beat for a while (design measure, beats). arrive and each spot's at name marks of the land (content/land/world/marks.json): the landing, and each spirit's place (the Stone's rocks, the Tide's shore, the gun deck of the wreck, the fog line). Offsets are in tiles from the spot. gives: the spirit ability the trial hands you from that wave on. A trial cannot be lost: at no health the spirit holds you up and it begins again.",
+  "arrive": "start.landing",
   "vat": "vat",
   "vatReach": 640,
   "near": 4,
@@ -9,30 +9,30 @@
   "bonded": { "xp": 100, "items": { "substrate": 2 } },
   "spots": {
     "warden": {
-      "at": [13, 34],
+      "at": "spirit.rocks",
       "waves": [
-        { "creatures": [["crawler", -6, 0]] },
-        { "creatures": [["crawler", -7, -2], ["crawler", -7, 2]] },
-        { "creatures": [["hulk", -8, 0]], "gives": "brace" }
+        { "creatures": [["crawler", 0, 6]] },
+        { "creatures": [["crawler", -2, 7], ["crawler", 2, 7]] },
+        { "creatures": [["hulk", 0, 8]], "gives": "brace" }
       ]
     },
     "cantor": {
-      "at": [61, 66],
+      "at": "spirit.shore",
       "waves": [
         { "tide": [30, 8], "gives": "mend" },
-        { "creatures": [["eel", -3, 4]], "tide": [20, 8] }
+        { "creatures": [["eel", -2, 3]], "tide": [20, 8] }
       ]
     },
     "lancer": {
-      "at": [9, 69],
+      "at": "spirit.gundeck",
       "waves": [
-        { "creatures": [["drifter", 10, 0]], "gives": "reckon" },
-        { "creatures": [["drifter", 11, -1], ["drifter", 12, 1]] },
-        { "creatures": [["runner", 13, 0]] }
+        { "creatures": [["drifter", 0, -5]], "gives": "reckon" },
+        { "creatures": [["drifter", -4, -5], ["drifter", 4, -5]] },
+        { "creatures": [["runner", 0, -6]] }
       ]
     },
     "augur": {
-      "at": [40, 12],
+      "at": "spirit.fogline",
       "waves": [
         { "creatures": [["wraith", 4, -3], ["shade", -4, -2], ["shade", 3, 3], ["shade", -3, 3]] },
         { "creatures": [["wraith", -5, 1], ["shade", 4, -3], ["shade", 5, 1], ["shade", -2, -4], ["shade", 0, 5]] },

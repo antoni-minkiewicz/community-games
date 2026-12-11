@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { content, startContent, landContent } from './helpers.js';
+import { content, campContent, landContent } from './helpers.js';
 import { createWorld, step, enterWorld, newChanges, hashWorld, toSave, fromSave, packSave, unpackSave, C } from '../src/sim/index.js';
 import { rows } from '../src/sim/table.js';
 import { parseMap } from '../src/sim/map.js';
@@ -81,7 +81,7 @@ function randomPlay(content, ticks, fights) {
 }
 
 // The old map has creatures by its start to fight; the land's window is checked too, shorter.
-test('random play keeps the invariants for 50 000 ticks, and repeats (the old map)', () => randomPlay(startContent, 50000, true));
+test('random play keeps the invariants for 50 000 ticks, and repeats (the old map)', () => randomPlay(campContent, 50000, true));
 test('random play keeps the invariants on the land\'s window, and repeats', () => randomPlay(content, 8000, false));
 
 test('stop and carry on: save and reload mid-run gives the same world', () => {
@@ -99,7 +99,7 @@ test('stop and carry on: save and reload mid-run gives the same world', () => {
 
 test('an old save (format 1) still loads', () => {
   const text = readFileSync(new URL('./fixtures/save-format-1.txt', import.meta.url), 'utf8');
-  const world = fromSave(startContent, unpackSave(text)); // on the map it was made on
+  const world = fromSave(campContent, unpackSave(text)); // on the map it was made on
   const p = world.playerByKey.get('solo');
   assert.ok(p !== undefined);
   const P = world.players.cols;

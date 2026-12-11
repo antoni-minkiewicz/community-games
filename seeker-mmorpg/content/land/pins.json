@@ -11,6 +11,7 @@
     { "name": "kiln", "x": 8120, "y": 10480, "stamp": "kiln", "flat": 90 },
     { "name": "lasthut", "x": 8120, "y": 9720, "stamp": "lasthut", "flat": 24 },
     { "name": "fogtop", "x": 8160, "y": 9280, "stamp": "fogtop", "flat": 16 },
-    { "name": "watch", "x": 8170, "y": 8380, "stamp": "watch", "flat": 80 }
+    { "name": "watch", "x": 8170, "y": 8380, "stamp": "watch", "flat": 80 },
+    { "name": "hollow", "x": 8372, "y": 13796, "stamp": "hollow" }
   ]
 }

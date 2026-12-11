@@ -138,7 +138,7 @@ function handle(world, ch, p, it, T) {
     case C.USE: {
       const [, , place, x, y, level] = it;
       if (![place, x, y, level].every(okInt) || place !== P.place[p] || level !== P.level[p] || !inMap(map, x, y)) return bad(ch, p);
-      const n = map.nodeAt[y * map.w + x];
+      const n = map.nodeIdAt(x, y);
       if (n < 0) return bad(ch, p);
       stopAct(world, ch, p);
       useNode(world, ch, p, n, T);

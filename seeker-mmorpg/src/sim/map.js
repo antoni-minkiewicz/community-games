@@ -2,6 +2,14 @@
 // tile, whether it blocks, which node stands on it, and the label of the connected area each
 // walkable tile belongs to. "Can I get there at all" is then a comparison of two labels.
 //
+// Every map, this one or the land's (land/landmap.js, made a chunk at a time), is read
+// through the same calls, in tiles, with anything outside the map blocked solid ground:
+//   blockedAt solidAt roundAt tileAt propAt charAt (x, y)
+//   nodeIdAt (x, y)  the node standing there, or -1
+//   areaAt (x, y)    0 when blocked; else the connected area's label (1 everywhere on the land,
+//                    which is too big to label: a path search finds out instead)
+//   chars (cx, cy)   one chunk of the map as legend character codes, 32 x 32, for drawing
+//
 // For movers a blocked tile is solid: a square, or with "round" in the legend a circle of
 // that radius (in 1/256 of a tile) in the middle of the tile, so a tree is walked around.
 
@@ -44,8 +52,31 @@ export function parseMap(text, legend, nodeKindId = {}) {
       }
     }
   }
-  const map = { w, h, tile, blocked, solid, round, prop, nodeAt, nodes, tileNames, propNames, chars: lines, label: null };
+  const map = { w, h, tile, blocked, solid, round, prop, nodeAt, nodes, tileNames, propNames, lines, label: null };
   map.label = labelAreas(map);
+  return flatCalls(map);
+}
+
+export const CHUNK_TILES = 32;
+
+// The calls every map answers, over flat arrays.
+function flatCalls(map) {
+  const { w, h } = map;
+  const at = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? y * w + x : -1);
+  const BLANK = '#'.charCodeAt(0);
+  map.blockedAt = (x, y) => { const i = at(x, y); return i < 0 ? 1 : map.blocked[i]; };
+  map.solidAt = (x, y) => { const i = at(x, y); return i < 0 ? 1 : map.solid[i]; };
+  map.roundAt = (x, y) => { const i = at(x, y); return i < 0 ? 0 : map.round[i]; };
+  map.tileAt = (x, y) => map.tile[at(Math.max(0, Math.min(w - 1, x)), Math.max(0, Math.min(h - 1, y)))];
+  map.propAt = (x, y) => { const i = at(x, y); return i < 0 ? 0 : map.prop[i]; };
+  map.nodeIdAt = (x, y) => { const i = at(x, y); return i < 0 ? -1 : map.nodeAt[i]; };
+  map.areaAt = (x, y) => { const i = at(x, y); return i < 0 || map.blocked[i] ? 0 : map.label[i]; };
+  map.charAt = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? map.lines[y].charCodeAt(x) : BLANK);
+  map.chars = (cx, cy) => {
+    const out = new Uint8Array(CHUNK_TILES * CHUNK_TILES);
+    for (let ty = 0; ty < CHUNK_TILES; ty++) for (let tx = 0; tx < CHUNK_TILES; tx++) out[ty * CHUNK_TILES + tx] = map.charAt(cx * CHUNK_TILES + tx, cy * CHUNK_TILES + ty);
+    return out;
+  };
   return map;
 }
 
@@ -79,7 +110,7 @@ export function inMap(map, x, y) {
 }
 
 export function walkable(map, x, y) {
-  return inMap(map, x, y) && !map.blocked[y * map.w + x];
+  return !map.blockedAt(x, y);
 }
 
 // The map printed back from its arrays, for the test that it loaded right.

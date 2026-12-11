@@ -18,12 +18,12 @@ import { createMenu, loadSettings } from './menu.js';
 import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
 import { createFleet } from './fleet.js';
-import { createTasks, HOLLOW } from './tasks.js';
+import { createTasks, hollowOf } from './tasks.js';
 import { createTrail, nearestArea } from './trail.js';
 import { createAtlas } from './atlas.js';
 import { KIND, abilityFacts } from './abilities.js';
 import { dress, portrait } from './gfx/gear/index.js';
-import { testMapName, withTestMap, useLand } from '../test-map.js';
+import { testMapName, withTestMap } from '../test-map.js';
 import { inflateBrowser } from '../sim/land/png.js';
 
 const $ = (id) => document.getElementById(id);
@@ -56,13 +56,14 @@ async function boot() {
     return r;
   };
   const read = withTestMap(async (f) => (await get(f)).text(), new URL('../../', import.meta.url), testMapName(location.search));
-  // ?land plays on the land's window (src/sim/land/), built here as the worker builds it. Off by
-  // default: the opening is still laid out on maps/start.map.txt.
-  const readBytes = useLand(location.search) ? async (f) => new Uint8Array(await (await get(f)).arrayBuffer()) : null;
+  // the land's strip (src/sim/land/), made here a chunk at a time as the worker makes it; a
+  // test map in its place has no land
+  const readBytes = !testMapName(location.search) ? async (f) => new Uint8Array(await (await get(f)).arrayBuffer()) : null;
   const t0 = performance.now();
   const [content, classes, looks] = await Promise.all([loadContent(read, readBytes, inflateBrowser), read('classes.json').then((t) => JSON.parse(t).classes), read('looks.json').then(JSON.parse)]);
   console.info(`content and map in ${Math.round(performance.now() - t0)} ms`);
   const strings = content.raw.strings, ui = strings.ui, map = content.map;
+  const HOLLOW = hollowOf(map);
   document.title = strings.game;
   // The Dev page's places to go to, in tiles: the camp, each spirit's cairn, the creatures,
   // and the hollow that only a ship reaches. The rules set you down on open ground nearest.
@@ -77,9 +78,16 @@ async function boot() {
     if (content.ships?.pad) out.push(['The landing pad', tile(content.ships.pad.x), tile(content.ships.pad.y)]);
     if (content.raw.opening?.arrive) out.push(['The boat', ...content.raw.opening.arrive]);
     content.opening?.spots.forEach((sp, c) => { if (sp) out.push([`${classes[c]?.name || 'A'} cairn`, tile(sp.x), tile(sp.y)]); });
-    if (at('marten')) out.push(['The martens', at('marten').x, at('marten').y]);
-    if (at('thornback')) out.push(['The south valley (thornbacks)', at('thornback').x, at('thornback').y]);
-    out.push(['The hollow (ship only)', ...HOLLOW.at]);
+    // the nearest of each kind of creature (the land's are named by their home)
+    const [sx, sy] = content.rules.start;
+    const nearest = (kind) => content.spawns.filter((s) => !s.trial && s.kind === content.npcKindId[kind])
+      .reduce((b, s) => (!b || Math.hypot(s.x - sx, s.y - sy) < Math.hypot(b.x - sx, b.y - sy) ? s : b), null);
+    for (const [kind, name] of [['marten', 'The martens'], ['thornback', 'The burn (thornbacks)']]) { const s = nearest(kind); if (s) out.push([name, s.x, s.y]); }
+    if (HOLLOW) out.push(['The hollow (ship only)', ...HOLLOW.at]);
+    // the strip's places, by their marks
+    for (const [m, name] of [['wreck.door', 'The wreck'], ['ferry.quay', 'Ferry'], ['ford.cairn', 'The ford'], ['village.well', 'The empty village'], ['hull.camp', 'The hull field'], ['kiln.gate', 'Kiln'], ['hut.door', 'The last hut'], ['fogroad.hut', 'The fog road'], ['fogtop.cairn', 'The fog top'], ['watch.gate', 'The Watch']]) {
+      if (map.marks?.[m]) out.push([name, ...map.marks[m]]);
+    }
     return out;
   };
 
@@ -654,7 +662,7 @@ async function boot() {
     }
   }
 
-  link = connect({ lag: Number(params.get('lag')) || 0, map: testMapName(location.search), land: useLand(location.search) });
+  link = connect({ lag: Number(params.get('lag')) || 0, map: testMapName(location.search) });
   // Questions to the worker answered in turn: the roster, a character made, back at the menu.
   const waiting = [];
   const ask = (msg) => new Promise((ok) => { waiting.push(ok); link.control(msg); });
@@ -888,7 +896,7 @@ async function boot() {
     if (wx || wy) { myAct = null; if (!helped) { helped = true; setTimeout(() => $('help').classList.add('gone'), 4000); } }
     const bx = me.m.x, by = me.m.y;
     me.update(dt, wx, wy, now);
-    if (!aboard && tasks.on && !tasks.done('hollow')) {
+    if (HOLLOW && !aboard && tasks.on && !tasks.done('hollow')) {
       const tx = Math.floor(me.m.x / UNIT), ty = Math.floor(me.m.y / UNIT);
       if (tx >= HOLLOW.x0 && tx <= HOLLOW.x1 && ty >= HOLLOW.y0 && ty <= HOLLOW.y1) tasks.tick('hollow');
     }

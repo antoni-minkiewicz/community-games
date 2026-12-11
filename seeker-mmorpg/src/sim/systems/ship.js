@@ -94,7 +94,7 @@ function nearBench(world, p) {
   const map = world.content.map, P = world.players.cols, r = world.content.ships.benchReach;
   const tx = P.x[p] >> SHIFT, ty = P.y[p] >> SHIFT, k = Math.ceil(r / UNIT) + 1;
   for (let b = ty - k; b <= ty + k; b++) for (let a = tx - k; a <= tx + k; a++) {
-    if (!inMap(map, a, b) || map.propNames[map.prop[b * map.w + a]] !== 'bench') continue;
+    if (map.propNames[map.propAt(a, b)] !== 'bench') continue;
     if (dist(P.x[p], P.y[p], a * UNIT + UNIT / 2, b * UNIT + UNIT / 2) <= r) return true;
   }
   return false;
@@ -274,7 +274,7 @@ export function clearSpotNear(world, x, y, r0, r1, fx = 0, fy = 0) {
 // however far (the pad if nothing nearer).
 export function crashSite(world, x, y, fx, fy) {
   const map = world.content.map, pad = world.content.ships.pad;
-  return clearSpotNear(world, x, y, 0, (map.w + map.h) * UNIT, fx, fy) || [pad.x, pad.y, pad.f[0], pad.f[1]];
+  return clearSpotNear(world, x, y, 0, Math.min(map.w + map.h, 320) * UNIT, fx, fy) || [pad.x, pad.y, pad.f[0], pad.f[1]];
 }
 
 // Joining while aboard a ship that was flying when the world was saved: it came down where

@@ -17,7 +17,6 @@ import { S, NPC, NPC_BASE, BARK } from '../kinds.js';
 import { emit } from '../changes.js';
 import { schedule, DUE, chunkOfNpc, indexNpc, unindexNpc, npcHome } from '../world.js';
 import { advance, dist, norm, hits, UNIT, RESTING } from '../motion.js';
-import { walkable } from '../map.js';
 import { rand, roll, between } from '../rng.js';
 import { fightLevel, hurtPlayer, maxHp } from './fight.js';
 import { putOnGround, armourOf } from './pack.js';
@@ -120,13 +119,13 @@ function strollSpot(world, n, tick) {
   const k = kindOf(world, n);
   const map = world.content.map;
   const sp = world.content.spawns[n];
-  const home = map.label[sp.y * map.w + sp.x];
+  const home = map.areaAt(sp.x, sp.y);
   const who = NPC_BASE + n;
   for (let i = 0; i < 4; i++) {
     const r = rand(world.seed, tick, who, WHAT_WANDER * 16 + i);
     const tx = sp.x + ((r & 0xff) % (2 * k.wander + 1)) - k.wander;
     const ty = sp.y + (((r >>> 8) & 0xff) % (2 * k.wander + 1)) - k.wander;
-    if (!walkable(map, tx, ty) || map.label[ty * map.w + tx] !== home) continue;
+    if (map.areaAt(tx, ty) !== home || !home) continue;
     const x = tx * UNIT + 64 + ((r >>> 16) & 127), y = ty * UNIT + 64 + ((r >>> 24) & 127);
     if (hits(map, x, y, world.content.rules.radius)) continue;
     return [x, y];
@@ -322,6 +321,20 @@ function sociable(world, ch, n, tick) {
   return startChat(world, ch, n, tick);
 }
 
+// Is any player within AWAKE chunks of it? A creature with nobody near stands still: on the
+// land it would otherwise walk ground nobody has made yet (land/landmap.js makes chunks as
+// asked). The people, who are few and live by the camp, go about their day regardless.
+const AWAKE = 4;
+function anyoneNear(world, n) {
+  const key = chunkOfNpc(world, n);
+  const cy = (key >> 8) & 255, cx = key & 255;
+  for (let y = cy - AWAKE; y <= cy + AWAKE; y++) for (let x = cx - AWAKE; x <= cx + AWAKE; x++) {
+    if (x < 0 || y < 0 || x > 255 || y > 255) continue;
+    if (world.inChunk.get(y * 256 + x)?.size) return true;
+  }
+  return false;
+}
+
 function think(world, ch, n, tick) {
   const N = world.npcs.cols;
   const k = kindOf(world, n);
@@ -334,7 +347,7 @@ function think(world, ch, n, tick) {
   if (k.barks && roll(world.seed, tick, who, WHAT_BARK, k.talk ? 5000 : 9000)) {
     emit(ch, chunkOfNpc(world, n), [S.BARK, who, rand(world.seed, tick, who, WHAT_BARK + 1) % k.barks, BARK.SELF, -1]);
   }
-  if (k.wander && roll(world.seed, tick, who, WHAT_GO, k.aggro ? 14000 : k.talk ? 24000 : 40000)) {
+  if (k.wander && roll(world.seed, tick, who, WHAT_GO, k.aggro ? 14000 : k.talk ? 24000 : 40000) && (k.talk || anyoneNear(world, n))) {
     const spot = strollSpot(world, n, tick);
     if (spot) {
       N.state[n] = NPC.WANDER;

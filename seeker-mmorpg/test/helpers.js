@@ -1,8 +1,8 @@
-import { contentFromDisk, landContentFromDisk } from '../src/node-content.js';
+import { contentFromDisk, campContentFromDisk } from '../src/node-content.js';
 
-// The game's content: the map is still maps/start.map.txt, which the opening is laid out on.
+// The game's content: the map is the land's strip.
 export const content = await contentFromDisk();
-// The same, under the name the land's tests use for the old start map.
-export const startContent = content;
-// The content with the land's window as the map (the game's ?land), for the tests about it.
-export const landContent = await landContentFromDisk();
+// The same, under the name the land's tests use.
+export const landContent = content;
+// The old camp (test/maps/camp.map.txt): a small flat map with no marks and no opening.
+export const campContent = await campContentFromDisk();

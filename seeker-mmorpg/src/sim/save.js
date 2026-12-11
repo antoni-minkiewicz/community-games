@@ -159,8 +159,7 @@ export function fromSave(content, save) {
     }
     if (r.node) {
       const [x, y] = r.node;
-      if (x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
-      const n = map.nodeAt[y * map.w + x];
+      const n = map.nodeIdAt(x, y);
       // a used node that is no longer that node is forgotten
       if (n < 0 || content.nodeKinds[map.nodes.kind[n]].id !== r.kind) continue;
       world.nodeReady[n] = r.ready | 0;

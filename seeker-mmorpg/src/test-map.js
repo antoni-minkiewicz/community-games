@@ -1,12 +1,11 @@
 // ?map=test/maps/big plays another map, to try the renderer on it (tools/big-map.mjs makes
-// that one). The page and its worker both read <name>.map.txt in place of the land's window, and
+// that one; test/maps/camp is the old camp). The page and its worker both read <name>.map.txt
+// in place of the land, and
 // <name>.json, if there is one, is merged into the legend: more chars, legend.props, and
 // `land` (where the map lies in a land, and that land's height file). The default game is
 // untouched, and in this mode the save is neither read nor written.
 
-// ?land plays on the land's window (src/sim/land/) in place of maps/start.map.txt. Off by
-// default until the opening is laid out on the land.
-export const useLand = (search) => new URLSearchParams(search).has('land');
+import { TEST_MAP } from './load-content.js';
 
 export const testMapName = (search) => {
   const n = new URLSearchParams(search).get('map');
@@ -22,8 +21,7 @@ export function withTestMap(read, root, name) {
     return r.text();
   };
   return async (f) => {
-    if (f === 'land/plan.json') throw new Error('a test map is not cut from the land');
-    if (f === 'maps/start.map.txt') return get(name + '.map.txt');
+    if (f === TEST_MAP) return get(name + '.map.txt');
     if (f !== 'legend.json') return read(f);
     const legend = JSON.parse(await read(f));
     const more = JSON.parse(await get(name + '.json').catch(() => '{}'));

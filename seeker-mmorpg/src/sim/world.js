@@ -211,7 +211,7 @@ export function settle(world) {
   for (const p of rows(world.players)) {
     if (!hits(map, P.x[p], P.y[p], world.content.rules.radius)) continue;
     const [sx, sy] = world.content.rules.start;
-    const label = map.label[sy * map.w + sx];
+    const label = map.areaAt(sx, sy);
     const near = nearestInArea(map, label, P.x[p] >> SHIFT, P.y[p] >> SHIFT, 48) || [sx, sy];
     P.x[p] = near[0] * UNIT + UNIT / 2; P.y[p] = near[1] * UNIT + UNIT / 2;
     P.hx[p] = 0; P.hy[p] = 0; P.wOn[p] = 0; P.wx[p] = 0; P.wy[p] = 0;
@@ -220,8 +220,10 @@ export function settle(world) {
   // the same for the people and creatures: home, and start again
   const N = world.npcs.cols;
   for (const n of rows(world.npcs)) {
-    if (!hits(map, N.x[n], N.y[n], world.content.rules.radius)) continue;
-    [N.x[n], N.y[n]] = npcHome(world, n);
+    const [hx, hy] = npcHome(world, n);
+    // at home is where it was made to stand (and on the land, a home far off is left unmade)
+    if ((N.x[n] === hx && N.y[n] === hy) || !hits(map, N.x[n], N.y[n], world.content.rules.radius)) continue;
+    [N.x[n], N.y[n]] = [hx, hy];
     N.wOn[n] = 0; N.wx[n] = 0; N.wy[n] = 0; N.state[n] = N.state[n] === NPC.DEAD ? NPC.DEAD : NPC.IDLE; N.target[n] = 0;
   }
 }
