@@ -7,7 +7,8 @@
 //   2. a quest they give that you may begin: they offer it, and you take it on or not
 //   3. a quest they gave you that is under way: a reminder
 //   4. their tree, opened at its hub (or, with no tree, a line of small talk)
-// After 1 to 3 the answers of the hub are offered too, so a conversation can always go on.
+// After 1 to 3 the answers of the hub are offered too, so a conversation can always go on;
+// but a quest taken on or finished ends the talk (what it brings is shown after, not in it).
 //
 // What they remember of you (flags) and what you carry decide which lines they say and which
 // answers you have. An answer can change both.
@@ -80,6 +81,12 @@ function reply(world, ch, p, n, what, q = -1, s = -1, line = 0) {
   tell(ch, p, [S.DIALOG, NPC_BASE + n, what, q, s, line, tree.hub, ...answers(world, p, tree.nodes[tree.hub])]);
 }
 
+// A last word: they say it and the talk is over.
+function farewell(world, ch, p, n, what, q, s) {
+  endTalk(world, p);
+  tell(ch, p, [S.DIALOG, NPC_BASE + n, what, q, s, 0, NO_NODE]);
+}
+
 // Go to a node: they say the first of its lines that fits, and it happens.
 function enter(world, ch, p, n, at, tick) {
   const node = kindOf(world, n).tree.nodes[at];
@@ -114,7 +121,8 @@ export function talk(world, ch, p, who, tick) {
       if (countItem(world, p, step.item) < step.count) { reply(world, ch, p, n, DIALOG.REMIND, q, st - 1); return; }
       removeItems(world, ch, p, step.item, step.count);
     }
-    reply(world, ch, p, n, advanceQuest(world, ch, p, q, tick) ? DIALOG.DONE : DIALOG.STEP, q, st - 1);
+    if (advanceQuest(world, ch, p, q, tick)) farewell(world, ch, p, n, DIALOG.DONE, q, st - 1);
+    else reply(world, ch, p, n, DIALOG.STEP, q, st - 1);
     return;
   }
   const offer = questToOffer(world, p, kind);
@@ -144,7 +152,7 @@ export function choose(world, ch, p, who, opt, tick) {
     const q = P.talkQ[p] - 1;
     if (opt === 0 && questToOffer(world, p, world.content.spawns[n].kind) === q) {
       acceptQuest(world, ch, p, q, tick);
-      reply(world, ch, p, n, DIALOG.ACCEPT, q, 0);
+      farewell(world, ch, p, n, DIALOG.ACCEPT, q, 0);
     } else if (opt === 1) {
       reply(world, ch, p, n, DIALOG.DECLINE, q, 0);
     } else tell(ch, p, [S.NOTE, NOTE.BAD]);
