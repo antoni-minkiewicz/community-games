@@ -236,7 +236,7 @@ body.nohud #menuBtn { opacity: 0.4; }
 /* ---------------------------------------------------------------- the way in: title, characters, test (front.js)
    The Esc menu's rows on plates at the left, the chosen row's words on a plate at the right,
    buttons along the bottom, and the character standing free in the middle. */
-body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packToggle, body.atfront #mid, body.atfront #jump, body.atfront #labels, body.atfront #fps { display: none !important; }
+body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packToggle, body.atfront #mid, body.atfront #jump, body.atfront #labels, body.atfront #fps, body.atfront #left, body.atfront #hangar, body.atfront #dialog, body.atfront #char, body.atfront #tip { display: none !important; }
 .front { position: fixed; inset: 0; z-index: 4; display: none; pointer-events: none; }
 .front.on { display: block; }
 .front .plate { --edge: #6b6258; pointer-events: auto; }

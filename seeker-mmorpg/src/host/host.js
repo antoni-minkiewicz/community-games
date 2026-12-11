@@ -16,6 +16,7 @@ import { viewOf, distribute } from './areas.js';
 const MAX_FREE = 4;
 
 import { addItem } from '../sim/systems/pack.js';
+import { giveShips } from '../sim/systems/ship.js';
 
 export function createHost({ world, now = () => 0, tickMs = 250, recorder = null }) {
   const sessions = new Set();
@@ -82,6 +83,14 @@ export function createHost({ world, now = () => 0, tickMs = 250, recorder = null
     gift(p, item, amt) {
       addItem(world, pending, p, item, amt);
       host.dirty = true;
+    },
+
+    // For the title's Fly (never a played world): every ship, this one chosen, upgraded to
+    // `level` on each track, and the player aboard it on the pad.
+    giveShips(p, design, level) {
+      const ok = giveShips(world, pending, p, design, level, world.tick);
+      host.dirty = true;
+      return ok;
     },
 
     // The world and every character, as one text.

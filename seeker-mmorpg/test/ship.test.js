@@ -4,7 +4,7 @@ import { content } from './helpers.js';
 import { createWorld, step, enterWorld, newChanges, toSave, fromSave, C, S, NOTE, SHIP_DO, SHIP_STATE, UNIT } from '../src/sim/index.js';
 import { rebuild } from '../src/sim/world.js';
 import { addItem } from '../src/sim/systems/pack.js';
-import { rampFoot, canLand, wearNow, TICKS_PER_MINUTE } from '../src/sim/systems/ship.js';
+import { rampFoot, canLand, wearNow, giveShips, TICKS_PER_MINUTE } from '../src/sim/systems/ship.js';
 
 const mid = (t) => t * UNIT + UNIT / 2;
 const told = (ch, p, kind) => (ch.player.get(p) || []).filter((m) => m[0] === kind);
@@ -117,4 +117,18 @@ test('aboard, one cannot walk off over the land', () => {
   const ch = step(world, [[p, C.USE, 0, 0, 0, 0]]);
   assert.deepEqual(notes(ch, p), [NOTE.BAD]);
   assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
+});
+
+test('Fly from the title: every ship owned, the one chosen upgraded, its pilot aboard and able to take off', () => {
+  const { world, p, P } = setup();
+  const ch = newChanges();
+  assert.equal(giveShips(world, ch, p, 3, 99, world.tick), true);
+  assert.equal(P.shipOwn[p], (1 << content.ships.designs.length) - 1);
+  assert.equal(P.ship[p], 4);
+  assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
+  const h = told(ch, p, S.HANGAR).at(-1);
+  assert.deepEqual(h.slice(4, 7), content.ships.upgrades.map((t) => t.length), 'upgrades clamped to the top');
+  assert.equal(giveShips(world, newChanges(), p, 99, 0, world.tick), false, 'no such design');
+  ship(world, p, SHIP_DO.TAKEOFF);
+  assert.equal(P.aboard[p], SHIP_STATE.FLYING);
 });

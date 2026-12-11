@@ -9,6 +9,7 @@
 //   { t: 'setClass', id, cls }                 give a character made before classes its class
 //   { t: 'rollGo', card }                      make the test character from a roll, replacing the last
 //   { t: 'play', id }                          load that world, start the host, join; answer 'playing'
+//   { t: 'fly', design, level }                a throwaway world aboard that ship; answer 'playing'
 //   { t: 'menu' }                              save, stop the host; answer 'atMenu'
 //   { t: 'delete', id }                        remove a character and its world
 //   { t: 'export', id }                        answer 'export' with the file and its name
@@ -80,13 +81,28 @@ async function play(id) {
   if (!e) throw new Error('That character is not here any more.');
   const text = await get(R.worldKey(e));
   const world = text ? fromSave(content, unpackSave(text)) : createWorld(content, (now() % 2147483647) | 0);
+  run(e, world);
+  R.played(roster, e.id, now());
+  await save(true);
+  postMessage({ t: 'playing', entry: e });
+}
+
+// The title's Fly: a fresh world kept nowhere, every ship owned, this one chosen and upgraded
+// to `level`, and the pilot aboard on the pad. Nothing here touches the roster or a save.
+function fly({ design, level }) {
+  const e = { id: 'fly', mode: 'fly', name: 'Pilot', look: R.defaultLook(), design: design | 0, level: level | 0 };
+  run(e, createWorld(content, (now() % 2147483647) | 0));
+  if (!host.giveShips(session.p, e.design, e.level)) throw new Error('There is no such ship.');
+  postMessage({ t: 'playing', entry: e });
+}
+
+// Start the host on this world and join it as this character.
+function run(e, world) {
   entry = e;
   host = createHost({ world, now: () => performance.now(), tickMs: TICK_MS });
   session = host.join(KEY, e.name);
   session.onNews((t) => postMessage({ t: 'news', text: t }));
   for (const m of early.splice(0)) session.send(m);
-  R.played(roster, e.id, now());
-  await save(true);
 
   let due = performance.now() + TICK_MS;
   const tick = () => {
@@ -98,7 +114,6 @@ async function play(id) {
   };
   loop = setTimeout(tick, TICK_MS);
   timer = setInterval(() => save(), 1000);
-  postMessage({ t: 'playing', entry: e });
 }
 
 async function stop() {
@@ -111,7 +126,7 @@ async function stop() {
 
 let saving = null;
 async function save(force = false) {
-  if (!host || (!host.dirty && !force)) return;
+  if (!host || entry?.mode === 'fly' || (!host.dirty && !force)) return;
   if (saving) { await saving; if (!force) return; }
   const h = host, e = entry;
   saving = (async () => {
@@ -145,6 +160,7 @@ const handlers = {
     postMessage({ t: 'created', id: e.id });
   },
   play: async (d) => { await stop(); await play(d.id); },
+  fly: async (d) => { await stop(); fly(d); },
   menu: async () => { await stop(); postMessage({ t: 'atMenu' }); },
   // the page's ?debug: enough salvage to build and upgrade a ship
   kit: async () => {
@@ -201,7 +217,7 @@ onmessage = async (ev) => {
     await ready;
     await handlers[d.t]?.(d);
   } catch (err) {
-    postMessage({ t: 'trouble', why: String(err?.message || err), fatal: d.t === 'play' });
+    postMessage({ t: 'trouble', why: String(err?.message || err), fatal: d.t === 'play' || d.t === 'fly' });
   }
 };
 

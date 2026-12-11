@@ -293,6 +293,14 @@ The address can skip the menu:
 - `?story=<id>` plays that character, `?story=new` opens making a character.
 - `?test` rolls and goes. `?test=4817-2203&class=lancer&level=46` gives a fixed roll.
 - `?menu` always shows the menu, even with Continue.
+- `?fly=kestrel&level=3` skips to Fly (below) with that ship and its upgrades at that level.
+
+**Fly (built 2026-12-11).** A third row on the title, for trying the ships: the five of
+`content/ships.json` hang over the pad one at a time, with their speed, boost and turn, and an
+Upgrades pin (none to full). Fly makes a fresh world that is never saved and never touches the
+roster, owns every ship, puts the chosen one on the pad with its pilot inside, and takes off
+at once into the seat. Main menu in the Esc menu comes back to the title. The rules side is
+`giveShips` in `sim/systems/ship.js`, reached only through the solo worker's `fly` message.
 
 ## What goes where
 

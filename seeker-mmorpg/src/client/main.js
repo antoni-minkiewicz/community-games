@@ -372,12 +372,12 @@ async function boot() {
       front.hide();
       input.pause(false);
       audio.mood.title = 0;
-      $('modeLine').hidden = playing.mode !== 'test';
-      $('modeLine').textContent = playing.mode === 'test' ? `Test · roll ${playing.roll}` : '';
+      $('modeLine').hidden = playing.mode !== 'test' && playing.mode !== 'fly';
+      $('modeLine').textContent = playing.mode === 'test' ? `Test · roll ${playing.roll}` : playing.mode === 'fly' ? `Fly · nothing here is saved` : '';
     } else if (d.t === 'atMenu') {
       // a clean page for the next character, without the address's way past the menu
       const q = new URLSearchParams(location.search);
-      for (const k of ['story', 'test', 'class', 'level']) q.delete(k);
+      for (const k of ['story', 'test', 'class', 'level', 'fly']) q.delete(k);
       location.replace(location.pathname + (q.size ? '?' + q : ''));
     }
     else if (d.t === 'export') {
@@ -398,9 +398,10 @@ async function boot() {
   front = createFront({
     scene, audio, touch, ask,
     start: [content.rules.start[0] + 2.2, content.rules.start[1] + 1.4], // beside the fire, not in it
-    data: { classes, looks },
+    data: { classes, looks, ships: content.raw.ships, shipWords: strings.ships, pad: content.ships.pad },
     hooks: {
       play: (c) => link.control({ t: 'play', id: c.id }),
+      fly: (design, level) => { fleet.flyWhenAboard(); link.control({ t: 'fly', design, level }); },
       settings: () => menu.show(),
       blocked: () => menu.open,
       exportChar: (id) => link.control({ t: 'export', id }),

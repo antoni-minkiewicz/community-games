@@ -27,6 +27,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   const ships = new Map(); // who -> { ship, design, x, y, fx, fy, state }
   const mine = { owned: 0, design: -1, wear: 0, ups: [0, 0, 0], flewAt: 0, aboard: 0, known: false };
   let you = -1, mode = 'foot', cam = 'eyes', interior = null, anim = null, warned = 0;
+  let flyOnBoard = false; // the title's Fly: once aboard, straight up and into the seat
   const fp = { x: 0, z: 0 };
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), up = new THREE.Vector3();
   const designOf = (i) => shipById(Object.keys(content.raw.ships.designs)[i]);
@@ -110,6 +111,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     input.yaw = Math.PI / 2 + 0.6; input.pitch = 0.05;
     own().ship.setRamp(0);
     audio.play('door');
+    if (flyOnBoard) { flyOnBoard = false; send([C.SHIP, 0, SHIP_DO.TAKEOFF]); }
   }
   function leave() {
     setMode('foot');
@@ -388,6 +390,8 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   return {
     onShip, onHangar, update, use, hint, key, keys, targets, blocked, openHangar,
     setYou(p) { you = p; },
+    // the title's Fly: take off as soon as we are aboard
+    flyWhenAboard() { flyOnBoard = true; },
     get cabin() { return { at: fp, spots: interior?.spots }; },
     get mode() { return mode; },
     get aboard() { return mode !== 'foot'; },

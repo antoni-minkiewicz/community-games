@@ -254,3 +254,21 @@ export function settleShip(world, p) {
   }
 }
 
+
+// For trying the ships out (the title's Fly, never a played world): every design owned, this
+// one chosen, each upgrade track at `level` (clamped to its length), the hull whole, the ship on
+// the pad, and its owner inside it.
+export function giveShips(world, ch, p, design, level, tick) {
+  const P = world.players.cols, sh = world.content.ships;
+  if (!sh || !sh.designs[design]) return false;
+  P.shipOwn[p] = (1 << sh.designs.length) - 1;
+  P.ship[p] = design + 1;
+  sh.upgrades.forEach((track, t) => { P.shipUp[p * ups(world) + t] = Math.max(0, Math.min(track.length, level | 0)); });
+  P.wear[p] = 0; P.flewAt[p] = 0;
+  P.sx[p] = sh.pad.x; P.sy[p] = sh.pad.y; P.sfx[p] = sh.pad.f[0]; P.sfy[p] = sh.pad.f[1];
+  const [rx, ry] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]);
+  place(world, ch, p, rx, ry, tick);
+  P.aboard[p] = SHIP_STATE.ABOARD;
+  told(world, ch, p);
+  return true;
+}

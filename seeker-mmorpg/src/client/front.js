@@ -1,5 +1,5 @@
-// The way in: the title, the Story character list, making a character, and the Test roll
-// (plans/modes.md). Drawn over the world itself at dusk, in the Esc menu's language (Low
+// The way in: the title, the Story character list, making a character, the Test roll
+// (plans/modes.md), and Fly: try any ship in a world kept nowhere. Drawn over the world itself at dusk, in the Esc menu's language (Low
 // Pass's rows: the chosen one gold and marked with a diamond, a value as ‹ value ›), on
 // plates at the interface pixel. The character stands in the middle of the screen and the
 // plates keep to the sides, so nothing covers it.
@@ -7,6 +7,10 @@
 // Every screen is a list of rows, a detail plate for the chosen row, and buttons, all by
 // keyboard (arrows or WASD, Enter, Esc) and by pointer.
 
+import * as THREE from 'three';
+import { Ship } from './gfx/ship/ship.js';
+import { shipById } from './gfx/ship/designs.js';
+import { UNIT } from '../sim/motion.js';
 import { MAX_CHARS, NAME_MAX, nameProblem, cleanName, rollTest, parseRoll, newSeed, defaultLook, storyChars } from '../roster.js';
 
 const el = (tag, cls, parent, text) => {
@@ -31,10 +35,13 @@ function ago(t, now = Date.now()) {
 }
 
 // scene: the world's scene; start: [x, z] in tiles where the character stands; data: { classes,
-// looks }; ask(msg) -> the worker's answer; audio; touch; hooks: { play(entry), settings(),
-// exportChar(id), importFile(into) -> Promise of the worker's answer }
+// looks, ships (content/ships.json), shipWords (strings.ships), pad (the landing pad, in units) };
+// ask(msg) -> the worker's answer; audio; touch; hooks: { play(entry), fly(design, level),
+// settings(), exportChar(id), importFile(into) -> Promise of the worker's answer }
 export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
   const { classes, looks } = data;
+  const designs = Object.keys(data.ships.designs);
+  const most = Math.max(...Object.values(data.ships.upgrades).map((t) => t.length)); // the top of an upgrade track
   const clsOf = (id) => classes.find((c) => c.id === id);
   const root = el('div', 'front', document.body);
   const left = el('div', 'fleft', root);
@@ -54,9 +61,25 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (look) fig = scene.figure(true, look);
   }
 
+  // ---------------------------------------------------------------- the ship on the pad (Fly)
+  const M = scene.M;
+  const padX = data.pad.x / UNIT, padZ = data.pad.y / UNIT; // tiles
+  let model = null;
+  const hover = () => scene.groundY(padX, padZ) + 42; // over the crowns, which reach about 36 m
+  function showShip(i) {
+    if (i === null) { model?.dispose(); model = null; return; }
+    const d = shipById(designs[i]);
+    if (!model) model = new Ship(scene.three, d);
+    else if (model.design !== d) model.setDesign(d);
+    // over the pad, above the treetops, as it will be in a moment
+    model.stand(padX * M, padZ * M, Math.atan2(data.pad.f[0], data.pad.f[1]), hover());
+    model.setGear(0); model.setRamp(0); model.setWear(0);
+  }
+
   // ---------------------------------------------------------------- state of each screen
   const made = { step: 0, cls: null, look: defaultLook(), name: '', only: null }; // making a character
   const test = { seed: newSeed(), pins: {}, card: null, typing: '' };
+  const flight = { design: 0, level: 0 }; // Fly: the ship last chosen, and its upgrades
   let doomed = null, doomText = ''; // the character being deleted, and what has been typed
 
   function reroll(seed = newSeed(Date.now(), test.seed)) {
@@ -80,6 +103,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
           ...(l ? [{ label: 'Continue', detail: `${l.name} · ${describe(l)}`, act: () => go(l) }] : []),
           { label: 'Story', act: () => open('list') },
           { label: 'Test', act: () => open('test') },
+          { label: 'Fly', detail: 'any ship, nothing kept', act: () => open('fly') },
           { label: 'Settings', act: () => hooks.settings() },
         ];
       }
@@ -117,8 +141,18 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
           { label: 'Roll number', field: true },
         ];
       }
+      case 'fly': return [
+        ...designs.map((id, i) => ({ label: data.shipWords?.[id]?.name || id, ship: i, act: () => goFly(i) })),
+        { label: 'Upgrades', value: upLabel(flight.level), change: (d) => { flight.level = (flight.level + d + most + 1) % (most + 1); } },
+      ];
       default: return [];
     }
+  }
+  const upLabel = (l) => (l === 0 ? 'None' : l === most ? 'Full' : `${l} of ${most}`);
+  function goFly(i = flight.design) {
+    flight.design = i;
+    sound('open');
+    hooks.fly(i, flight.level);
   }
 
   function choice(label, list, key) {
@@ -138,6 +172,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (!keepSel) sel = 0;
     if (s === 'list') { const i = storyChars(roster).findIndex((c) => c.id === roster.last); sel = Math.max(0, i); }
     if (s === 'test' && !test.card) reroll(test.seed);
+    if (s === 'fly') sel = flight.design;
     sound('ui', { h: 30 });
     draw(true);
   }
@@ -211,6 +246,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
   function draw(refocus = false) {
     const list = rows();
     sel = list.length ? Math.max(0, Math.min(list.length - 1, sel)) : 0;
+    if (screen === 'fly' && list[sel]?.ship !== undefined) flight.design = list[sel].ship;
     left.replaceChildren(); right.replaceChildren(); foot.replaceChildren();
     root.dataset.screen = screen;
     field = null;
@@ -221,7 +257,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       el('div', 'tsub', t, 'a settlement on the warm sea');
     }
     const plate = el('div', 'fplate plate', left);
-    const head = { title: null, list: 'Story', create: ['Spirit', 'Look', 'Name'][made.step], test: 'Test', delete: 'Delete' }[screen];
+    const head = { title: null, list: 'Story', create: ['Spirit', 'Look', 'Name'][made.step], test: 'Test', fly: 'Fly', delete: 'Delete' }[screen];
     if (head) {
       const h = el('div', 'fhead', plate);
       el('span', null, h, head);
@@ -258,6 +294,9 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     // the character in the middle
     const chosen = screen === 'list' ? list[sel]?.char : screen === 'title' ? last() : null;
     stand(screen === 'create' ? made.look : screen === 'test' ? test.card?.look : chosen?.look || null);
+    // Fly: the chosen ship on the pad
+    if (screen === 'fly') showShip(flight.design);
+    else showShip(null);
   }
 
   function drawField(row, i, chosen, refocus) {
@@ -333,6 +372,17 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       el('p', 'muted fout', p, 'The same number and pins give the same character.');
       return;
     }
+    if (screen === 'fly') {
+      const id = designs[flight.design], d = data.ships.designs[id], w = data.shipWords?.[id] || {};
+      el('div', 'fhead', p, w.name || id);
+      if (w.line) el('p', 'fline', p, w.line);
+      const up = (t) => Math.min(flight.level, data.ships.upgrades[t].length);
+      for (const [name, v] of [['Speed', d.speed * (1 + 0.12 * up('engine'))], ['Boost', d.boost * (1 + 0.1 * up('engine'))], ['Turn', d.turn * (1 + 0.15 * up('wings'))]]) {
+        const t = el('div', 'ftree', p); el('span', null, t, name); el('span', 'val', t, v.toFixed(v < 5 ? 2 : 1));
+      }
+      el('p', 'muted fout', p, 'A fresh world, nowhere saved, with every ship built. You start in the air. L lands, C turns the camera, Esc and Main menu come back here.');
+      return;
+    }
     if (screen === 'list' && r?.char) {
       const c = r.char, k = clsOf(c.cls);
       el('div', 'fhead', p, c.name);
@@ -368,6 +418,8 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       const last = made.only || made.step === 2;
       const can = made.step === 0 ? !!(r?.cls?.answers || clsOf(made.cls)) : made.step === 2 ? !nameProblem(made.name, roster) : true;
       b(last ? 'Enter the world' : 'Next', 'Enter', next, !can);
+    } else if (screen === 'fly') {
+      b('Fly', 'Enter', () => goFly());
     } else if (screen === 'test') {
       b('Go', 'Enter', goTest);
       b('Roll again', 'R', () => { reroll(); draw(); });
@@ -448,15 +500,31 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
   // in front of the character, a little to one side so the plates do not cover it.
   const FACE = -0.5; // from here nothing stands between the camera and the character
   let yaw = FACE, dist = 16, pitch = 0.32;
+  const focus = [...start];
+  const eye = new THREE.Vector3(), at = new THREE.Vector3();
+  const padYaw = Math.atan2(start[0] - padX, start[1] - padZ);
   function frame(now, dt) {
-    const close = screen !== 'title';
-    const wantDist = close ? 4.6 : 15, wantPitch = close ? 0.1 : 0.3;
-    dist += (wantDist - dist) * Math.min(1, dt * 0.003);
-    pitch += (wantPitch - pitch) * Math.min(1, dt * 0.003);
-    if (close) yaw += (FACE - yaw) * Math.min(1, dt * 0.003);
-    else yaw += dt * 0.00003;
+    const atPad = screen === 'fly';
+    const close = screen !== 'title' && !atPad;
+    const wantDist = atPad ? 34 : close ? 4.6 : 15, wantPitch = atPad ? 0.2 : close ? 0.1 : 0.3;
+    const k = Math.min(1, dt * 0.003);
+    focus[0] += ((atPad ? padX : start[0]) - focus[0]) * k;
+    focus[1] += ((atPad ? padZ : start[1]) - focus[1]) * k;
+    dist += (wantDist - dist) * k;
+    pitch += (wantPitch - pitch) * k;
+    if (close) yaw += (FACE - yaw) * k;
+    else yaw += dt * (atPad ? 0.00008 : 0.00003);
+    if (atPad && Math.abs(focus[0] - padX) < 2 && Math.abs(focus[1] - padZ) < 2) {
+      // the ship is far bigger than a person, and hangs over the trees: the on-foot camera's
+      // ceiling under the crowns would put us inside it
+      // from the camp's side, a little above, swaying
+      const gy = hover() + 3, cp = Math.cos(pitch);
+      const y = padYaw + 0.35 * Math.sin(now / 9000);
+      eye.set(padX * M + Math.sin(y) * cp * dist, gy + Math.sin(pitch) * dist, padZ * M + Math.cos(y) * cp * dist);
+      scene.look(eye, at.set(padX * M, gy, padZ * M));
+    } else scene.aim(focus[0], focus[1], yaw, pitch, dist, dt);
+    if (model) { model.y = hover() + 0.6 * Math.sin(now / 1400); model.sync(now / 1000); }
     const [x, z] = start;
-    scene.aim(x, z, yaw, pitch, dist, dt);
     if (fig) scene.pose(fig, x, z, yaw, 0, false, now, dt);
   }
 
@@ -477,6 +545,11 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
         if (c) { go(c); return; }
         open('list'); return;
       }
+      if (params?.has('fly')) {
+        const i = designs.indexOf(params.get('fly'));
+        if (params.get('level')) flight.level = Math.max(0, Math.min(most, Number(params.get('level')) | 0));
+        goFly(Math.max(0, i)); return;
+      }
       if (params?.has('test')) {
         const s = parseRoll(params.get('test'));
         if (params.get('class')) test.pins.cls = params.get('class');
@@ -492,6 +565,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       root.classList.remove('on');
       document.body.classList.remove('atfront');
       stand(null);
+      showShip(null);
     },
     trouble(why) { note = why; draw(); },
   };
