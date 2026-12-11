@@ -75,7 +75,7 @@ export class Foley {
     g.gain.value = o.gain ?? 0.3;
     let node = g;
     if (o.pan) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan)); g.connect(p); node = p; }
-    node.connect(this.a.sfx);
+    node.connect(o.dest || this.a.sfx);
     const v = o.verb ?? 0.14;
     if (v) { const s = ctx.createGain(); s.gain.value = v; node.connect(s); s.connect(this.a.verbIn); }
     return g;
@@ -137,7 +137,7 @@ export class Foley {
       burst(d, sr, 0.002, 0.03, 0.5, 0.06);
       burst(d, sr, 0.004, 0.012, 0.12, 0.35, 0.2);
     });
-    this._shot(b, { gain: 0.17 * (o.gain ?? 1), rate: rnd(0.92, 1.06), verb: 0.08, pan: o.pan });
+    this._shot(b, { gain: 0.17 * (o.gain ?? 1), rate: rnd(0.92, 1.06), verb: 0.08, pan: o.pan, dest: this.a.stepBus });
   }
 
   // cloth moving: an arm reaching, the cloak settling
