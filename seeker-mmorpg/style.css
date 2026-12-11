@@ -95,6 +95,10 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 .aq.mark.on { border-left-color: var(--glow); }
 .aq.nowhere b { color: var(--muted); }
 @media (hover: hover) { .aq:hover { background: #262d3a; } }
+.aqhead { margin: calc(var(--u) * 3) 0 0; font-size: 0.85em; font-weight: normal; color: var(--muted); letter-spacing: var(--t); text-transform: uppercase; }
+.aq.done { background: none; }
+.aq.done b { color: var(--muted); }
+@media (hover: hover) { .aq.done:hover { background: none; } }
 #atlasLegend { display: grid; grid-template-columns: auto 1fr; gap: var(--u) calc(var(--u) * 3); align-items: center; margin-top: calc(var(--u) * 2); padding-top: calc(var(--u) * 2); border-top: var(--u) solid var(--line); color: var(--muted); }
 #atlasLegend canvas { width: calc(var(--u) * 9); height: calc(var(--u) * 9); image-rendering: pixelated; }
 #atlasKeys { display: flex; flex-direction: column; gap: var(--u); margin-top: auto; padding-top: calc(var(--u) * 2); color: var(--muted); }

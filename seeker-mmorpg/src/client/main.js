@@ -236,7 +236,6 @@ async function boot() {
   const mine = { said: '', saidAt: 0 };
   const xpSeen = new Map(); // skill -> total, to hear a gain
   const quests = new Map(); // quest -> [stage, count]
-  const questDoneAt = new Map(); // quest -> when it was finished, to show it a little longer
   let joined = false, talkedAt = -1e9, dialogWho = -1;
   // your class, as the host tells it (systems/class.js): the spirit, bonded yet, experience;
   // Bond and Heat as stored with their ticks; each ability's ready tick; the trial
@@ -453,7 +452,7 @@ async function boot() {
     content, heightAt: scene.groundY,
     words: {
       map: ui.map, place: strings.place, touch, close: ui.close, here: ui.mapHere, mark: ui.yourMark, markHelp: ui.markHelp,
-      noQuests: ui.noQuests, quests: ui.quests, keys: touch ? ui.mapKeysTouch : ui.mapKeys, legend: ui.mapLegend,
+      noQuests: ui.noQuests, quests: ui.quests, finished: ui.questsFinished, keys: touch ? ui.mapKeysTouch : ui.mapKeys, legend: ui.mapLegend,
       node: (kind) => trailWords.node(kind), where: ui.mapWhere,
     },
     tileM: scene.M,
@@ -469,15 +468,15 @@ async function boot() {
     const quests = activeQuests().map((q) => ({ q, name: questStrings(q).name, goal: goalOf(q), target: trail.where(q, stageOf(q), ctx) }));
     const offers = [];
     content.npcKinds.forEach((k, kind) => { if (k?.talk && questMark(kind) === '!') offers.push(kind); });
-    return { ents, quests, givers: trail.givers(ents, offers) };
+    const finished = content.quests.map((_, q) => q).filter((q) => questDone(q)).map((q) => ({ q, name: questStrings(q).name }));
+    return { ents, quests, finished, givers: trail.givers(ents, offers) };
   }
   function refreshQuests() {
     const list = [];
-    const now = performance.now();
+    // a finished quest leaves the list (its note says so); the map's list keeps the finished
     for (let q = 0; q < content.quests.length; q++) {
       const st = stageOf(q);
-      if (st < 1) continue;
-      if (questDone(q)) { if (now - (questDoneAt.get(q) ?? -1e9) < 10000) list.push({ name: questStrings(q).name, goal: ui.questDone, done: true }); continue; }
+      if (st < 1 || questDone(q)) continue;
       list.push({ q, name: questStrings(q).name, goal: goalOf(q), hint: searchHint(q), on: q === followed() });
       if (content.quests[q].auto) list.unshift(list.pop()); // the opening first
     }
@@ -494,7 +493,6 @@ async function boot() {
     const before = quests.get(q);
     quests.set(q, [st, n]);
     const now = performance.now();
-    if (st > content.quests[q].steps.length && (!before || before[0] <= content.quests[q].steps.length)) questDoneAt.set(q, now);
     if (st > content.quests[q].steps.length) tasks.tick(content.quests[q].auto ? 'opening' : 'quest', !joined);
     const quiet = !joined || now - talkedAt < 1500; // the dialogue says it already
     if (joined && before && st > before[0]) questNarration(q, before[0], st);
@@ -1284,7 +1282,7 @@ async function boot() {
       const quests = help ? tm.quests : tm.quests.map((q) => ({ ...q, target: null }));
       // in the air, the maps follow the ship (a heading of 0 faces +z; the maps' yaw is the camera's)
       const air = fleet.air;
-      atlas.update({ x: air ? air.x : px, y: air ? air.y : pz, yaw: air ? air.heading + Math.PI : input.yaw, ents: tm.ents, quests, tracked: f ?? -2, givers: help ? tm.givers : [], mark, flying: !!air });
+      atlas.update({ x: air ? air.x : px, y: air ? air.y : pz, yaw: air ? air.heading + Math.PI : input.yaw, ents: tm.ents, quests, finished: tm.finished, tracked: f ?? -2, givers: help ? tm.givers : [], mark, flying: !!air });
       const goal = f === -1 ? { x: mark[0], y: mark[1], name: ui.yourMark } : quests.find((q) => q.q === f)?.target;
       flyStrip(air, goal, f, now);
       scene.beacon(goal && !goal.areas && !klass.trial ? goal.x : null, goal ? goal.y : 0);

@@ -16,7 +16,7 @@
 //
 // update(state) each frame with { x, y, yaw, ents, quests, tracked, givers, mark, flying }; setSeen(text)
 // with what the host says you have seen (S.SEEN), resetSeen() for another character:
-//   quests: [{ q, name, goal, target, done }]   tracked: a quest, or -1 for your mark
+//   quests: [{ q, name, goal, target, done }]   finished: [{ q, name }], listed under the quests   tracked: a quest, or -1 for your mark
 //   givers: [{ x, y }] who has a quest for you    mark: [x, y] or null
 
 import { PAL, css } from './gfx/palette.js';
@@ -67,7 +67,7 @@ export function createAtlas({ content, heightAt, words, tileM = 1.5, onTrack, on
   const $ = (id) => document.getElementById(id);
   const map = content.map, W = map.w, H = map.h;
   const legend = content.raw.legend;
-  let state = { x: W / 2, y: H / 2, yaw: 0, ents: [], quests: [], tracked: -1, givers: [], mark: null, flying: false };
+  let state = { x: W / 2, y: H / 2, yaw: 0, ents: [], quests: [], finished: [], tracked: -1, givers: [], mark: null, flying: false };
   // The places named on the maps: a mark each (words.places may give other names), in tiles.
   const places = (words.places || PLACES).filter(([m]) => map.marks?.[m]).map(([m, name]) => ({ name, x: map.marks[m][0] + 0.5, y: map.marks[m][1] + 0.5 }));
 
@@ -524,7 +524,7 @@ export function createAtlas({ content, heightAt, words, tileM = 1.5, onTrack, on
   }
   // The quests beside the map: a click follows one, and shows where it leads.
   function drawSide() {
-    const key = state.tracked + '|' + state.quests.map((q) => q.q + q.goal + (q.done ? 'd' : '')).join('|') + (state.mark ? 'm' : '');
+    const key = state.tracked + '|' + state.quests.map((q) => q.q + q.goal + (q.done ? 'd' : '')).join('|') + (state.mark ? 'm' : '') + '|' + (state.finished || []).map((q) => q.q).join(',');
     if (side.dataset.k === key) return;
     side.dataset.k = key;
     const rows = state.quests.filter((q) => !q.done).map((q) => {
@@ -546,6 +546,12 @@ export function createAtlas({ content, heightAt, words, tileM = 1.5, onTrack, on
       rows.push(d);
     }
     if (!rows.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = words.noQuests; rows.push(p); }
+    // what is finished, under the rest: only to look back on
+    if (state.finished?.length) {
+      const h = document.createElement('h3'); h.className = 'aqhead'; h.textContent = words.finished || 'Finished';
+      rows.push(h);
+      for (const q of state.finished) { const d = document.createElement('div'); d.className = 'aq done'; const b = document.createElement('b'); b.textContent = q.name; d.append(b); rows.push(d); }
+    }
     side.replaceChildren(...rows);
   }
   const toTile = (e) => {
