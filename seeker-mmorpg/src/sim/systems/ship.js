@@ -7,7 +7,10 @@
 // The rules never fly a ship. While it flies its owner's page moves it, and the rules only
 // know that it is up and since which tick: the hull wears by the minute in the air, counted
 // when it lands. Landing is checked here: the ground under the hull must be open and the
-// foot of the ramp somewhere one can stand. Its owner walks out there.
+// foot of the ramp somewhere one can stand. Its owner walks out there. A small craft (one
+// seat, flown among the trunks) needs only a short keel's length of open ground, clear of
+// the trunks either side, so it may set down in a gap in the woods; its pilot steps out
+// close beside it.
 //
 // A ship's place: x, y in units, like a person's; its facing a heading of length 1024.
 // Its ramp is on its right, a little forward of the middle.
@@ -26,15 +29,22 @@ export const TICKS_PER_MINUTE = 240;
 const DOOR_FORWARD = 362; // the ramp's foot: this far forward of the middle (2.1 m)
 const DOOR_OUT = 565; // and this far out to the right (3.3 m)
 const HALF_LENGTH = 1106; // the hull's keel, each way from the middle, that must be over open ground (6.5 m)
+// a small craft: its keel each way (2.6 m), how far clear of a trunk along it (0.5 m), and
+// where its pilot steps out: beside the middle, this far out to the right (1.4 m)
+const SMALL_HALF = 443, SMALL_CLEAR = 85, SMALL_OUT = 240;
+
+// Is player p's ship a small craft?
+export const smallShip = (world, p) => !!world.content.ships.designs[world.players.cols.ship[p] - 1]?.small;
 
 const ups = (world) => world.players.fields.find((f) => f[0] === 'shipUp')[1];
 export const upgradeLevel = (world, p, track) => world.players.cols.shipUp[p * ups(world) + track];
 
-// Where the ramp comes down, for a ship at (x, y) facing (fx, fy).
-export function rampFoot(x, y, fx, fy) {
+// Where the ramp comes down, for a ship at (x, y) facing (fx, fy) (small: a small craft's step-out).
+export function rampFoot(x, y, fx, fy, small = false) {
   const [ux, uy] = norm(fx, fy);
+  const fwd = small ? 0 : DOOR_FORWARD, out = small ? SMALL_OUT : DOOR_OUT;
   // right of the way it faces (x east, y south): (-fy, fx)
-  return [x + ((ux * DOOR_FORWARD - uy * DOOR_OUT) / 1024 | 0), y + ((uy * DOOR_FORWARD + ux * DOOR_OUT) / 1024 | 0)];
+  return [x + ((ux * fwd - uy * out) / 1024 | 0), y + ((uy * fwd + ux * out) / 1024 | 0)];
 }
 
 export function shipMessage(world, p) {
@@ -127,22 +137,36 @@ function place(world, ch, p, x, y, tick) {
   tell(ch, p, [S.FIX, P.x[p], P.y[p]]);
 }
 
+// A ship taking the place of a smaller one (left in a gap in the woods) where there is no room
+// for it: it stands on the pad instead, and the ones by the gap see the small one gone.
+function toPadIfNoRoom(world, ch, p) {
+  const P = world.players.cols, pad = world.content.ships.pad;
+  if (canLand(world, P.sx[p], P.sy[p], P.sfx[p], P.sfy[p], smallShip(world, p))) return;
+  const before = chunkKeyAt(world.content, 0, P.sx[p], P.sy[p]);
+  P.sx[p] = pad.x; P.sy[p] = pad.y; P.sfx[p] = pad.f[0]; P.sfy[p] = pad.f[1];
+  if (before !== chunkKeyAt(world.content, 0, pad.x, pad.y)) emit(ch, before, [S.SHIP, p, P.ship[p] - 1, pad.x, pad.y, pad.f[0], pad.f[1], SHIP_STATE.NONE]);
+}
+
 function told(world, ch, p) {
   emit(ch, chunkKeyAt(world.content, 0, world.players.cols.sx[p], world.players.cols.sy[p]), shipMessage(world, p));
   tell(ch, p, hangarMessage(world, p));
 }
 
 // May a ship come down at (x, y) facing (fx, fy)? The keel over open ground, and the foot of
-// the ramp somewhere to stand.
-export function canLand(world, x, y, fx, fy) {
+// the ramp somewhere to stand. A small craft's keel is short, and kept clear of the trunks.
+export function canLand(world, x, y, fx, fy, small = false) {
   const map = world.content.map;
   const [ux, uy] = norm(fx, fy);
   if (!ux && !uy) return false;
-  for (let d = -HALF_LENGTH; d <= HALF_LENGTH; d += 128) {
+  const half = small ? SMALL_HALF : HALF_LENGTH;
+  for (let d = -half; d <= half; d += 128) {
     const px = x + ((ux * d) / 1024 | 0), py = y + ((uy * d) / 1024 | 0);
     if (!walkable(map, px >> SHIFT, py >> SHIFT)) return false;
+    if (small && hits(map, px, py, SMALL_CLEAR)) return false;
   }
-  const [rx, ry] = rampFoot(x, y, ux, uy);
+  // and room for its wings, either side of the middle
+  if (small && (hits(map, x - ((uy * SMALL_OUT) / 1024 | 0), y + ((ux * SMALL_OUT) / 1024 | 0), SMALL_CLEAR) || hits(map, x + ((uy * SMALL_OUT) / 1024 | 0), y - ((ux * SMALL_OUT) / 1024 | 0), SMALL_CLEAR))) return false;
+  const [rx, ry] = rampFoot(x, y, ux, uy, small);
   return inMap(map, rx >> SHIFT, ry >> SHIFT) && !hits(map, rx, ry, world.content.rules.radius);
 }
 
@@ -166,6 +190,7 @@ export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
       P.ship[p] = a + 1;
       // a first ship stands on the pad; a later one takes the place of the one flown
       if (first) { P.sx[p] = sh.pad.x; P.sy[p] = sh.pad.y; P.sfx[p] = sh.pad.f[0]; P.sfy[p] = sh.pad.f[1]; }
+      else toPadIfNoRoom(world, ch, p);
       told(world, ch, p);
       questShip(world, ch, p, tick);
       return bad(NOTE.BUILT);
@@ -174,6 +199,7 @@ export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
       if (!sh.designs[a] || !(P.shipOwn[p] & (1 << a))) return false;
       if (P.aboard[p] || !nearBench(world, p)) return bad(NOTE.NOT_HERE);
       P.ship[p] = a + 1;
+      toPadIfNoRoom(world, ch, p);
       told(world, ch, p);
       return true;
     }
@@ -203,7 +229,7 @@ export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
     case SHIP_DO.BOARD: {
       if (!P.ship[p]) return bad(NOTE.NO_SHIP);
       if (P.aboard[p]) return true;
-      const [rx, ry] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]);
+      const [rx, ry] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p], smallShip(world, p));
       if (dist(P.x[p], P.y[p], rx, ry) > world.content.rules.reach * 2 && !nearShip(world, p)) return bad(NOTE.CANNOT_REACH);
       place(world, ch, p, rx, ry, tick);
       P.aboard[p] = SHIP_STATE.ABOARD;
@@ -213,7 +239,7 @@ export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
     case SHIP_DO.LEAVE: {
       if (P.aboard[p] !== SHIP_STATE.ABOARD) return false;
       P.aboard[p] = 0;
-      const [rx, ry] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]);
+      const [rx, ry] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p], smallShip(world, p));
       place(world, ch, p, rx, ry, tick);
       told(world, ch, p);
       return true;
@@ -238,7 +264,7 @@ export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
     case SHIP_DO.CRASH: {
       if (P.aboard[p] !== SHIP_STATE.FLYING) return false;
       if (![a, b, c, d].every((v) => Number.isInteger(v) && Math.abs(v) < 0x1000000)) return false;
-      if (!canLand(world, a, b, c, d)) return bad(NOTE.CANNOT_LAND);
+      if (!canLand(world, a, b, c, d, smallShip(world, p))) return bad(NOTE.CANNOT_LAND);
       P.wear[p] = op === SHIP_DO.CRASH ? sh.most : wearNow(world, p, tick);
       P.aboard[p] = SHIP_STATE.ABOARD;
       P.flewAt[p] = 0;
@@ -247,7 +273,7 @@ export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
       P.sx[p] = a; P.sy[p] = b; P.sfx[p] = ux; P.sfy[p] = uy;
       // the ones by the place it left see it gone
       if (before !== chunkKeyAt(world.content, 0, a, b)) emit(ch, before, [S.SHIP, p, P.ship[p] - 1, a, b, ux, uy, SHIP_STATE.NONE]);
-      const [rx, ry] = rampFoot(a, b, ux, uy);
+      const [rx, ry] = rampFoot(a, b, ux, uy, smallShip(world, p));
       place(world, ch, p, rx, ry, tick);
       told(world, ch, p);
       return true;
@@ -258,16 +284,17 @@ export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
 }
 
 // The open ground nearest (x, y) where a ship may stand, between r0 and r1 units out: the
-// ship's own facing (fx, fy) tried first, then the four ways. [x, y, fx, fy], or null.
+// ship's own facing (fx, fy) tried first, then the four ways (small: room for a small craft).
+// [x, y, fx, fy], or null.
 const HEADS = [[1024, 0], [0, 1024], [-1024, 0], [0, -1024]];
-export function clearSpotNear(world, x, y, r0, r1, fx = 0, fy = 0) {
+export function clearSpotNear(world, x, y, r0, r1, fx = 0, fy = 0, small = false) {
   const own = fx || fy ? [norm(fx, fy)] : [];
   for (let r = r0; r <= r1; r += UNIT) {
     const n = Math.max(1, Math.min(96, Math.round((r / UNIT) * 3)));
     for (let k = 0; k < n; k++) {
       const t = (k / n) * Math.PI * 2;
       const px = x + Math.round(Math.cos(t) * r), py = y + Math.round(Math.sin(t) * r);
-      for (const [hx, hy] of [...own, ...HEADS]) if (canLand(world, px, py, hx, hy)) return [px, py, hx, hy];
+      for (const [hx, hy] of [...own, ...HEADS]) if (canLand(world, px, py, hx, hy, small)) return [px, py, hx, hy];
     }
   }
   return null;
@@ -275,9 +302,9 @@ export function clearSpotNear(world, x, y, r0, r1, fx = 0, fy = 0) {
 
 // Where a ship brought down at (x, y), facing (fx, fy), comes to rest: the nearest open ground,
 // however far (the pad if nothing nearer).
-export function crashSite(world, x, y, fx, fy) {
+export function crashSite(world, x, y, fx, fy, small = false) {
   const map = world.content.map, pad = world.content.ships.pad;
-  return clearSpotNear(world, x, y, 0, Math.min(map.w + map.h, 320) * UNIT, fx, fy) || [pad.x, pad.y, pad.f[0], pad.f[1]];
+  return clearSpotNear(world, x, y, 0, Math.min(map.w + map.h, 320) * UNIT, fx, fy, small) || [pad.x, pad.y, pad.f[0], pad.f[1]];
 }
 
 // Joining while aboard a ship that was flying when the world was saved: it came down where
@@ -303,7 +330,7 @@ export function giveShips(world, ch, p, design, level, tick) {
   sh.upgrades.forEach((track, t) => { P.shipUp[p * ups(world) + t] = Math.max(0, Math.min(track.length, level | 0)); });
   P.wear[p] = 0; P.flewAt[p] = 0;
   P.sx[p] = sh.pad.x; P.sy[p] = sh.pad.y; P.sfx[p] = sh.pad.f[0]; P.sfy[p] = sh.pad.f[1];
-  const [rx, ry] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]);
+  const [rx, ry] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p], smallShip(world, p));
   place(world, ch, p, rx, ry, tick);
   P.aboard[p] = SHIP_STATE.ABOARD;
   told(world, ch, p);
@@ -320,7 +347,7 @@ export function spawnShip(world, ch, p, design, level, tick) {
   const bad = (code) => { tell(ch, p, [S.NOTE, code]); return false; };
   if (!sh || !sh.designs[design]) return false;
   if (P.aboard[p]) return bad(NOTE.NOT_HERE);
-  const at = clearSpotNear(world, P.x[p], P.y[p], 6 * UNIT, 40 * UNIT);
+  const at = clearSpotNear(world, P.x[p], P.y[p], 6 * UNIT, 40 * UNIT, 0, 0, !!sh.designs[design].small);
   if (!at) return bad(NOTE.CANNOT_LAND);
   const before = P.ship[p] ? chunkKeyAt(world.content, 0, P.sx[p], P.sy[p]) : null;
   P.shipOwn[p] |= 1 << design;

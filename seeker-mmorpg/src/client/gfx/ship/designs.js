@@ -102,6 +102,73 @@ const LOW_PASS = [
 ];
 
 
+// The small craft: one seat, no cabin to walk about, a fifth the size of the others or less.
+// They fly under the trees: down among the trunks, a person's height over the ground, weaving
+// (fleet.js; Ship.fly). Each is drawn at full size like any other ship and shrunk (`size`,
+// the outside's scale; the others are at SHIP_SCALE); `perch` is the pilot's eye, in the
+// drawn ship's space: [how far over the hull's back, where along it] (`pitch`: where the
+// eye rests), so the pilot sees its nose under them and the land past it.
+// Their forms are in forms/<id>.js; each is an old shape of a thing that falls, burns,
+// rolls, glides or is drawn through.
+const SMALL_CABIN = { wall: 0x2a2c2e, wall2: 0x303234, dark: 0x1a1b1d, vine: 0x101112, plate: 0x2e3032, runner: 0x3a3430, edge: 0x5a5650, pale: 0xa8a49a, lamp: 0xf0d6a8, rooms: [], books: [] };
+const SMALL = [
+  {
+    id: 'samara', name: 'SAMARA', price: 0, size: 0.26, under: true, perch: [1.6, 4.0], cockpit: { style: 'bubble', pitch: 0.12 },
+    line: 'A maple key. One long blade turns slowly over it. It falls more than it flies.',
+    inside: 'One seat, in the nut of the seed.',
+    hull: { bays: 0, nose: 0.62, tail: 0.55, pw: 2.0, sy: 1.05, sx: 0.9, facets: 9, turn: Math.PI / 9, crest: 0.1 },
+    look: {
+      top: 0x6e5238, side: 0x624832, belly: 0x36281c, seam: 0x7e6248, rim: 0xd8b27a, rib: 0x2a1c12, fin: 0x9a7a52, edge: 0xd8b27a,
+      ribs: 'none', fins: 'none', core: 0xff8a4a, plasma: [0xffc89a, 0xd0503a], window: 0xe0a060,
+    },
+    cabin: SMALL_CABIN,
+  },
+  {
+    id: 'censer', name: 'CENSER', price: 0, size: 0.24, under: true, perch: [1.6, 4.0], cockpit: { style: 'bubble', pitch: 0.14 },
+    line: 'A thurible hung on three chains from its stone. Embers in its bands, smoke behind.',
+    inside: 'One seat, warm as a held cup.',
+    hull: { bays: 0, nose: 0.5, tail: 0.45, pw: 2.1, sy: 1.18, sx: 0.85, facets: 8, turn: Math.PI / 8, crest: 0.15 },
+    look: {
+      top: 0x4a3c2a, side: 0x40331f, belly: 0x221a10, seam: 0x5a4a32, rim: 0xc8963c, rib: 0x1a130a, fin: 0x5a4830, edge: 0xc8963c,
+      ribs: 'none', fins: 'none', core: 0xff8c3a, plasma: [0xffd08a, 0xd0602a], window: 0xe89a50,
+    },
+    cabin: SMALL_CABIN,
+  },
+  {
+    id: 'scarab', name: 'SCARAB', price: 0, size: 0.22, under: true, perch: [1.4, 6.0], cockpit: { style: 'bubble', pitch: 0.1 },
+    line: 'A beetle that carries the sun. Hard cases split down its back, fast wings under them.',
+    inside: 'One seat, under the stone.',
+    hull: { bays: 0, nose: 0.8, tail: 0.7, pw: 2.3, sy: 0.95, facets: 12, turn: 0, keel: 0.1 },
+    look: {
+      top: 0x1c2a22, side: 0x182219, belly: 0x0e140f, seam: 0x2a3d30, rim: 0xd4b04a, rib: 0x0a0e0b, fin: 0x203026, edge: 0xd4b04a,
+      ribs: 'none', fins: 'none', core: 0xffd25a, plasma: [0xfff0b0, 0xe0a030], window: 0xd8b050,
+    },
+    cabin: SMALL_CABIN,
+  },
+  {
+    id: 'skate', name: 'SKATE', price: 0, size: 0.24, under: true, perch: [1.6, 4.5], cockpit: { style: 'bubble', pitch: 0.08 },
+    line: 'A ray. A wave runs back along its blades as it goes, low and flat over the ground.',
+    inside: 'One seat, lying almost flat.',
+    hull: { bays: 0, nose: 0.75, tail: 0.6, pw: 3.0, sy: 0.55, facets: 6, turn: 0 },
+    look: {
+      top: 0x5e6662, side: 0x545c58, belly: 0xa8aca4, seam: 0x6c7470, rim: 0x9ad8d0, rib: 0x2e3330, fin: 0x5a625e, edge: 0x9ad8d0,
+      ribs: 'none', fins: 'none', core: 0x7ae0d0, plasma: [0xc8fff4, 0x3aa8a0], window: 0x9ad8d0, visorY: 1.05,
+    },
+    cabin: SMALL_CABIN,
+  },
+  {
+    id: 'needle', name: 'NEEDLE', price: 0, size: 0.2, under: true, perch: [1.8, 2.0], cockpit: { style: 'bubble', pitch: 0.06 },
+    line: 'A dart of dark steel, its stone threaded through its eye, a thread of light behind.',
+    inside: 'One seat, the length of a person lying down.',
+    hull: { bays: 0, nose: 1.7, tail: 1.2, pw: 2.2, sy: 0.62, sx: 0.55, facets: 6, turn: Math.PI / 6 },
+    look: {
+      top: 0x262a32, side: 0x2c3139, belly: 0x13161b, seam: 0x3a404c, rim: 0xc8d4e8, rib: 0x0c0e12, fin: 0x262a32, edge: 0xc8d4e8,
+      ribs: 'none', fins: 'none', rimGlow: 0.5, core: 0xe8eeff, plasma: [0xfff4d8, 0x9aa8ff], window: 0xb0c0e0,
+    },
+    cabin: SMALL_CABIN,
+  },
+];
+
 // a cabin's colors, lifted a little toward the Codex's pale grey: walls most, the vines and
 // the dark trim not at all, so the ribs and the floor still draw the room
 const PALE = 0xc4ced4;
@@ -117,7 +184,7 @@ function cockpitOf(c) {
   return { ...COCKPITS[o.style], ...o };
 }
 
-export const SHIPS = LOW_PASS.map((s) => {
+export const SHIPS = [...LOW_PASS, ...SMALL].map((s) => {
   const cockpit = cockpitOf(s.cockpit || 'console');
   return { ...s, cockpit, hull: { ...s.hull, glass: cockpit.glass }, cabin: lighten(s.cabin) };
 });

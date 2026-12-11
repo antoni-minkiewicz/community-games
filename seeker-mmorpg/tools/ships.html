@@ -15,7 +15,7 @@
   canvas:active { cursor: grabbing; }
   .plate { position: fixed; background: rgba(12, 15, 22, 0.82); border: 1px solid #29303e; padding: 10px 12px; }
   #ships { top: 12px; left: 12px; display: flex; gap: 4px; padding: 6px; }
-  #modes { top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 6px; }
+  #modes { bottom: 56px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 6px; }
   #info { top: 62px; left: 12px; width: 260px; }
   #info h1 { margin: 0 0 2px; font-size: 18px; letter-spacing: 2px; color: #e6edf2; font-weight: normal; }
   #info .tag { color: #91cbde; }
@@ -117,9 +117,9 @@ function build(id) {
   // the hull's extent, for the orbit
   const box = shipBox(ship);
   state.box = box;
-  person.position.set(-(ship.span || 3) - 1.6, 0, 3);
+  person.position.set(Math.min(-1.5, box.min.x) - 1.2, 0, 3);
   $('name').textContent = design.name;
-  $('tag').textContent = `${design.cockpit.style} cockpit` + (design.price ? ` · ${design.price}` : '');
+  $('tag').textContent = (design.under ? 'small craft · flies under the trees' : `${design.cockpit.style} cockpit`) + (design.price ? ` · ${design.price}` : '');
   $('line').textContent = design.line || '';
   $('inside').textContent = design.inside || '';
   for (const b of $('ships').children) b.classList.toggle('on', b.dataset.id === design.id);
@@ -295,8 +295,9 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const m = state.mode, inside = m === 'seat' || m === 'walk', orbiting = !inside;
-  ship.exterior.visible = !inside;
-  interior.group.visible = m !== 'outside';
+  // (a small craft has no cabin: its seat is in its nose, seen out of from inside the hull)
+  ship.exterior.visible = !inside || ship.under;
+  interior.group.visible = m !== 'outside' && !ship.under;
   CUT.value = m === 'cutaway' ? ship.y + Number($('cut').value) : 1e9;
 
   if (orbiting) {
@@ -323,7 +324,7 @@ function frame(now) {
         else if (interior.free(walker.x, walker.z + dz)) walker.z += dz;
       }
     }
-    const eye = m === 'walk' ? tmp.set(walker.x, EYE, walker.z) : tmp.copy(interior.seatEye);
+    const eye = m === 'walk' && !ship.under ? tmp.set(walker.x, EYE, walker.z) : tmp.copy(ship.perch || interior.seatEye);
     const cp = Math.cos(look.pitch), sp = Math.sin(look.pitch);
     at.set(eye.x + Math.sin(look.yaw) * cp, eye.y - sp, eye.z + Math.cos(look.yaw) * cp);
     ship.toWorld(eye); ship.toWorld(at);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder, mat } from '../build.js';
 import { shipMaterial } from '../materials.js';
-import { damp, clamp, smoothstep, TAU, mixHex } from './math.js';
+import { damp, clamp, smoothstep, TAU, mixHex, angleDelta } from './math.js';
 import { Hull, DOOR } from './hull.js';
 import { formParts } from './forms/index.js';
 
@@ -298,6 +298,12 @@ const SINK = 2.5; // m/s: a hull worn out in the air cannot hold its height
 // own size: one walks about it at full scale). The rules' ramp and keel are scaled to match
 // (sim/systems/ship.js, DOOR_*, HALF_LENGTH).
 export const SHIP_SCALE = 0.72;
+// The small craft (designs.js, `under`) fly among the trunks: their belly this far over the
+// ground, looking this far ahead for a rise; they feel for the trunks ahead (whiskers) and
+// lean away from them, and a trunk they touch knocks them aside.
+const HOVER = 1.6;
+const WHISKERS = [4, 7, 11, 15];
+const UNDER_LIFT = 1.0; // how far under its usual height the pilot may take a small craft
 
 export class Ship {
   constructor(scene, design) {
@@ -305,7 +311,6 @@ export class Ship {
     this.root = new THREE.Group();
     this.exterior = new THREE.Group();
     this.root.add(this.exterior);
-    this.exterior.scale.setScalar(SHIP_SCALE);
     this.hullMat = shipMaterial({ lift: 0.1 });
     this.sideMat = shipMaterial({ lift: 0.1, side: THREE.DoubleSide });
     this.gearMat = shipMaterial({ lift: 0.1, side: THREE.DoubleSide });
@@ -332,6 +337,10 @@ export class Ship {
     const P = exteriorParts(design);
     this.H = P.H;
     this.span = P.fins.boundingBox.max.x;
+    // the outside's size: a small craft's its own, every other ship's SHIP_SCALE
+    this.scale = design.size ?? SHIP_SCALE;
+    this.under = !!design.under;
+    this.exterior.scale.setScalar(this.scale);
     const mesh = (g, m, parent = this.exterior) => { const x = new THREE.Mesh(g, m); parent.add(x); return x; };
     this._parts = [mesh(P.hull, this.hullMat), mesh(P.ribs, this.sideMat), mesh(P.fins, this.sideMat), mesh(P.nav, this.navMat), mesh(P.lens, this.coreMat), mesh(P.core, this.coreMat)];
     if (P.form) this._parts.push(mesh(P.form, this.sideMat));
@@ -341,13 +350,27 @@ export class Ship {
       g.position.set(f.at[0], f.at[1], f.at[2]);
       this.exterior.add(g);
       this._parts.push(mesh(f.geo, this.sideMat, g));
-      return { g, at: f.at, bob: f.bob ?? 0.15, rate: f.rate ?? 0.25, spin: f.spin ?? 0, axis: f.axis || 'y', phase: f.phase ?? i * 1.7 };
+      return {
+        g, at: f.at, bob: f.bob ?? 0.15, rate: f.rate ?? 0.25, spin: f.spin ?? 0, axis: f.axis || 'y', phase: f.phase ?? i * 1.7,
+        swing: f.swing ?? 0, tilt: f.tilt ?? 0, swingAxis: f.swingAxis || 'z', swingRate: f.swingRate ?? f.rate ?? 0.25,
+      };
     });
     const Lg = landingGeometry(this.H, design.look, -P.hull.boundingBox.min.y);
     // the root keeps the cabin floor where the full-size hull had it; the smaller outside is
     // lowered so its legs still meet the ground
     this.rest = Lg.rest;
-    this.exterior.position.y = -Lg.rest * (1 - SHIP_SCALE);
+    this.exterior.position.y = -Lg.rest * (1 - this.scale);
+    // how far its belly is under the root, and how wide it is (meters, as drawn)
+    this.keel = Lg.rest - LEG * this.scale;
+    // (a small craft's body, for the trunks: its pod, not its wings, which brush past them)
+    this.radius = Math.min(0.4, this.H.section(0)[0] * this.scale * 0.8);
+    // a small craft's pilot rides on its back, low over the nose (designs.js, perch: how far
+    // over the hull's back, and where along it, in the drawn ship's space)
+    this.perch = null;
+    if (design.perch) {
+      const [up, z] = design.perch, y = this.H.hullPoint(z, Math.PI / 2, 1)[1] + up;
+      this.perch = new THREE.Vector3(0, y * this.scale + this.exterior.position.y, z * this.scale);
+    }
     this.legs = Lg.legs.map(({ geo, at }) => { const g = new THREE.Group(); g.position.set(at[0], at[1], at[2]); g.add(new THREE.Mesh(geo, this.gearMat)); return g; });
     this.ramp = new THREE.Group();
     this.ramp.position.copy(Lg.hinge);
@@ -391,8 +414,15 @@ export class Ship {
   // early, plus the height the pilot asked for. Taken under its usual height the ship looks
   // less far ahead (at the lowest, a quarter as far): the pilot flies it by eye down there,
   // and a ridge or the forest's edge comes up fast.
-  target(canopy) {
+  // A small craft (this.under) keeps its height over the ground instead, among the trunks:
+  // land.ground(x, z), meters.
+  target(canopy, land) {
     const [fx, fz] = this.forward();
+    if (this.under && land) {
+      let g = -Infinity;
+      for (const d of [0, 3, 6, 10, 15]) g = Math.max(g, land.ground(this.x + fx * d, this.z + fz * d) - d * 0.35);
+      return g + this.keel + HOVER + this.lift;
+    }
     const reach = this.lift >= 0 ? 1 : 0.25 + 0.75 * Math.max(0, 1 + this.lift / LOW);
     let top = -Infinity;
     for (const step of [0, 20, 40, 70, 110, 160, 220]) {
@@ -418,7 +448,10 @@ export class Ship {
   // height it may climb, HIGH if not given; failing: the hull is worn out);
   // canopy(x, z): the treetops, in meters. Returns how deep it went into the trees (meters,
   // 0 if it did not touch them); it is put back on top of them.
-  fly(dt, steer, boosting, climb, fly, canopy) {
+  // A small craft flies by flyUnder, given land: { ground(x, z), trunk(x, z, reach) }.
+  fly(dt, steer, boosting, climb, fly, canopy, land) {
+    if (this.under && land) return this.flyUnder(dt, steer, boosting, climb, fly, canopy, land);
+    this.hit = 'trees';
     this._t += dt;
     this.boost = damp(this.boost, boosting ? 1 : 0, boosting ? 1.4 : 0.9, dt);
     const want = fly.speed * (1 + fly.boost * this.boost);
@@ -465,6 +498,79 @@ export class Ship {
     return depth;
   }
 
+  // Flying a small craft: down among the trunks, its belly HOVER over the ground (the pilot
+  // may lift it up and over the crowns, to fly.high). Under the crowns it feels ahead for
+  // the trunks and leans away from them, and a trunk it touches all the same knocks it aside
+  // and slows it, as hard as it was going into it. Returns, as fly does, how hard it hit
+  // (this.hit says what: 'trunk' or 'ground').
+  flyUnder(dt, steer, boosting, climb, fly, canopy, land) {
+    this._t += dt;
+    this.boost = damp(this.boost, boosting ? 1 : 0, boosting ? 1.6 : 1.0, dt);
+    // (it eases off by itself where the trunks crowd ahead: this.wary, from the whiskers)
+    this.wary = this.wary || 0;
+    this.speed = damp(this.speed, fly.speed * (1 + fly.boost * this.boost) * (1 - 0.35 * this.wary), 1.5, dt);
+    const high = fly.high ?? HIGH;
+    if (fly.failing) this.lift -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * 6;
+    else this.lift = clamp(this.lift + climb * dt * 7, -UNDER_LIFT, Math.max(high, this.lift));
+    this.lift = Math.max(this.lift, -UNDER_LIFT);
+    if (this.lift > high) this.lift = Math.max(high, this.lift - dt * 7);
+    const amid = () => this.y - this.keel < canopy(this.x, this.z) - 3;
+    let [fx, fz] = this.forward();
+    // the whiskers: the nearest trunk ahead, and away from it (right is (-fz, fx))
+    let lean = 0, near = 0;
+    if (amid()) {
+      for (const d of WHISKERS) {
+        const t = land.trunk(this.x + fx * d, this.z + fz * d, this.radius + 0.25);
+        if (!t) continue;
+        const lat = (t.x - this.x) * -fz + (t.z - this.z) * fx;
+        // dead ahead: the way the pilot is already turning
+        const side = lat > 0.1 ? 1 : lat < -0.1 ? -1 : steer > 0 ? -1 : 1;
+        lean = -side * (1 - d / 18);
+        near = 1 - d / 18;
+        break;
+      }
+    }
+    this.wary = damp(this.wary, near, near > this.wary ? 6 : 1.5, dt);
+    this.yawRate = damp(this.yawRate, -clamp(steer + lean * 0.9, -1, 1) * fly.turn, 3.0, dt);
+    this.heading += this.yawRate * dt;
+    this.bank = damp(this.bank, clamp(-this.yawRate * 0.8, -0.7, 0.7), 3.4, dt);
+    [fx, fz] = this.forward();
+    this.x += fx * this.speed * dt;
+    this.z += fz * this.speed * dt;
+    // its height: a stiffer spring than a big ship's, it hugs the ground
+    const t = this.target(canopy, land) + Math.sin(this._t * 0.9) * 0.12;
+    const err = t - this.y, k = err > 0 ? 2.6 : 1.9;
+    this.vy += (err * k * k - 2 * k * this.vy) * dt;
+    this.vy = clamp(this.vy, -8, Math.max(10, this.speed * 0.5));
+    this.y += this.vy * dt;
+    let depth = 0;
+    this.hit = 'ground';
+    const floor = land.ground(this.x, this.z) + this.keel + 0.2;
+    if (this.y < floor) { depth = floor - this.y; this.y = floor; this.vy = Math.max(this.vy, 0) + Math.min(4, depth * 2); }
+    // a trunk: pushed out of it, slowed, and turned along it
+    if (amid()) {
+      const tr = land.trunk(this.x, this.z, this.radius);
+      if (tr) {
+        const dx = this.x - tr.x, dz = this.z - tr.z, d = Math.hypot(dx, dz) || 0.01, nx = dx / d, nz = dz / d;
+        const over = tr.r + this.radius - d;
+        if (over > 0) { this.x += nx * over; this.z += nz * over; }
+        const into = -(fx * nx + fz * nz) * this.speed;
+        if (into > 0) {
+          this.speed -= into * 0.5;
+          // along the trunk, whichever way is nearer the way it was going
+          let tx = -nz, tz = nx;
+          if (tx * fx + tz * fz < 0) { tx = -tx; tz = -tz; }
+          this.heading += angleDelta(this.heading, Math.atan2(tx, tz)) * 0.6;
+          this.yawRate *= 0.3;
+          this.bank += (Math.random() - 0.5) * 0.5;
+          if (into / 10 > depth) { depth = into / 10; this.hit = 'trunk'; }
+        }
+      }
+    }
+    this.pitch = damp(this.pitch, clamp(-this.vy / Math.max(5, this.speed), -0.3, 0.3), 2.2, dt);
+    return depth;
+  }
+
   // Place the model; time in seconds.
   sync(time) {
     const r = this.root;
@@ -480,6 +586,7 @@ export class Ship {
     for (const f of this.floats) {
       f.g.position.y = f.at[1] + Math.sin(time * f.rate * TAU + f.phase) * f.bob;
       if (f.spin) f.g.rotation[f.axis] = time * f.spin;
+      if (f.swing || f.tilt) f.g.rotation[f.swingAxis] = f.tilt + Math.sin(time * f.swingRate * TAU + f.phase) * f.swing;
     }
   }
 

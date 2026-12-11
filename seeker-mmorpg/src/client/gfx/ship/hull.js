@@ -53,6 +53,7 @@ export class Hull {
     this.tail = h.tail || 1;
     this.pw = h.pw || 2.7;
     this.sy = h.sy || 1;
+    this.sx = h.sx || 1; // narrower or wider (the small craft only: their cabins are not walked)
     this.facets = h.facets || 0;
     this.turn = h.turn || 0;
     this.crest = h.crest || 0;
@@ -93,7 +94,7 @@ export class Hull {
 
   section(z) {
     const [w, hh, yc] = baseSection(this.toBase(z));
-    return [w, hh * this.sy, yc];
+    return [w * this.sx, hh * this.sy, yc];
   }
 
   // a point on the rounded section at (z, angle), before it is cut

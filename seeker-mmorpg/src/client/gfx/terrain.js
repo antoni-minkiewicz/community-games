@@ -31,6 +31,7 @@ import './built/wall.js';
 //                       ahead are made first
 //   t.setNode(n, ready) a shrub's berries, a heap's glint
 //   t.trunkAt(x, z)     a trunk the camera should keep out of
+//   t.trunkNear(x, z, r) the nearest trunk within r metres of a point, or null
 //   t.canopy(x, z)      the treetops (or the ground) under a point
 //   t.fires             the camp fires of the chunks made, for the lights (metres), and the
 //                       lit lamps (those marked .cold)
@@ -637,6 +638,21 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     if (list) for (const t of list) if (Math.hypot(x - t.x, z - t.z) * M < t.r) return true;
     return false;
   }
+  // the nearest trunk (or mast) whose edge is within `reach` metres of a point, or null:
+  // { x, z (tiles), r (metres) }; for the small craft that fly among them (gfx/ship/ship.js)
+  function trunkNear(x, z, reach) {
+    const cx = Math.floor(x / 4), cz = Math.floor(z / 4);
+    let best = null, bd = Infinity;
+    for (let j = cz - 1; j <= cz + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) {
+      const ch = chunks.get(keyOf(Math.floor((i * 4) / CHUNK), Math.floor((j * 4) / CHUNK)));
+      const list = ch?.trunks.get(i + ',' + j);
+      if (list) for (const t of list) {
+        const d = Math.hypot(x - t.x, z - t.z) * M - t.r;
+        if (d < reach && d < bd) { bd = d; best = t; }
+      }
+    }
+    return best;
+  }
   // the treetops, or the bare ground, under a point: tall trees within a tile or two
   function canopy(x, z) {
     const g = groundY(x, z), tx = Math.floor(x), tz = Math.floor(z);
@@ -647,5 +663,5 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
   // the tree on a tile (stands.js, treeAt), or null: for the crowns' shadows (gfx/canopy.js)
   const treeOn = (x, z) => { const p = T.tree[charAt(x, z)]; return p ? treeAt(p, x, z) : null; };
 
-  return { groundY, update, pending, setNode, trunkAt, canopy, fires, flames: flameMat, charAt, treeOn };
+  return { groundY, update, pending, setNode, trunkAt, trunkNear, canopy, fires, flames: flameMat, charAt, treeOn };
 }

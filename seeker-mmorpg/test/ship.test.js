@@ -237,3 +237,47 @@ test('a crash out over the forest sets the ship down on the nearest open ground,
   const near = crashSite(world, mid(OPEN[0]), mid(OPEN[1]), 1024, 0);
   assert.deepEqual(near, [mid(OPEN[0]), mid(OPEN[1]), 1024, 0]);
 });
+
+// a gap in the woods: room for a small craft's short keel, none for a big ship's, whichever way
+function smallGap(world) {
+  const [cx, cy] = FOREST, heads = [[1024, 0], [0, 1024], [-1024, 0], [0, -1024]];
+  for (let r = 0; r < 60; r++) for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+    if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== r) continue;
+    if (heads.some(([fx, fy]) => canLand(world, mid(x), mid(y), fx, fy))) continue;
+    const h = heads.find(([fx, fy]) => canLand(world, mid(x), mid(y), fx, fy, true));
+    if (h) return [mid(x), mid(y), ...h];
+  }
+  return null;
+}
+
+test('a small craft sets down in a gap in the woods no big ship fits, and its pilot steps out beside it', () => {
+  const { world, p, P } = setup();
+  const NEEDLE = content.ships.designId.needle;
+  assert.ok(content.ships.designs[NEEDLE].small);
+  give(world, p, { plate: 6, wire: 8, cell: 4, spine: 2 });
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, NEEDLE), p), [NOTE.BUILT]);
+  [P.x[p], P.y[p]] = rampFoot(P.sx[p], P.sy[p], P.sfx[p], P.sfy[p], true); rebuild(world);
+  ship(world, p, SHIP_DO.BOARD);
+  ship(world, p, SHIP_DO.TAKEOFF);
+  const gap = smallGap(world);
+  assert.ok(gap, 'a gap near the hollow');
+  ship(world, p, SHIP_DO.LAND, ...gap);
+  assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
+  assert.equal(P.sx[p], gap[0]);
+  ship(world, p, SHIP_DO.LEAVE);
+  assert.deepEqual([P.x[p], P.y[p]], rampFoot(gap[0], gap[1], gap[2], gap[3], true));
+  // a big ship chosen in its place stands on the pad: there is no room for it in the gap
+  P.x[p] = mid(BENCH[0]); P.y[p] = mid(BENCH[1] + 1); rebuild(world);
+  give(world, p, { plate: 6, wire: 4, cell: 1 });
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, SEED), p), [NOTE.BUILT]);
+  assert.deepEqual([P.sx[p], P.sy[p]], [content.ships.pad.x, content.ships.pad.y]);
+});
+
+test('a big ship still will not come down in that gap', () => {
+  const { world, p, P } = withShip();
+  ship(world, p, SHIP_DO.BOARD);
+  ship(world, p, SHIP_DO.TAKEOFF);
+  const gap = smallGap(world);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.LAND, ...gap), p), [NOTE.CANNOT_LAND]);
+  assert.equal(P.aboard[p], SHIP_STATE.FLYING);
+});

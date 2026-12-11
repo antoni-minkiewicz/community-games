@@ -17,8 +17,10 @@ import { TAU, mixHex } from '../math.js';
 // Each ship's file (forms/<id>.js) exports build(H, look, kit) and returns any of:
 //   still:  a geometry fixed to the hull (a Builder's build())
 //   floats: [{ geo, at: [x, y, z], bob: meters, rate: Hz, spin: rad/s, axis: 'x'|'y'|'z',
-//             phase }] each drawn about its own origin, placed at `at`, bobbing up and down by
-//             `bob` and turning about `axis` at `spin`
+//             phase, swing: rad, tilt: rad, swingAxis, swingRate: Hz }] each drawn about its
+//             own origin, placed at `at`, bobbing up and down by `bob`, turning about `axis`
+//             at `spin`, and rocking about `swingAxis` by `swing` either side of `tilt` (a
+//             wing's beat, a blade's ripple)
 //   nav:    extra points for blinking nav lights
 //   core:   false to leave out the old glowing core at the tail (and its housing), when the
 //           form puts its own stone there
@@ -30,8 +32,14 @@ import * as heron from './heron.js';
 import * as moth from './moth.js';
 import * as kestrel from './kestrel.js';
 import * as ark from './ark.js';
+// the small craft, that fly under the trees (designs.js)
+import * as samara from './samara.js';
+import * as censer from './censer.js';
+import * as scarab from './scarab.js';
+import * as skate from './skate.js';
+import * as needle from './needle.js';
 
-const FORMS = { skiff, seed, heron, moth, kestrel, ark };
+const FORMS = { skiff, seed, heron, moth, kestrel, ark, samara, censer, scarab, skate, needle };
 
 const v3 = (p) => new THREE.Vector3(p[0], p[1], p[2]);
 
