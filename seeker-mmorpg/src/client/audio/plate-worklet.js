@@ -78,7 +78,7 @@ class Plate extends AudioWorkletProcessor {
     const dph = (2 * Math.PI * this.rate) / sampleRate;
     const pre = Math.max(1, this.predelay * sampleRate);
     const T = this.taps, Ln = this.len;
-    const decay = this.decay, damp = this.damping, bw = this.bandwidth;
+    const decay = this.decay, damp = this.damping, bw = this.bandwidth, ER = this.erTaps;
     for (let i = 0; i < n; i++) {
       const x = a ? (a[i] + b[i]) * 0.5 : 0;
       this.er.write(x);
@@ -114,7 +114,8 @@ class Plate extends AudioWorkletProcessor {
       // early reflections, spinning
       let el = 0, erR = 0;
       const sp = (currentTime + i / sampleRate) * this.spin * 6.283185307;
-      for (const t of this.erTaps) {
+      for (let j = 0; j < ER.length; j++) {
+        const t = ER[j];
         const e = this.er.read(t.t + Math.sin(sp + t.a) * 0.0015 * sampleRate) * t.g;
         const pan = Math.sin(sp * 0.7 + t.a);
         el += e * (0.5 - pan * 0.5); erR += e * (0.5 + pan * 0.5);

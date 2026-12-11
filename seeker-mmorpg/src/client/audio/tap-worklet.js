@@ -9,11 +9,12 @@ class Tap extends AudioWorkletProcessor {
     this.r = new Int16Array(this.size);
     this.w = 0;
     this.filled = 0;
+    // Asked for it, it hands over a copy of the whole ring as it stands (a quick block copy),
+    // and the page puts it in order: a minute of samples sorted one by one here would hold
+    // up the audio thread long enough to be heard.
     this.port.onmessage = () => {
-      const n = this.filled, start = (this.w - n + this.size) % this.size;
-      const left = new Int16Array(n), right = new Int16Array(n);
-      for (let i = 0; i < n; i++) { const k = (start + i) % this.size; left[i] = this.l[k]; right[i] = this.r[k]; }
-      this.port.postMessage({ left, right, rate: sampleRate }, [left.buffer, right.buffer]);
+      const l = this.l.slice(), r = this.r.slice();
+      this.port.postMessage({ l, r, w: this.w, filled: this.filled, rate: sampleRate }, [l.buffer, r.buffer]);
     };
   }
   process(inputs) {

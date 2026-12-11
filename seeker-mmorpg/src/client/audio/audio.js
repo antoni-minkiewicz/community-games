@@ -54,14 +54,30 @@ function wav(l, r, rate) {
   return new Blob([buf], { type: 'audio/wav' });
 }
 
-// the effects carve the music (Audio._carve): the ring-mod cut per unit of an effect's
-// level, the dip per unit of its envelope, how much the artifacts' voices count, and the
-// most of the music ever taken
-const CARVE_RING = 12;
+// the effects duck the music (Audio._carve): the dip per unit of an effect's envelope, how
+// much the artifacts' voices count, and the most of the music ever taken
 const CARVE_DIP = 20;
 const CARVE_VOICES = 0.12;
 const CARVE_STEPS = 0.05;   // footsteps: walking must not pump the music
 const DUCK_MAX = 0.4;
+// how far ahead the score is written (seconds): a stall on the game's side (a heavy frame,
+// a load, a hidden tab) shorter than this goes unheard
+const LOOKAHEAD = 1.5;
+
+// The score's clock runs in a worker of its own: the game's frames, and a hidden tab's
+// throttled timers, cannot hold it back.
+function clock(ms, tick) {
+  try {
+    const src = 'let id;onmessage=(e)=>{clearInterval(id);if(e.data>0)id=setInterval(()=>postMessage(0),e.data);};';
+    const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    w.onmessage = tick;
+    w.postMessage(ms);
+    return { stop: () => w.terminate() };
+  } catch {
+    const id = setInterval(tick, ms);
+    return { stop: () => clearInterval(id) };
+  }
+}
 
 export class Audio {
   constructor() {
@@ -208,7 +224,7 @@ export class Audio {
     this._newSection();
     this._startTap();
     this.ready = true;
-    this._timer = setInterval(() => this._schedule(), 100);
+    this._timer = clock(100, () => this._schedule());
     // The browser can pause the sound (another app or tab takes the output, the device
     // changes, the machine sleeps). Started once by a gesture, it may start again by
     // itself: try at once, and every second while the page is in view, rather than wait
@@ -260,10 +276,17 @@ export class Audio {
   saveRecent() {
     if (!this.tap) return Promise.resolve(null);
     return new Promise((resolve) => {
+      // the ring comes whole (a quick copy on the audio thread); it is put in order here
       const done = (e) => {
         this.tap.port.removeEventListener('message', done);
-        const { left, right, rate } = e.data;
-        resolve(left && left.length ? wav(left, right, rate) : null);
+        const { l, r, w, filled, rate } = e.data;
+        if (!filled) return resolve(null);
+        const size = l.length, start = (w - filled + size) % size;
+        const left = new Int16Array(filled), right = new Int16Array(filled);
+        const a = Math.min(filled, size - start);
+        left.set(l.subarray(start, start + a)); right.set(r.subarray(start, start + a));
+        if (a < filled) { left.set(l.subarray(0, filled - a), a); right.set(r.subarray(0, filled - a), a); }
+        resolve(wav(left, right, rate));
       };
       this.tap.port.addEventListener('message', done);
       this.tap.port.start();
@@ -408,7 +431,7 @@ export class Audio {
     src.loop = true;
     const f = ctx.createBiquadFilter();
     f.type = o.type || 'bandpass'; f.frequency.value = o.freq ?? 1200; f.Q.value = o.q ?? 1;
-    if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + (o.attack ?? 0.01) + (o.hold ?? 0) + (o.release ?? 0.3));
+    if (o.to) { f.frequency.setValueAtTime(o.freq ?? 1200, t); f.frequency.exponentialRampToValueAtTime(o.to, t + (o.attack ?? 0.01) + (o.hold ?? 0) + (o.release ?? 0.3)); }
     const env = ctx.createGain();
     const a = o.attack ?? 0.005, h = o.hold ?? 0, r = o.release ?? 0.3, g = Math.max(o.gain ?? 0.1, 0.0002);
     env.gain.setValueAtTime(0.0001, t);
@@ -563,7 +586,7 @@ export class Audio {
     // into darkness; some dissolve into breath at their pitch; some are only heard as the
     // hall's wash; now and then a voice rests
     s.slots.forEach((slot, i) => {
-      if (t < slot.next - 0.2) return;
+      if (t < slot.next - LOOKAHEAD) return;
       slot.deg = this._nextDegree(slot, i);
       // (turned upside down in its range by an inversion, to another mode where anomalies
       // meet, a fourth lower and drawn out in slow time, swelling in backward inverted)
@@ -780,12 +803,12 @@ export class Audio {
     this.hum.gain.setTargetAtTime(0.008 + m.inside * 0.035, t, 0.5);
   }
 
-  // ---------------------------------------------------------------- the effects carve the music
-  // As SeekerAudio's kick carves its layers: the music's gain is one minus the effects'
-  // own instantaneous level, sample by sample (a ring-mod cut: it takes the music away
-  // exactly where an effect has level and lets it through where the effect's wave crosses
-  // zero, so the two never pile up and nothing pumps), and minus their envelope, a gentle
-  // dip under a sound that lasts. The artifacts' near-constant voices count for much less
+  // ---------------------------------------------------------------- the effects duck the music
+  // The music steps back under an effect: its gain is one minus the effects' envelope (their
+  // level, rectified and smoothed to a slow curve), so it dips under a sound and comes back
+  // after it. The envelope is smooth on purpose: the music is never multiplied by an
+  // effect's waveform itself, which would stamp the effect's noise onto the music as
+  // crackle. The artifacts' near-constant voices and the footsteps count for much less
   // than a one-shot effect. Never more than DUCK_MAX of the music is taken.
   _carve() {
     const ctx = this.ctx;
@@ -798,20 +821,15 @@ export class Audio {
     this.stepBus.connect(fromSteps); fromSteps.connect(trig);
     const rect = shaper((x) => Math.abs(x));
     trig.connect(rect);
-    // the cut, at audio rate
-    const ring = ctx.createGain(); ring.gain.value = CARVE_RING;
-    rect.connect(ring);
-    // the dip: the envelope, smoothed
+    // the envelope: the rectified level through two gentle low-passes
     const e1 = ctx.createBiquadFilter(); e1.type = 'lowpass'; e1.frequency.value = 9; e1.Q.value = 0.5;
     const e2 = ctx.createBiquadFilter(); e2.type = 'lowpass'; e2.frequency.value = 9; e2.Q.value = 0.5;
     const env = ctx.createGain(); env.gain.value = CARVE_DIP;
     rect.connect(e1); e1.connect(e2); e2.connect(env);
-    // both, held between nothing and DUCK_MAX, taken from the duck's gain of one
-    const sum = ctx.createGain();
-    ring.connect(sum); env.connect(sum);
-    const hold = shaper((x) => Math.max(0, Math.min(DUCK_MAX, x)));
+    // held between nothing and DUCK_MAX with a soft knee, taken from the duck's gain of one
+    const hold = shaper((x) => (x <= 0 ? 0 : DUCK_MAX * Math.tanh(x / DUCK_MAX)));
     const take = ctx.createGain(); take.gain.value = -1;
-    sum.connect(hold); hold.connect(take); take.connect(this.musicDuck.gain);
+    env.connect(hold); hold.connect(take); take.connect(this.musicDuck.gain);
     this.musicDuck.gain.value = 1;
     this.carved = hold;     // how much of the music is being taken (for a look in development)
   }
@@ -822,6 +840,11 @@ export class Audio {
   // with it and pulse; and a faint metallic shimmer over them. k: 0..1, every frame.
   engine(k) {
     if (!this.ready) return;
+    // (called every frame: the sound's settings change only when the burn does, so the
+    // audio thread is not handed a new automation every frame for nothing)
+    if (!this._eng && k <= 0) return;
+    if (this._eng && Math.abs(k - this._engK) < 0.004 && (k > 0 || this._engK === 0)) return;
+    this._engK = k;
     const ctx = this.ctx, t = ctx.currentTime;
     if (!this._eng) {
       const out = ctx.createGain(); out.gain.value = 0;
