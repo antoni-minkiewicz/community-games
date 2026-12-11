@@ -1,5 +1,5 @@
 {
-  "about": "The places of plans/strip.md, pinned by hand in land tiles. snap: coast (land beside the sea), bank (land beside the river), east or west (on that bank of the river), scar (on the middle of the scar at the same y), river (on the river). flat: level ground this many tiles round. crossing: the road may cross the river here.",
+  "about": "The places of plans/strip.md, pinned by hand in land tiles. snap: coast (land beside the sea), bank (land beside the river), east or west (on that bank of the river), scar (on the middle of the scar at the same y), river (on the river). flat: level ground this many tiles round. crossing: the road may cross the river here. door: where the road meets the place, in tiles from it, when its stamp has its own road in from one side.",
   "pins": [
     { "name": "settlement", "x": 8350, "y": 13880, "stamp": "settlement", "snap": "coast", "flat": 60 },
     { "name": "wreck", "x": 8430, "y": 13920, "stamp": "wreck", "snap": "coast" },
@@ -11,6 +11,6 @@
     { "name": "kiln", "x": 8120, "y": 10480, "stamp": "kiln", "flat": 90 },
     { "name": "lasthut", "x": 8120, "y": 9720, "stamp": "lasthut", "flat": 24 },
     { "name": "fogtop", "x": 8160, "y": 9280, "stamp": "fogtop", "flat": 16 },
-    { "name": "watch", "x": 8170, "y": 8380, "stamp": "watch", "flat": 80 }
+    { "name": "watch", "x": 8170, "y": 8380, "stamp": "watch", "flat": 80, "door": [0, 12] }
   ]
 }

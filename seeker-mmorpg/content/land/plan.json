@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "seed": 1207,
   "size": 16384,
   "cell": 16,
@@ -24,11 +24,12 @@
   },
   "shape": {
     "blur": 8,
-    "noise": { "scale": 70, "sea": 20, "low": 30, "fine": 14, "fineScale": 10, "rise": 0.18, "ridgeFrom": 500, "ridge": 0.35, "ridgeScale": 40 },
+    "noise": { "scale": 70, "sea": 20, "low": 30, "fine": 14, "fineScale": 10, "rise": 0.18, "ridgeFrom": 500, "ridge": 0.25, "ridgeScale": 40 },
     "valleys": [
       { "name": "the river", "pts": [[8700, 8700], [8430, 10250], [8260, 11300], [8030, 12300], [7860, 13250], [7790, 13620], [7690, 13920], [7660, 14100]],
         "depth": [260, 45], "w": 260 }
     ],
+    "terraces": { "from": 550, "full": 950, "step": 400, "bench": 0.35, "most": 0.92, "riser": 1.0, "wander": 0.6, "scale": 40, "fade": 1.5 },
     "flats": [
       { "name": "kiln", "x": 8120, "y": 10480, "r": 360, "h": 380 },
       { "name": "watch", "x": 8170, "y": 8380, "r": 220, "h": 1760 },
@@ -37,11 +38,11 @@
       { "name": "the bay", "x": 8190, "y": 14020, "r": 260, "ry": 170, "h": -14 }
     ]
   },
-  "erosion": { "steps": 40, "k": 0.02, "m": 0.5, "talus": 22 },
+  "erosion": { "steps": 40, "k": 0.02, "m": 0.5, "talus": 22, "wander": [0.6, 60, 300], "creep": [0.2, 60, 300] },
   "climate": {
     "rainBase": 0.0015, "rainLift": 0.0025, "dryAir": 0.08,
     "fogTop": 1000, "fogReach": 3000, "fogWest": 4000,
-    "deep": -60, "shore": 4, "treeLine": 1000, "snow": 1450, "snowDry": 2100, "snowNorthFrom": 8192, "snowNorth": 0.02,
+    "deep": -60, "shore": 4, "treeLine": 1000, "snow": 1450, "snowDry": 2100, "snowNorthFrom": 8192, "snowNorth": 0.02, "rock": 2.0,
     "hot": 0.68, "warmSnow": 0.4, "marshWet": 0.62, "pineFog": 0.45, "saltBelow": 220
   },
   "faults": [
@@ -49,7 +50,7 @@
     { "name": "the west fault", "pts": [[3000, 13600], [3800, 11800], [4300, 10600], [4800, 9000]], "w": 300, "heat": 0.55 }
   ],
   "vents": [
-    { "name": "the vents by the bay", "x": 8260, "y": 13780, "r": 110, "heat": 0.95 },
+    { "name": "the vents by the bay", "x": 8260, "y": 13780, "r": 45, "heat": 0.95 },
     { "name": "the hot ground at Kiln", "x": 8150, "y": 10520, "r": 340, "heat": 1.0 },
     { "name": "a warm patch", "x": 8560, "y": 8820, "r": 140, "heat": 0.85 },
     { "name": "a warm patch", "x": 7760, "y": 8640, "r": 110, "heat": 0.8 },

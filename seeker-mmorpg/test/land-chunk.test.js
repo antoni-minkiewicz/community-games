@@ -23,7 +23,7 @@ const fnv = (h, bytes) => { for (const b of bytes) h = Math.imul(h ^ b, 16777619
 
 // When the chunk function or the land changes on purpose, this changes: update it here, and
 // raise CHUNK_VERSION in chunk.js (or the land's version in plan.json) so saves know.
-const HASH = 807372642;
+const HASH = 2226470911;
 
 test('a fixed hash over 300 chunks across the strip', () => {
   let h = 2166136261;
@@ -66,6 +66,47 @@ test('every mark of strip.md\'s places is in the window or marks.json, and the w
   for (const id of ['olun', 'ise', 'maro', 'fen', 'tam']) {
     const s = content.spawns.find((sp) => sp.id === id);
     assert.deepEqual([s.x, s.y], map.marks['start.' + id], `${id} stands at start.${id}`);
+  }
+});
+
+// Walking the roads: from one mark to another, four ways over open tiles, keeping within
+// three tiles of a road's line or inside a place's stamp. Outside the window too.
+test('the roads can be walked: the wreck to the hull field, the landing to Kiln and Ferry, Kiln to the Watch', () => {
+  const blocked = new Uint8Array(128);
+  for (const [c, d] of Object.entries(legend.chars)) if (d.blocked) blocked[c.charCodeAt(0)] = 1;
+  const lane = new Set(), key = (x, y) => y * 65536 + x;
+  for (const r of land.lines.roads) for (let i = 1; i < r.pts.length; i++) {
+    const [ax, ay] = r.pts[i - 1], [bx, by] = r.pts[i], n = Math.ceil(Math.hypot(bx - ax, by - ay)) || 1;
+    for (let t = 0; t <= n; t++) {
+      const x = Math.round(ax + ((bx - ax) * t) / n), y = Math.round(ay + ((by - ay) * t) / n);
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) lane.add(key(x + dx, y + dy));
+    }
+  }
+  for (const s of land.placed) for (let y = s.y0; y < s.y0 + s.h; y++) for (let x = s.x0; x < s.x0 + s.w; x++) lane.add(key(x, y));
+  const chunks = new Map();
+  const open = (x, y) => {
+    if (!lane.has(key(x, y))) return false;
+    const ck = key(x >> 5, y >> 5);
+    if (!chunks.has(ck)) chunks.set(ck, makeChunk(land, legend, x >> 5, y >> 5));
+    return !blocked[chunks.get(ck)[(y & 31) * CHUNK + (x & 31)]];
+  };
+  for (const [a, b] of [['wreck.door', 'hull.camp'], ['start.landing', 'kiln.gate'], ['kiln.gate', 'watch.gate'], ['start.landing', 'ferry.quay']]) {
+    const [ax, ay] = land.marks[a], [bx, by] = land.marks[b];
+    const seen = new Set([key(ax, ay)]);
+    let front = [[ax, ay]], steps = -1;
+    for (let d = 1; front.length && steps < 0; d++) {
+      const next = [];
+      for (const [x, y] of front) for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        const k = key(nx, ny);
+        if (seen.has(k)) continue;
+        if (nx === bx && ny === by) { steps = d; break; }
+        if (!open(nx, ny)) continue;
+        seen.add(k); next.push([nx, ny]);
+      }
+      front = next;
+    }
+    assert.ok(steps > 0, `no walk by road from ${a} to ${b}`);
+    console.log(`by road ${a} to ${b}: ${steps} tiles`);
   }
 });
 
