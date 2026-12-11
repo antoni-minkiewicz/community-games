@@ -446,10 +446,10 @@ export function createScene(canvas, content) {
     // where the camera looked, as far off as the face is from it
     camera.getWorldDirection(shotLook);
     shotWas.copy(camera.position).addScaledVector(shotLook, camera.position.distanceTo(shotFace));
-    // they stand left of the middle (the words are on the right), and the view drifts a very
+    // they stand a touch left of the middle (the words beside them, on the right), and the view drifts a very
     // little, as a held head does: a few centimetres, slowly, never the same twice
     const fx = shotFace.x - shotEye.x, fz = shotFace.z - shotEye.z, fl = Math.hypot(fx, fz) || 1;
-    const rx = -fz / fl, rz = fx / fl, wide = camera.aspect > 1.2 ? 0.42 : 0;
+    const rx = -fz / fl, rz = fx / fl, wide = camera.aspect > 1.2 ? 0.12 : 0;
     const t = performance.now() / 1000;
     const swayX = Math.sin(t * 0.37) * 0.018 + Math.sin(t * 0.91 + 1.3) * 0.007;
     const swayY = Math.sin(t * 0.53 + 0.6) * 0.012 + Math.sin(t * 1.27) * 0.004;

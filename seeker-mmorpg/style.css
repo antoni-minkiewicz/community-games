@@ -193,9 +193,10 @@ body:has(#dialog:not([hidden])) #hint { visibility: hidden; }
 #dialog.you #dialogText { color: var(--muted); font-style: italic; }
 /* a conversation's close shot: the words over heads and the use hint step aside */
 body.talking #labels, body.talking #hint { visibility: hidden; }
-/* on a wide screen the words stand to the right, so their face stays clear on the left */
+/* on a wide screen the words stand beside their face, not over it */
 @media (min-aspect-ratio: 6/5) {
-  body.talking #dialog { left: auto; right: calc(var(--gap) * 2); top: 50%; bottom: auto !important; transform: translateY(-50%); width: min(calc(var(--u) * 170), 38vw); }
+  /* the face is about 11vh left of the middle and 17vh to either side of its own: the words start just past it */
+  body.talking #dialog { left: calc(50vw + 10vh); right: auto; top: 46%; bottom: auto !important; transform: translateY(-50%); width: min(calc(var(--u) * 150), calc(50vw - 10vh - var(--gap) * 2)); }
 }
 
 
