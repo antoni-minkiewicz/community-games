@@ -1,0 +1,30 @@
+{
+  "_about": "Things to come across between the places, for src/sim/land/finds.js: small set pieces of legend characters, set on what growth left, in whole numbers. density = per cent of everything below (200 is twice as much by the way and off it, the old lines apart). cell = the side in tiles of the coarse grid the pieces off the road are thrown on (a multiple of 16), one piece a cell at most. high = per cent of the usual chance in region 3, where the high ground is meant to be quiet. keep = how many tiles every tile of a piece stays from a stamp's box, a road's edge, a river's, the scar's, and a hull piece. avoid = ground classes of fields.json no piece stands on or beside. way = pieces met from the road: walking each road, one every [least, most] tiles (every_high in region 3), never nearer another than apart; a kind's way.share is its share of them and way.off how far from the road's edge it stands, [least, most]. far = pieces that reward leaving the road: one grid cell in far.one_in gets the kind, if its place fits; far.road = [least, most] tiles from the nearest road; far.rise = only on ground that stands above the land round it; far.scar = within this many tiles of the scar, more of them the nearer; far.regions = only in these regions. The rest of a kind is its shape: the characters it is made of and its sizes, [least, most]; lamp, offering, fallen, missing, broken = one in N; clear = growth is cleared this many tiles round its middle. lines = the old machines' lines of pylons, each dead straight from one end point to the other in land tiles (they start and end outside the strip, so a line runs past where one can see), a pylon every line.step tiles, moved up to twice line.nudge tiles along the line where one cannot stand, or else missing.",
+  "density": 100,
+  "cell": 80,
+  "high": 35,
+  "keep": { "stamp": 40, "road": 3, "river": 4, "scar": 3, "hull": 24 },
+  "avoid": ["deep sea", "sea", "tidal flat", "lake", "river", "rock", "ice"],
+  "way": { "every": [110, 270], "every_high": [320, 640], "apart": 60 },
+  "line": { "step": 48, "nudge": 6, "fallen": 4, "missing": 6, "lamp": 5, "pylon": "5", "down": "6", "light": "8" },
+  "lines": [
+    { "name": "the low line", "from": [7100, 13150], "to": [9200, 12400] },
+    { "name": "the high line", "from": [7100, 11000], "to": [9200, 11750] }
+  ],
+  "kinds": {
+    "lamp": { "char": "8", "way": { "share": 60, "off": [3, 6] } },
+    "waystone": { "char": "I", "with": "j", "offering": 3, "way": { "share": 8, "off": [4, 9] } },
+    "markers": { "char": "M", "count": [3, 6], "gap": [2, 3], "clear": 0,
+      "way": { "share": 12, "off": [6, 14] }, "far": { "one_in": 2, "road": [20, 160], "rise": true } },
+    "machine": { "char": "7", "light": "8", "lamp": 2, "post": "p", "posts": [2, 4], "clear": 3,
+      "way": { "share": 8, "off": [8, 18] }, "far": { "one_in": 14, "road": [30, 140] } },
+    "ruin": { "char": "m", "w": [5, 6], "h": [4, 5], "broken": 4, "inside": ["c", "3"], "clear": 3,
+      "way": { "share": 8, "off": [10, 22] }, "far": { "one_in": 24, "road": [30, 140], "regions": [1, 2] } },
+    "shard": { "char": "C", "count": [4, 10], "broken": 4,
+      "way": { "share": 12, "off": [6, 20] }, "far": { "one_in": 3, "road": [12, 400], "scar": 220, "regions": [1, 2] } },
+    "cairn": { "char": "o", "with": "j", "far": { "one_in": 2, "road": [25, 200], "rise": true } },
+    "ring": { "char": "I", "middle": "j", "stones": [5, 7], "radius": [3, 4], "clear": 5,
+      "far": { "one_in": 18, "road": [40, 160] } },
+    "vigil": { "char": "8", "middle": "j", "clear": 3, "far": { "one_in": 55, "road": [70, 200] } }
+  }
+}

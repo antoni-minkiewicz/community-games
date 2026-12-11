@@ -1,9 +1,10 @@
 {
-  "_about": "strip.md's growth table as rules for the chunk function, one entry per row, in whole numbers. A tile gets the entry's plant if every condition holds and its dice (seed, tile) say so. Keys: char = the legend character placed (a plant prop, or the shrub node); tile = for ground cover, the legend tile the ground is painted with, and char its legend character; regions = region ids from fields.json (1 the warm shore, 2 the hot ground, 3 the climb); ground = ground class names from fields.json, any of them; every = one tile in N gets the plant; every_ground = {\"<ground>\": N} one tile in N on that ground instead; every_thin = one tile in N where the entry's thin condition holds; thin = where it grows thinner: \"ridge\" (higher than the land around), or a band {\"<line>\": [near, far]} over which every rises evenly from every to every_thin; near = {\"<what>\": [min, max]} the tile must lie between min and max tiles from the nearest such thing, all must hold; the things are sea, high water (the shore line), river, still water (lakes, pools), scar, road, vent, hull, kiln, tree line, snow line, pine edge (the edge of a pine wood or clearing); fog_min, fog_max, wet_min, heat_min, heat_max = bounds on fog.png, wet.png and heat.png, 0 to 255; under = the tile must be within one tile of this plant; north_face = only on slopes facing north; band = [min, max] the width in tiles of a solid band along the near line; line = [min, max] a broken line along the near line, this many tiles on, then off; patch = [min, max] tiles in one patch; patch_every = one patch per N tiles of ground that qualifies; ring = [inner, outer] tiles from the near thing; h = height in metres, smallest to largest; lean = which way the crown leans; blocks = the plant cannot be walked through; round = the blocking circle's radius in 1/256 of a tile, as legend.json; node = the gathering node it is, from nodes.json; clears = no growth at all here, whatever other rows say. Keys starting with _ are not rows: _order lists the rows in the order they are tried; the first that places something on a tile wins, except that clears always wins. Ground cover rows (tile) paint the ground and may share a tile with a plant.",
+  "_about": "strip.md's growth table as rules for the chunk function, one entry per row, in whole numbers. A tile gets the entry's plant if every condition holds and its dice (seed, tile) say so. Keys: char = the legend character placed (a plant prop, or the shrub node); tile = for ground cover, the legend tile the ground is painted with, and char its legend character; regions = region ids from fields.json (1 the warm shore, 2 the hot ground, 3 the climb); ground = ground class names from fields.json, any of them; every = one tile in N gets the plant; every_ground = {\"<ground>\": N} one tile in N on that ground instead; every_thin = one tile in N where the entry's thin condition holds; thin = where it grows thinner: \"ridge\" (higher than the land around), or a band {\"<line>\": [near, far]} over which every rises evenly from every to every_thin; near = {\"<what>\": [min, max]} the tile must lie between min and max tiles from the nearest such thing, all must hold, or with any_near any one of them; the things are sea, high water (the shore line), river, still water (lakes, pools), scar, road, vent, hull, kiln, tree line, snow line, pine edge (the edge of a pine wood or clearing), cliff (steep ground or rock, seen up to 4 tiles off); ridge = only on ground higher than the land around; fog_min, fog_max, wet_min, wet_max, heat_min, heat_max = bounds on fog.png, wet.png and heat.png, 0 to 255; under = the tile must be within one tile of this plant; north_face = only on slopes facing north; band = [min, max] the width in tiles of a solid band along the near line; line = [min, max] a broken line along the near line, this many tiles on, then off; patch = [min, max] tiles in one patch; patch_every = one patch per N tiles of ground that qualifies; a patch row with every scatters one tile in N inside its patches (a cluster) and leaves the rest; ring = [inner, outer] tiles from the near thing; h = height in metres, smallest to largest; lean = which way the crown leans; blocks = the plant cannot be walked through; round = the blocking circle's radius in 1/256 of a tile, as legend.json; node = the gathering node it is, from nodes.json; clears = no growth at all here, whatever other rows say. stands = the row grows in stands: its every is multiplied by the stand it is in; stand_min, stand_max = bounds on the stand field, 0 to 255, so a row can keep to glades, their rims or thickets. Keys starting with _ are not rows. _stands is the stand field, the same for every row, so the woods open and close as you walk: smooth dice 0 to 255 over size tiles with a quarter part over fine tiles, pulled up by as much as pull where wet.png is over wet and down where it is under (wet hollows are thick, dry rises thin); bands = [[up to, eighths]] in rising order, the eighths of a row's every that stand value asks for, 0 for nothing at all. As written: a glade to 87, thin wood to 107, ordinary wood to 141, then closer by steps to the thicket above 181, where a fog pine stands on one tile in 3. _order lists the rows in the order they are tried; the first that places something on a tile wins, except that clears always wins. Ground cover rows (tile) paint the ground and may share a tile with a plant.",
+  "_stands": { "size": 48, "fine": 13, "wet": 76, "pull": 12, "bands": [[87, 0], [107, 32], [141, 8], [163, 6], [181, 5], [255, 4]] },
   "fogpine": {
     "char": "T", "regions": [1, 2], "ground": ["fog pines", "open pines"],
-    "every": 6, "every_ground": { "open pines": 18 }, "every_thin": 40, "thin": "ridge",
-    "fog_min": 120, "wet_min": 70,
+    "every": 6, "every_ground": { "open pines": 18 }, "every_thin": 40, "thin": "ridge", "stands": true,
+    "fog_min": 120, "wet_min": 70, "wet_max": 103,
     "h": [25, 35], "blocks": true, "round": 70
   },
   "shorepine": {
@@ -14,7 +15,7 @@
   },
   "reed": {
     "char": "R", "regions": [1], "ground": ["marsh", "moss", "sand"],
-    "near": { "river": [0, 5], "still water": [0, 5] },
+    "near": { "river": [0, 5], "still water": [0, 5] }, "any_near": true,
     "band": [2, 5], "every": 1,
     "h": [2, 2], "blocks": false
   },
@@ -68,13 +69,13 @@
   },
   "bare": {
     "tile": "hot ground", "char": "h", "regions": [2], "ground": ["hot ground"],
-    "near": { "kiln": [0, 200], "vent": [0, 30] },
+    "near": { "kiln": [0, 200], "vent": [0, 30] }, "any_near": true,
     "clears": true
   },
   "lowpine": {
     "char": "L", "regions": [3], "ground": ["tree line", "heather", "open pines"],
     "near": { "tree line": [0, 300] },
-    "every": 15, "every_thin": 400, "thin": { "tree line": [0, 300] },
+    "every": 15, "every_thin": 400, "thin": { "tree line": [0, 300] }, "stands": true,
     "h": [3, 8], "blocks": true, "round": 60
   },
   "juniper": {
@@ -92,5 +93,111 @@
     "heat_min": 120,
     "blocks": false
   },
-  "_order": ["bare", "reed", "fogpine", "shorepine", "birch", "blackstump", "deadpine", "lowpine", "juniper", "shrub", "fern", "kelp", "moss", "lichen", "heather", "cushionmoss"]
+  "oldpine": {
+    "char": "1", "regions": [1, 2], "ground": ["fog pines", "open pines", "moss"],
+    "stand_min": 80, "stand_max": 90,
+    "every": 900,
+    "h": [42, 50], "blocks": true, "round": 120
+  },
+  "oldfogpine": {
+    "char": "1", "regions": [1, 2], "ground": ["fog pines", "open pines"],
+    "fog_min": 218,
+    "every": 1600,
+    "h": [42, 50], "blocks": true, "round": 120
+  },
+  "mossbirch": {
+    "char": "4", "regions": [1, 2], "ground": ["fog pines", "open pines", "moss", "marsh"],
+    "near": { "river": [0, 6], "still water": [0, 3] }, "any_near": true,
+    "every": 4,
+    "h": [8, 14], "blocks": true, "round": 40
+  },
+  "bogbirch": {
+    "char": "4", "regions": [1, 2], "ground": ["fog pines", "open pines", "moss", "marsh"],
+    "wet_min": 98,
+    "every": 8,
+    "h": [6, 10], "blocks": true, "round": 40
+  },
+  "bogsnag": {
+    "char": "P", "regions": [1, 2], "ground": ["fog pines", "open pines", "moss", "marsh"],
+    "wet_min": 104,
+    "every": 12,
+    "h": [12, 22], "blocks": true, "round": 60
+  },
+  "snag": {
+    "char": "P", "regions": [1, 2], "ground": ["fog pines", "open pines"],
+    "stand_min": 164,
+    "every": 45,
+    "h": [18, 28], "blocks": true, "round": 60
+  },
+  "windfall": {
+    "char": "2", "regions": [1, 2], "ground": ["fog pines", "open pines"],
+    "stand_min": 160,
+    "every": 130,
+    "h": [1, 1], "blocks": true, "round": 110
+  },
+  "stump": {
+    "char": "3", "regions": [1, 2], "ground": ["fog pines", "open pines"],
+    "stand_min": 150,
+    "every": 110,
+    "h": [1, 1], "blocks": true, "round": 50
+  },
+  "ridgestone": {
+    "char": "9", "regions": [1, 2], "ground": ["fog pines", "open pines", "moss"],
+    "ridge": true,
+    "patch": [3, 10], "patch_every": 120, "every": 2,
+    "h": [1, 2], "blocks": true, "round": 110
+  },
+  "cliffstone": {
+    "char": "9", "regions": [1, 2], "ground": ["fog pines", "open pines", "moss"],
+    "near": { "cliff": [0, 3] },
+    "patch": [3, 9], "patch_every": 60, "every": 2,
+    "h": [1, 2], "blocks": true, "round": 110
+  },
+  "drystone": {
+    "char": "r", "regions": [2], "ground": ["fog pines", "open pines", "burn edge"],
+    "fog_max": 115,
+    "patch": [3, 10], "patch_every": 150, "every": 2,
+    "h": [1, 2], "blocks": true, "round": 110
+  },
+  "climbpine": {
+    "char": "L", "regions": [3], "ground": ["fog pines", "open pines"],
+    "every": 10, "every_ground": { "open pines": 14 }, "every_thin": 60, "thin": "ridge", "stands": true,
+    "h": [3, 8], "blocks": true, "round": 60
+  },
+  "screestone": {
+    "char": "r", "regions": [3], "ground": ["scree", "heather", "tree line"],
+    "patch": [4, 14], "patch_every": 300, "every": 2,
+    "h": [1, 2], "blocks": true, "round": 110
+  },
+  "cragstone": {
+    "char": "r", "regions": [3], "ground": ["scree", "heather", "tree line", "open pines"],
+    "near": { "cliff": [0, 2] },
+    "patch": [3, 9], "patch_every": 80, "every": 2,
+    "h": [1, 2], "blocks": true, "round": 110
+  },
+  "woodfern": {
+    "char": "F", "regions": [1], "ground": ["fog pines", "open pines"],
+    "stand_min": 164,
+    "patch": [8, 30], "patch_every": 150,
+    "h": [1, 1], "blocks": false
+  },
+  "hollow": {
+    "tile": "marsh", "char": "%", "regions": [1, 2], "ground": ["fog pines", "open pines", "moss"],
+    "wet_min": 98,
+    "patch": [10, 40], "patch_every": 80,
+    "blocks": false
+  },
+  "gladeheather": {
+    "tile": "heather", "char": "e", "regions": [1, 2], "ground": ["fog pines", "open pines"],
+    "stand_max": 92,
+    "patch": [20, 90], "patch_every": 140,
+    "blocks": false
+  },
+  "woodlichen": {
+    "tile": "lichen", "char": "g", "regions": [1, 2], "ground": ["fog pines", "open pines"],
+    "stand_min": 88, "stand_max": 107,
+    "patch": [10, 40], "patch_every": 160,
+    "blocks": false
+  },
+  "_order": ["bare", "reed", "oldpine", "oldfogpine", "mossbirch", "bogbirch", "bogsnag", "ridgestone", "cliffstone", "drystone", "snag", "windfall", "stump", "fogpine", "shorepine", "birch", "blackstump", "deadpine", "lowpine", "climbpine", "screestone", "cragstone", "juniper", "shrub", "fern", "woodfern", "kelp", "hollow", "gladeheather", "woodlichen", "moss", "lichen", "heather", "cushionmoss"]
 }

@@ -19,6 +19,7 @@ import { Seeker, GOLD, NEUTRAL, CLOAKS, pose as pose0, mixPose, walkPose, pickPo
 import { dress, groundMesh } from './gear/index.js';
 import { WEAR } from '../../sim/kinds.js';
 import { createTerrain } from './terrain.js';
+import { LAMP_LIGHT } from './models.js';
 import { createPerf } from './perf.js';
 import { createHorizon, GIANTS } from './horizon.js';
 import { setFogTop } from './fog.js';
@@ -448,7 +449,9 @@ export function createScene(canvas, content) {
     const near = fires.slice().sort((a, b) => a.distanceToSquared(camera.position) - b.distanceToSquared(camera.position));
     for (let i = 0; i < MAX_LIGHTS; i++) {
       const p = near[i];
-      if (p) { U.uPointPos.value[i].set(p.x, p.y, p.z, 15); U.uPointColor.value[i].setHex(PAL.ember).multiplyScalar(1.1 * flick); }
+      // a lamp's light is small, cold and steady
+      if (p && p.cold) { U.uPointPos.value[i].set(p.x, p.y, p.z, 11); U.uPointColor.value[i].setHex(LAMP_LIGHT).multiplyScalar(1.3); }
+      else if (p) { U.uPointPos.value[i].set(p.x, p.y, p.z, 15); U.uPointColor.value[i].setHex(PAL.ember).multiplyScalar(1.1 * flick); }
       else U.uPointPos.value[i].set(0, -999, 0, 0);
     }
     for (const m of things) { if (m.userData.still) continue; m.rotation.y = time * 0.0016 + m.userData.seed; m.position.y = m.userData.y + Math.sin(time * 0.003 + m.userData.seed) * 0.08; }

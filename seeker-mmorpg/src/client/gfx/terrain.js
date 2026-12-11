@@ -3,6 +3,8 @@ import { PAL } from './palette.js';
 import { worldMaterial, glowMaterial, figureMaterial, paint } from './materials.js';
 import { groundMaterial, waterMaterial } from './ground.js';
 import { treeGeometries } from './trees.js';
+import { treeAt, isTree, treeTop, shadesGround } from './stands.js';
+import { createModels, placeInstance } from './models.js';
 import { Builder, mat } from './build.js';
 import { standinGeometry, standinDef, campGeometry } from './standins.js';
 import { nodeShape } from './gear/index.js';
@@ -26,7 +28,8 @@ import './built/wall.js';
 //   t.setNode(n, ready) a shrub's berries, a heap's glint
 //   t.trunkAt(x, z)     a trunk the camera should keep out of
 //   t.canopy(x, z)      the treetops (or the ground) under a point
-//   t.fires             the camp fires of the chunks made, for the lights (metres)
+//   t.fires             the camp fires of the chunks made, for the lights (metres), and the
+//                       lit lamps (those marked .cold)
 //   t.flames            their flames' material, to flicker
 
 const CHUNK = 32;
@@ -40,15 +43,8 @@ const TREE_LOD = [55, 140];
 
 const hash = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
-// The trees the land grows: [tree kind of trees.js, height range in metres, width]. Kinds 3
-// and 4 are the spruce and fir with their crowns high, to walk among.
-const TREES = {
-  pine: (r, x, y) => [r < 0.62 ? 3 : 4, 20 + 15 * hash(x + 3, y), 0.75 + 0.25 * hash(y, x)],
-  'shore pine': (r, x, y) => [0, 11 + 6 * hash(x + 3, y), 0.8 + 0.2 * hash(y, x)],
-  'dead pine': (r, x, y) => [2, 14 + 10 * hash(x + 3, y), 0.8],
-  'low pine': (r, x, y) => [1, 4.5 + 2 * hash(x + 3, y), 0.95],
-};
-const WALK_AMONG = new Set([3, 4]);
+// The trees the land grows, and which tree stands on a tile, are gfx/stands.js; the props
+// with a model of their own, gfx/models.js.
 
 export function createTerrain({ map, legend, nodeKinds, scene, M }) {
   const land = map.land || null;
@@ -57,7 +53,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
 
   // ---------------------------------------------------------------- what each character is
   const tileNames = Object.keys(legend.tiles);
-  const T = { name: [], water: new Uint8Array(128), shallow: new Uint8Array(128), rough: new Float32Array(128), raised: new Float32Array(128), colour: new Int32Array(128), prop: [], tree: [], node: [] };
+  const T = { name: [], water: new Uint8Array(128), shallow: new Uint8Array(128), rough: new Float32Array(128), raised: new Float32Array(128), colour: new Int32Array(128), prop: [], tree: [], shade: new Uint8Array(128), top: new Float32Array(128), node: [] };
   for (const [c, d] of Object.entries(legend.chars)) {
     const i = c.charCodeAt(0), t = legend.tiles[d.tile] || {};
     T.water[i] = (t.h || 0) <= -2 ? 1 : 0;
@@ -67,7 +63,11 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     T.colour[i] = PAL[t.color] ?? 0x808080;
     T.name[i] = d.tile;
     T.prop[i] = d.prop || '';
-    T.tree[i] = d.prop && TREES[d.prop] ? d.prop : '';
+    T.tree[i] = d.prop && isTree(d.prop) ? d.prop : '';
+    T.shade[i] = shadesGround(d.prop) ? 1 : 0;
+    // how high it stands, for what flies over: the trees, and anything else over 8 m (a pylon)
+    const tall = d.prop && !T.tree[i] ? legend.props?.[d.prop]?.h || 0 : 0;
+    T.top[i] = T.tree[i] ? treeTop(d.prop) : tall > 8 ? tall + 2 : 0;
     T.node[i] = d.node || '';
   }
   void tileNames;
@@ -217,7 +217,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
   const treeMat = worldMaterial({ rime: 0.45, sway: true });
   const tallMat = worldMaterial({ sway: true, rime: 0.3 });
   const geos = treeGeometries();
-  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), E = new THREE.Euler(), col = new THREE.Color(), tmp = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), col = new THREE.Color(), tmp = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
   const WATER = new THREE.Color(0x3e545b);
 
   // The camp's things, each a list of parts: [geometry, material, place(x, y) -> {...}]. Their
@@ -225,44 +225,8 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
   // lit parts (the posts' cores, the bench's edge, the vat's growth, the flames) are here.
   const glow = (c, o) => glowMaterial(c, { fog: 0.4, ...o });
   const flameMat = glowMaterial(PAL.ember, { fog: 0.3 });
-  const camp = campGeometry;
-  // Which way a thing stands: its back to the built tiles (hull, wall) beside it, its front
-  // along +z turned to face the open side; by itself, a quarter turn of its own.
   const raisedAt = (x, y) => T.raised[charAt(x, y)] > 0;
-  function backTo(x, y) {
-    const n = raisedAt(x, y - 1), s = raisedAt(x, y + 1), w = raisedAt(x - 1, y), e = raisedAt(x + 1, y);
-    if (n && !s) return 0;
-    if (s && !n) return Math.PI;
-    if (w && !e) return Math.PI / 2;
-    if (e && !w) return -Math.PI / 2;
-    return Math.floor(hash(x, y) * 4) * (Math.PI / 2);
-  }
-  const MODELS = {
-    boulder: [[camp('boulder'), solid, (x, y) => ({ sx: 0.9 + 0.4 * hash(x, y), sy: 0.6 + 0.6 * hash(y, x), turn: hash(x, y + 1) * 6, shade: 0.85 + 0.3 * hash(x + 9, y) })]],
-    crate: [[camp('crate'), solid, (x, y) => ({ turn: hash(x, y) * 0.6 - 0.3 + Math.floor(hash(y, x + 2) * 4) * (Math.PI / 2), shade: 0.9 + 0.2 * hash(y, x) })]],
-    // the camp's posts: Seeker technology, dark with a pale core of light
-    post: [[camp('post'), solid, (x, y) => ({ turn: hash(x, y) * 6 })],
-      [new THREE.BoxGeometry(0.16, 0.3, 0.16).translate(0, 2.0, 0), glow(0xd6edf5), () => ({})]],
-    fire: [[camp('fire'), solid, (x, y) => ({ turn: hash(x, y) * 6 })],
-      [camp('fireFlames'), flameMat, (x, y) => ({ turn: hash(y, x) * 6 })]],
-    // the ship's bench by the landing pad, its pale lit edge along the front
-    bench: [[camp('bench'), solid, () => ({})],
-      [new THREE.BoxGeometry(1.52, 0.03, 0.04).translate(0, 1.01, 0.41), glow(0x91cbde), () => ({})]],
-    // the growing vat, with the pale glow of what grows in it
-    vat: [[camp('vat'), solid, (x, y) => ({ turn: hash(x, y) * 6 })],
-      [new THREE.CylinderGeometry(0.53, 0.53, 0.06, 8).translate(0, 0.78, 0), glow(0x91cbde), () => ({})]],
-    // a spirit's cairn
-    cairn: [[camp('cairn'), solid, (x, y) => ({ turn: hash(x, y) * 6, s: 0.92 + 0.16 * hash(y, x) })]],
-    // the small boat you came in on, tied at the landing
-    boat: [[camp('boat'), solid, () => ({ y: 0.05 })]],
-    // the wreck's gun, looking out to sea (south)
-    gun: [[camp('gun'), solid, () => ({})]],
-    // the Watch's gate, a leaf a tile, across the gap in its wall
-    gate: [[camp('gate'), solid, (x, y) => ({ turn: raisedAt(x - 1, y) || raisedAt(x + 1, y) ? 0 : Math.PI / 2 })]],
-    // the wreck's locker and shelf, their backs to the hull
-    locker: [[camp('locker'), solid, (x, y) => ({ turn: backTo(x, y) })]],
-    shelf: [[camp('shelf'), solid, (x, y) => ({ turn: backTo(x, y) })]],
-  };
+  const MODELS = createModels({ solid, glow, flameMat, raisedAt });
   // a boat on the water floats on it
   const boatY = (x, y) => (T.water[charAt(x, y)] ? surfaceH(x + 0.5, y + 0.5) : groundY(x + 0.5, y + 0.5));
 
@@ -328,7 +292,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
       for (let t = 0; t < 2; t++) {
         col.setHex(T.colour[ch]).multiplyScalar(0.92 + 0.12 * hash(tx * 2 + t, tz));
         // needles and shade under the trees; rock in the steep and the high
-        if (T.tree[ch]) col.lerp(tmp.setHex(0x2a2f32), 0.35);
+        if (T.shade[ch]) col.lerp(tmp.setHex(0x2a2f32), 0.35);
         const slope = Math.max(Math.abs(d - a), Math.abs(b - c)) / (step * M * 1.41);
         if (slope > 0.75 && !T.water[ch]) col.lerp(tmp.setHex(PAL.stone3), Math.min(0.7, (slope - 0.75) * 1.5));
         if (wet) col.lerp(ch === SAND ? WET_SAND : WET, wet);
@@ -393,16 +357,18 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
 
   function instanced(geo, material, list, place) {
     const mesh = new THREE.InstancedMesh(geo, material, list.length);
-    list.forEach(([x, y], i) => {
-      const o = place(x, y);
-      Pv.set((x + 0.5) * M, (o.ground ?? groundY(x + 0.5, y + 0.5)) + (o.y || 0), (y + 0.5) * M);
-      Q.setFromAxisAngle(UP, o.turn || 0);
-      S.set(o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.sx ?? o.s ?? 1);
-      mesh.setMatrixAt(i, M4.compose(Pv, Q, S));
-      mesh.setColorAt(i, col.setRGB(o.shade ?? 1, o.shade ?? 1, o.shade ?? 1));
-    });
+    list.forEach(([x, y], i) => placeInstance(mesh, i, place(x, y), x, y, groundY, M));
     mesh.computeBoundingSphere();
     return mesh;
+  }
+  // a trunk (or a mast) the camera keeps out of, in every 4-tile cell it reaches
+  function addTrunk(ch, x, z, r) {
+    const reach = r / M;
+    for (let j = Math.floor((z - reach) / 4); j <= Math.floor((z + reach) / 4); j++) for (let i = Math.floor((x - reach) / 4); i <= Math.floor((x + reach) / 4); i++) {
+      const k = i + ',' + j;
+      if (!ch.trunks.has(k)) ch.trunks.set(k, []);
+      ch.trunks.get(k).push({ x, z, r });
+    }
   }
 
   function makeChunkGroup(cx, cy) {
@@ -420,10 +386,11 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
       if (T.raised[c]) { if (!blocks.has(c)) blocks.set(c, []); blocks.get(c).push([x, y]); }
       const tree = T.tree[c], prop = T.prop[c];
       if (tree) {
-        const r = hash(x, y + 7), [kind, ht, wd] = TREES[tree](r, x, y);
-        if (!trees.has(kind)) trees.set(kind, []);
-        trees.get(kind).push({ x: x + 0.5 + (hash(x + 1, y) - 0.5) * 0.4, z: y + 0.5 + (hash(x, y + 1) - 0.5) * 0.4, ht, wd, seed: r });
-        ch.tall[j * CHUNK + i] = ht > 10 ? 2 : 1;
+        const t = treeAt(tree, x, y);
+        if (!trees.has(t.kind)) trees.set(t.kind, []);
+        t.x = x + 0.5 + (hash(x + 1, y) - 0.5) * 0.4; t.z = y + 0.5 + (hash(x, y + 1) - 0.5) * 0.4; t.seed = hash(x, y + 7);
+        trees.get(t.kind).push(t);
+        ch.tall[j * CHUNK + i] = t.ht > 10 ? 2 : 1;
       } else if (prop && MODELS[prop]) {
         if (!models.has(prop)) models.set(prop, []);
         models.get(prop).push([x, y]);
@@ -437,18 +404,14 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     for (const [kind, list] of trees) {
       const mesh = new THREE.InstancedMesh(geos[kind][2], treeMat, list.length);
       list.forEach((t, i) => {
-        E.set((t.seed - 0.5) * 0.06, t.seed * 40, (t.seed - 0.5) * 0.04);
-        Q.setFromEuler(E);
-        Pv.set(t.x * M, groundY(t.x, t.z) - 0.5, t.z * M);
+        // turned its own way, then leaning its own way; the stand's cast over its colours
+        Q.setFromAxisAngle(UP, t.seed * 40).premultiply(Q2.setFromAxisAngle(Pv.set(Math.cos(t.leanTurn), 0, Math.sin(t.leanTurn)), t.lean));
+        Pv.set(t.x * M, groundY(t.x, t.z) - t.sink, t.z * M);
         S.set(t.ht * t.wd, t.ht, t.ht * t.wd);
         mesh.setMatrixAt(i, M4.compose(Pv, Q, S));
         const v = 0.82 + 0.3 * ((t.seed * 7.13) % 1);
-        mesh.setColorAt(i, col.setRGB(v * 0.97, v, v * 1.02));
-        if (WALK_AMONG.has(kind)) {
-          const k = Math.floor(t.x / 4) + ',' + Math.floor(t.z / 4);
-          if (!ch.trunks.has(k)) ch.trunks.set(k, []);
-          ch.trunks.get(k).push({ x: t.x, z: t.z, r: 0.03 * t.ht * t.wd * 0.5 + 0.45 });
-        }
+        mesh.setColorAt(i, col.setRGB(v * 0.97 * t.tint[0], v * t.tint[1], v * 1.02 * t.tint[2]));
+        if (t.trunk) addTrunk(ch, t.x, t.z, t.trunk + 0.45);
       });
       mesh.computeBoundingSphere();
       mesh.userData.kind = kind;
@@ -457,10 +420,14 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     }
     // the camp's things
     for (const [prop, list] of models) {
-      for (const [geo, material, place] of MODELS[prop]) {
-        group.add(instanced(geo, material, list, prop === 'boat' ? (x, y) => ({ ...place(x, y), ground: boatY(x, y) }) : place));
+      for (const [geo, material, place, only] of MODELS[prop]) {
+        const mine = only ? list.filter(([x, y]) => only(x, y)) : list;
+        if (mine.length) group.add(instanced(geo, material, mine, prop === 'boat' ? (x, y) => ({ ...place(x, y), ground: boatY(x, y) }) : place));
       }
       if (prop === 'fire') for (const [x, y] of list) ch.fires.push(new THREE.Vector3((x + 0.5) * M, groundY(x + 0.5, y + 0.5) + 1.1, (y + 0.5) * M));
+      // a lit lamp gives a little cold light of its own
+      if (prop === 'lamp') for (const [x, y] of list) { const v = new THREE.Vector3((x + 0.5) * M, groundY(x + 0.5, y + 0.5) + 1.3, (y + 0.5) * M); v.cold = true; ch.fires.push(v); }
+      if (prop === 'pylon') for (const [x, y] of list) addTrunk(ch, x + 0.5, y + 0.5, 1.6);
     }
     // every other prop, as a plain stand-in of its size (legend.props) until it has a model
     for (const [prop, list] of standins) {
@@ -604,10 +571,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
   function canopy(x, z) {
     const g = groundY(x, z), tx = Math.floor(x), tz = Math.floor(z);
     let top = 2;
-    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
-      const tree = T.tree[charAt(tx + dx, tz + dz)];
-      if (tree) top = Math.max(top, tree === 'pine' || tree === 'dead pine' ? 36 : tree === 'shore pine' ? 18 : 8);
-    }
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) top = Math.max(top, T.top[charAt(tx + dx, tz + dz)]);
     return g + top;
   }
 

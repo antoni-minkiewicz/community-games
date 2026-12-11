@@ -1,5 +1,5 @@
 // The land, loaded: the plan, the fields (decoded PNGs, one value per 16-tile cell), the
-// lines, the sites with their stamps, and the growth and creature tables, in one object that
+// lines, the sites with their stamps, and the growth, finds and creature tables, in one object that
 // chunk.js reads. Whatever reads the files is handed in, so the same code runs in Node (fs
 // and zlib) and in a page or worker (fetch and inflateBrowser).
 //
@@ -24,14 +24,14 @@ export const REACH = { river: 64, road: 44, scar: 224, hull: 44 };
 
 export async function loadLand(read, readBytes, inflate) {
   const json = async (f) => JSON.parse(await read(f));
-  const [plan, fields, lines, sites, growth, ranges] = await Promise.all(
-    ['land/plan.json', 'land/world/fields.json', 'land/world/lines.json', 'land/world/sites.json', 'land/growth.json', 'land/ranges.json'].map(json));
+  const [plan, fields, lines, sites, growth, ranges, finds] = await Promise.all(
+    ['land/plan.json', 'land/world/fields.json', 'land/world/lines.json', 'land/world/sites.json', 'land/growth.json', 'land/ranges.json', 'land/finds.json'].map(json));
   const pngs = await Promise.all(FIELDS.map(async (f) => decodePng(await readBytes(`land/world/${f}.png`), inflate)));
   const stampNames = [...new Set(sites.map((s) => s.stamp).filter(Boolean))];
   const stampText = await Promise.all(stampNames.map((n) => read(`places/${n}.map.txt`)));
   const stamps = Object.fromEntries(stampNames.map((n, i) => [n, parseStamp(stampText[i], n)]));
   const f = Object.fromEntries(FIELDS.map((n, i) => [n, pngs[i].data]));
-  const land = prepareLand({ plan, fields, lines, sites, growth, ranges, stamps, ...f });
+  const land = prepareLand({ plan, fields, lines, sites, growth, ranges, finds, stamps, ...f });
   // the strip's index (landmap.js), when it has been made
   land.index = await read('land/world/strip.json').then(JSON.parse, () => null);
   return land;
@@ -42,7 +42,7 @@ export async function loadLand(read, readBytes, inflate) {
 function digest(raw) {
   let h = 0x811c9dc5;
   const mix = (v) => { h = Math.imul(h ^ v, 0x01000193) >>> 0; };
-  const text = JSON.stringify([raw.plan, raw.fields, raw.lines, raw.sites, raw.growth, raw.ranges, Object.values(raw.stamps).map((s) => [s.rows, s.marks, s.anchor])]);
+  const text = JSON.stringify([raw.plan, raw.fields, raw.lines, raw.sites, raw.growth, raw.ranges, raw.finds || null, Object.values(raw.stamps).map((s) => [s.rows, s.marks, s.anchor])]);
   for (let i = 0; i < text.length; i++) mix(text.charCodeAt(i));
   for (const f of FIELDS) { const a = raw[f]; for (let i = 0; i < a.length; i += 5) mix(a[i]); }
   return h.toString(16);

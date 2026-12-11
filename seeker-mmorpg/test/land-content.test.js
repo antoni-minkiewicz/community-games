@@ -19,7 +19,7 @@ const fields = existsSync(FIELDS) ? JSON.parse(readFileSync(FIELDS, 'utf8')) : {
     'river', 'lake', 'ash', 'salt', 'ice'],
   regions: ['', 'the warm shore', 'the hot ground', 'the climb'],
 };
-const NEAR = ['sea', 'high water', 'river', 'still water', 'scar', 'road', 'vent', 'hull', 'kiln', 'tree line', 'snow line', 'pine edge'];
+const NEAR = ['sea', 'high water', 'river', 'still water', 'scar', 'road', 'vent', 'hull', 'kiln', 'tree line', 'snow line', 'pine edge', 'cliff'];
 
 const STAMPS = ['settlement', 'wreck', 'ferry', 'ford', 'village', 'fogroad', 'hullfield', 'kiln', 'lasthut', 'fogtop', 'watch'];
 const PROMISED = [
@@ -94,9 +94,16 @@ function checkWhere(name, e) {
   }
 }
 
+// strip.md's sixteen rows, and the rows that make the woods change as you walk (old pines,
+// birch and snags on wet ground, windfall and stumps in thickets, stones, ferns, glade cover)
+const GROWTH = ['fogpine', 'shorepine', 'reed', 'shrub', 'moss', 'kelp', 'birch', 'blackstump', 'deadpine', 'fern', 'lichen', 'bare',
+  'lowpine', 'juniper', 'heather', 'cushionmoss',
+  'oldpine', 'oldfogpine', 'mossbirch', 'bogbirch', 'bogsnag', 'snag', 'windfall', 'stump', 'ridgestone', 'cliffstone', 'drystone',
+  'climbpine', 'screestone', 'cragstone', 'woodfern', 'hollow', 'gladeheather', 'woodlichen'];
+
 test('growth.json: one rule per row of the growth table, in whole numbers', () => {
   const rows = Object.keys(growth).filter((k) => !k.startsWith('_'));
-  assert.equal(rows.length, 16, 'strip.md has sixteen rows');
+  assert.deepEqual([...rows].sort(), [...GROWTH].sort(), 'the rows of the growth table');
   assert.deepEqual([...growth._order].sort(), [...rows].sort(), '_order names every row once');
   for (const k of rows) {
     const e = growth[k];
@@ -106,9 +113,25 @@ test('growth.json: one rule per row of the growth table, in whole numbers', () =
     if (e.tile) assert.equal(legend.chars[e.char].tile, e.tile, `${k}: char and tile disagree`);
     if (e.node) assert.equal(legend.chars[e.char].node, e.node, `${k}: char and node disagree`);
     if (legend.chars[e.char].prop) assert.equal(!!legend.chars[e.char].blocked, !!e.blocks, `${k}: blocks disagrees with the legend`);
-    for (const n of ['every', 'every_thin', 'patch_every', 'round', 'fog_min', 'fog_max', 'wet_min', 'heat_min', 'heat_max']) {
+    for (const n of ['every', 'every_thin', 'patch_every', 'round', 'fog_min', 'fog_max', 'wet_min', 'wet_max', 'heat_min', 'heat_max', 'stand_min', 'stand_max']) {
       if (n in e) assert.ok(whole(e[n]) && (n.startsWith('every') || n === 'patch_every' ? e[n] > 0 : true), `${k}: ${n} = ${e[n]}`);
     }
+  }
+});
+
+test('growth.json: the stands rise in order, in whole numbers', () => {
+  const s = growth._stands;
+  assert.ok(whole(s.size) && s.size > 0 && whole(s.fine) && s.fine > 0 && whole(s.wet) && whole(s.pull), 'size, fine, wet, pull');
+  let last = -1;
+  for (const [upto, eighths] of s.bands) {
+    assert.ok(whole(upto) && upto > last && upto <= 255 && whole(eighths), `band ${upto}, ${eighths}`);
+    last = upto;
+  }
+  assert.equal(last, 255, 'the bands cover the whole field');
+  assert.equal(s.bands[0][1], 0, 'the lowest band is a glade');
+  for (const k of Object.keys(growth).filter((n) => !n.startsWith('_'))) {
+    for (const n of ['stand_min', 'stand_max']) if (n in growth[k]) assert.ok(growth[k][n] <= 255, `${k}: ${n}`);
+    if (growth[k].patch) assert.ok(growth[k].patch_every > 0, `${k}: a patch needs patch_every`);
   }
 });
 

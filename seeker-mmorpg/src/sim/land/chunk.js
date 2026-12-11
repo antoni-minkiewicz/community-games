@@ -13,10 +13,11 @@
 // up, and so does the land's version a save carries.
 
 import { REACH, BUCKET } from './land.js';
+import { placeFinds } from './finds.js';
 
 export const CHUNK = 32;
-export const CHUNK_VERSION = 2; // 2: the legend's renamed letters (cairn o, deck t)
-const M = 4, G = CHUNK + 2 * M; // a margin of tiles round the chunk for looking at neighbours
+export const CHUNK_VERSION = 3; // 2: the legend's renamed letters (cairn o, deck t); 3: woods that change, and finds
+export const M = 4, G = CHUNK + 2 * M; // a margin of tiles round the chunk for looking at neighbours
 const FAR = 255;
 
 const GROUND_CHAR = {
@@ -37,10 +38,10 @@ export function dice(seed, x, y, p) {
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
   return (h ^ (h >>> 12)) >>> 0;
 }
-const P = { JX: 1, JY: 2, JIT: 3, CLIFF: 4, BAND: 5, LINE: 6, HOME: 7, NORTH: 8, RIVER: 9 }; // purposes; growth rows use 100 +
+const P = { JX: 1, JY: 2, JIT: 3, CLIFF: 4, BAND: 5, LINE: 6, HOME: 7, NORTH: 8, RIVER: 9, STAND: 11 }; // purposes; growth rows use 100 +
 
 // Smooth dice: 0 to 255, from corners every `s` tiles, blended in whole numbers.
-function smoothDice(seed, x, y, s, p) {
+export function smoothDice(seed, x, y, s, p) {
   const gx = Math.floor(x / s), gy = Math.floor(y / s), fx = x - gx * s, fy = y - gy * s;
   const a = dice(seed, gx, gy, p) & 255, b = dice(seed, gx + 1, gy, p) & 255;
   const c = dice(seed, gx, gy + 1, p) & 255, d = dice(seed, gx + 1, gy + 1, p) & 255;
@@ -65,18 +66,23 @@ function prepared(land, legend) {
       name, p: 100 + n, ch: code(r.char), cover: !!r.tile, clears: !!r.clears,
       regions: rbit(r.regions), ground: bit(r.ground),
       near: Object.entries(r.near || {}).map(([w, [lo, hi]]) => [w, lo, hi]),
-      // reed grows by a river or still water, bare ground is round Kiln or a vent: either will do
-      anyNear: name === 'reed' || name === 'bare',
-      every: r.every | 0, thin: r.thin, byGround: Object.entries(r.every_ground || {}).map(([n, e]) => [gid[n], e | 0]), everyThin: r.every_thin | 0,
-      fogMin: r.fog_min ?? -1, fogMax: r.fog_max ?? 256, wetMin: r.wet_min ?? -1, heatMin: r.heat_min ?? -1, heatMax: r.heat_max ?? 256,
+      anyNear: !!r.any_near,
+      stands: !!r.stands, standMin: r.stand_min ?? -1, standMax: r.stand_max ?? 256, onRidge: !!r.ridge,
+      every: r.every | 0, thin: r.thin, thinBand: r.thin && typeof r.thin === 'object' ? [Object.keys(r.thin)[0], ...Object.values(r.thin)[0]] : null, byGround: Object.entries(r.every_ground || {}).map(([n, e]) => [gid[n], e | 0]), everyThin: r.every_thin | 0,
+      fogMin: r.fog_min ?? -1, fogMax: r.fog_max ?? 256, wetMin: r.wet_min ?? -1, wetMax: r.wet_max ?? 256, heatMin: r.heat_min ?? -1, heatMax: r.heat_max ?? 256,
       under: r.under, north: !!r.north_face, band: r.band, line: r.line, patch: r.patch, patchEvery: r.patch_every | 0,
     });
   });
   const fogpine = rows.find((r) => r.name === 'fogpine');
   const kiln = land.site.kiln;
   const c = land.plan.climate || {};
+  // the stands: how many eighths of a row's `every` each value of the stand field asks for (0: nothing grows)
+  const st = g._stands || {}, times = new Uint8Array(256).fill(8);
+  let from = 0;
+  for (const [upto, eighths] of st.bands || []) { times.fill(eighths, from, upto + 1); from = upto + 1; }
   land._chunk = {
-    legend, gch, blocked, rows, fogpine, kiln,
+    legend, gch, blocked, rows, fogpine, kiln, rowsFor: new Map(),
+    stands: { size: st.size || 48, fine: st.fine || 13, wet: st.wet ?? 0, pull: st.pull | 0, times }, stand: new Uint8Array(G * G), rock: gid.rock,
     treeLine: ((c.treeLine ?? 1000) + 512) * 16, snowLine: ((c.snow ?? 1450) + 512) * 16,
     pine: bit(['fog pines', 'open pines']), lake: gid.lake, river: gid.river,
     flatKeep: bit(['tidal flat', 'marsh', 'lake', 'hot ground', 'river']), seaBits: bit(['sea', 'deep sea']),
@@ -168,6 +174,9 @@ function work(land, legend, cx, cy) {
 
   // 4. growth
   grow(k, land, X0, Y0);
+
+  // 4b. things to come across (finds.js), on what growth left
+  placeFinds(k, land, X0, Y0);
 
   // 5. stamps, then the fog road's cairns
   for (const s of land.placed) {
@@ -284,6 +293,10 @@ function near(k, land, what, tx, ty) {
       for (let r = 1; r <= M; r++) for (const o of [-r, r, -r * G, r * G]) if (k.cls[g + o] === k.lake) return r - 1;
       return FAR;
     }
+    case 'cliff': {
+      for (let r = 1; r <= M; r++) for (const o of [-r, r, -r * G, r * G, -r * G - r, -r * G + r, r * G - r, r * G + r]) if (k.steep[g + o] || k.cls[g + o] === k.rock) return r - 1;
+      return FAR;
+    }
     case 'scar': return k.scar[t];
     case 'road': return k.road[t];
     case 'hull': return k.hull[t];
@@ -306,10 +319,17 @@ function near(k, land, what, tx, ty) {
   }
 }
 
-// Whether a row of growth.json fits a tile, before its density.
+// The rows that can grow in a region on a ground class, in order: worked out once for each pair.
+function rowsFor(k, reg, cls) {
+  let rows = k.rowsFor.get(reg * 32 + cls);
+  if (!rows) k.rowsFor.set(reg * 32 + cls, rows = k.rows.filter((r) => ((r.regions >> reg) & 1) && ((r.ground >> cls) & 1)));
+  return rows;
+}
+
+// Whether a row of growth.json fits a tile of its region and ground, before its density.
 function fits(k, land, r, tx, ty, g) {
-  if (!((r.regions >> k.reg[g]) & 1) || !((r.ground >> k.cls[g]) & 1)) return false;
-  if (k.fog[g] < r.fogMin || k.fog[g] > r.fogMax || k.wet[g] < r.wetMin || k.heat[g] < r.heatMin || k.heat[g] > r.heatMax) return false;
+  if (k.fog[g] < r.fogMin || k.fog[g] > r.fogMax || k.wet[g] < r.wetMin || k.wet[g] > r.wetMax || k.heat[g] < r.heatMin || k.heat[g] > r.heatMax) return false;
+  if (k.stand[g] < r.standMin || k.stand[g] > r.standMax || (r.onRidge && !k.ridge[g])) return false;
   if (r.near.length) {
     let any = false, all = true;
     for (const [w, lo, hi] of r.near) {
@@ -324,23 +344,51 @@ function fits(k, land, r, tx, ty, g) {
 }
 const X = (k, tx) => k.X0 + tx, Y = (k, ty) => k.Y0 + ty;
 
+// The stand field under every tile of the chunk and its margin, 0 to 255: smooth dice at two
+// sizes, from the tile's place in the land alone, pulled up a little on wet ground and down
+// on dry. Low is a glade, high a thicket; growth.json's _stands says where each begins.
+function stands(k, land) {
+  const { size, fine, wet, pull } = k.stands, seed = land.seed, GX = k.X0 - M, GY = k.Y0 - M;
+  for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++) {
+    const g = gy * G + gx, x = GX + gx, y = GY + gy;
+    let v = (smoothDice(seed, x, y, size, P.STAND) * 3 + smoothDice(seed, x, y, fine, P.STAND + 1)) >> 2;
+    if (pull) v += Math.max(-pull, Math.min(pull, k.wet[g] - wet));
+    k.stand[g] = v < 0 ? 0 : v > 255 ? 255 : v;
+  }
+}
+
+// One tile in how many gets a row's plant here (margin included), before any band it thins
+// over: by ground, thinner on a ridge, then by the stand it is in. 0: none.
+function everyAt(k, r, g) {
+  let every = r.every;
+  for (const [gi, e] of r.byGround) if (k.cls[g] === gi) every = e;
+  if (r.thin === 'ridge' && k.ridge[g]) every = r.everyThin;
+  return r.stands ? standEvery(k, every, g) : every;
+}
+const standEvery = (k, every, g) => { const e = k.stands.times[k.stand[g]]; return e && every ? Math.max(1, (every * e + 4) >> 3) : 0; };
+
 // Is there a fog pine on this tile (margin included), by its own row alone.
 function fogPineAt(k, land, gx, gy) {
   const r = k.fogpine, g = gy * G + gx;
   if (!r || !((r.regions >> k.reg[g]) & 1) || !((r.ground >> k.cls[g]) & 1)) return false;
-  if (k.fog[g] < r.fogMin || k.wet[g] < r.wetMin || k.hgt[g] < land.seaRaw) return false;
-  let every = k.ridge[g] && r.everyThin ? r.everyThin : r.every;
-  for (const [gi, e] of r.byGround) if (k.cls[g] === gi && !k.ridge[g]) every = e;
-  return dice(land.seed, k.X0 - M + gx, k.Y0 - M + gy, r.p) % every === 0;
+  if (k.fog[g] < r.fogMin || k.wet[g] < r.wetMin || k.wet[g] > r.wetMax || k.hgt[g] < land.seaRaw) return false;
+  const every = everyAt(k, r, g);
+  return every > 0 && dice(land.seed, k.X0 - M + gx, k.Y0 - M + gy, r.p) % every === 0;
 }
 
+// Is the tile in one of a row's patches: one patch to a square of side S, its middle and its
+// area by dice. Only the squares a patch could reach the tile from are looked at.
 function inPatch(seed, x, y, r) {
   const S = Math.max(4, Math.round(Math.sqrt(r.patchEvery))), px = Math.floor(x / S), py = Math.floor(y / S);
-  for (let qy = py - 1; qy <= py + 1; qy++) for (let qx = px - 1; qx <= px + 1; qx++) {
+  const far = r.patch[1] * 113, fx = x - px * S, fy = y - py * S; // a patch of the largest area reaches sqrt(far / 355) tiles
+  const x0 = fx * fx * 355 <= far ? px - 1 : px, x1 = (S - fx) * (S - fx) * 355 <= far ? px + 1 : px;
+  const y0 = fy * fy * 355 <= far ? py - 1 : py, y1 = (S - fy) * (S - fy) * 355 <= far ? py + 1 : py;
+  for (let qy = y0; qy <= y1; qy++) for (let qx = x0; qx <= x1; qx++) {
     const d = dice(seed, qx, qy, r.p);
-    const mx = qx * S + (d & 0xffff) % S, my = qy * S + (d >>> 16) % S;
+    const mx = qx * S + (d & 0xffff) % S, my = qy * S + (d >>> 16) % S, d2 = ((x - mx) ** 2 + (y - my) ** 2) * 355;
+    if (d2 > far) continue;
     const area = r.patch[0] + (dice(seed, qx, qy, r.p + 50) % (r.patch[1] - r.patch[0] + 1));
-    if (((x - mx) ** 2 + (y - my) ** 2) * 355 <= area * 113) return true;
+    if (d2 <= area * 113) return true;
   }
   return false;
 }
@@ -348,31 +396,31 @@ function inPatch(seed, x, y, r) {
 const OPEN = new Set([':', ';', '%', ',', '.', 'a', 'h', 'e', 'x', 's', '$', 'i'].map(code));
 function grow(k, land, X0, Y0) {
   const seed = land.seed, ch = k.ch;
+  stands(k, land);
   for (let ty = 0; ty < CHUNK; ty++) for (let tx = 0; tx < CHUNK; tx++) {
     const t = ty * CHUNK + tx, g = (ty + M) * G + tx + M;
     if (!OPEN.has(ch[t]) || k.onLine[t] & 4) continue; // not on water, roads, cliffs or in the scar
     const x = X0 + tx, y = Y0 + ty;
     let plant = 0, cover = 0;
-    for (const r of k.rows) {
+    for (const r of rowsFor(k, k.reg[g], k.cls[g])) {
       if (r.cover ? cover : plant) continue;
       if (!fits(k, land, r, tx, ty, g)) continue;
       if (r.clears) { plant = -1; cover = r.ch; break; }
       let ok;
-      if (r.patch) ok = inPatch(seed, x, y, r);
+      if (r.patch) ok = (!r.every || dice(seed, x, y, r.p) % r.every === 0) && inPatch(seed, x, y, r); // a patch, and with every, a scatter inside it
       else if (r.line) ok = smoothDice(seed, x, y, 6, P.LINE) >= 112;
       else if (r.under || r.north) {
         let under = false;
         if (r.under === 'fogpine') for (let dy = -1; dy <= 1 && !under; dy++) for (let dx = -1; dx <= 1; dx++) if (fogPineAt(k, land, tx + M + dx, ty + M + dy)) { under = true; break; }
         ok = under || (r.north && k.north[g]);
       } else if (r.every) {
-        let every = r.every;
-        for (const [gi, e] of r.byGround) if (k.cls[g] === gi) every = e;
-        if (r.thin === 'ridge') { if (k.ridge[g]) every = r.everyThin; }
-        else if (r.thin && typeof r.thin === 'object') {
-          const [w, [lo, hi]] = Object.entries(r.thin)[0], d = near(k, land, w, tx, ty);
+        let every = everyAt(k, r, g);
+        if (r.thinBand) {
+          const [w, lo, hi] = r.thinBand, d = near(k, land, w, tx, ty);
           every = r.every + (((r.everyThin - r.every) * Math.min(hi - lo, Math.max(0, d - lo))) / (hi - lo) | 0);
+          if (r.stands) every = standEvery(k, every, g);
         }
-        ok = dice(seed, x, y, r.p) % every === 0;
+        ok = every > 0 && dice(seed, x, y, r.p) % every === 0;
       } else ok = true;
       if (!ok) continue;
       if (r.cover) cover = r.ch; else plant = r.ch;
