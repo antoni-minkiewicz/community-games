@@ -82,7 +82,7 @@ async function play(id) {
   const world = text ? fromSave(content, unpackSave(text)) : createWorld(content, (now() % 2147483647) | 0);
   entry = e;
   host = createHost({ world, now: () => performance.now(), tickMs: TICK_MS });
-  session = host.join(KEY, e.name);
+  session = host.join(KEY, e.name, { cls: e.cls, story: e.mode === 'story', level: e.mode === 'test' ? e.level || 0 : 0 });
   session.onNews((t) => postMessage({ t: 'news', text: t }));
   for (const m of early.splice(0)) session.send(m);
   R.played(roster, e.id, now());

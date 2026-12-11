@@ -26,10 +26,11 @@ export function createHost({ world, now = () => 0, tickMs = 250, recorder = null
     dirty: false,
     rulesHash: (world.content.hash ^ Math.imul(PROTOCOL, 0x9e3779b1)) >>> 0,
 
-    join(key, name = key) {
+    // opts: { cls, story, level } for a character of this browser's roster (see enterWorld)
+    join(key, name = key, opts = {}) {
       for (const s of sessions) if (s.key === key) host.leave(s); // one connection per character
       recorder?.event(world.tick, 'join', key, name);
-      const p = enterWorld(world, pending, key, name);
+      const p = enterWorld(world, pending, key, name, opts);
       standStill(world, pending, p); // a character saved in the middle of a run starts standing
       host.dirty = true;
       const s = {
