@@ -338,6 +338,10 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .front p { margin: 0 0 calc(var(--u) * 2); }
 .front .fspirit { color: var(--text); }
 .front .fline { color: var(--muted); }
+.front .fpre { color: var(--muted); margin: 0 0 calc(var(--u) * 3); max-width: calc(var(--u) * 150); }
+.front .fcall { color: var(--glow2); border-left: var(--u) solid var(--glow); padding-left: calc(var(--u) * 3); }
+.front .fmarks { font-size: 0.92em; }
+.front .flight { display: inline-block; width: calc(var(--u) * 4); height: calc(var(--u) * 4); margin-right: calc(var(--u) * 3); vertical-align: middle; clip-path: var(--cut1); box-shadow: 0 0 calc(var(--u) * 3) currentColor; }
 .front .fbig { margin-bottom: calc(var(--u) * 3); }
 .front .ftree { display: flex; justify-content: space-between; gap: calc(var(--u) * 4); border-bottom: var(--u) solid rgba(41, 48, 62, 0.6); }
 .front .ftree .val { color: var(--text); }

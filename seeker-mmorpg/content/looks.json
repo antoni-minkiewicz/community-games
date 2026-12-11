@@ -1,8 +1,16 @@
 {
-  "about": "What a character can look like, and the plain names offered and rolled. The cloak stays the Seeker's gold in every choice: it is the one yellowish thing in view (plans/art-style.md).",
+  "about": "What a character can look like, and the plain names offered and rolled. The cloak stays the Seeker's gold in every choice: it is the one yellowish thing in view (plans/art-style.md). A wrap is a plain scarf in the Codex's neutral cloth. pasts: what you were before Theorem sent you, a draft (plans/classes-lore.md); it carries no numbers.",
   "heights": [["short", "Short", 0.94], ["middling", "Middling", 1], ["tall", "Tall", 1.06]],
   "builds": [["slight", "Slight", 0.9], ["even", "Even", 1], ["broad", "Broad", 1.12]],
   "cloaks": [["new", "New"], ["worn", "Worn"], ["faded", "Faded"]],
+  "wraps": [["none", "None"], ["felt", "Felt"], ["wool", "Wool"], ["oilskin", "Oilskin"]],
+  "pasts": [
+    ["archivist", "Archivist", "You kept a corner of the Codex in Theorem's halls, and read more of the world than you ever walked."],
+    ["surveyor", "Surveyor", "You went out with the Survey Office and read land into the Codex. You know what a glass is for."],
+    ["keeper", "Keeper", "You kept something alive that was not yours: a lamp, a fire, an old man. Theorem found you at it."],
+    ["pilgrim", "Pilgrim", "You felt the planet's pull before Theorem ever spoke to you, and went to Theorem because it was the way here."],
+    ["novice", "Novice", "You were young when Theorem took you in. There is not much before, and you do not miss it."]
+  ],
   "names": ["Tarn", "Ilse", "Brann", "Odd", "Maren", "Hald", "Sigrun", "Ove", "Runa", "Eskil", "Tove", "Arne", "Liv", "Stig", "Ebba", "Halvard"],
   "hulls": [["cutter", "cutter"], ["lighter", "lighter"], ["skiff", "skiff"]],
   "ships": ["Patience", "Low Water", "Second Wind", "Grey Heron", "Slack Tide", "Quiet Hour", "Long Shore", "Late Light"]

@@ -4,6 +4,10 @@ Status: a first draft of the story, written on 2026-12-11. Prose only: nothing b
 nothing approved. Every name, line and quest here is a proposal. The Codex wins over all
 of it.
 
+**The script is in [story/](story/README.md)**: every conversation, every quest with its
+text, the four bosses, and the lore the writing produced. This file stays as the outline.
+Where the two differ, the script is the newer one.
+
 It is written against what the other branches have planned or built:
 
 - **The land** is the first strip from [strip.md](strip.md) (branch `map`): the warm shore,

@@ -12,6 +12,7 @@
 
 import * as THREE from 'three';
 import { PAL } from './palette.js';
+import { markFigure, wrapFigure } from './marks.js';
 import { U, worldMaterial, glowMaterial, figureMaterial, skyMesh, paint, MAX_LIGHTS } from './materials.js';
 import { createPixelRenderer } from './pixel.js';
 import { treeGeometries } from './trees.js';
@@ -393,7 +394,8 @@ export function createScene(canvas, content) {
     surveyor: { cloth: 0x557c70, shadow: 0x2a2f32, sheen: 0xd6edf5, lift: 0.3, pack: 0x796e58 },
     hand: { cloth: 0x796e58, shadow: 0x353e50, sheen: 0x94a6b1, lift: 0.1, pack: 0x61554c },
   };
-  function figure(self, look = null) {
+  // cls: your class id, whose marks you carry (gfx/marks.js).
+  function figure(self, look = null, cls = null) {
     const L = !self && LOOKS[look];
     const g = new THREE.Group();
     const rig = new Seeker(g, self ? (CLOAKS[look?.cloak] || GOLD) : L || NEUTRAL, self ? 0.4 : L ? L.lift : 0.15);
@@ -401,6 +403,8 @@ export function createScene(canvas, content) {
     rig.root.scale.set(SCALE * b, SCALE * h, SCALE * (1 + (b - 1) * 0.6));
     if (L?.spear) { const s = box(0.05, 2.1, 0.05, L.spear, 0.36, 1.0, 0.1); rig.root.add(s); }
     if (L?.pack) { const p = box(0.32, 0.4, 0.16, L.pack, 0, 1.2, -0.22); rig.root.add(p); }
+    if (self && cls) markFigure(rig, cls);
+    if (self && look?.wrap) wrapFigure(rig, look.wrap);
     const shadow = new THREE.Mesh(shadowGeom, shadowMat);
     shadow.position.y = 0.04;
     g.add(shadow);

@@ -50,13 +50,13 @@ export function newId(roster, now) {
   return id;
 }
 
-export function defaultLook() { return { height: 'middling', build: 'even', cloak: 'worn' }; }
+export function defaultLook() { return { height: 'middling', build: 'even', cloak: 'worn', wrap: 'none' }; }
 
-export function addStory(roster, { name, cls, look }, now) {
+export function addStory(roster, { name, cls, look, past }, now) {
   if (storyChars(roster).length >= MAX_CHARS) throw new Error('You have eight characters already. Delete one to make another.');
   const problem = nameProblem(name, roster);
   if (problem) throw new Error(problem);
-  const entry = { id: newId(roster, now), mode: 'story', name: cleanName(name), cls: cls || null, look: look || defaultLook(), made: now, played: 0 };
+  const entry = { id: newId(roster, now), mode: 'story', name: cleanName(name), cls: cls || null, look: look || defaultLook(), past: past || null, made: now, played: 0 };
   roster.chars.push(entry);
   return entry;
 }
@@ -92,7 +92,7 @@ export function fromOldSave(roster, now) {
 
 // ---------------------------------------------------------------- files
 
-const FIELDS = ['mode', 'name', 'cls', 'look', 'roll', 'pins', 'level', 'points', 'ship'];
+const FIELDS = ['mode', 'name', 'cls', 'look', 'past', 'roll', 'pins', 'level', 'points', 'ship'];
 
 export function packFile(entry, saveText) {
   const head = {};
