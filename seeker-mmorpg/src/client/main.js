@@ -840,7 +840,7 @@ async function boot() {
         const id = classes[cls - 1]?.id, t = strings.trials?.[id] || {}, spirit = classes[cls - 1]?.spirit || '';
         klass.trial = what === TRIAL_IS.WAVE || what === TRIAL_IS.AGAIN; klass.wave = wave;
         const text = what === TRIAL_IS.WAVE ? t.lines?.[wave] : what === TRIAL_IS.WON ? t.won : what === TRIAL_IS.AGAIN ? t.again : t.waits;
-        if (text) { panels.dialog(spirit, text, ''); panels.said(spirit, text); dialogWho = -1; }
+        if (text) panels.narrate(text, spirit);
         if (what === TRIAL_IS.WON) { audio.play('recorded'); tasks.tick('trial'); }
         else if (what === TRIAL_IS.WAVE && wave) audio.play('gate', { i: wave });
         showClass();
@@ -992,8 +992,7 @@ async function boot() {
     // a thing to read: its words, here; the rules have nothing to give for it
     if (t.node !== undefined && content.nodeKinds[map.nodes.kind[t.node]].read) {
       const w = nodeWords(t.node);
-      panels.dialog(w.name || '', fill((w.read || []).join('\n\n')), '');
-      dialogWho = -1;
+      panels.narrate((w.read || []).map(fill));
       return;
     }
     waitRelease = input.held();
