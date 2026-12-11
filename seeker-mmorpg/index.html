@@ -15,6 +15,14 @@
 <div id="fps" hidden></div>
 <div id="modeLine" hidden></div>
 
+<div id="left">
+  <div id="skill" class="plate">
+    <div class="row"><span id="hpText"></span><div class="bar hp"><i id="hpBar"></i></div></div>
+    <div id="skills"></div>
+  </div>
+  <div id="quests" class="plate" hidden><h2 id="questsTitle"></h2><div id="questList"></div></div>
+</div>
+
 <div id="side">
   <div class="plate map"><canvas id="mini"></canvas></div>
   <button id="menuBtn" class="btn ghost"></button>
@@ -28,10 +36,16 @@
 
 <button id="packToggle" class="btn"></button>
 <div id="pack" class="plate">
-  <div class="head"><h2 id="packTitle"></h2><span id="skillName"></span></div>
-  <div class="track" id="skillTrack"></div>
+  <div class="head"><h2 id="packTitle"></h2></div>
   <div id="slots"></div>
-  <div id="about" hidden><b id="aboutName"></b><p id="aboutText"></p><button id="drop" class="btn"></button></div>
+  <div id="about" hidden><b id="aboutName"></b><p id="aboutText"></p><button id="eat" class="btn" hidden></button> <button id="drop" class="btn"></button></div>
+</div>
+
+<div id="dialog" class="plate" hidden>
+  <b id="dialogName"></b>
+  <p id="dialogText"></p>
+  <p id="dialogGoal" hidden></p>
+  <button id="dialogClose" class="btn"></button>
 </div>
 
 <div id="mid">

@@ -10,7 +10,8 @@
       "bgbbggb.",
       ".bb.bb..",
       "........"
-    ]
+    ],
+    "heal": 3
   },
   "shard": {
     "stack": false,
@@ -23,6 +24,97 @@
       "..wgb...",
       "...gb...",
       "....b..."
+    ]
+  },
+  "pelt": {
+    "stack": true,
+    "icon": [
+      "........",
+      "..tt.tt.",
+      ".ttttttt",
+      "tttnnttt",
+      ".ttnnnt.",
+      "..tttt..",
+      "...tt...",
+      "........"
+    ]
+  },
+  "spine": {
+    "stack": true,
+    "icon": [
+      "......w.",
+      ".....ws.",
+      "....ws..",
+      "...ws...",
+      "..ws....",
+      ".ss.....",
+      "ss......",
+      "........"
+    ]
+  },
+  "token": {
+    "stack": false,
+    "icon": [
+      "...ee...",
+      "..e..e..",
+      "..e..e..",
+      "...ee...",
+      "..wwww..",
+      ".wsggsw.",
+      ".wsggsw.",
+      "..wwww.."
+    ]
+  },
+  "plate": {
+    "stack": true,
+    "icon": [
+      "........",
+      "..pppp..",
+      ".pwwwpp.",
+      ".pwppdp.",
+      ".pppppd.",
+      ".pdpppd.",
+      "..dddd..",
+      "........"
+    ]
+  },
+  "wire": {
+    "stack": true,
+    "icon": [
+      "........",
+      "..oooo..",
+      ".o....o.",
+      ".o.oo.o.",
+      ".o.o..o.",
+      "..o..o..",
+      "...oo...",
+      "........"
+    ]
+  },
+  "sealant": {
+    "stack": true,
+    "icon": [
+      "...dd...",
+      "..dwwd..",
+      ".dggggd.",
+      ".dggggd.",
+      ".dggggd.",
+      ".dggggd.",
+      "..dddd..",
+      "........"
+    ]
+  },
+  "cell": {
+    "stack": true,
+    "icon": [
+      "...pp...",
+      "..dddd..",
+      "..dggd..",
+      "..dgwd..",
+      "..dggd..",
+      "..dggd..",
+      "..dddd..",
+      "........"
     ]
   }
 }

@@ -12,7 +12,7 @@
   --u: 3px;
   --panel: rgba(4, 6, 10, 0.92); --soft: rgba(4, 6, 10, 0.55); --well: #12151d; --empty: #0b0d13; --line: #29303e;
   --text: #f0f2e8; --muted: #8a919e; --disabled: #454a4f; --pos: #abe3d9;
-  --gold: #b9a87b; --glow: #91cbde; --glow2: #d6edf5;
+  --gold: #b9a87b; --glow: #91cbde; --glow2: #d6edf5; --hp: #d9673a; --foe: #f0a080;
   --px: calc(var(--u) * 10); --lh: calc(var(--u) * 12);
   --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
   --gap: calc(var(--u) * 5);
@@ -62,6 +62,37 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #menuBtn .kc { margin-right: calc(var(--u) * 2); }
 #menuBtn > span { display: inline-flex; align-items: center; }
 #fps { position: fixed; left: calc(var(--gap) + var(--sl)); top: calc(var(--gap) + var(--st)); color: var(--muted); pointer-events: none; z-index: 4; }
+#labels div.npc { color: var(--gold); }
+#labels div.foe { color: var(--foe); }
+#labels div.beast { color: var(--text); }
+#labels div i { display: block; font-style: normal; font-size: calc(var(--px) * 1.6); color: var(--gold); line-height: 1; }
+#labels div i.turn { color: var(--glow); }
+#labels div s { display: block; width: calc(var(--u) * 16); height: var(--u); margin: var(--u) auto 0; background: var(--empty); text-decoration: none; }
+#labels div s u { display: block; height: 100%; background: var(--hp); }
+#labels .pop { color: var(--text); animation: pop 0.9s steps(6) forwards; }
+#labels .pop.miss { color: var(--muted); }
+#labels .pop.ow { color: var(--hp); }
+@keyframes pop { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: calc(var(--u) * -12); } }
+
+/* ---------------------------------------------------------------- health, skills and quests */
+#left { position: fixed; top: calc(var(--gap) + var(--st)); left: calc(var(--gap) + var(--sl)); display: flex; flex-direction: column; gap: calc(var(--u) * 2); width: calc(var(--u) * 64); }
+#skill, #quests { padding: calc(var(--u) * 3) calc(var(--u) * 4); }
+#skills .track { margin-bottom: var(--u); }
+.bar { height: calc(var(--u) * 2); margin: var(--u) 0 calc(var(--u) * 3); background: var(--empty); }
+.bar i { display: block; height: 100%; width: 0; background: var(--glow); transition: width 0.3s steps(4); }
+.bar.hp i { background: var(--hp); }
+#quests h2, #dialog b { margin: 0 0 var(--u); font: inherit; letter-spacing: var(--u); text-transform: uppercase; color: var(--muted); }
+#questList div { margin-top: var(--u); }
+#questList b { display: block; font-weight: normal; color: var(--gold); }
+#questList span { color: var(--muted); white-space: normal; }
+#questList .done b { color: var(--glow); }
+body:has(#fps:not([hidden])) #left { top: calc(var(--gap) + var(--st) + var(--lh) + var(--u) * 2); }
+
+/* ---------------------------------------------------------------- talking with someone */
+#dialog { position: fixed; left: 50%; bottom: calc(var(--gap) + var(--sb) + var(--u) * 26); transform: translateX(-50%); width: min(calc(var(--u) * 150), calc(100vw - var(--gap) * 2)); padding: calc(var(--u) * 4) calc(var(--u) * 6); z-index: 2; }
+#dialog b { display: block; color: var(--gold); }
+#dialog p { margin: var(--u) 0 calc(var(--u) * 3); white-space: normal; }
+#dialog #dialogGoal { color: var(--glow); }
 
 /* ---------------------------------------------------------------- talk */
 #chat { position: fixed; left: calc(var(--gap) + var(--sl)); bottom: calc(var(--gap) + var(--sb)); width: min(calc(var(--u) * 110), 46vw); pointer-events: none; }
@@ -73,7 +104,6 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #pack { position: fixed; right: calc(var(--gap) + var(--sr)); bottom: calc(var(--gap) + var(--sb)); padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 4); width: calc(var(--u) * 104); }
 #pack .head { display: flex; justify-content: space-between; align-items: baseline; gap: calc(var(--u) * 4); }
 #pack h2 { margin: 0; font: inherit; letter-spacing: var(--u); text-transform: uppercase; color: var(--muted); }
-#skillName { color: var(--text); }
 /* progress to the next level, as a track of steps */
 .track { display: grid; grid-template-columns: repeat(10, 1fr); gap: var(--u); height: calc(var(--u) * 2); margin: var(--u) 0 calc(var(--u) * 3); }
 .track i { background: var(--empty); }
@@ -104,7 +134,7 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #jump { display: none; }
 
 /* ---------------------------------------------------------------- the interface hidden (H): only the menu's button stays */
-body.nohud #labels, body.nohud .map, body.nohud #chat, body.nohud #pack, body.nohud #packToggle, body.nohud #mid, body.nohud #jump { display: none !important; }
+body.nohud #labels, body.nohud #left, body.nohud #dialog, body.nohud .map, body.nohud #chat, body.nohud #pack, body.nohud #packToggle, body.nohud #mid, body.nohud #jump { display: none !important; }
 body.nohud #menuBtn { opacity: 0.4; }
 
 /* ---------------------------------------------------------------- the Esc menu (Low Pass's) */
@@ -138,6 +168,10 @@ body.nohud #menuBtn { opacity: 0.4; }
   .menu .mrow { padding: calc(var(--u) * 1.5) 0; }
   .menu .arr { padding: var(--u) calc(var(--u) * 6); }
   #chat { bottom: auto; top: calc(var(--gap) + var(--st)); width: min(calc(var(--u) * 90), 56vw); }
+  #left { width: calc(var(--u) * 54); }
+  #quests span { display: none; }
+  #chat { top: calc(var(--gap) + var(--st) + var(--u) * 56); }
+  #dialog { bottom: calc(var(--gap) + var(--sb) + var(--u) * 40); }
   #say { display: none; }
   #hint { padding: calc(var(--u) * 3) calc(var(--u) * 7); }
   #mid { bottom: calc(var(--gap) + var(--sb) + var(--u) * 18); }

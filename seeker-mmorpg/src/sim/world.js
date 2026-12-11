@@ -5,6 +5,7 @@
 import { createTable, addRow, rows, hashTable, hashInt, copyTable } from './table.js';
 import { nearestInArea } from './path.js';
 import { hits, UNIT, SHIFT, HEAD } from './motion.js';
+import { NPC } from './kinds.js';
 
 export function playerFields(content) {
   return [
@@ -18,8 +19,27 @@ export function playerFields(content) {
     ['nextAt'], // the tick something is next due for this player, 0 for nothing
     ['xp', Math.max(1, content.skills.length)],
     ['packItem', content.rules.packSlots], ['packAmt', content.rules.packSlots],
+    ['hurt'], // health lost: 0 is whole, so a new character and an old save start well
+    ['healAt'], // the tick the next point of health comes back, 0 for none due
+    ['quest', Math.max(1, content.quests.length)], // per quest: 0 not begun, s + 1 on step s, steps + 1 done
+    ['questN', Math.max(1, content.quests.length)], // per quest: how far into a step that counts
+    // the ship (systems/ship.js): 0 for none, else the design flown + 1; the designs built,
+    // a bit each; where it stands and which way it faces; how worn its hull is; its upgrades;
+    // where its owner is (SHIP_STATE: 2 aboard, 3 flying); the tick it took off
+    ['ship'], ['shipOwn'], ['sx'], ['sy'], ['sfx'], ['sfy'], ['wear'], ['shipUp', 3], ['aboard'], ['flewAt'],
   ];
 }
+
+// One row per spawn in the content, for life: row n is spawn n. Home is in the content, so
+// only where it is now and what it is doing are kept.
+export const NPC_FIELDS = [
+  ['x'], ['y'], ['fx'], ['fy'], ['wOn'], ['wx'], ['wy'],
+  ['hurt'], // health lost
+  ['state'], // NPC in kinds.js
+  ['target'], // the player it is fighting, + 1 (0: nobody)
+  ['nextAt'], // the tick it next does something
+  ['swingAt'], // the tick it may next strike
+];
 
 export const GROUND_FIELDS = [['place'], ['x'], ['y'], ['level'], ['item'], ['amt'], ['goneAt']];
 
@@ -33,6 +53,7 @@ export function createWorld(content, seed = 1) {
     keys: [], // row -> the character's key (a name for the save)
     names: [], // row -> the name shown to others
     ground: createTable(GROUND_FIELDS, 16),
+    npcs: createTable(NPC_FIELDS, Math.max(1, content.spawns.length)),
     nodeReady: new Int32Array(n), // tick the node is ready again, 0 if it is
     nodeLeft: new Int32Array(n), // successes left before it is used up, 0 meaning "full"
     // derived
@@ -40,8 +61,43 @@ export function createWorld(content, seed = 1) {
     inChunk: new Map(),
     playerByKey: new Map(),
     jumpedAt: new Map(), // row -> the tick of the last hop (not saved: only for the picture)
+    npcInChunk: new Map(),
   };
+  spawnAll(world);
   return world;
+}
+
+// Everyone the content says lives here, at home, each starting to think on a different tick.
+function spawnAll(world) {
+  const N = world.npcs.cols;
+  world.content.spawns.forEach((sp, i) => {
+    const n = addRow(world.npcs);
+    N.x[n] = sp.x * UNIT + UNIT / 2; N.y[n] = sp.y * UNIT + UNIT / 2; N.fy[n] = HEAD;
+    N.nextAt[n] = 2 + (i * 7) % 40;
+    schedule(world, N.nextAt[n], DUE.NPC, n);
+    indexNpc(world, n, chunkOfNpc(world, n));
+  });
+}
+
+export function npcHome(world, n) {
+  const sp = world.content.spawns[n];
+  return [sp.x * UNIT + UNIT / 2, sp.y * UNIT + UNIT / 2];
+}
+
+export function chunkOfNpc(world, n) {
+  const N = world.npcs.cols;
+  return chunkKeyAt(world.content, 0, N.x[n], N.y[n]);
+}
+
+export function indexNpc(world, n, key) {
+  let set = world.npcInChunk.get(key);
+  if (!set) world.npcInChunk.set(key, (set = new Set()));
+  set.add(n);
+}
+
+export function unindexNpc(world, n, key) {
+  const set = world.npcInChunk.get(key);
+  if (set) { set.delete(n); if (!set.size) world.npcInChunk.delete(key); }
 }
 
 // The chunk of a tile, and of a position in units.
@@ -65,7 +121,7 @@ export function schedule(world, tick, kind, id) {
   list.push(kind, id);
 }
 
-export const DUE = { PLAYER: 1, GROUND: 2 };
+export const DUE = { PLAYER: 1, GROUND: 2, NPC: 3, HEAL: 4 };
 
 // Rebuild everything derived from the tables. Run after a load.
 export function rebuild(world) {
@@ -77,6 +133,13 @@ export function rebuild(world) {
     world.playerByKey.set(world.keys[p], p);
     if (P.here[p]) indexPlayer(world, p, chunkOfPlayer(world, p));
     if (P.nextAt[p]) schedule(world, P.nextAt[p], DUE.PLAYER, p);
+    if (P.healAt[p]) schedule(world, P.healAt[p], DUE.HEAL, p);
+  }
+  world.npcInChunk.clear();
+  const N = world.npcs.cols;
+  for (const n of rows(world.npcs)) {
+    if (N.state[n] !== NPC.DEAD) indexNpc(world, n, chunkOfNpc(world, n));
+    if (N.nextAt[n]) schedule(world, N.nextAt[n], DUE.NPC, n);
   }
   const G = world.ground.cols;
   for (const g of rows(world.ground)) schedule(world, G.goneAt[g], DUE.GROUND, g);
@@ -121,6 +184,13 @@ export function settle(world) {
     P.hx[p] = 0; P.hy[p] = 0; P.wOn[p] = 0; P.wx[p] = 0; P.wy[p] = 0;
     P.goal[p] = 0; P.goalT[p] = 0; P.act[p] = 0; P.actTarget[p] = 0; P.actSince[p] = 0; P.nextAt[p] = 0;
   }
+  // the same for the people and creatures: home, and start again
+  const N = world.npcs.cols;
+  for (const n of rows(world.npcs)) {
+    if (!hits(map, N.x[n], N.y[n], world.content.rules.radius)) continue;
+    [N.x[n], N.y[n]] = npcHome(world, n);
+    N.wOn[n] = 0; N.wx[n] = 0; N.wy[n] = 0; N.state[n] = N.state[n] === NPC.DEAD ? NPC.DEAD : NPC.IDLE; N.target[n] = 0;
+  }
 }
 
 export function hashWorld(world) {
@@ -128,6 +198,7 @@ export function hashWorld(world) {
   h = hashInt(h, world.tick);
   h = hashTable(world.players, h);
   h = hashTable(world.ground, h);
+  h = hashTable(world.npcs, h);
   // a node whose ready tick has passed is the same as one never used
   for (let n = 0; n < world.nodeReady.length; n++) {
     h = hashInt(h, world.nodeReady[n] > world.tick ? world.nodeReady[n] : 0);
@@ -143,9 +214,10 @@ export function copyWorld(world) {
     keys: world.keys.slice(),
     names: world.names.slice(),
     ground: copyTable(world.ground),
+    npcs: copyTable(world.npcs),
     nodeReady: world.nodeReady.slice(),
     nodeLeft: world.nodeLeft.slice(),
-    due: new Map(), inChunk: new Map(), playerByKey: new Map(), jumpedAt: new Map(),
+    due: new Map(), inChunk: new Map(), playerByKey: new Map(), jumpedAt: new Map(), npcInChunk: new Map(),
   };
   rebuild(c);
   return c;

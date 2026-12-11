@@ -2,7 +2,8 @@
 // news is written once a tick and joined for whoever watches it.
 
 import { S } from '../sim/kinds.js';
-import { chunkOfPlayer, describeChunk, describePlayer } from '../sim/index.js';
+import { NPC_BASE } from '../sim/kinds.js';
+import { chunkOfPlayer, describeChunk, describeWho } from '../sim/index.js';
 import { rows } from '../sim/table.js';
 import { SHIFT } from '../sim/motion.js';
 
@@ -27,6 +28,8 @@ export function forgetChunk(world, key, self) {
   const out = [];
   const set = world.inChunk.get(key);
   if (set) for (const p of set) if (p !== self) out.push([S.LEAVE, p]);
+  const npcs = world.npcInChunk.get(key);
+  if (npcs) for (const n of npcs) out.push([S.LEAVE, NPC_BASE + n]);
   const c = world.content.rules.chunk;
   const place = Math.floor(key / 65536), cy = (key >> 8) & 255, cx = key & 255;
   const G = world.ground.cols;
@@ -75,7 +78,7 @@ export function distribute(world, sessions, ch, tick) {
     for (let i = 0; i < ch.moved.length; i += 3) {
       const p = ch.moved[i], from = ch.moved[i + 1], to = ch.moved[i + 2];
       if (p === s.p) continue;
-      if (now.has(to) && before.has(to) && !before.has(from)) for (const m of describePlayer(world, p)) add(JSON.stringify(m));
+      if (now.has(to) && before.has(to) && !before.has(from)) for (const m of describeWho(world, p)) add(JSON.stringify(m));
       else if (!now.has(to) && before.has(from)) add(JSON.stringify([S.LEAVE, p]));
     }
     const shared = joinedFor(now, before);

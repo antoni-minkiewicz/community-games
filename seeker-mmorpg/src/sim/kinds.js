@@ -5,7 +5,17 @@
 // GO: place, x, y, level, heading x, heading y ("I am here, heading this way"; 0, 0 to stand)
 // USE: place, tile x, tile y, level (the node on that tile)   TAKE: the id of a thing on the ground
 // MOVE: slot, slot   DROP: slot   SAY: text   JUMP: nothing (a hop, for others to see)
-export const C = { HELLO: 1, GO: 2, USE: 3, MOVE: 4, DROP: 5, SAY: 6, PING: 7, TAKE: 8, JUMP: 9 };
+// TALK: who (a person)   ATTACK: who (a creature)   EAT: slot
+// SHIP: what (SHIP_DO below), then its numbers: BUILD and CHOOSE a design, UPGRADE a track,
+// LAND x, y, facing x, facing y (where the ship comes down, in units)
+export const C = { HELLO: 1, GO: 2, USE: 3, MOVE: 4, DROP: 5, SAY: 6, PING: 7, TAKE: 8, TALK: 9, ATTACK: 10, EAT: 11, JUMP: 12, SHIP: 13 };
+export const SHIP_DO = { BUILD: 1, UPGRADE: 2, REPAIR: 3, BOARD: 4, LEAVE: 5, TAKEOFF: 6, LAND: 7, CHOOSE: 8 };
+// Where a ship is: none, standing empty, standing with its owner aboard, flying.
+export const SHIP_STATE = { NONE: 0, LANDED: 1, ABOARD: 2, FLYING: 3 };
+
+// Players are known by their row; the people and creatures of the world by NPC_BASE + their
+// row, so one number ("who") names either and the client draws both the same way.
+export const NPC_BASE = 100000;
 
 // From the host. Each message is [kind, ...numbers].
 export const S = {
@@ -24,9 +34,22 @@ export const S = {
   SAID: 112, // who, text
   NOTE: 113, // code (to you only)
   PONG: 114, // your number, tick, ms into the tick
-  JUMPED: 115, // who (a hop: only for the picture, it changes nothing)
+  NPC: 115, // who, kind, x, y, facing x, facing y, health, state
+  HIT: 116, // from, to, damage (0: a miss), health left
+  DOWN: 117, // who (fell: a creature dies, a player wakes by the fire)
+  DIALOG: 118, // who, what (DIALOG below), quest, step, line (to you only)
+  QUEST: 119, // quest, stage, count (to you only). stage 0: not begun, s + 1: on step s, steps + 1: done
+  HP: 120, // health, most (to you only)
+  BARK: 121, // who, line: a person says one of their lines aloud
+  JUMPED: 122, // who (a hop: only for the picture, it changes nothing)
+  SHIP: 123, // who (its owner), design, x, y, facing x, facing y, state (SHIP_STATE)
+  HANGAR: 124, // owned (a bit per design), design, wear, engine, wings, hull, flying since (tick, 0) (to you only)
 };
 
-export const ACT = { NONE: 0, GATHER: 1 };
-export const GOAL = { NONE: 0, GATHER: 1, PICKUP: 2 };
-export const NOTE = { CANNOT_REACH: 1, PACK_FULL: 2, NOTHING_LEFT: 3, BAD: 4, LEVEL: 5 };
+export const DIALOG = { CHAT: 0, OFFER: 1, REMIND: 2, STEP: 3, DONE: 4 };
+
+export const ACT = { NONE: 0, GATHER: 1, FIGHT: 2 };
+export const NPC = { IDLE: 0, WANDER: 1, FIGHT: 2, RETURN: 3, DEAD: 4 };
+export const GOAL = { NONE: 0, GATHER: 1, PICKUP: 2, FIGHT: 3 };
+export const NOTE = { CANNOT_REACH: 1, PACK_FULL: 2, NOTHING_LEFT: 3, BAD: 4, LEVEL: 5, DOWN: 6, NOT_HURT: 7, CANNOT_EAT: 8, TOO_FAR: 9,
+  NEED_MORE: 10, NO_SHIP: 11, WORN: 12, CANNOT_LAND: 13, BUILT: 14, UPGRADED: 15, MENDED: 16, TOP: 17, NOT_HERE: 18, WHOLE: 19, OWNED: 20 };

@@ -9,6 +9,50 @@
     "xp": 25,
     "chance": 22000,
     "chancePerLevel": 900,
-    "rare": { "item": "shard", "in": 40 }
+    "rare": {
+      "item": "shard",
+      "in": 40
+    }
+  },
+  "heap": {
+    "skill": "salvage",
+    "level": 1,
+    "uses": 5,
+    "respawn": 120,
+    "every": 4,
+    "xp": 20,
+    "chance": 24000,
+    "chancePerLevel": 900,
+    "item": "plate",
+    "rare": {
+      "item": "cell",
+      "in": 12
+    }
+  },
+  "cable": {
+    "skill": "salvage",
+    "level": 1,
+    "uses": 5,
+    "respawn": 120,
+    "every": 4,
+    "xp": 20,
+    "chance": 24000,
+    "chancePerLevel": 900,
+    "item": "wire",
+    "rare": {
+      "item": "cell",
+      "in": 10
+    }
+  },
+  "drum": {
+    "skill": "salvage",
+    "level": 1,
+    "uses": 3,
+    "respawn": 160,
+    "every": 4,
+    "xp": 20,
+    "chance": 24000,
+    "chancePerLevel": 900,
+    "item": "sealant"
   }
 }

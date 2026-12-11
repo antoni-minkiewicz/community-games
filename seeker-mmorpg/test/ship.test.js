@@ -1,0 +1,120 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { content } from './helpers.js';
+import { createWorld, step, enterWorld, newChanges, toSave, fromSave, C, S, NOTE, SHIP_DO, SHIP_STATE, UNIT } from '../src/sim/index.js';
+import { rebuild } from '../src/sim/world.js';
+import { addItem } from '../src/sim/systems/pack.js';
+import { rampFoot, canLand, wearNow, TICKS_PER_MINUTE } from '../src/sim/systems/ship.js';
+
+const mid = (t) => t * UNIT + UNIT / 2;
+const told = (ch, p, kind) => (ch.player.get(p) || []).filter((m) => m[0] === kind);
+const notes = (ch, p) => told(ch, p, S.NOTE).map((m) => m[1]);
+const item = (id) => content.itemId[id];
+
+function setup() {
+  const world = createWorld(content, 3);
+  const p = enterWorld(world, newChanges(), 'ana', 'Ana');
+  // by the bench, at the west end of the pad
+  const P = world.players.cols;
+  P.x[p] = mid(5); P.y[p] = mid(65);
+  rebuild(world);
+  return { world, p, P };
+}
+const give = (world, p, stuff) => { for (const [id, n] of Object.entries(stuff)) addItem(world, newChanges(), p, item(id), n); };
+const ship = (world, p, op, a = 0, b = 0, c = 0, d = 0) => step(world, [[p, C.SHIP, op, a, b, c, d]]);
+
+test('a ship is built at the bench from salvage, and stands on the pad', () => {
+  const { world, p, P } = setup();
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, 0), p), [NOTE.NEED_MORE]);
+  give(world, p, { plate: 6, wire: 4, cell: 1 });
+  const ch = ship(world, p, SHIP_DO.BUILD, 0);
+  assert.deepEqual(notes(ch, p), [NOTE.BUILT]);
+  assert.equal(P.ship[p], 1);
+  assert.equal(P.sx[p], content.ships.pad.x);
+  assert.equal(told(ch, p, S.HANGAR)[0][1], 1, 'the seed is owned');
+  assert.ok([...ch.chunk.values()].flat().some((m) => m[0] === S.SHIP), 'those nearby see it');
+  // the backpack paid for it
+  assert.equal(told(ch, p, S.PACK).every((m) => m[3] === 0), true);
+});
+
+test('away from the bench nothing is built', () => {
+  const { world, p, P } = setup();
+  give(world, p, { plate: 6, wire: 4, cell: 1 });
+  P.x[p] = mid(31); P.y[p] = mid(47); rebuild(world);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.BUILD, 0), p), [NOTE.NOT_HERE]);
+});
+
+function withShip() {
+  const s = setup();
+  give(s.world, s.p, { plate: 6, wire: 4, cell: 1 });
+  ship(s.world, s.p, SHIP_DO.BUILD, 0);
+  // walked to the foot of its ramp
+  const P = s.P;
+  [P.x[s.p], P.y[s.p]] = rampFoot(P.sx[s.p], P.sy[s.p], P.sfx[s.p], P.sfy[s.p]);
+  rebuild(s.world);
+  return s;
+}
+
+test('boarding, flying, landing elsewhere: the hull wears with the minutes flown', () => {
+  const { world, p, P } = withShip();
+  ship(world, p, SHIP_DO.BOARD);
+  assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
+  ship(world, p, SHIP_DO.TAKEOFF);
+  assert.equal(P.aboard[p], SHIP_STATE.FLYING);
+  for (let i = 0; i < TICKS_PER_MINUTE * 2; i++) step(world, []);
+  // the forest will not take it
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.LAND, mid(8), mid(5), 1024, 0), p), [NOTE.CANNOT_LAND]);
+  assert.equal(P.aboard[p], SHIP_STATE.FLYING);
+  // the camp's open ground will
+  const x = mid(40), y = mid(67);
+  assert.ok(canLand(world, x, y, 1024, 0));
+  ship(world, p, SHIP_DO.LAND, x, y, 1024, 0);
+  assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
+  assert.equal(P.sx[p], x);
+  assert.ok(P.wear[p] >= 240 && P.wear[p] <= 260, `two minutes wore it about a quarter: ${P.wear[p]}`);
+  ship(world, p, SHIP_DO.LEAVE);
+  assert.equal(P.aboard[p], 0);
+  assert.deepEqual([P.x[p], P.y[p]], rampFoot(x, y, 1024, 0));
+});
+
+test('a worn hull is mended with sealant and plate, and a worn-out one will not fly', () => {
+  const { world, p, P } = withShip();
+  P.wear[p] = content.ships.most;
+  ship(world, p, SHIP_DO.BOARD);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.TAKEOFF), p), [NOTE.WORN]);
+  give(world, p, { sealant: 2, plate: 2 });
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.REPAIR), p), [NOTE.MENDED]);
+  assert.equal(P.wear[p], content.ships.most - content.ships.mends);
+  ship(world, p, SHIP_DO.TAKEOFF);
+  assert.equal(P.aboard[p], SHIP_STATE.FLYING);
+});
+
+test('upgrades go up a level at a time, and the hull upgrade slows the wear', () => {
+  const { world, p, P } = withShip();
+  give(world, p, { plate: 4, sealant: 2 });
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.UPGRADE, 2), p), [NOTE.UPGRADED]);
+  assert.equal(P.shipUp[p * 3 + 2], 1);
+  assert.deepEqual(notes(ship(world, p, SHIP_DO.UPGRADE, 2), p), [NOTE.NEED_MORE]);
+  P.aboard[p] = SHIP_STATE.FLYING; P.flewAt[p] = world.tick - TICKS_PER_MINUTE;
+  assert.equal(wearNow(world, p, world.tick), Math.floor((100 * 125) / 150));
+});
+
+test('a ship flying when the world was saved has come down when its owner returns', () => {
+  const { world, p, P } = withShip();
+  ship(world, p, SHIP_DO.BOARD);
+  ship(world, p, SHIP_DO.TAKEOFF);
+  const back = fromSave(content, toSave(world));
+  enterWorld(back, newChanges(), 'ana', 'Ana');
+  const Q = back.players.cols;
+  assert.equal(Q.aboard[p], SHIP_STATE.ABOARD);
+  assert.equal(Q.ship[p], 1);
+  assert.equal(Q.sx[p], P.sx[p]);
+});
+
+test('aboard, one cannot walk off over the land', () => {
+  const { world, p, P } = withShip();
+  ship(world, p, SHIP_DO.BOARD);
+  const ch = step(world, [[p, C.USE, 0, 0, 0, 0]]);
+  assert.deepEqual(notes(ch, p), [NOTE.BAD]);
+  assert.equal(P.aboard[p], SHIP_STATE.ABOARD);
+});

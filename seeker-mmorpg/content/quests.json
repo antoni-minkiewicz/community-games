@@ -1,0 +1,30 @@
+{
+  "first-watch": {
+    "giver": "ise",
+    "steps": [
+      { "bring": "berries", "count": 5, "to": "olun" },
+      { "kill": "marten", "count": 3 },
+      { "talk": "ise" }
+    ],
+    "reward": { "xp": { "fight": 200 }, "items": { "token": 1 } }
+  },
+  "thorns": {
+    "giver": "ise",
+    "needs": "first-watch",
+    "steps": [
+      { "kill": "thornback", "count": 2 },
+      { "bring": "spine", "count": 2, "to": "maro" }
+    ],
+    "reward": { "xp": { "fight": 400 } }
+  },
+  "old-pelts": {
+    "giver": "maro",
+    "needs": "first-watch",
+    "steps": [
+      { "bring": "pelt", "count": 3, "to": "maro" },
+      { "talk": "olun" },
+      { "bring": "shard", "count": 1, "to": "maro" }
+    ],
+    "reward": { "xp": { "forage": 300 }, "items": { "berries": 10 } }
+  }
+}
