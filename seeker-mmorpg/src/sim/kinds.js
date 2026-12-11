@@ -6,7 +6,8 @@
 // USE: place, tile x, tile y, level (the node on that tile)   TAKE: the id of a thing on the ground
 // MOVE: slot, slot   DROP: slot   SAY: text
 // TALK: who (a person)   ATTACK: who (a creature)   EAT: slot
-export const C = { HELLO: 1, GO: 2, USE: 3, MOVE: 4, DROP: 5, SAY: 6, PING: 7, TAKE: 8, TALK: 9, ATTACK: 10, EAT: 11 };
+// CHOOSE: who, option (an answer in a conversation with them, from the options they offered)
+export const C = { HELLO: 1, GO: 2, USE: 3, MOVE: 4, DROP: 5, SAY: 6, PING: 7, TAKE: 8, TALK: 9, ATTACK: 10, EAT: 11, CHOOSE: 12 };
 
 // Players are known by their row; the people and creatures of the world by NPC_BASE + their
 // row, so one number ("who") names either and the client draws both the same way.
@@ -32,13 +33,17 @@ export const S = {
   NPC: 115, // who, kind, x, y, facing x, facing y, health, state
   HIT: 116, // from, to, damage (0: a miss), health left
   DOWN: 117, // who (fell: a creature dies, a player wakes by the fire)
-  DIALOG: 118, // who, what (DIALOG below), quest, step, line (to you only)
+  // who, what (DIALOG below), quest, step, line, node, ...options (to you only). node -1: no
+  // answers but goodbye; -2: a quest offered (options 0 take it on, 1 not now); else a node of
+  // their tree, and the options are the ones of it you may choose
+  DIALOG: 118,
   QUEST: 119, // quest, stage, count (to you only). stage 0: not begun, s + 1: on step s, steps + 1: done
   HP: 120, // health, most (to you only)
-  BARK: 121, // who, line: a person says one of their lines aloud
+  BARK: 121, // who, line, set (BARK below), exchange: a person says something aloud
 };
 
-export const DIALOG = { CHAT: 0, OFFER: 1, REMIND: 2, STEP: 3, DONE: 4 };
+export const DIALOG = { CHAT: 0, OFFER: 1, REMIND: 2, STEP: 3, DONE: 4, NODE: 5, ACCEPT: 6, DECLINE: 7, END: 8 };
+export const BARK = { SELF: 0, GREET: 1, EXCHANGE: 2 }; // to nobody, to a player near, to someone else
 
 export const ACT = { NONE: 0, GATHER: 1, FIGHT: 2 };
 export const NPC = { IDLE: 0, WANDER: 1, FIGHT: 2, RETURN: 3, DEAD: 4 };

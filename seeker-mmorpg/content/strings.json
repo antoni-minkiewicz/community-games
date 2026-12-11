@@ -21,6 +21,10 @@
     "token": {
       "name": "Warden's token",
       "about": "A disc of dark glass with a cold light in it. Ise gives one to those who stand a watch."
+    },
+    "hammer": {
+      "name": "Tam's hammer",
+      "about": "A mender's hammer with a cord wound round the handle. It is not yours."
     }
   },
   "skills": {
@@ -82,7 +86,11 @@
     "questDone": "Quest complete",
     "stepDone": "Done",
     "reward": "Reward",
-    "goodbye": "Goodbye"
+    "goodbye": "Goodbye",
+    "accept": "I will do it.",
+    "decline": "Not now.",
+    "back": "Something else.",
+    "bye": "Goodbye."
   },
   "npcs": {
     "olun": {
@@ -97,6 +105,11 @@
         "Hm.",
         "The fog is low tonight.",
         "Mind the sparks."
+      ],
+      "greets": [
+        "Come closer. The cold does not.",
+        "There you are.",
+        "Mind the sparks."
       ]
     },
     "ise": {
@@ -110,6 +123,11 @@
         "Eyes on the treeline.",
         "Who is on watch?",
         "Stay inside the posts after dark."
+      ],
+      "greets": [
+        "Seeker.",
+        "Stay where I can see you.",
+        "Back in one piece. Good."
       ]
     },
     "maro": {
@@ -123,6 +141,11 @@
         "Fascinating.",
         "Where did I put my notes?",
         "That reading cannot be right."
+      ],
+      "greets": [
+        "Ah! Hold still, I am reading you.",
+        "You again. Good. Interesting.",
+        "Do not step on the notes."
       ]
     },
     "fen": {
@@ -136,6 +159,11 @@
         "Heavy one.",
         "Coming through.",
         "Who packed this?"
+      ],
+      "greets": [
+        "Oh. Hello.",
+        "Mind the crates.",
+        "You did not see me sitting down."
       ]
     },
     "tam": {
@@ -149,6 +177,11 @@
         "Lovely morning. Foggy, but lovely.",
         "Hello!",
         "Has anyone seen my hammer?"
+      ],
+      "greets": [
+        "Hello! Hello.",
+        "Morning! Is it morning?",
+        "Lovely to see a face."
       ]
     },
     "hare": {
@@ -182,7 +215,9 @@
           "nudge": "Ise will want to hear about the martens."
         }
       ],
-      "done": "Three martens fewer and a fed fire. That is a first watch well stood. Take this token: it says you are one of us."
+      "done": "Three martens fewer and a fed fire. That is a first watch well stood. Take this token: it says you are one of us.",
+      "accepted": "Good. Olun is by the fire. He will not ask for them, so you will have to offer.",
+      "declined": "Then you are a guest. Guests eat last."
     },
     "thorns": {
       "name": "Thorns in the south",
@@ -199,7 +234,10 @@
           "nudge": "Maro is waiting on those spines, east of the fire."
         }
       ],
-      "done": "Hollow all the way through. They are not bone at all, they are grown. Something out there grows them. Thank you."
+      "done": "Hollow all the way through. They are not bone at all, they are grown. Something out there grows them. Thank you.",
+      "accept": "I will go south.",
+      "accepted": "Go armed, and come back. In that order of importance, the second one.",
+      "declined": "They will still be there tomorrow. That is the trouble with them."
     },
     "old-pelts": {
       "name": "What the fog keeps",
@@ -222,7 +260,209 @@
           "nudge": "A rime shard, for the Codex."
         }
       ],
-      "done": "Cold, and it hums. Olun was right, and my visor was wrong. Take these berries. You have earned more than berries, but they are what I have."
+      "done": "Cold, and it hums. Olun was right, and my visor was wrong. Take these berries. You have earned more than berries, but they are what I have.",
+      "accept": "I will bring you pelts.",
+      "accepted": "Three. Not torn, if you can manage it. The fog leaks out of the torn ones.",
+      "declined": "Of course. The fog has kept its secret this long."
     }
+  },
+  "dialogue": {
+    "olun": {
+      "fire": {
+        "first": "Another one out of the fog. Sit. Nobody walks this far by chance, but you need not tell me why. I am Olun. I keep the fire.",
+        "seeking": "You came looking for something. Ise told me. The fire is a good place to wait for it.",
+        "lost": "Still not sure why you are here? Good. The sure ones do not stay.",
+        "again": "Sit, if you like. The fire does not mind company.",
+        "ask": {
+          "fire": "How long have you kept this fire?",
+          "camp": "What is this place?",
+          "spirits": "Tell me more about the spirits.",
+          "spirits-again": "Tell me about the spirits again.",
+          "seeking": "Ise says I should talk to you. About why I came."
+        }
+      },
+      "keeping": {
+        "say": "Since before the posts were raised. Since before Ise. It was lit from a coal carried up from the low country, and it has not gone out once. If it does, I am to go with it. That is the bargain.",
+        "ask": {
+          "bargain": "Who made that bargain?",
+          "back": "I see."
+        }
+      },
+      "bargain": {
+        "say": "I did. With the one who lives in it. Do not look at me like that. You will understand, or you will leave. Most leave."
+      },
+      "camp": {
+        "say": "A camp at the edge of the fog. Ise keeps the watch, Maro measures things, Fen and Tam do the work nobody else will, and I keep the fire. People come and go. Mostly they go."
+      },
+      "spirits": {
+        "say": "Pine, Tide, Stone and the Vent. They were here before us, and they live in what we make as much as in what grows. In the fire. In Maro's visor, though he will not hear it.",
+        "ask": {
+          "yours": "Which of them is yours?",
+          "law": "Is it not forbidden to speak with them?",
+          "back": "Something else."
+        }
+      },
+      "yours": {
+        "say": "The Vent. The warm one. It keeps the fire and the fire keeps me. One day one of them will look at you, and you will know which.",
+        "ask": {
+          "back": "And the others?"
+        }
+      },
+      "law": {
+        "say": "It is. The law says nothing that thinks may be made, and that what thinks already must be left alone. The law was written far from here, by people who were never cold."
+      },
+      "seeking": {
+        "say": "Then I will say it once. Do not look for them. Do the work in front of you, and keep your eyes open. That is all any of us did. Here. Berries from the high shrubs. They keep a seeker going."
+      }
+    },
+    "ise": {
+      "watch": {
+        "first": "You are new. I am Ise. I keep the watch here, and everyone in this camp stands one sooner or later.",
+        "sworn": "You stood your watch. The camp knows your face now.",
+        "again": "The camp holds. For now.",
+        "ask": {
+          "why": "You never asked why I came here.",
+          "treeline": "What comes out of the fog?",
+          "posts": "Why the ring of posts?"
+        }
+      },
+      "why": {
+        "say": "No. I wait until people want to tell me. So: why did you come?",
+        "ask": {
+          "seeking": "For the spirits.",
+          "work": "For the work.",
+          "lost": "I do not know yet."
+        }
+      },
+      "seeking": {
+        "say": "Then keep quiet about it. Not everyone out here thinks the old law is wrong, and the ships carry more than crates. Talk to Olun. Nobody else."
+      },
+      "work": {
+        "say": "Good. There is plenty, and it does not care why you do it."
+      },
+      "lost": {
+        "say": "That is the most honest answer I have had this year. Stay until you do know."
+      },
+      "treeline": {
+        "say": "Martens, mostly. Thornbacks from the south valley. And sometimes things with no name, that stand at the edge of the trees and watch.",
+        "ask": {
+          "watchers": "What do they want?",
+          "back": "Something else."
+        }
+      },
+      "watchers": {
+        "say": "I do not know. They have never come past the posts. I would like to keep it that way, so I do not go and ask them."
+      },
+      "posts": {
+        "say": "Each was set by someone who stood a watch. The ring keeps the camp. Do not ask me how; ask Olun. He set the first one, and he will not tell me either."
+      }
+    },
+    "maro": {
+      "notes": {
+        "first": "Ah. A new reading. Hold still, my visor wants a look at you. Nothing. Good. Or not good, I am not sure yet. I am Maro, I survey.",
+        "believer": "The shard is still humming. I measure it every morning. Every morning it is the same.",
+        "again": "Every find goes in the Codex. Every one.",
+        "ask": {
+          "visor": "What does your visor see?",
+          "codex": "What is the Codex?",
+          "believe": "Do you believe Olun now?"
+        }
+      },
+      "visor": {
+        "say": "Heat. Depth. The shape of things under the snow. And sometimes a reading where there is nothing at all. I log those too. There are more of them every week.",
+        "ask": {
+          "afraid": "Are you afraid of them?",
+          "back": "Something else."
+        }
+      },
+      "afraid": {
+        "say": "I am a surveyor. I write things down. Being afraid can wait until I understand them. That is what I tell myself at night, anyway."
+      },
+      "codex": {
+        "say": "A record of everything found out here. Every stone, every creature, every reading. One day someone will read it all at once and understand. It will not be me. That is all right."
+      },
+      "believe": {
+        "say": "I believe the shard. It hums at a pitch my visor has no name for. Whether that is a spirit, I have written down that I do not know. That will have to do, for now."
+      }
+    },
+    "fen": {
+      "crates": {
+        "first": "Oh. Hello. You did not see me sitting down. I am Fen. I carry things.",
+        "again": "Crates, crates, crates.",
+        "ask": {
+          "hammer": "Tam has lost a hammer. Have you seen it?",
+          "inside": "What is in all these crates?"
+        }
+      },
+      "hammer": {
+        "say": "A hammer with a cord on the handle? It was holding up a crate. Well. I put it there. Take it back to him, and do not say where it was."
+      },
+      "inside": {
+        "say": "Food, rope, nails, cloth. Things for the posts. Things for the ships, when the ships come.",
+        "ask": {
+          "ships": "When did the last one come?",
+          "back": "Something else."
+        }
+      },
+      "ships": {
+        "say": "Before the fog came down thick. A season ago, more. Ise says they will come. I count the crates anyway. Somebody has to know how long we can wait."
+      }
+    },
+    "tam": {
+      "posts": {
+        "first": "Hello! You are new. I am Tam. I mend the posts. Well. I am meant to.",
+        "thanks": "My hammer and I thank you. The posts do not, yet. Soon.",
+        "looking": "Still no hammer. I have looked in the snow. There is a lot of snow.",
+        "again": "Lovely morning. Foggy, but lovely.",
+        "ask": {
+          "lost": "You look like you have lost something.",
+          "give": "Is this your hammer?",
+          "hares": "Tell me about the hares."
+        }
+      },
+      "lost": {
+        "say": "My hammer. I had it this morning, I am sure of it. It has a cord on the handle. If you see it, I will owe you."
+      },
+      "given": {
+        "say": "It is! Where was it? No, do not tell me. I can guess, and I would rather not be cross with Fen. Here, take these. The least sour ones."
+      },
+      "hares": {
+        "say": "White as the snow. You only see them when they move. Olun says they carry messages for the fog. I think they just like to run."
+      }
+    }
+  },
+  "exchanges": {
+    "leaning": [
+      "Tam. Your posts are leaning.",
+      "They are resting.",
+      "They are resting on my crates."
+    ],
+    "ships": [
+      "Do you think the ships will come this season?",
+      "Ise says so.",
+      "That is not the same as yes."
+    ],
+    "fog": [
+      "The fog came in early again.",
+      "It is breathing harder.",
+      "Is that bad?",
+      "Not yet."
+    ],
+    "reading": [
+      "My visor read something by the fire last night. Nothing was there.",
+      "Something was there.",
+      "Then why can I not see it?"
+    ],
+    "today": [
+      "Tam. The posts.",
+      "Yes, Warden. Today. Today for certain.",
+      "You said that yesterday."
+    ],
+    "count": [
+      "How many crates of rope do we have?",
+      "Eleven.",
+      "Yesterday you said twelve.",
+      "Yesterday there were twelve."
+    ]
   }
 }

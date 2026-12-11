@@ -3,7 +3,7 @@
 // own character, places the others, and draws.
 
 import { loadContent } from '../load-content.js';
-import { C, S, ACT, NPC, NPC_BASE, DIALOG, PROTOCOL } from '../protocol.js';
+import { C, S, ACT, NPC, NPC_BASE, DIALOG, BARK, PROTOCOL } from '../protocol.js';
 import { STEP } from '../sim/content.js';
 import { UNIT, SHIFT, dist } from '../sim/motion.js';
 import { connect } from './link.js';
@@ -144,19 +144,32 @@ async function boot() {
     }
     refreshQuests();
   }
-  // What a person says, from the code the host sent.
-  function speak(who, what, q, s, line) {
+  // What a person says, from the code the host sent, and the answers you may give.
+  function speak(m) {
+    const [, who, what, q, s, line, node, ...opts] = m;
+    if (what === DIALOG.END) { panels.closeDialog(); dialogWho = -1; return; }
     const e = view.ents.get(who);
     if (!e) return;
-    const ns = npcStrings(e), kind = e.npc.kind;
+    const ns = npcStrings(e), kind = e.npc.kind, k = content.npcKinds[kind];
+    const ds = strings.dialogue?.[k.id] || {};
     const qs = q >= 0 ? questStrings(q) : null;
     let text = '', goal = '';
     if (what === DIALOG.CHAT) {
       const lines = ns.chatter?.length ? ns.chatter : ['…'];
       text = lines[line % lines.length];
+    } else if (what === DIALOG.NODE) {
+      const nd = k.tree?.nodes[node];
+      text = (nd && ds[nd.id]?.[nd.lines[line]?.id]) || '…';
     } else if (what === DIALOG.OFFER) {
       text = qs.offer;
       goal = `${ui.newQuest}: ${qs.name} · ${qs.steps[0]?.goal || ''}`;
+      audio.play('open');
+    } else if (what === DIALOG.ACCEPT) {
+      text = qs.accepted || qs.steps[0]?.remind || '';
+      goal = goalOf(q);
+      audio.play('gate', { i: 0 });
+    } else if (what === DIALOG.DECLINE) {
+      text = qs.declined || '…';
     } else if (what === DIALOG.REMIND) {
       const step = content.quests[q].steps[s], ss = qs.steps[s] || {};
       const own = step.npc === kind || (step.type === STEP.KILL && content.quests[q].giver === kind);
@@ -172,8 +185,22 @@ async function boot() {
       goal = `${ui.questDone}: ${qs.name}. ${rewardText(q)}`;
       audio.play('recorded');
     }
-    if (what === DIALOG.OFFER) audio.play('open');
-    panels.dialog(e.name, text, goal);
+    // the answers: to a quest offered, or those of the node the talk is at
+    const answers = [];
+    const pick = (i, said) => () => { talkedAt = performance.now(); panels.said(strings.you, said); send([C.CHOOSE, 0, who, i]); };
+    if (node === -2) {
+      answers.push({ text: qs.accept || ui.accept, pick: pick(0, qs.accept || ui.accept) });
+      answers.push({ text: qs.decline || ui.decline, pick: pick(1, qs.decline || ui.decline) });
+    } else if (node >= 0 && k.tree) {
+      const nd = k.tree.nodes[node];
+      for (const i of opts) {
+        const o = nd.options[i];
+        if (!o) continue;
+        const said = ds[nd.id]?.ask?.[o.id] ?? ui[o.id] ?? o.id;
+        answers.push({ text: said, pick: pick(i, said) });
+      }
+    }
+    panels.dialog(e.name, text, goal, answers);
     panels.said(e.name, text);
     dialogWho = who;
   }
@@ -260,11 +287,21 @@ async function boot() {
       }
       case S.HP: panels.setHp(m[1], m[2]); break;
       case S.QUEST: setQuest(m[1], m[2], m[3]); break;
-      case S.DIALOG: speak(m[1], m[2], m[3], m[4], m[5]); break;
+      case S.DIALOG: speak(m); break;
       case S.BARK: {
-        const e = view.ents.get(m[1]);
-        const lines = npcStrings(e).barks;
-        if (e && lines?.length) { e.said = lines[m[2] % lines.length]; e.saidAt = performance.now(); }
+        const [, who, line, set, ex] = m;
+        const e = view.ents.get(who);
+        if (!e) break;
+        let text = '';
+        if (set === BARK.EXCHANGE) text = strings.exchanges?.[content.exchanges[ex]?.id]?.[line] || '';
+        else {
+          const lines = set === BARK.GREET ? npcStrings(e).greets : npcStrings(e).barks;
+          if (lines?.length) text = lines[line % lines.length];
+        }
+        if (!text) break;
+        e.said = text; e.saidAt = performance.now();
+        // a word to you, or people talking near you, goes in the log too
+        if (set !== BARK.SELF && me?.known && Math.hypot(e.rx * UNIT - me.m.x, e.ry * UNIT - me.m.y) < 10 * UNIT) panels.said(e.name, text);
         break;
       }
       case S.NODE: nodeUntil.set(m[1], m[2]); break;
@@ -348,7 +385,10 @@ async function boot() {
   input.onUse = () => use(nearest());
   $('hint').onclick = () => use(nearest());
   input.onChat = () => panels.focusSay();
-  input.onKey = (code) => { if (code === 'Escape') panels.closeDialog(); };
+  input.onKey = (code) => {
+    if (code === 'Escape') panels.closeDialog();
+    else if (/^(Digit|Numpad)[1-9]$/.test(code)) panels.answer(Number(code.slice(-1)));
+  };
   // A click on a shrub or a thing on the ground: use it if it is within reach.
   input.onClick = (px, py) => {
     if (!me?.known) return;

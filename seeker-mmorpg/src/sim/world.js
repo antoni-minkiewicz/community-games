@@ -23,6 +23,10 @@ export function playerFields(content) {
     ['healAt'], // the tick the next point of health comes back, 0 for none due
     ['quest', Math.max(1, content.quests.length)], // per quest: 0 not begun, s + 1 on step s, steps + 1 done
     ['questN', Math.max(1, content.quests.length)], // per quest: how far into a step that counts
+    ['flag', Math.max(1, content.flags.length)], // per flag: 1 if the world's people remember it of you
+    // the conversation open now: with whom (npc + 1), at which node of their tree (+ 1), or
+    // which quest they offered (+ 1). Not saved: a loaded character is talking to nobody.
+    ['talkN'], ['talkNode'], ['talkQ'],
   ];
 }
 
@@ -35,6 +39,8 @@ export const NPC_FIELDS = [
   ['target'], // the player it is fighting, + 1 (0: nobody)
   ['nextAt'], // the tick it next does something
   ['swingAt'], // the tick it may next strike
+  ['greetAt'], // the tick it may next greet someone passing
+  ['chat'], ['chatLine'], ['chatWith'], // an exchange it leads (+ 1), the line it is on, with whom (+ 1)
 ];
 
 export const GROUND_FIELDS = [['place'], ['x'], ['y'], ['level'], ['item'], ['amt'], ['goneAt']];

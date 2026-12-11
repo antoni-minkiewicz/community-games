@@ -20,7 +20,8 @@ import { moveSlots, dropSlot, take, pickUp, removeGround, groundMessage } from '
 import { say } from './systems/talk.js';
 import { attack, beginFight, swing, dueHeal, eat, hpMessage } from './systems/fight.js';
 import { dueNpc, describeNpc } from './systems/npc.js';
-import { talk, questMessage } from './systems/quest.js';
+import { questMessage } from './systems/quest.js';
+import { talk, choose } from './systems/dialogue.js';
 
 const FREE = new Set([C.SAY, C.MOVE, C.DROP, C.EAT]);
 const MAX_FREE = 4;
@@ -154,6 +155,10 @@ function handle(world, ch, p, it, T) {
     }
     case C.TALK: {
       talk(world, ch, p, it[2], T);
+      return;
+    }
+    case C.CHOOSE: {
+      choose(world, ch, p, it[2], it[3], T);
       return;
     }
     case C.ATTACK: {

@@ -40,10 +40,12 @@ export function compileContent(raw) {
   const { npcKinds, npcKindId, spawns } = compileNpcs(raw, itemId);
   const { quests, questId } = compileQuests(raw, itemId, skillId, npcKindId);
   for (const k of npcKinds) if (k) k.gives = quests.map((q, i) => (q.giver === npcKindId[k.id] ? i : -1)).filter((i) => i >= 0);
+  const { flags, flagId, exchanges } = compileDialogue(raw, { itemId, skillId, npcKindId, npcKinds, questId, quests });
   const r = raw.rules;
   return {
     raw,
     items, itemId, skills, skillId, nodeKinds, nodeKindId, map, npcKinds, npcKindId, spawns, quests, questId,
+    flags, flagId, exchanges,
     rules: {
       speed: r.speed | 0,
       radius: r.radius | 0,
@@ -92,6 +94,8 @@ function compileNpcs(raw, itemId) {
         return { item: itemId[d.item], chance: d.chance | 0, amt: d.amt || 1 };
       }),
       barks: (strings[id]?.barks || []).length,
+      greets: (strings[id]?.greets || []).length,
+      tree: null, // their conversation, from dialogue.json
     });
   }
   const spawns = [];
@@ -127,6 +131,104 @@ function compileQuests(raw, itemId, skillId, npcKindId) {
     });
   }
   return { quests, questId };
+}
+
+// Conversations (dialogue.json). Each person who talks may have a tree: a "hub" node that a
+// conversation opens on, and nodes with lines (what they say, the first that fits) and
+// options (what you may answer, those that fit). Lines and options may carry a condition
+// ("if") and things that happen ("do"). An option goes "to" another node, or ends the talk.
+// The words are in strings.json, under dialogue.<person>.<node>.
+//
+//   if: { flag } { not: flag } { quest, is: none|active|done|begun, step } { has: item, count }
+//       { level: { skill: n } }, or a list of these, all of which must hold
+//   do: { set: flag(s) } { clear: flag(s) } { give: { item: n } } { take: { item: n } } { xp: { skill: n } }
+//
+// Flags are what a person remembers about you, per player. Exchanges are a few lines two
+// people say to each other when they stand near: { id: [speaker, speaker, ...] }.
+function compileDialogue(raw, { itemId, skillId, npcKindId, npcKinds, questId, quests }) {
+  const d = raw.dialogue || {};
+  const flags = [];
+  const flagId = {};
+  const flag = (name) => {
+    if (typeof name !== 'string' || !name) throw new Error(`a flag must be a name, not ${JSON.stringify(name)}`);
+    if (flagId[name] === undefined) { flagId[name] = flags.length; flags.push(name); }
+    return flagId[name];
+  };
+  const where = (at) => (what) => { throw new Error(`dialogue ${at}: ${what}`); };
+
+  function cond(c, at) {
+    if (!c) return null;
+    const fail = where(at);
+    const all = (Array.isArray(c) ? c : [c]).map((x) => {
+      const out = [];
+      for (const k of Object.keys(x)) if (!['flag', 'not', 'quest', 'is', 'step', 'has', 'count', 'level'].includes(k)) fail(`"${k}" is not a condition`);
+      if (x.flag) out.push({ flag: flag(x.flag), want: 1 });
+      if (x.not) out.push({ flag: flag(x.not), want: 0 });
+      if (x.quest) {
+        const q = questId[x.quest];
+        if (q === undefined) fail(`"${x.quest}" is not a quest`);
+        const n = quests[q].steps.length;
+        const range = x.step ? [x.step, x.step]
+          : { none: [0, 0], active: [1, n], done: [n + 1, n + 1], begun: [1, n + 1] }[x.is || 'begun'];
+        if (!range) fail(`"${x.is}" is not a quest state`);
+        out.push({ quest: q, lo: range[0], hi: range[1] });
+      }
+      if (x.has) {
+        if (!itemId[x.has]) fail(`"${x.has}" is not an item`);
+        out.push({ item: itemId[x.has], count: x.count | 0 || 1 });
+      }
+      if (x.level) for (const [s, v] of Object.entries(x.level)) {
+        if (skillId[s] === undefined) fail(`"${s}" is not a skill`);
+        out.push({ skill: skillId[s], level: v | 0 });
+      }
+      return out;
+    });
+    return all.flat();
+  }
+
+  function effects(e, at) {
+    if (!e) return null;
+    const fail = where(at);
+    const list = (v) => (Array.isArray(v) ? v : [v]);
+    const items = (o) => Object.entries(o).map(([i, n]) => { if (!itemId[i]) fail(`"${i}" is not an item`); return [itemId[i], n | 0 || 1]; });
+    for (const k of Object.keys(e)) if (!['set', 'clear', 'give', 'take', 'xp'].includes(k)) fail(`"${k}" is not something that can happen`);
+    return {
+      set: e.set ? list(e.set).map(flag) : [],
+      clear: e.clear ? list(e.clear).map(flag) : [],
+      give: e.give ? items(e.give) : [],
+      take: e.take ? items(e.take) : [],
+      xp: Object.entries(e.xp || {}).map(([s, v]) => { if (skillId[s] === undefined) fail(`"${s}" is not a skill`); return [skillId[s], v | 0]; }),
+    };
+  }
+
+  for (const [who, tree] of Object.entries(d.people || {})) {
+    const kind = npcKindId[who];
+    if (!kind) throw new Error(`dialogue for "${who}", who is not an npc kind`);
+    if (!npcKinds[kind].talk) throw new Error(`dialogue for "${who}", who does not talk`);
+    const ids = Object.keys(tree.nodes || {});
+    const nodeAt = Object.fromEntries(ids.map((id, i) => [id, i]));
+    const to = (id, at) => { if (nodeAt[id] === undefined) where(at)(`"${id}" is not a node`); return nodeAt[id]; };
+    const nodes = ids.map((id) => {
+      const nd = tree.nodes[id];
+      const at = `${who}.${id}`;
+      if (!nd.lines?.length) where(at)('a node needs at least one line');
+      return {
+        id,
+        lines: nd.lines.map((l) => ({ id: l.id, cond: cond(l.if, at), does: effects(l.do, at) })),
+        options: (nd.options || []).map((o) => ({ id: o.id, cond: cond(o.if, at), does: effects(o.do, at), to: o.to ? to(o.to, at) : -1 })),
+      };
+    });
+    npcKinds[kind].tree = { hub: to(tree.hub, who), nodes };
+  }
+
+  const exchanges = Object.entries(d.exchanges || {}).map(([id, speakers]) => {
+    const ks = speakers.map((s) => { if (!npcKindId[s]) throw new Error(`exchange "${id}" names "${s}", who is not an npc kind`); return npcKindId[s]; });
+    const b = ks.find((k) => k !== ks[0]);
+    if (!b) throw new Error(`exchange "${id}" needs two people`);
+    if (ks.some((k) => k !== ks[0] && k !== b)) throw new Error(`exchange "${id}" is for two people only`);
+    return { id, a: ks[0], b, lines: ks.map((k) => (k === ks[0] ? 0 : 1)) };
+  });
+  return { flags, flagId, exchanges };
 }
 
 // Experience needed for each level, 1 to 99, in whole numbers.

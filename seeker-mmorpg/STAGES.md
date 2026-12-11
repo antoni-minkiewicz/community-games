@@ -60,6 +60,16 @@ one. All of it is data: `content/npcs.json` (kinds and where they live), `conten
 (steps: talk, kill, bring), and the words in `content/strings.json`. The rules are in
 `src/sim/systems/npc.js`, `fight.js` and `quest.js`.
 
+**Conversations (stage-2 branch, 2026-12-11).** The five camp people have conversation trees
+with answers to choose (number keys or a click). They remember things about you per player
+(flags): a first meeting, what you told Ise about why you came (Olun brings it up later), and
+a small errand to return Tam's lost hammer, which Fen has. A quest offer can be turned down.
+People turn to watch a player who comes close and greet them, and two people standing near
+each other sometimes stop for a short exchange. The structure is `content/dialogue.json`
+(conditions: flags, quest stage, items carried, skill level; effects: set or clear flags,
+give or take items, experience); the words are in `content/strings.json` under `dialogue`
+and `exchanges`. The rules are in `src/sim/systems/dialogue.js`.
+
 ## Stage 2: two players over Tailscale
 
 Detail: [plans/stage-2-tailscale.md](plans/stage-2-tailscale.md).

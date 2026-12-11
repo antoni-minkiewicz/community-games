@@ -5,4 +5,4 @@ export { UNIT, SHIFT, HEAD, advance, travel, hits, norm, dist, isqrt, GAVE_UP, R
 export { step, enterWorld, leaveWorld, standStill, describeChunk, describePlayer, describeWho, describeSelf } from './step.js';
 export { newChanges } from './changes.js';
 export { toSave, fromSave, packSave, unpackSave, FORMAT } from './save.js';
-export { C, S, ACT, GOAL, NOTE, NPC, NPC_BASE, DIALOG } from './kinds.js';
+export { C, S, ACT, GOAL, NOTE, NPC, NPC_BASE, DIALOG, BARK } from './kinds.js';

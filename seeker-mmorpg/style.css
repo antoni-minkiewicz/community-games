@@ -46,6 +46,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #dialog #dialogGoal { font-size: 13px; color: var(--accent); }
 #dialog button { background: var(--slot); border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; }
 #dialog button:hover { border-color: var(--accent); }
+#dialogAnswers { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+#dialogAnswers:empty { display: none; }
+#dialogAnswers button { width: 100%; text-align: left; font-size: 14px; line-height: 1.35; padding: 5px 10px; }
+#dialogAnswers button i { font-style: normal; color: var(--dim); margin-right: 8px; }
 
 #side { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 #mini { width: 144px; height: 144px; image-rendering: pixelated; display: block; }

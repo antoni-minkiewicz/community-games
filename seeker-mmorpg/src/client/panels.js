@@ -98,18 +98,34 @@ export function createPanels(content, { onDrop, onSay, onEat }) {
   }
 
   // ---------------------------------------------------------------- talking with someone
-  let dialogOpen = false;
+  // answers: [{ text, pick }]. With none, only goodbye.
+  let dialogOpen = false, picks = [];
   $('dialogClose').textContent = strings.ui.goodbye;
   $('dialogClose').addEventListener('click', () => closeDialog());
-  function dialog(name, text, goal) {
+  function dialog(name, text, goal, answers = []) {
     $('dialogName').textContent = name;
     $('dialogText').textContent = text;
     $('dialogGoal').textContent = goal || '';
     $('dialogGoal').hidden = !goal;
+    const list = $('dialogAnswers');
+    list.textContent = '';
+    picks = answers.map((a) => a.pick);
+    answers.forEach((a, i) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      const n = document.createElement('i'); n.textContent = i < 9 ? String(i + 1) : '';
+      b.append(n, a.text);
+      b.addEventListener('click', () => a.pick());
+      li.append(b);
+      list.append(li);
+    });
+    $('dialogClose').hidden = answers.length > 0;
     $('dialog').hidden = false;
     dialogOpen = true;
   }
-  function closeDialog() { $('dialog').hidden = true; dialogOpen = false; }
+  function closeDialog() { $('dialog').hidden = true; dialogOpen = false; picks = []; }
+  // the answer with this number (from 1), if the dialogue is open and has one
+  function answer(i) { if (dialogOpen && picks[i - 1]) { picks[i - 1](); return true; } return false; }
 
   // ---------------------------------------------------------------- notes and talk
   let noteTimer = 0;
@@ -166,7 +182,7 @@ export function createPanels(content, { onDrop, onSay, onEat }) {
   return {
     setPack(slot, item, amt) { pack[slot] = item ? [item, amt] : null; drawSlot(slot); if (slot === chosen) choose(item ? slot : -1); },
     countItem(item) { let c = 0; for (const s of pack) if (s && s[0] === item) c += s[1]; return c; },
-    setXp, setHp, setQuests, dialog, closeDialog, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
+    setXp, setHp, setQuests, dialog, closeDialog, answer, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
     focusSay() { say.focus(); },
     hint(text) { const el = $('hint'); if (el.textContent !== text) el.textContent = text; el.hidden = !text; },
     trouble(text, fatal) { $('troubleText').textContent = text; $('trouble').hidden = false; $('troubleClose').hidden = !!fatal; },
