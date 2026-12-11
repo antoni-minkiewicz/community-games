@@ -14,7 +14,9 @@ in the order that makes each step a game:
 1. Refining and making, a store, tools with requirements. Finishes the first slice.
 2. Creatures that wander and come back: where one is at a tick follows from its home, the
    tick and the dice, so a thousand of them standing around cost nothing until a player is near.
-3. Combat on the tick, food, death.
+3. Combat on the tick, food, death. With it come the first four classes (Warden, Cantor,
+   Lancer, Augur), written out in [classes.md](classes.md). The other four are classes
+   milestone 2, after these have been played.
 4. Shops whose stock refills: stock is "so many at tick T", worked out when somebody looks.
 5. Trade between two players, confirmed twice by both.
 
