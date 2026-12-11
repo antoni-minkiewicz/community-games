@@ -8,7 +8,7 @@
 // intents: [[player, kind, ...args]]. Per player: the latest "go", one main intent (the last
 // wins) and a few free ones (say, move, drop). The order players are handled in rotates with the tick.
 
-import { C, S, GOAL, NOTE, ACT } from './kinds.js';
+import { C, S, GOAL, NOTE, ACT, NPC_BASE } from './kinds.js';
 import { newChanges, emit, tell } from './changes.js';
 import { rows } from './table.js';
 import { DUE, chunkOfPlayer, indexPlayer, unindexPlayer, addPlayer } from './world.js';
@@ -18,8 +18,11 @@ import { go, stepMover, moving, forgetMotion, moveMessage } from './systems/move
 import { useNode, nodeInReach, begin, attempt, stopAct } from './systems/gather.js';
 import { moveSlots, dropSlot, take, pickUp, removeGround, groundMessage } from './systems/pack.js';
 import { say } from './systems/talk.js';
+import { attack, beginFight, swing, dueHeal, eat, hpMessage } from './systems/fight.js';
+import { dueNpc, describeNpc } from './systems/npc.js';
+import { talk, questMessage } from './systems/quest.js';
 
-const FREE = new Set([C.SAY, C.MOVE, C.DROP]);
+const FREE = new Set([C.SAY, C.MOVE, C.DROP, C.EAT]);
 const MAX_FREE = 4;
 
 export function step(world, intents, ch = newChanges()) {
@@ -65,6 +68,8 @@ export function step(world, intents, ch = newChanges()) {
       const kind = Math.floor(v / 0x1000000), id = v % 0x1000000;
       if (kind === DUE.PLAYER) duePlayer(world, ch, id, T);
       else if (kind === DUE.GROUND) dueGround(world, ch, id, T);
+      else if (kind === DUE.NPC) dueNpc(world, ch, id, T);
+      else if (kind === DUE.HEAL) dueHeal(world, ch, id, T);
     }
   }
 
@@ -79,6 +84,8 @@ function duePlayer(world, ch, p, T) {
     if (stepMover(world, ch, p, T)) arrive(world, ch, p, T);
   } else if (P.act[p] === ACT.GATHER) {
     attempt(world, ch, p, T);
+  } else if (P.act[p] === ACT.FIGHT) {
+    swing(world, ch, p, T);
   }
 }
 
@@ -97,6 +104,8 @@ function arrive(world, ch, p, T) {
     else tell(ch, p, [S.NOTE, NOTE.CANNOT_REACH]);
   } else if (goal === GOAL.PICKUP) {
     pickUp(world, ch, p, t);
+  } else if (goal === GOAL.FIGHT) {
+    beginFight(world, ch, p, t, T);
   }
 }
 
@@ -141,6 +150,19 @@ function handle(world, ch, p, it, T) {
     }
     case C.SAY: {
       say(world, ch, p, it[2]);
+      return;
+    }
+    case C.TALK: {
+      talk(world, ch, p, it[2], T);
+      return;
+    }
+    case C.ATTACK: {
+      attack(world, ch, p, it[2], T);
+      return;
+    }
+    case C.EAT: {
+      const [, , slot] = it;
+      if (!okInt(slot) || !eat(world, ch, p, slot)) bad(ch, p);
       return;
     }
     default:
@@ -190,18 +212,27 @@ export function describePlayer(world, p) {
   const P = world.players.cols;
   const out = [[S.ENTER, p, P.place[p], P.x[p], P.y[p], P.level[p], P.rides[p], P.fx[p], P.fy[p], world.names[p] || world.keys[p]]];
   if (moving(P, p)) out.push(moveMessage(world, p, world.tick));
-  if (P.act[p]) {
+  if (P.act[p] === ACT.GATHER) {
     const n = P.actTarget[p];
     const kind = world.content.nodeKinds[world.content.map.nodes.kind[n]];
     out.push([S.ACT, p, P.act[p], n, P.actSince[p], kind.every]);
+  } else if (P.act[p] === ACT.FIGHT) {
+    out.push([S.ACT, p, P.act[p], NPC_BASE + P.actTarget[p], P.actSince[p], world.content.rules.beat]);
   }
   return out;
+}
+
+// A player or one of the world's people and creatures, by the one number that names either.
+export function describeWho(world, who) {
+  return who >= NPC_BASE ? describeNpc(world, who - NPC_BASE) : describePlayer(world, who);
 }
 
 export function describeChunk(world, key) {
   const out = [];
   const set = world.inChunk.get(key);
   if (set) for (const p of [...set].sort((a, b) => a - b)) out.push(...describePlayer(world, p));
+  const npcs = world.npcInChunk.get(key);
+  if (npcs) for (const n of [...npcs].sort((a, b) => a - b)) out.push(...describeNpc(world, n));
   const c = world.content.rules.chunk;
   const place = Math.floor(key / 65536), cy = (key >> 8) & 255, cx = key & 255;
   const G = world.ground.cols;
@@ -228,7 +259,7 @@ export function nodesInChunk(world, key) {
   return (key >>> 16) === 0 ? map.nodesByChunk.get(key) || [] : [];
 }
 
-// Everything owed to a player only: the backpack and experience. Sent on joining.
+// Everything owed to a player only: the backpack, experience, health and quests. Sent on joining.
 export function describeSelf(world, p) {
   const P = world.players.cols;
   const out = [];
@@ -236,6 +267,9 @@ export function describeSelf(world, p) {
   for (let i = 0; i < n; i++) if (P.packItem[p * n + i]) out.push([S.PACK, i, P.packItem[p * n + i], P.packAmt[p * n + i]]);
   const w = world.content.skills.length;
   for (let s = 0; s < w; s++) if (P.xp[p * w + s]) out.push([S.XP, s, P.xp[p * w + s]]);
+  out.push(hpMessage(world, p));
+  const q = Math.max(1, world.content.quests.length);
+  for (let i = 0; i < world.content.quests.length; i++) if (P.quest[p * q + i]) out.push(questMessage(world, p, i));
   return out;
 }
 

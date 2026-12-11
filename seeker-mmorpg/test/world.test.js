@@ -47,17 +47,25 @@ test('random play keeps the invariants for 50 000 ticks, and repeats', () => {
         else assert.equal(P.packAmt[p * n + i], 0);
         if (P.packItem[p * n + i] && !content.items[P.packItem[p * n + i]].stack) assert.equal(P.packAmt[p * n + i], 1);
       }
-      const prev = items.get(p) ?? 0;
-      assert.ok(P.xp[p] >= prev, 'experience never falls');
-      items.set(p, P.xp[p]);
+      const w = content.skills.length;
+      for (let k = 0; k < w; k++) {
+        const prev = items.get(p * w + k) ?? 0;
+        assert.ok(P.xp[p * w + k] >= prev, 'experience never falls');
+        items.set(p * w + k, P.xp[p * w + k]);
+      }
+      assert.ok(P.hurt[p] >= 0 && P.hurt[p] < 20 + 2 * 98, 'health stays between none and whole');
     }
   };
   const a = setup(6, 11);
   run(a.world, a.ps, a.bots, 50000, 5, (w) => { if (w.tick % 10 === 0) check(w); });
   const total = (w) => { let s = 0; const P = w.players.cols; for (let i = 0; i < P.packAmt.length; i++) s += P.packAmt[i]; for (const g of rows(w.ground)) s += w.ground.cols.amt[g]; return s; };
-  const xpSum = [...rows(a.world.players)].reduce((s, p) => s + a.world.players.cols.xp[p], 0);
-  assert.ok(total(a.world) <= xpSum / 25 * 2, 'no item exists that was not gathered');
+  const w = content.skills.length, forage = content.skillId.forage;
+  const xpSum = [...rows(a.world.players)].reduce((s, p) => s + a.world.players.cols.xp[p * w + forage], 0);
+  // every item was gathered, dropped by a creature, or given for a quest
+  assert.ok(total(a.world) <= xpSum / 25 * 2 + 2000, 'no item exists that was not gathered or earned');
   assert.ok(xpSum > 0, 'somebody gathered something');
+  const fought = [...rows(a.world.players)].reduce((s, p) => s + a.world.players.cols.xp[p * w + content.skillId.fight], 0);
+  assert.ok(fought > 0, 'somebody fought something');
   const b = setup(6, 11);
   run(b.world, b.ps, b.bots, 50000, 5);
   assert.equal(hashWorld(a.world), hashWorld(b.world));

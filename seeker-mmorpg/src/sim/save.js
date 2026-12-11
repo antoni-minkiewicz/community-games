@@ -9,9 +9,9 @@
 //   fromSave(content, s)  -> world
 
 import { saveTable, loadTable } from './table.js';
-import { createWorld, rebuild, settle } from './world.js';
+import { createWorld, rebuild, settle, NPC_FIELDS } from './world.js';
 
-export const FORMAT = 2;
+export const FORMAT = 3;
 
 // Each migration turns a parsed save of format n into one of format n + 1.
 // { world: [records], players: { key: [records] } }
@@ -41,6 +41,8 @@ const MIGRATIONS = {
     for (const recs of Object.values(s.players)) each(recs);
     return s;
   },
+  // 2 -> 3: people and creatures, health, quests. All new; nothing old changes shape.
+  2: (s) => s,
 };
 
 export function stableStringify(v) {
@@ -65,6 +67,12 @@ export function toSave(world) {
     if (left) rec.left = left;
     recs.push(rec);
   }
+  // the people and creatures, by their spawn's name, so the save survives a reordered list
+  for (const rec of saveTable(world.npcs)) {
+    const id = world.content.spawns[rec.row].id;
+    delete rec.row;
+    recs.push({ npc: id, ...rec });
+  }
   for (const g of saveTable(world.ground)) {
     g.item = world.content.items[g.item].id;
     recs.push({ ground: g });
@@ -75,6 +83,11 @@ export function toSave(world) {
     const key = world.keys[rec.row];
     if (rec.packItem) rec.packItem = rec.packItem.map((i) => (i ? world.content.items[i].id : 0));
     if (rec.xp) rec.xp = Object.fromEntries(rec.xp.map((v, i) => [world.content.skills[i].id, v]).filter(([, v]) => v));
+    if (rec.quest || rec.questN) {
+      const st = rec.quest || [], c = rec.questN || [];
+      rec.quest = Object.fromEntries(world.content.quests.map((q, i) => [q.id, [st[i] | 0, c[i] | 0]]).filter(([, v]) => v[0] || v[1]));
+      delete rec.questN;
+    }
     players[key] = lines([{ format: FORMAT, key, name: world.names[rec.row] || key }, { player: rec }]);
   }
   return { world: lines(recs), players };
@@ -99,7 +112,17 @@ export function fromSave(content, save) {
   world.tick = worldRecs[0].tick;
   const map = content.map;
   const groundRecs = [];
+  const N = world.npcs.cols;
+  const spawnRow = Object.fromEntries(content.spawns.map((sp, i) => [sp.id, i]));
+  const loadedNpc = new Set();
   for (const r of worldRecs.slice(1)) {
+    if (r.npc !== undefined) {
+      const n = spawnRow[r.npc];
+      if (n === undefined) continue; // no longer in the world
+      for (const [f] of NPC_FIELDS) N[f][n] = r[f] | 0;
+      loadedNpc.add(n);
+      continue;
+    }
     if (r.node) {
       const [x, y] = r.node;
       if (x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
@@ -115,6 +138,10 @@ export function fromSave(content, save) {
     }
   }
   loadTable(world.ground, groundRecs);
+  // someone new in the content, or a save from before there were any: they start now
+  for (let n = 0; n < content.spawns.length; n++) {
+    if (!loadedNpc.has(n) || N.nextAt[n] < world.tick) N.nextAt[n] = world.tick + 2 + ((n * 7) % 40);
+  }
 
   const P = world.players;
   for (const [key, recs] of Object.entries(players).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
@@ -124,6 +151,12 @@ export function fromSave(content, save) {
     if (rec.packItem) rec.packItem = rec.packItem.map((id) => (id ? content.itemId[id] || 0 : 0));
     if (rec.packItem && rec.packAmt) rec.packAmt = rec.packAmt.map((a, i) => (rec.packItem[i] ? a : 0));
     if (rec.xp) rec.xp = content.skills.map((s) => rec.xp[s.id] | 0);
+    if (rec.quest) {
+      const q = rec.quest;
+      rec.quest = content.quests.map((x) => (q[x.id] ? Math.min(q[x.id][0] | 0, x.steps.length + 1) : 0));
+      rec.questN = content.quests.map((x) => (q[x.id] ? q[x.id][1] | 0 : 0));
+    }
+    if (rec.healAt && rec.healAt < world.tick) rec.healAt = world.tick;
     if (rec.row < P.count && P.alive[rec.row]) rec.row = firstFree(P);
     loadTable(P, [rec]);
     world.keys[rec.row] = key;

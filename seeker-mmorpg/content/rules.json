@@ -7,5 +7,10 @@
   "packSlots": 28,
   "chunk": 32,
   "sayLength": 80,
-  "start": [31, 47]
+  "start": [31, 47],
+  "hp": 20,
+  "hpPerLevel": 2,
+  "regen": 24,
+  "beat": 5,
+  "talkReach": 640
 }

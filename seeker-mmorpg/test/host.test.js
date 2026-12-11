@@ -19,10 +19,12 @@ test('two players on a fake clock see each other walk', () => {
   assert.ok(move, 'Ana is told of Ben\'s run');
   assert.deepEqual(move.slice(5, 9), [x0, y0, 1024, 0]);
   assert.ok(nb.some((m) => m[0] === S.TICK && m[2] === 1), 'Ben\'s intent is acknowledged');
-  // one message for the whole run, then silence, however long he runs
-  const before = na.length;
+  // one message for the whole run, then silence, however long he runs (the camp's people
+  // and creatures go about their business meanwhile: they are not Ben)
+  const aboutBen = () => na.filter((m) => m[0] !== S.TICK && m[1] === b.p).length;
+  const before = aboutBen();
   for (let i = 0; i < 12; i++) host.tick();
-  assert.equal(na.length, before, 'nothing is sent while nothing new happens');
+  assert.equal(aboutBen(), before, 'nothing is sent while nothing new happens');
   // and from that one message Ana's page can work out exactly where Ben is
   const m = { x: move[5], y: move[6], fx: 0, fy: 0, hx: move[7], hy: move[8], wOn: move[9], wx: move[10], wy: move[11] };
   for (let t = move[2]; t < host.world.tick; t++) advance(content.map, content.rules.speed, content.rules.radius, m);

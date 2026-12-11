@@ -3,14 +3,14 @@
 
 import { compileContent } from './sim/content.js';
 
-export const CONTENT_FILES = ['legend.json', 'items.json', 'skills.json', 'nodes.json', 'rules.json', 'strings.json'];
+export const CONTENT_FILES = ['legend.json', 'items.json', 'skills.json', 'nodes.json', 'rules.json', 'strings.json', 'npcs.json', 'quests.json'];
 
 export async function loadRawContent(read) {
-  const [legend, items, skills, nodes, rules, strings, map] = await Promise.all([
+  const [legend, items, skills, nodes, rules, strings, npcs, quests, map] = await Promise.all([
     ...CONTENT_FILES.map(async (f) => JSON.parse(await read(f))),
     read('maps/start.map.txt'),
   ]);
-  return { legend, items, skills, nodes, rules, strings, map };
+  return { legend, items, skills, nodes, rules, strings, npcs, quests, map };
 }
 
 export async function loadContent(read) {
