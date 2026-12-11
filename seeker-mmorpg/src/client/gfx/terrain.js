@@ -3,7 +3,9 @@ import { PAL } from './palette.js';
 import { worldMaterial, glowMaterial, figureMaterial, paint } from './materials.js';
 import { groundMaterial, waterMaterial } from './ground.js';
 import { treeGeometries } from './trees.js';
-import { treeAt, isTree, treeTop, shadesGround } from './stands.js';
+import { isTree, treeTop, shadesGround } from './stands.js';
+import { chunkTrees, treeProps, packTrees } from './grove.js';
+import { farTreeMaterial, treeMesh, treeShapes, cutNear, FAR_U } from './far.js';
 import { createModels, placeInstance } from './models.js';
 import { Builder, mat } from './build.js';
 import { standinGeometry, standinDef, campGeometry } from './standins.js';
@@ -24,7 +26,9 @@ import './built/wall.js';
 //
 //   const t = createTerrain({ map, legend, nodeKinds, scene, M })
 //   t.groundY(x, z)     the ground's height under a point
-//   t.update(cam)       make and drop chunks round the camera (a THREE.Vector3 in metres)
+//   t.update(cam, look) make and drop chunks round the camera (a THREE.Vector3 in metres);
+//                       look, where it faces (optional): with the way it moves, the chunks
+//                       ahead are made first
 //   t.setNode(n, ready) a shrub's berries, a heap's glint
 //   t.trunkAt(x, z)     a trunk the camera should keep out of
 //   t.canopy(x, z)      the treetops (or the ground) under a point
@@ -36,9 +40,10 @@ const CHUNK = 32;
 const RADIUS = 9; // chunks each way that are drawn (288 tiles: past the fog's 380 m)
 const KEEP = RADIUS + 2; // and kept, so walking back and forth does not make them again
 const BUILD_MS = 7; // time a frame may spend making chunks
-// how far (metres, to the chunk's nearest edge) the ground is drawn a tile a quad, two, four
+// how far (metres from the eye to the nearest of the chunk, its height and its trees'
+// included) the ground is drawn a tile a quad, two, four
 const GROUND_LOD = [110, 230];
-// and the trees in full, simpler, and as spires
+// and the trees in full, simpler, and far (one draw for the chunk's trees, gfx/far.js)
 const TREE_LOD = [55, 140];
 
 const hash = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -211,8 +216,10 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
   const fieldAt = (f, x, z) => (f ? f.d[(z - f.z0) * GW + x - f.x0] : 12);
 
   // ---------------------------------------------------------------- shared things
-  const groundMat = groundMaterial();
-  const waterMat = waterMaterial({ opacity: 0.86 });
+  // the ground and the water drop what lies past the near band when the far land is drawn
+  const groundMat = cutNear(groundMaterial());
+  const waterMat = cutNear(waterMaterial({ opacity: 0.86 }));
+  const farMat = farTreeMaterial({ near: true }), SHAPES = treeShapes(), TREE_OF = treeProps(legend);
   const solid = worldMaterial();
   const treeMat = worldMaterial({ rime: 0.45, sway: true });
   const tallMat = worldMaterial({ sway: true, rime: 0.3 });
@@ -375,23 +382,26 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     const chars = charsOf(cx, cy), x0 = cx * CHUNK, z0 = cy * CHUNK;
     const group = new THREE.Group();
     const field = shoreField(cx, cy);
-    const ch = { cx, cy, group, field, ground: null, groundStep: 0, trees: [], treeLod: -1, trunks: new Map(), fires: [], nodes: [], tall: new Uint8Array(CHUNK * CHUNK) };
+    const ch = { cx, cy, group, field, ground: null, groundStep: 0, trees: [], far: null, treeLod: -1, trunks: new Map(), fires: [], nodes: [], tall: new Uint8Array(CHUNK * CHUNK), lo: 0, hi: 0 };
+    // how high the chunk's ground lies, for how far it is from an eye over it
+    ch.lo = Infinity; ch.hi = -Infinity;
+    for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) { const h = Math.max(-1, landH(x0 + i * 8, z0 + j * 8)); ch.lo = Math.min(ch.lo, h); ch.hi = Math.max(ch.hi, h); }
     const water = field && waterMesh(cx, cy, chars, field);
     if (water) group.add(water);
     // what stands on each tile
     const trees = new Map(), models = new Map(), standins = new Map(), blocks = new Map();
     const inMap = cx >= 0 && cy >= 0 && x0 < W && z0 < H;
+    // the trees, listed as the far land lists them (gfx/grove.js)
+    for (const t of chunkTrees(chars, x0, z0, TREE_OF)) {
+      if (!trees.has(t.kind)) trees.set(t.kind, []);
+      trees.get(t.kind).push(t);
+      ch.tall[t.i] = t.ht > 10 ? 2 : 1;
+    }
     for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
       const c = chars[j * CHUNK + i], x = x0 + i, y = z0 + j;
       if (T.raised[c]) { if (!blocks.has(c)) blocks.set(c, []); blocks.get(c).push([x, y]); }
-      const tree = T.tree[c], prop = T.prop[c];
-      if (tree) {
-        const t = treeAt(tree, x, y);
-        if (!trees.has(t.kind)) trees.set(t.kind, []);
-        t.x = x + 0.5 + (hash(x + 1, y) - 0.5) * 0.4; t.z = y + 0.5 + (hash(x, y + 1) - 0.5) * 0.4; t.seed = hash(x, y + 7);
-        trees.get(t.kind).push(t);
-        ch.tall[j * CHUNK + i] = t.ht > 10 ? 2 : 1;
-      } else if (prop && MODELS[prop]) {
+      const prop = T.tree[c] ? '' : T.prop[c]; // the trees are listed above
+      if (prop && MODELS[prop]) {
         if (!models.has(prop)) models.set(prop, []);
         models.get(prop).push([x, y]);
       } else if (prop) {
@@ -400,9 +410,11 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
       }
       if (T.node[c] && inMap) { const n = map.nodeIdAt(x, y); if (n >= 0) ch.nodes.push(n); }
     }
-    // the trees, one instanced mesh per kind; their level of detail is set by update()
+    // the trees near, one instanced mesh per kind; far, all of them in one (gfx/far.js), in
+    // the same colours; which is shown is set by update()
+    const all = [], ys = [], tones = [];
     for (const [kind, list] of trees) {
-      const mesh = new THREE.InstancedMesh(geos[kind][2], treeMat, list.length);
+      const mesh = new THREE.InstancedMesh(geos[kind][1], treeMat, list.length);
       list.forEach((t, i) => {
         // turned its own way, then leaning its own way; the stand's cast over its colours
         Q.setFromAxisAngle(UP, t.seed * 40).premultiply(Q2.setFromAxisAngle(Pv.set(Math.cos(t.leanTurn), 0, Math.sin(t.leanTurn)), t.lean));
@@ -412,11 +424,18 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
         const v = 0.82 + 0.3 * ((t.seed * 7.13) % 1);
         mesh.setColorAt(i, col.setRGB(v * 0.97 * t.tint[0], v * t.tint[1], v * 1.02 * t.tint[2]));
         if (t.trunk) addTrunk(ch, t.x, t.z, t.trunk + 0.45);
+        all.push(t); ys.push(Pv.y + t.sink); tones.push([col.r, col.g, col.b]);
       });
       mesh.computeBoundingSphere();
       mesh.userData.kind = kind;
+      mesh.visible = false;
       ch.trees.push(mesh);
       group.add(mesh);
+    }
+    if (all.length) {
+      ch.far = treeMesh(packTrees(all, ys, SHAPES.per, SHAPES.counts, M, tones), farMat);
+      ch.far.visible = false;
+      group.add(ch.far);
     }
     // the camp's things
     for (const [prop, list] of models) {
@@ -484,18 +503,24 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     scene.remove(ch.group);
     ch.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
-      else if (o.isMesh && (o === ch.ground || o.material === waterMat || o.userData.built)) o.geometry.dispose();
+      else if (o.isMesh && (o === ch.ground || o === ch.far || o.material === waterMat || o.userData.built)) o.geometry.dispose();
     });
     for (const n of ch.nodes) nodeShows.delete(n);
   }
 
   // ---------------------------------------------------------------- following the camera
-  const cam = { x: 0, z: 0 };
-  const distTo = (ch) => { // metres from the camera to the chunk's nearest edge
+  const cam = { x: 0, y: 0, z: 0 };
+  // metres from the eye to the nearest of the chunk: across the ground to its nearest edge,
+  // and up or down to its ground (lo to hi) and, for the trees, to their tops
+  const across = (ch) => {
     const x0 = ch.cx * CHUNK * M, z0 = ch.cy * CHUNK * M, s = CHUNK * M;
     return Math.hypot(Math.max(x0 - cam.x, 0, cam.x - x0 - s), Math.max(z0 - cam.z, 0, cam.z - z0 - s));
   };
+  const distTo = (ch, top = 0) => Math.hypot(across(ch), Math.max(ch.lo - cam.y, 0, cam.y - ch.hi - top));
   function setLod(ch) {
+    // wholly past where the far land takes over (gfx/far.js): not drawn at all
+    const cut = FAR_U.uCut.value;
+    ch.group.visible = across(ch) < cut.x + cut.y;
     const d = distTo(ch);
     const step = d < GROUND_LOD[0] ? 1 : d < GROUND_LOD[1] ? 2 : 4;
     if (step !== ch.groundStep) {
@@ -504,24 +529,44 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
       ch.groundStep = step;
       ch.group.add(ch.ground);
     }
-    const lod = d < TREE_LOD[0] ? 0 : d < TREE_LOD[1] ? 1 : 2;
-    if (lod !== ch.treeLod) { ch.treeLod = lod; for (const m of ch.trees) m.geometry = geos[m.userData.kind][lod]; }
+    const dt = distTo(ch, 30);
+    const lod = dt < TREE_LOD[0] ? 0 : dt < TREE_LOD[1] ? 1 : 2;
+    if (lod !== ch.treeLod) {
+      ch.treeLod = lod;
+      for (const m of ch.trees) { m.visible = lod < 2; if (lod < 2) m.geometry = geos[m.userData.kind][lod]; }
+      if (ch.far) ch.far.visible = lod === 2;
+    }
   }
   const fires = [];
   function refreshFires() {
     fires.length = 0;
     for (const ch of chunks.values()) fires.push(...ch.fires);
   }
-  let lastX = Infinity, lastZ = Infinity;
-  function update(camera) {
-    cam.x = camera.x; cam.z = camera.z;
+  let lastX = Infinity, lastY = Infinity, lastZ = Infinity;
+  // the way the camera goes (smoothed, metres a frame) and how fast
+  const heading = { x: 0, z: 0, px: NaN, pz: NaN };
+  function update(camera, look = null) {
+    if (!Number.isNaN(heading.px)) {
+      const mx = camera.x - heading.px, mz = camera.z - heading.pz;
+      if (Math.hypot(mx, mz) < 50) { heading.x += (mx - heading.x) * 0.1; heading.z += (mz - heading.z) * 0.1; }
+    }
+    heading.px = camera.x; heading.pz = camera.z;
+    cam.x = camera.x; cam.y = camera.y; cam.z = camera.z;
     const ccx = Math.floor(cam.x / M / CHUNK), ccy = Math.floor(cam.z / M / CHUNK);
     const t0 = performance.now();
-    // the missing chunks in reach, nearest first, as time allows
+    // the missing chunks in reach, nearest first, but those ahead (the way it goes, or else
+    // the way it looks) sooner: up to half as far again as they are
+    let hx = heading.x, hz = heading.z, hl = Math.hypot(hx, hz), ahead = Math.min(1, hl / 0.3);
+    if (hl < 0.05 && look) { hx = look.x; hz = look.z; hl = Math.hypot(hx, hz); ahead = 0.6; }
+    if (hl > 1e-6) { hx /= hl; hz /= hl; } else ahead = 0;
+    const fx = cam.x / M / CHUNK - 0.5, fz = cam.z / M / CHUNK - 0.5;
     const want = [];
     for (let dy = -RADIUS; dy <= RADIUS; dy++) for (let dx = -RADIUS; dx <= RADIUS; dx++) {
       const k = keyOf(ccx + dx, ccy + dy);
-      if (!chunks.has(k)) want.push([dx * dx + dy * dy, ccx + dx, ccy + dy, k]);
+      if (chunks.has(k)) continue;
+      const ox = ccx + dx - fx, oz = ccy + dy - fz, d = Math.hypot(ox, oz);
+      const along = d > 1.5 ? Math.max(0, (ox * hx + oz * hz) / d) : 0;
+      want.push([d * (1 - 0.5 * ahead * along), ccx + dx, ccy + dy, k]);
     }
     if (want.length) {
       want.sort((a, b) => a[0] - b[0]);
@@ -536,8 +581,8 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
       if (made) refreshFires();
     }
     // detail by distance, again when the camera has moved a little
-    if (Math.hypot(cam.x - lastX, cam.z - lastZ) > 6) {
-      lastX = cam.x; lastZ = cam.z;
+    if (Math.hypot(cam.x - lastX, cam.y - lastY, cam.z - lastZ) > 6) {
+      lastX = cam.x; lastY = cam.y; lastZ = cam.z;
       let dropped = false;
       for (const [k, ch] of chunks) {
         if (Math.max(Math.abs(ch.cx - ccx), Math.abs(ch.cy - ccy)) > KEEP) { dropChunk(ch); chunks.delete(k); dropped = true; continue; }
