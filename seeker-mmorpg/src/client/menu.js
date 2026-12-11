@@ -12,7 +12,7 @@ import { GIANTS } from './gfx/horizon.js';
 const KEEP = 'seeker-mmorpg-settings';
 const DEFAULTS = {
   pixels: 'auto', fov: 52, bright: 1, cap: 0, fps: false, giants: GIANTS,
-  hud: 0.75, hudOn: true, look: 1, text: 'clear', helper: true,
+  hud: 0.75, hudOn: true, look: 1, helper: true,
   master: 0.85, music: 0.85, sfx: 0.8, ambience: 0.5,
 };
 const PIXELS = [['auto', 'Auto'], ['sharp', 'Sharp'], ['fine', 'Fine'], ['standard', 'Standard'], ['chunky', 'Chunky']];
@@ -105,7 +105,6 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
       ];
       case 'interface': return [
         choice('Interface size', 'hud', HUD),
-        choice('Text', 'text', [['clear', 'Clear'], ['pixel', 'Pixel']]),
         onOff('Interface', 'hudOn', 'Shown', 'Hidden'),
         onOff('Quest helper', 'helper', 'On', 'Off'),
         choice('Look speed', 'look', LOOK, (v) => `${Math.round(v * 100)}%`),
@@ -157,7 +156,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
     guide: 'For trying this build: what is in, what to try, and what is still being made.',
     video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly. Mountains in the fog: the tops of far mountains stand clear over the fog as pale shapes, or the fog takes them too.',
     dev: 'Cheats for trying things out. They change this world: a Story character keeps what they do.',
-    interface: 'Interface size is the size of the panels and text. Text: Clear sets what is said and described in a smooth font, easier to read; Pixel keeps all of it in pixels. H hides the interface, and shows it again. Quest helper: the arrow, the beam and the quest marks on the maps that lead you to what a quest wants. G turns it on and off.',
+    interface: 'Interface size is the size of the panels and text. H hides the interface, and shows it again. Quest helper: the arrow, the beam and the quest marks on the maps that lead you to what a quest wants. G turns it on and off.',
   };
   const KEYS = touch
     ? [['Left thumb', 'move'], ['Drag', 'look'], ['Pinch', 'come closer or step back'], ['Tap', 'pick or take what you tap, when it is near'], ['Jump', 'jump'], ['Menu', 'this menu']]

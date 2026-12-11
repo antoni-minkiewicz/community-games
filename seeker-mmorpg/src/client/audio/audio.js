@@ -60,6 +60,7 @@ function wav(l, r, rate) {
 const CARVE_RING = 27;
 const CARVE_DIP = 48;
 const CARVE_VOICES = 0.12;
+const CARVE_STEPS = 0.05;   // footsteps: walking must not pump the music
 const DUCK_MAX = 0.75;
 
 export class Audio {
@@ -118,6 +119,8 @@ export class Audio {
     this.tremLfo.connect(this.tremDepth); this.tremDepth.connect(this.trem.gain); this.tremLfo.start();
     this.amb = ctx.createGain(); this.amb.connect(this.tone);
     this.sfx = ctx.createGain(); this.sfx.connect(this.out);
+    // footsteps: as loud as the effects, but they barely carve the music (CARVE_STEPS)
+    this.stepBus = ctx.createGain(); this.stepBus.connect(this.out);
     // the artifacts' voices: under the effects' volume, through the cabin's walls
     this.voiceBus = ctx.createGain();
     // a guard on the artifacts' voices: untouched at any level they are meant to reach (a
@@ -338,6 +341,7 @@ export class Audio {
     this.music.gain.setTargetAtTime(this.vol.music * 0.9, t, 0.2);
     this.verbOut.gain.setTargetAtTime(this.vol.music * 0.85, t, 0.2);
     this.sfx.gain.setTargetAtTime(this.vol.sfx, t, 0.05);
+    this.stepBus.gain.setTargetAtTime(this.vol.sfx, t, 0.05);
     this.amb.gain.setTargetAtTime(this.vol.ambience, t, 0.2);
     this.voiceBus.gain.setTargetAtTime(this.vol.sfx, t, 0.2);
     this.engineBus.gain.setTargetAtTime(this.vol.sfx, t, 0.2);
@@ -790,6 +794,8 @@ export class Audio {
     this.sfx.connect(trig);
     const fromVoices = ctx.createGain(); fromVoices.gain.value = CARVE_VOICES;
     this.voiceBus.connect(fromVoices); fromVoices.connect(trig);
+    const fromSteps = ctx.createGain(); fromSteps.gain.value = CARVE_STEPS;
+    this.stepBus.connect(fromSteps); fromSteps.connect(trig);
     const rect = shaper((x) => Math.abs(x));
     trig.connect(rect);
     // the cut, at audio rate
@@ -1059,8 +1065,8 @@ export class Audio {
         this.note(pitch(10 + ((o.i || 0) % 5)), { wave: 'soft', attack: 0.5, release: 6, gain: 0.034, linear: true, cutoff: 900, verb: 1.1 });
         break;
       case 'step':
-        this.hiss({ type: 'lowpass', freq: 340, attack: 0.002, release: 0.09, gain: 0.06 * (o.gain ?? 1), pink: true });
-        this.note(R * 2, { type: 'sine', attack: 0.002, release: 0.08, gain: 0.025 * (o.gain ?? 1), dest: S });
+        this.hiss({ type: 'lowpass', freq: 340, attack: 0.002, release: 0.09, gain: 0.06 * (o.gain ?? 1), pink: true, dest: this.stepBus });
+        this.note(R * 2, { type: 'sine', attack: 0.002, release: 0.08, gain: 0.025 * (o.gain ?? 1), dest: this.stepBus });
         break;
       case 'ui':
         this.note(pitch(13), { wave: 'soft', attack: 0.01, release: 0.18, gain: 0.016, cutoff: 700, dest: S });

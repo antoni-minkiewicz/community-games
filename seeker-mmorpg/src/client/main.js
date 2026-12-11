@@ -157,7 +157,6 @@ async function boot() {
     scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov, giants: st.giants });
     $('world').style.filter = st.bright === 1 ? '' : `brightness(${st.bright})`;
     document.body.classList.toggle('nohud', !st.hudOn);
-    document.body.classList.toggle('pixeltext', st.text === 'pixel');
     if (panels && helperWas !== undefined && helperWas !== st.helper) panels.note(st.helper ? (ui.helperOn || 'Quest helper on') : (ui.helperOff || 'Quest helper off: G turns it back on'));
     helperWas = st.helper;
     $('fps').hidden = !st.fps;

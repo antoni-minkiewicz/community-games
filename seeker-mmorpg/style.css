@@ -5,8 +5,6 @@
    Colors are the Codex's interface palette; the cold glow is the one accent. */
 
 @font-face { font-family: 'Seeker Pixel'; src: url('assets/fonts/SeekerPixel.woff2') format('woff2'); font-display: block; }
-@font-face { font-family: 'Tektur Pixel 30'; src: url('assets/fonts/TekturPixel30.woff2') format('woff2'); font-display: block; }
-@font-face { font-family: 'Tektur'; src: url('assets/fonts/Tektur-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
 
 :root {
   --u: 3px;
@@ -19,13 +17,10 @@
   --px: calc(var(--t) * 10); --lh: calc(var(--t) * 12);
   --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
   --gap: calc(var(--u) * 5);
-  /* sentences (what people say, quest goals, the talk, descriptions) are set in Tektur, the
-     pixel font's smooth sister, to be read at length; names, titles and keys stay in pixels.
-     The Interface page can turn all text back to pixels (body.pixeltext). */
-  --read: 'Tektur', ui-sans-serif, system-ui, sans-serif; --rs: calc(var(--t) * 7.5); --rlh: calc(var(--t) * 11);
+  /* one font for everything: The Seeker's pixel font */
   --cut1: polygon(var(--u) 0, calc(100% - var(--u)) 0, calc(100% - var(--u)) var(--u), 100% var(--u), 100% calc(100% - var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - var(--u)) 100%, var(--u) 100%, var(--u) calc(100% - var(--u)), 0 calc(100% - var(--u)), 0 var(--u), var(--u) var(--u));
   --cut2: polygon(calc(var(--u) * 2) 0, calc(100% - var(--u) * 2) 0, calc(100% - var(--u) * 2) var(--u), calc(100% - var(--u)) var(--u), calc(100% - var(--u)) calc(var(--u) * 2), 100% calc(var(--u) * 2), 100% calc(100% - var(--u) * 2), calc(100% - var(--u)) calc(100% - var(--u) * 2), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - var(--u) * 2) calc(100% - var(--u)), calc(100% - var(--u) * 2) 100%, calc(var(--u) * 2) 100%, calc(var(--u) * 2) calc(100% - var(--u)), var(--u) calc(100% - var(--u)), var(--u) calc(100% - var(--u) * 2), 0 calc(100% - var(--u) * 2), 0 calc(var(--u) * 2), var(--u) calc(var(--u) * 2), var(--u) var(--u), calc(var(--u) * 2) var(--u));
-  font-family: 'Seeker Pixel', 'Tektur', ui-monospace, monospace; font-size: var(--px); line-height: var(--lh);
+  font-family: 'Seeker Pixel', ui-monospace, monospace; font-size: var(--px); line-height: var(--lh);
   color: var(--text);
 }
 * { box-sizing: border-box; }
@@ -92,7 +87,6 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 .aq { display: block; width: 100%; text-align: left; padding: var(--u) calc(var(--u) * 3); background: var(--well); clip-path: var(--cut1); border-left: var(--u) solid transparent; }
 .aq b { display: block; font-weight: normal; color: var(--gold); }
 .aq span { display: block; color: var(--muted); white-space: normal; }
-body:not(.pixeltext) .aq span { font-family: var(--read); font-size: var(--rs); line-height: var(--rlh); }
 .aq.on { border-left-color: var(--gold); background: #1b2029; }
 .aq.on span { color: var(--text); }
 .aq.mark b { color: var(--glow); }
@@ -183,13 +177,6 @@ body:has(#fps:not([hidden])) #left { top: calc(var(--gap) + var(--st) + var(--lh
 body:has(#dialog:not([hidden])) #hint { visibility: hidden; }
 #dialogClose { margin-left: auto; }
 
-/* ---------------------------------------------------------------- sentences, to be read (see --read) */
-body:not(.pixeltext) :is(#dialogText, #dialogGoal, #dialogAnswers .btn span, #dialogFoot .btn span:not(.kc), #log p, #say, #questList span, #about p, #tip .a, #labels div q, #hangar .hnote, .menu .mtext, .front .mtext, .front p) {
-  font-family: var(--read); font-size: var(--rs); line-height: var(--rlh); letter-spacing: 0.01em;
-  -webkit-font-smoothing: antialiased; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
-}
-body:not(.pixeltext) #dialogText { font-size: calc(var(--rs) * 1.12); line-height: calc(var(--rlh) * 1.12); }
-body:not(.pixeltext) #log p { margin: calc(var(--u) * 0.5) 0; }
 
 /* ---------------------------------------------------------------- talk */
 #chat { position: fixed; left: calc(var(--gap) + var(--sl)); bottom: calc(var(--gap) + var(--sb)); width: min(calc(var(--u) * 140), 46vw); pointer-events: none; }
@@ -443,9 +430,9 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .front .fsteps { display: inline-grid; grid-template-columns: repeat(4, calc(var(--u) * 8)); gap: var(--u); height: calc(var(--u) * 2); }
 .front .fsteps i { background: var(--empty); }
 .front .fsteps i.on { background: var(--gold); }
-/* the title: Low Pass's name in Tektur Pixel 30 */
+/* the title: the name, large, in the same pixel font */
 .front .ftitle { display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
-.front .ftitle .tname { font-family: 'Tektur Pixel 30', 'Tektur', sans-serif; font-size: calc(var(--u) * 30); line-height: 1; letter-spacing: calc(var(--u) * 3); }
+.front .ftitle .tname { font-size: calc(var(--t) * 50); line-height: 1; letter-spacing: calc(var(--u) * 3); }
 .front .ftitle .tsub { color: var(--muted); letter-spacing: var(--t); white-space: nowrap; }
 .front[data-screen="title"] .fplate { background: none; border-color: transparent; clip-path: none; padding-left: 0; }
 .front[data-screen="title"] .fplate .mrow { min-height: calc(var(--lh) * 1.25); }

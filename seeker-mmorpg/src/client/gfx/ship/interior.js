@@ -590,7 +590,7 @@ export class Interior {
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.fillStyle = '#29303e';
     ctx.fillRect(4, 4, c.width - 8, 1);
-    ctx.font = '8px monospace';
+    ctx.font = "8px 'Seeker Pixel', monospace";
     ctx.fillStyle = '#91cbde';
     ctx.fillText(name.toUpperCase(), 6, 14);
     ctx.fillStyle = flying ? '#abe3d9' : '#8a919e';
