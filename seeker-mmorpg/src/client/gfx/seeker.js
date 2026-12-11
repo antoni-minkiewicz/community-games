@@ -9,7 +9,7 @@ import { Builder, mat } from './build.js';
 // Copied from Low Pass (lowpass/src/ship/seeker.js), whose geometry and poses were adapted
 // from Soundings (TheSeekerGame/community-games, soundings/src/actors/player.js), MIT OR
 // Apache-2.0. Changed here: a choice of cloth (others wear the Codex's neutral figure),
-// this game's material, and poses for picking and for a hop.
+// this game's material, and poses for picking, for a hop and for a fight.
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -285,6 +285,69 @@ export function hopPose(o, t) {
   o.lHip = -0.55 * up - 0.1; o.rHip = -0.2 * up + 0.15; o.lKnee = 0.3 + 1.0 * up; o.rKnee = 0.3 + 0.7 * up;
   o.lSh = -0.25 * up; o.rSh = -0.25 * up; o.lShZ = 0.15 + 0.35 * up; o.rShZ = -0.15 - 0.35 * up; o.lEl = -0.5; o.rEl = -0.5;
   o.chestRx = 0.05; o.headRx = -0.08 * up; o.back = 0.1 + 0.4 * up; o.cape = 0.2 + 0.5 * up; o.flutter = 1;
+  return o;
+}
+
+// Ready to fight: weight low and feet apart, the left foot leading, turned a little side-on,
+// both hands up before the chest. t in seconds, for a slow sway on the balls of the feet.
+export function fightPose(o, t) {
+  const b = Math.sin(t * 4.2);
+  o.hipY = -0.1 + b * 0.012; o.hipRx = 0.05; o.hipRy = -0.12;
+  o.lHip = -0.42; o.lKnee = 0.55; o.rHip = 0.22; o.rKnee = 0.5; o.lHipZ = 0.12; o.rHipZ = -0.12;
+  o.chestRx = 0.2; o.chestRy = -0.1 + b * 0.03; o.chestRz = 0;
+  o.lSh = -0.85; o.lShZ = 0.2; o.lEl = -1.45; o.rSh = -0.55; o.rShZ = -0.25; o.rEl = -1.2;
+  o.headRx = -0.08; o.headRy = 0.18; o.headRz = 0;
+  o.back = 0.16; o.cape = 0.12; o.flutter = 0.4;
+  return o;
+}
+
+// One-shot blows, as keyframes for the right arm (mirrored for the left): each key is the
+// moment (0 to 1) and the fields it sets; the first and last are empty, so a blow starts
+// from and settles back into whatever pose is under it. Wind-up slow, the blow in a frame
+// or two, then a follow-through: chunky on the 12 fps grid, as the rest of the figure is.
+const BLOWS = {
+  // overhand: the arm cocked high behind the head, brought down across the body
+  chop: [[0, {}],
+    [0.34, { rSh: -2.6, rShZ: -0.35, rEl: -1.5, chestRy: -0.45, chestRx: -0.05, hipY: -0.06, headRx: -0.12 }],
+    [0.5, { rSh: -0.7, rShZ: 0.05, rEl: -0.12, chestRy: 0.45, chestRx: 0.38, hipY: -0.16, lKnee: 0.8, headRx: 0.12 }],
+    [0.68, { rSh: -0.15, rShZ: 0.15, rEl: -0.3, chestRy: 0.55, chestRx: 0.32, hipY: -0.15 }],
+    [1, {}]],
+  // sideways: the arm drawn out wide, swept flat across the front
+  sweep: [[0, {}],
+    [0.32, { rSh: -1.1, rShZ: -1.25, rShY: -0.4, rEl: -0.6, chestRy: -0.6, hipRy: -0.2, hipY: -0.08 }],
+    [0.5, { rSh: -1.45, rShZ: -0.1, rShY: 0.5, rEl: -0.1, chestRy: 0.5, hipRy: 0.15, chestRx: 0.25, hipY: -0.14 }],
+    [0.7, { rSh: -1.0, rShZ: 0.25, rShY: 0.7, rEl: -0.35, chestRy: 0.6, hipRy: 0.18, chestRx: 0.2, hipY: -0.12 }],
+    [1, {}]],
+  // a cast or a shot: the hand drawn back to the chest, then thrust out at the foe and held
+  cast: [[0, {}],
+    [0.28, { rSh: -0.75, rShZ: -0.1, rEl: -1.9, chestRy: -0.3, chestRx: 0.05, headRx: -0.05 }],
+    [0.42, { rSh: -1.55, rShZ: 0.12, rEl: -0.05, chestRy: 0.3, chestRx: 0.22, hipY: -0.1, lKnee: 0.75, headRx: 0.02 }],
+    [0.72, { rSh: -1.5, rShZ: 0.1, rEl: -0.1, chestRy: 0.25, chestRx: 0.2, hipY: -0.09 }],
+    [1, {}]],
+  // on yourself: both arms opened up and out, the head lifted
+  call: [[0, {}],
+    [0.3, { rSh: -1.9, rShZ: -0.55, rEl: -0.3, lSh: -1.9, lShZ: 0.55, lEl: -0.3, chestRx: -0.15, headRx: -0.3, hipY: 0.02, cape: 0.3 }],
+    [0.7, { rSh: -2.05, rShZ: -0.6, rEl: -0.2, lSh: -2.05, lShZ: 0.6, lEl: -0.2, chestRx: -0.18, headRx: -0.32, hipY: 0.02, cape: 0.3 }],
+    [1, {}]],
+};
+// The left arm's names, and the turns that change sign when a blow is mirrored.
+const FLIP = { rSh: 'lSh', rShZ: 'lShZ', rShY: 'lShY', rEl: 'lEl', lSh: 'rSh', lShZ: 'rShZ', lShY: 'rShY', lEl: 'rEl', lKnee: 'rKnee', rKnee: 'lKnee' };
+const NEG = new Set(['rShZ', 'rShY', 'lShZ', 'lShY', 'chestRy', 'chestRz', 'hipRy', 'hipRz', 'headRy']);
+// k: 0 to 1 through the blow. side: 1 the right arm, -1 the left. amp: a little more or less
+// each time, so a run of blows does not repeat exactly.
+export function blowPose(o, kind, k, side = 1, amp = 1) {
+  const keys = BLOWS[kind] || BLOWS.chop;
+  let i = 0;
+  while (i < keys.length - 2 && k > keys[i + 1][0]) i++;
+  const [ta, A] = keys[i], [tb, B] = keys[i + 1];
+  const u = clamp((k - ta) / (tb - ta), 0, 1);
+  const base = { ...o };
+  for (const f of new Set([...Object.keys(A), ...Object.keys(B)])) {
+    // mirrored: the left arm's field, its sign turned, measured in the right arm's terms
+    const to = side < 0 ? FLIP[f] || f : f, sg = side < 0 && NEG.has(f) ? -1 : 1;
+    const b0 = base[to] * sg, a = A[f] ?? b0, b = B[f] ?? b0;
+    o[to] = (b0 + (lerp(a, b, u) - b0) * amp) * sg;
+  }
   return o;
 }
 

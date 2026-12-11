@@ -16,7 +16,7 @@ import { U, worldMaterial, glowMaterial, figureMaterial, skyMesh, paint, MAX_LIG
 import { createPixelRenderer } from './pixel.js';
 import { treeGeometries } from './trees.js';
 import { Builder, mat } from './build.js';
-import { Seeker, GOLD, NEUTRAL, CLOAKS, pose as pose0, mixPose, walkPose, pickPose, hopPose } from './seeker.js';
+import { Seeker, GOLD, NEUTRAL, CLOAKS, pose as pose0, mixPose, walkPose, pickPose, hopPose, fightPose, blowPose } from './seeker.js';
 import { dress, groundMesh, nodeShape } from './gear/index.js';
 import { WEAR } from '../../sim/kinds.js';
 
@@ -405,7 +405,7 @@ export function createScene(canvas, content) {
     shadow.position.y = 0.04;
     g.add(shadow);
     scene.add(g);
-    return { g, rig, shadow, o: pose0(), phase: 0, turn: 0, stride: 0, stepped: false, acc: STEP, hopAt: -1e9, landed: false, tall: 2.15 };
+    return { g, rig, shadow, o: pose0(), phase: 0, turn: 0, stride: 0, stepped: false, acc: STEP, hopAt: -1e9, landed: false, tall: 2.15, ...struck() };
   }
 
   // Creatures on four legs. The back legs swing as a walker's legs and the front legs as
@@ -436,12 +436,17 @@ export function createScene(canvas, content) {
     const legs = [limb(-0.12, -0.22 * L), limb(0.12, -0.22 * L)];
     const arms = [limb(-0.12, 0.22 * L), limb(0.12, 0.22 * L)];
     body.scale.setScalar(C.size);
+    // its own copy of the world's material, so a flash when struck shows on it alone
+    const mat = worldMaterial();
+    body.traverse((o) => { if (o.material === solid) o.material = mat; });
+    // turn first, then pitch about its own length: a lunge or a crouch whichever way it faces
+    body.rotation.order = 'YXZ';
     const shadow = new THREE.Mesh(shadowGeom, shadowMat);
     shadow.position.y = 0.04;
     shadow.scale.setScalar(C.size * 1.2);
     g.add(body, shadow);
     scene.add(g);
-    return { g, body, legs, arms, head, phase: 0, turn: 0, stride: 0, stepped: false, hopAt: -1e9, tall: 0.9 * C.size + 0.35, critter: true };
+    return { g, body, legs, arms, head, mat, size: C.size, phase: 0, turn: 0, stride: 0, stepped: false, hopAt: -1e9, tall: 0.9 * C.size + 0.35, critter: true, ...struck() };
   }
 
   // Falling over, t from 0 to 1.
@@ -467,10 +472,30 @@ export function createScene(canvas, content) {
     } };
   }
   function wear(f, place, id) { dress(f.rig, place, id); if (place === WEAR.MAIN) f.armed = !!id; if (place === WEAR.OFF) f.carries = !!id; }
-  const tmpPose = pose0(), tmpWalk = pose0();
+  const tmpPose = pose0(), tmpWalk = pose0(), GUARD = ['lSh', 'lShZ', 'lEl', 'rSh', 'rShZ', 'rEl'];
   function hop(f, time) { if (time - f.hopAt > HOP_MS) f.hopAt = time; }
   // How high a figure is off the ground at this moment, in meters.
   const hopHeight = (f, time) => { const t = (time - f.hopAt) / HOP_MS; return t > 0 && t < 1 ? 4 * HOP_M * t * (1 - t) : 0; };
+  // Blows and being struck: one-shots, like a hop, started by scene.strike and scene.hurt.
+  // kind: 'swing' (melee), 'cast' (a shot or a spell thrown at someone), 'call' (on yourself).
+  const BLOW_MS = { chop: 440, sweep: 460, cast: 500, call: 620, lunge: 420 }, HURT_MS = 300;
+  const struck = () => ({ blow: 'chop', blowAt: -1e9, blowN: 0, side: 1, amp: 1, hurtAt: -1e9, hurtSide: 1 });
+  function strike(f, time, kind) {
+    // one blow at a time: an ability's use and its hit arrive together
+    if (time - f.blowAt < BLOW_MS[f.blow] * 0.7) return;
+    f.blowN++;
+    f.blow = f.critter ? 'lunge' : kind === 'swing' ? (f.blowN % 3 === 2 ? 'sweep' : 'chop') : kind === 'cast' ? 'cast' : 'call';
+    // empty hands take turns; a weapon stays in the right
+    f.side = f.armed || f.critter ? 1 : f.blowN % 2 ? 1 : -1;
+    f.amp = 0.85 + Math.random() * 0.3;
+    f.blowAt = time;
+  }
+  function hurt(f, time) { f.hurtAt = time; f.hurtSide = Math.random() < 0.5 ? -1 : 1; }
+  // How far into a one-shot, 0 to 1, or -1 when not in one.
+  const into = (at, ms, time) => { const k = (time - at) / ms; return k > 0 && k < 1 ? k : -1; };
+  // The recoil: up fast, then easing back down.
+  const recoil = (k) => (k < 0 ? 0 : k < 0.25 ? k / 0.25 : (1 - k) / 0.75);
+
   function critterPose(f, moved, acting, time) {
     f.body.rotation.y = f.turn;
     const before = Math.floor(f.phase / Math.PI);
@@ -478,14 +503,34 @@ export function createScene(canvas, content) {
     f.stepped = f.stride > 0.5 && Math.floor(f.phase / Math.PI) !== before;
     const sw = Math.sin(f.phase) * 0.75 * f.stride;
     f.legs[0].rotation.x = sw; f.legs[1].rotation.x = -sw;
-    const pick = acting ? Math.sin(time * 0.009) : 0;
-    f.arms[0].rotation.x = acting ? -0.6 + pick * 0.35 : -sw * 0.8;
-    f.arms[1].rotation.x = acting ? -0.6 - pick * 0.35 : sw * 0.8;
-    f.body.rotation.x = acting ? -0.15 : 0;
-    f.body.rotation.z = 0;
-    f.body.position.y = Math.abs(Math.sin(f.phase)) * 0.05 * f.stride;
+    // fighting and standing its ground: crouched, head low, the front legs set wide
+    const crouch = acting ? 1 - f.stride : 0;
+    const tq = Math.floor(time / STEP) * STEP; // the one-shots keep to the 12 fps grid
+    const sway = Math.sin(tq * 0.006) * 0.12 * crouch;
+    // the lunge: drawn back and reared, then the bite forward, then back to its feet
+    const kl = into(f.blowAt, BLOW_MS.lunge, tq);
+    let d = 0, pitch = 0, bite = 0, paw = 0;
+    if (kl >= 0) {
+      const u = kl < 0.4 ? kl / 0.4 : kl < 0.55 ? 1 : 1 - (kl - 0.55) / 0.45;
+      if (kl < 0.4) { d = -0.12 * u; pitch = -0.3 * u; paw = -0.7 * u; }
+      else { d = 0.34 * u; pitch = 0.32 * u; bite = 0.5 * u; paw = -1.3 * u; }
+      d *= f.amp; pitch *= f.amp;
+    }
+    // struck: knocked back and twisted, and a flash
+    const kh = into(f.hurtAt, HURT_MS, tq), r = recoil(kh);
+    d -= 0.18 * r; pitch -= 0.3 * r;
+    f.arms[0].rotation.x = -sw * 0.8 * (1 - crouch) + (-0.45 + sway) * crouch + paw;
+    f.arms[1].rotation.x = sw * 0.8 * (1 - crouch) + (-0.45 - sway) * crouch + paw * 0.8;
+    f.head.rotation.x = bite + 0.15 * crouch - 0.3 * r;
+    f.body.rotation.x = 0.14 * crouch + pitch;
+    f.body.rotation.z = 0.15 * r * f.hurtSide;
+    d *= f.size;
+    f.body.position.set(Math.sin(f.turn) * d, Math.abs(Math.sin(f.phase)) * 0.05 * f.stride - 0.05 * f.size * crouch, Math.cos(f.turn) * d);
+    const fl = kh >= 0 && kh < 0.4 ? 2.4 : 1;
+    f.mat.uniforms.uTint.value.setRGB(fl, fl * 0.94, fl * 0.9);
   }
   // x, z in tiles. face: the direction it looks, in radians. moved: tiles covered this frame.
+  // acting: 'gather' (knelt to pick), 'fight' (on guard) or false.
   function pose(f, x, z, face, moved, acting, time, dt) {
     let d = face - f.turn;
     d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -512,18 +557,35 @@ export function createScene(canvas, content) {
     const o = Object.assign(tmpPose, pose0());
     const breathe = Math.sin(time * 0.0021);
     o.chestRx += breathe * 0.015; o.hipY += breathe * 0.004;
-    if (acting) pickPose(o, time / 1000);
-    else if (f.stride > 0.02) {
-      walkPose(Object.assign(tmpWalk, pose0()), f.phase % 1);
-      Object.assign(o, mixPose(o, tmpWalk, f.stride));
+    if (acting === 'gather') pickPose(o, time / 1000);
+    else {
+      if (acting === 'fight') fightPose(o, time / 1000);
+      if (f.stride > 0.02) {
+        walkPose(Object.assign(tmpWalk, pose0()), f.phase % 1);
+        const w = mixPose(o, tmpWalk, f.stride);
+        // fighting on the move: the legs walk, but the guard stays up
+        if (acting === 'fight') for (const k of GUARD) w[k] = o[k] + (tmpWalk[k] - o[k]) * f.stride * 0.25;
+        Object.assign(o, w);
+      }
     }
     if (f.inAir) Object.assign(o, mixPose(o, hopPose(Object.assign(tmpWalk, o), t), 0.85));
     // something held: the arm bent to carry it, not swinging free
     if (!acting && f.armed) { o.rEl = Math.min(o.rEl, -0.75); o.rSh = o.rSh * 0.5 - 0.12; }
     if (!acting && f.carries) { o.lEl = Math.min(o.lEl, -0.55); o.lSh = o.lSh * 0.5 - 0.08; }
+    const kb = into(f.blowAt, BLOW_MS[f.blow], time);
+    if (kb >= 0) blowPose(o, f.blow, kb, f.side, f.amp);
+    // struck: thrown back from the waist, arms flung, knocked a little way back, and a flash
+    const kh = into(f.hurtAt, HURT_MS, time), r = recoil(kh);
+    if (r) {
+      o.chestRx -= 0.42 * r; o.headRx -= 0.35 * r; o.hipY -= 0.05 * r; o.chestRz += 0.12 * r * f.hurtSide;
+      o.lSh += 0.3 * r; o.rSh += 0.3 * r; o.lShZ += 0.3 * r; o.rShZ -= 0.3 * r;
+    }
+    f.rig.root.position.x = -Math.sin(f.turn) * 0.14 * r;
+    f.rig.root.position.z = -Math.cos(f.turn) * 0.14 * r;
+    f.rig.material.uniforms.uFlash.value = kh >= 0 && kh < 0.4 ? 0.6 : 0;
     f.rig.apply(o, STEP / 1000);
   }
-  function drop(f) { scene.remove(f.g); }
+  function drop(f) { scene.remove(f.g); f.mat?.dispose(); }
 
   // ------------------------------------------------------------ things on the ground
   const gemGeom = new THREE.OctahedronGeometry(0.2, 0);
@@ -632,5 +694,5 @@ export function createScene(canvas, content) {
     return g + (wildness(x, z) > 1.2 ? 36 : 2);
   }
   const isCritter = (look) => !!CRITTERS[look];
-  return { groundY, setNode, mark, beacon, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, three: scene, camera, M };
+  return { groundY, setNode, mark, beacon, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, three: scene, camera, M };
 }
