@@ -403,6 +403,8 @@
     "ticked": "Done",
     "stepDone": "Done",
     "holding": "standing",
+    "rareFind": "Rare: search a good many",
+    "oneIn": "1 in {n}",
     "reward": "Reward",
     "goodbye": "Goodbye",
     "board": "Board",

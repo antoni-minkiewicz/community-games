@@ -554,6 +554,7 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
       const b = document.createElement('b'); b.textContent = q.name;
       d.append(b);
       if (q.goal) { const sp = document.createElement('span'); sp.textContent = q.goal; d.append(sp); }
+      if (q.hint && !q.done) { const sm = document.createElement('small'); sm.textContent = q.hint; d.append(sm); }
       if (q.q === -1) d.classList.add('mark');
       if (q.on && !q.done) {
         const w = document.createElement('div'); w.className = 'way'; w.hidden = true;

@@ -104,6 +104,29 @@ export function questToOffer(world, p, kind) {
 
 // Does player p still need this item for a step they are on (to bring someone, or to carry)?
 // What they need turns up more often for them (npc.js drops, gather.js rare finds).
+// What a quest of yours asks you to bring turns up more often for you: a rare find from a
+// node one in WANTED_IN at worst (systems/gather.js), a creature's drop WANTED_DROP of 65536 at
+// least (systems/npc.js).
+export const WANTED_IN = 4;
+export const WANTED_DROP = 22000;
+
+// Where an item turns up, and how often while a quest wants it: [{ npc | node: kind, inN }],
+// one in inN finds or kills, the likeliest first. The page tells you when it takes a search.
+export function wantedOdds(content, item) {
+  const out = [];
+  content.nodeKinds.forEach((k, kind) => {
+    if (!k || k.read) return;
+    if (k.item === item) out.push({ node: kind, inN: 1 });
+    else if (k.loot.length) { const w = k.loot.filter((l) => l[0] === item).reduce((a, l) => a + l[1], 0); if (w) out.push({ node: kind, inN: Math.max(1, Math.round(k.lootTotal / w)) }); }
+    if (k.rareItem === item) out.push({ node: kind, inN: Math.min(k.rareIn, WANTED_IN) });
+  });
+  content.npcKinds.forEach((k, kind) => {
+    const d = k?.drops?.find((x) => x.item === item);
+    if (d) out.push({ npc: kind, inN: Math.max(1, Math.round(65536 / Math.max(d.chance, WANTED_DROP))) });
+  });
+  return out.sort((a, b) => a.inN - b.inN);
+}
+
 export function questWants(world, p, item) {
   const quests = world.content.quests;
   for (let q = 0; q < quests.length; q++) {

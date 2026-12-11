@@ -10,10 +10,7 @@ import { roll, rand } from '../rng.js';
 import { levelOf } from '../content.js';
 import { inReach, motionOf, moving, STANDING, STOPPING } from './move.js';
 import { addItem, packFull } from './pack.js';
-import { questWants } from './quest.js';
-
-// A rare find a quest of yours asks for: one in this many at most.
-const WANTED_IN = 4;
+import { questWants, WANTED_IN } from './quest.js';
 
 const WHAT_ROLL = 1, WHAT_RARE = 2, WHAT_LOOT = 3;
 

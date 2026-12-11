@@ -129,6 +129,7 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #questList div { margin-top: var(--u); }
 #questList b { display: block; font-weight: normal; color: var(--gold); }
 #questList span { color: var(--muted); white-space: normal; }
+#questList small { display: block; font-size: inherit; color: var(--muted); opacity: 0.75; white-space: normal; }
 #questList .done b { color: var(--glow); }
 #questList > div { cursor: pointer; padding-left: calc(var(--u) * 2); margin-left: calc(var(--u) * -3); border-left: var(--u) solid transparent; }
 #questList > div.on { border-left-color: var(--gold); }
@@ -370,7 +371,7 @@ body.nohud #menuBtn { opacity: 0.4; }
   .menu .arr { padding: var(--u) calc(var(--u) * 6); }
   #chat { bottom: auto; top: calc(var(--gap) + var(--st)); width: min(calc(var(--u) * 90), 56vw); }
   #left { width: calc(var(--u) * 54); }
-  #quests span { display: none; }
+  #quests span, #quests small { display: none; }
   #chat { top: calc(var(--gap) + var(--st) + var(--u) * 56); }
   #dialog { bottom: calc(var(--gap) + var(--sb) + var(--u) * 40); }
   #say { display: none; }

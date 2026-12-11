@@ -23,6 +23,7 @@ import { createNarration } from './narration.js';
 import { createTrail, nearestArea } from './trail.js';
 import { createAtlas, PLACES } from './atlas.js';
 import { createBearing } from './bearing.js';
+import { wantedOdds } from '../sim/systems/quest.js';
 import { isSeen } from '../sim/seen.js';
 import { angleDelta } from './gfx/ship/math.js';
 import { KIND, abilityFacts } from './abilities.js';
@@ -388,6 +389,24 @@ async function boot() {
     else if (step.type === STEP.BRING) goal += ` (${Math.min(step.count, panels.countItem(step.item))}/${step.count})`;
     return goal;
   }
+  // A thing to bring that does not come with every find or kill: how often it does, and from
+  // what, so you know to search a good many (systems/quest.js wantedOdds). '' when it is sure.
+  function searchHint(q) {
+    const st = stageOf(q), quest = content.quests[q];
+    const step = st >= 1 && st <= quest.steps.length ? quest.steps[st - 1] : null;
+    if (!step || (step.type !== STEP.BRING && step.type !== STEP.HAVE) || panels.countItem(step.item) >= step.count) return '';
+    const odds = wantedOdds(content, step.item);
+    if (!odds.length || odds[0].inN < 2) return '';
+    const byN = new Map();
+    for (const o of odds) {
+      const name = o.npc ? trailWords.npc(o.npc) : trailWords.node(o.node);
+      if (!name) continue;
+      if (!byN.has(o.inN)) byN.set(o.inN, []);
+      if (!byN.get(o.inN).includes(name)) byN.get(o.inN).push(name);
+    }
+    const parts = [...byN].slice(0, 2).map(([n, names]) => `${names.join(', ')}: ${(ui.oneIn || '1 in {n}').replace('{n}', n)}`);
+    return parts.length ? `${ui.rareFind || 'A rare find, keep searching'} (${parts.join(' · ')})` : '';
+  }
   // ---------------------------------------------------------------- the quest trail and the maps
   // Where each quest leads (trail.js), which one is followed (a click on it in the list or on
   // the map; -1 is your own mark on the map; null, the first), and the maps (atlas.js).
@@ -442,7 +461,7 @@ async function boot() {
       const st = stageOf(q);
       if (st < 1) continue;
       if (questDone(q)) { if (now - (questDoneAt.get(q) ?? -1e9) < 10000) list.push({ name: questStrings(q).name, goal: ui.questDone, done: true }); continue; }
-      list.push({ q, name: questStrings(q).name, goal: goalOf(q), on: q === followed() });
+      list.push({ q, name: questStrings(q).name, goal: goalOf(q), hint: searchHint(q), on: q === followed() });
       if (content.quests[q].auto) list.unshift(list.pop()); // the opening first
     }
     if (mark) list.push({ q: -1, name: ui.yourMark, goal: '', on: followed() === -1 });

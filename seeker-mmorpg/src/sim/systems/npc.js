@@ -23,7 +23,7 @@ import { walkable } from '../map.js';
 import { rand, roll, between } from '../rng.js';
 import { fightLevel, hurtPlayer, maxHp } from './fight.js';
 import { putOnGround, armourOf } from './pack.js';
-import { questKill, questWants } from './quest.js';
+import { questKill, questWants, WANTED_DROP } from './quest.js';
 import { blowChance, softenBlow, addClassXp, poison } from './class.js';
 
 const WHAT_WANDER = 30, WHAT_PAUSE = 31, WHAT_BARK = 32, WHAT_HIT = 33, WHAT_DMG = 34, WHAT_DROP = 35, WHAT_GO = 36;
@@ -572,7 +572,6 @@ export function killNpc(world, ch, n, p, tick) {
 // stays clear while you are in it. One that wakes with another (the store's slate crabs with
 // the Lodger) stays gone while that one is down, and comes back with it.
 
-const WANTED_DROP = 22000; // of 65536: the least chance of a drop a quest of yours asks for
 const SIGHT = 10 * UNIT; // a player this close to its home keeps it from coming back
 const RETRY = 20; // ticks before it tries again
 
