@@ -20,7 +20,8 @@ import { moveSlots, dropSlot, take, pickUp, removeGround, groundMessage, equip, 
 import { say, jump } from './systems/talk.js';
 import { attack, beginFight, swing, dueHeal, eat, hpMessage } from './systems/fight.js';
 import { dueNpc, describeNpc } from './systems/npc.js';
-import { talk, questMessage } from './systems/quest.js';
+import { questMessage } from './systems/quest.js';
+import { talk, choose } from './systems/dialogue.js';
 import { shipIntent, shipMessage, hangarMessage, settleShip } from './systems/ship.js';
 import { cast, dueBeat, rooted, classMessage, metersMessage, makeLevel, nextPiece } from './systems/class.js';
 import { beginOpening, openingMoved, trialLeave, grow } from './systems/trial.js';
@@ -167,6 +168,10 @@ function handle(world, ch, p, it, T) {
     }
     case C.TALK: {
       talk(world, ch, p, it[2], T);
+      return;
+    }
+    case C.CHOOSE: {
+      choose(world, ch, p, it[2], it[3], T);
       return;
     }
     case C.ATTACK: {

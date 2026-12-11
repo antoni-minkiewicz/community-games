@@ -1,7 +1,9 @@
 // The people and creatures of the world. Each is a row with a "next at" tick, like everything
 // else: one standing about costs nothing until that tick comes. Then it thinks once:
 //
-//   idle    -> stroll to a spot near home, say something, or (if it hunts) look for a player
+//   idle    -> stroll to a spot near home, say something, or (if it hunts) look for a player.
+//              A person who talks turns to watch a player close by and greets them, and
+//              stops for a few words with someone they know when they stand near
 //   wander  -> walk the stroll a tick at a time, then idle a while
 //   fight   -> close in on its foe and strike once a beat, until the foe is gone or it has
 //              strayed too far from home
@@ -11,7 +13,7 @@
 // A walk is a course like a player's (from here to that point, from this tick), so watchers
 // are told once per course and work out the rest with the same movement code.
 
-import { S, NPC, NPC_BASE } from '../kinds.js';
+import { S, NPC, NPC_BASE, BARK } from '../kinds.js';
 import { emit } from '../changes.js';
 import { schedule, DUE, chunkOfNpc, indexNpc, unindexNpc, npcHome } from '../world.js';
 import { advance, dist, norm, hits, UNIT, RESTING } from '../motion.js';
@@ -23,6 +25,11 @@ import { questKill } from './quest.js';
 import { blowChance, softenBlow, addClassXp, poison } from './class.js';
 
 const WHAT_WANDER = 30, WHAT_PAUSE = 31, WHAT_BARK = 32, WHAT_HIT = 33, WHAT_DMG = 34, WHAT_DROP = 35, WHAT_GO = 36;
+const WHAT_GREET = 37, WHAT_CHAT = 38;
+const NOTICE = 3 * UNIT; // a person turns to a player this close
+const GREET_EVERY = 240; // ticks between greetings from one person
+const CHAT_NEAR = 7 * UNIT; // two people this close may stop to talk
+const CHAT_GAP = 12; // ticks between the lines of an exchange
 
 const m = { x: 0, y: 0, fx: 0, fy: 0, hx: 0, hy: 0, wOn: 0, wx: 0, wy: 0 };
 
@@ -131,10 +138,9 @@ function validFoe(world, p) {
   return p >= 0 && p < world.players.count && world.players.alive[p] && world.players.cols.here[p] === 1 && !world.players.cols.aboard[p];
 }
 
-// The nearest player within its hunting range, or -1.
-function lookForPrey(world, n) {
+// The nearest player within range (in units), or -1.
+function nearestPlayer(world, n, range) {
   const N = world.npcs.cols, P = world.players.cols;
-  const range = kindOf(world, n).aggro * UNIT;
   const key = chunkOfNpc(world, n);
   const cy = (key >> 8) & 255, cx = key & 255;
   let best = -1, bd = range + 1;
@@ -167,10 +173,13 @@ export function provoke(world, ch, n, p, tick) {
   startFight(world, ch, n, p, tick);
 }
 
-// A player spoke to it: it stops, turns to them and waits a while.
+// A player spoke to it: it stops whatever it was saying to anyone else, turns to them and
+// waits a while.
 export function listen(world, ch, n, p, tick) {
   const N = world.npcs.cols, P = world.players.cols;
   if (N.state[n] !== NPC.IDLE && N.state[n] !== NPC.WANDER) return;
+  if (N.chat[n]) endChat(world, n);
+  else if (N.chatWith[n]) endChat(world, N.chatWith[n] - 1);
   stand(world, ch, n, tick);
   N.state[n] = NPC.IDLE;
   face(N, n, P.x[p], P.y[p]);
@@ -229,18 +238,103 @@ function fightTick(world, ch, n, tick) {
   wake(world, n, tick + 1);
 }
 
+// ---------------------------------------------------------------- people among people
+
+// Turn to face a spot, and let watchers know if that is a real turn.
+function turnTo(world, ch, n, x, y) {
+  const N = world.npcs.cols;
+  const fx = N.fx[n], fy = N.fy[n];
+  face(N, n, x, y);
+  if (Math.abs(N.fx[n] - fx) + Math.abs(N.fy[n] - fy) > 200) emit(ch, chunkOfNpc(world, n), npcMessage(world, n));
+}
+
+export function endChat(world, n) {
+  const N = world.npcs.cols;
+  const m = N.chatWith[n] - 1;
+  if (m >= 0 && N.chatWith[m] === n + 1) N.chatWith[m] = 0;
+  N.chat[n] = 0; N.chatLine[n] = 0; N.chatWith[n] = 0;
+}
+
+// Someone they share an exchange with, standing near and free: they stop and talk.
+function startChat(world, ch, n, tick) {
+  const N = world.npcs.cols;
+  const kind = world.content.spawns[n].kind;
+  const who = NPC_BASE + n;
+  const mine = [];
+  world.content.exchanges.forEach((e, i) => { if (e.a === kind) mine.push(i); });
+  if (!mine.length || !roll(world.seed, tick, who, WHAT_CHAT, 2500)) return false;
+  const e = mine[rand(world.seed, tick, who, WHAT_CHAT + 1) % mine.length];
+  const ex = world.content.exchanges[e];
+  let m = -1;
+  for (let i = 0; i < world.content.spawns.length && m < 0; i++) {
+    if (world.content.spawns[i].kind !== ex.b || !npcAlive(world, i)) continue;
+    if (N.state[i] !== NPC.IDLE && N.state[i] !== NPC.WANDER) continue;
+    if (N.chat[i] || N.chatWith[i] || dist(N.x[n], N.y[n], N.x[i], N.y[i]) > CHAT_NEAR) continue;
+    m = i;
+  }
+  if (m < 0) return false;
+  stand(world, ch, m, tick);
+  N.state[m] = NPC.IDLE;
+  turnTo(world, ch, n, N.x[m], N.y[m]);
+  turnTo(world, ch, m, N.x[n], N.y[n]);
+  N.chat[n] = e + 1; N.chatLine[n] = 0; N.chatWith[n] = m + 1; N.chatWith[m] = n + 1;
+  emit(ch, chunkOfNpc(world, n), [S.BARK, who, 0, BARK.EXCHANGE, e]);
+  wake(world, n, tick + CHAT_GAP);
+  wake(world, m, tick + CHAT_GAP * ex.lines.length + 8);
+  return true;
+}
+
+// The next line of the exchange it leads, by whichever of the two says it.
+function chatOn(world, ch, n, tick) {
+  const N = world.npcs.cols;
+  const e = N.chat[n] - 1, m = N.chatWith[n] - 1;
+  const ex = world.content.exchanges[e];
+  const line = ++N.chatLine[n];
+  if (!ex || line >= ex.lines.length || !npcAlive(world, m) || N.chatWith[m] !== n + 1
+    || dist(N.x[n], N.y[n], N.x[m], N.y[m]) > CHAT_NEAR) {
+    endChat(world, n);
+    wake(world, n, tick + 20);
+    return;
+  }
+  const speaker = ex.lines[line] === 0 ? n : m;
+  emit(ch, chunkOfNpc(world, speaker), [S.BARK, NPC_BASE + speaker, line, BARK.EXCHANGE, e]);
+  wake(world, n, tick + CHAT_GAP);
+}
+
+// A person with nothing to do: busy talking, watching a player near, or about to stop for a
+// word with someone. True if it did one of those (and will think again soon).
+function sociable(world, ch, n, tick) {
+  const N = world.npcs.cols, P = world.players.cols;
+  const k = kindOf(world, n);
+  const who = NPC_BASE + n;
+  if (N.chat[n]) { chatOn(world, ch, n, tick); return true; }
+  if (N.chatWith[n]) { wake(world, n, tick + 8); return true; } // listening to the one who leads
+  const p = nearestPlayer(world, n, NOTICE);
+  if (p >= 0) {
+    turnTo(world, ch, n, P.x[p], P.y[p]);
+    if (k.greets && tick >= N.greetAt[n]) {
+      emit(ch, chunkOfNpc(world, n), [S.BARK, who, rand(world.seed, tick, who, WHAT_GREET) % k.greets, BARK.GREET, -1]);
+      N.greetAt[n] = tick + GREET_EVERY;
+    }
+    wake(world, n, tick + 8);
+    return true;
+  }
+  return startChat(world, ch, n, tick);
+}
+
 function think(world, ch, n, tick) {
   const N = world.npcs.cols;
   const k = kindOf(world, n);
   const who = NPC_BASE + n;
   if (k.aggro && k.hit) {
-    const p = lookForPrey(world, n);
+    const p = nearestPlayer(world, n, k.aggro * UNIT);
     if (p >= 0) { startFight(world, ch, n, p, tick); return; }
   }
-  if (k.barks && roll(world.seed, tick, who, WHAT_BARK, 9000)) {
-    emit(ch, chunkOfNpc(world, n), [S.BARK, who, rand(world.seed, tick, who, WHAT_BARK + 1) % k.barks]);
+  if (k.talk && sociable(world, ch, n, tick)) return;
+  if (k.barks && roll(world.seed, tick, who, WHAT_BARK, k.talk ? 5000 : 9000)) {
+    emit(ch, chunkOfNpc(world, n), [S.BARK, who, rand(world.seed, tick, who, WHAT_BARK + 1) % k.barks, BARK.SELF, -1]);
   }
-  if (k.wander && roll(world.seed, tick, who, WHAT_GO, k.aggro ? 14000 : 40000)) {
+  if (k.wander && roll(world.seed, tick, who, WHAT_GO, k.aggro ? 14000 : k.talk ? 24000 : 40000)) {
     const spot = strollSpot(world, n, tick);
     if (spot) {
       N.state[n] = NPC.WANDER;
@@ -250,7 +344,7 @@ function think(world, ch, n, tick) {
       return;
     }
   }
-  wake(world, n, tick + (k.aggro ? 6 : between(world.seed, tick, who, WHAT_PAUSE, 20, 70)));
+  wake(world, n, tick + (k.aggro ? 6 : k.talk ? between(world.seed, tick, who, WHAT_PAUSE, 10, 36) : between(world.seed, tick, who, WHAT_PAUSE, 20, 70)));
 }
 
 export function dueNpc(world, ch, n, tick) {

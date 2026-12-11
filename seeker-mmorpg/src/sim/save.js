@@ -12,7 +12,7 @@ import { saveTable, loadTable } from './table.js';
 import { createWorld, rebuild, settle, NPC_FIELDS } from './world.js';
 import { WEAR_PLACES, NPC } from './kinds.js';
 
-export const FORMAT = 5;
+export const FORMAT = 6;
 
 // Each migration turns a parsed save of format n into one of format n + 1.
 // { world: [records], players: { key: [records] } }
@@ -64,6 +64,8 @@ const MIGRATIONS = {
     }
     return s;
   },
+  // 5 -> 6: conversations. What people remember of you, and who stops to chat. All new.
+  5: (s) => s,
 };
 
 export function stableStringify(v) {
@@ -110,6 +112,8 @@ export function toSave(world) {
       rec.quest = Object.fromEntries(world.content.quests.map((q, i) => [q.id, [st[i] | 0, c[i] | 0]]).filter(([, v]) => v[0] || v[1]));
       delete rec.questN;
     }
+    if (rec.flag) rec.flag = world.content.flags.filter((f, i) => rec.flag[i]);
+    delete rec.talkN; delete rec.talkNode; delete rec.talkQ;
     players[key] = lines([{ format: FORMAT, key, name: world.names[rec.row] || key }, { player: rec }]);
   }
   return { world: lines(recs), players };
@@ -179,6 +183,10 @@ export function fromSave(content, save) {
       const q = rec.quest;
       rec.quest = content.quests.map((x) => (q[x.id] ? Math.min(q[x.id][0] | 0, x.steps.length + 1) : 0));
       rec.questN = content.quests.map((x) => (q[x.id] ? q[x.id][1] | 0 : 0));
+    }
+    if (rec.flag) {
+      const known = new Set(rec.flag);
+      rec.flag = content.flags.map((f) => (known.has(f) ? 1 : 0));
     }
     if (rec.healAt && rec.healAt < world.tick) rec.healAt = world.tick;
     if (rec.beatAt && rec.beatAt < world.tick) rec.beatAt = world.tick;

@@ -168,7 +168,7 @@ test('a character from before there was anything to wear is given the kit', () =
       return JSON.stringify(r);
     }).join('\n') + '\n';
   }
-  save.world = save.world.replace(/"format":5/, '"format":4');
+  save.world = save.world.replace(/"format":6/, '"format":4');
   const again = fromSave(content, save);
   assert.equal(worn(again, p, WEAR.COAT), id('felt-wrap'));
   assert.equal(worn(again, p, WEAR.MAIN), id('flint-knife'));

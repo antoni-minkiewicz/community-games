@@ -153,11 +153,14 @@ test('the first quest, from Warden Ise to the end, then the next one opens', () 
   const talkTo = (n) => { putAt(world, p, ...besideNpc(world, n)); return told(run(world, 1, () => [[p, C.TALK, NPC_BASE + n]]), p, S.DIALOG)[0]; };
 
   let d = talkTo(olun);
-  assert.equal(d[2], DIALOG.CHAT, 'Olun has nothing for you yet');
+  assert.equal(d[2], DIALOG.NODE, 'Olun has nothing for you yet, only talk');
   d = talkTo(ise);
   assert.equal(d[2], DIALOG.OFFER);
-  assert.equal(P.quest[p * Q + q], 1, 'on the first step');
+  assert.equal(P.quest[p * Q + q], 0, 'offered, not yet taken on');
   assert.equal(N.state[ise], NPC.IDLE, 'she stopped to talk');
+  d = told(run(world, 1, () => [[p, C.CHOOSE, NPC_BASE + ise, 0]]), p, S.DIALOG)[0];
+  assert.equal(d[2], DIALOG.ACCEPT);
+  assert.equal(P.quest[p * Q + q], 1, 'on the first step');
 
   d = talkTo(olun);
   assert.equal(d[2], DIALOG.REMIND, 'no berries yet');

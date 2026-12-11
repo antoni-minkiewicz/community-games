@@ -160,5 +160,18 @@
   "salt-lamp": {"family": "grown", "kind": "grown", "icon": ["...bb...", "..bwwb..", ".bwggwb.", ".bgggb..", ".bwggwb.", "..bwwb..", "...bb...", "..bbbb.."]},
   "rebreather": {"family": "grown", "kind": "grown", "icon": ["........", "..bbbb..", ".bwwwwb.", ".bwggwb.", ".bbbbbb.", "..b..b..", "..g..g..", "........"]},
   "long-gun": {"family": "grown", "kind": "grown", "icon": ["........", "........", "g.......", ".bbbbbbw", ".bwwwbb.", "..b.....", ".bb.....", "........"]},
-  "censer": {"family": "grown", "kind": "grown", "icon": ["...w....", "..w.w...", "...b....", "..bgb...", ".bgggb..", ".bgggb..", "..bbb...", "...b...."]}
+  "censer": {"family": "grown", "kind": "grown", "icon": ["...w....", "..w.w...", "...b....", "..bgb...", ".bgggb..", ".bgggb..", "..bbb...", "...b...."]},
+  "hammer": {
+    "stack": false,
+    "icon": [
+      "........",
+      ".wwwww..",
+      ".wwwww..",
+      "...b....",
+      "...b....",
+      "...bm...",
+      "...b....",
+      "...b...."
+    ]
+  }
 }

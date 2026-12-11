@@ -377,18 +377,35 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
   }
 
   // ---------------------------------------------------------------- talking with someone
-  let dialogOpen = false;
+  // answers: [{ text, pick }]. With none, only goodbye.
+  let dialogOpen = false, picks = [];
   $('dialogClose').textContent = strings.ui.goodbye;
   $('dialogClose').addEventListener('click', () => closeDialog());
-  function dialog(name, text, goal) {
+  function dialog(name, text, goal, answers = []) {
     $('dialogName').textContent = name;
     $('dialogText').textContent = text;
     $('dialogGoal').textContent = goal || '';
     $('dialogGoal').hidden = !goal;
+    const list = $('dialogAnswers');
+    list.textContent = '';
+    picks = answers.map((a) => a.pick);
+    answers.forEach((a, i) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.className = 'btn';
+      const n = document.createElement('i'); n.textContent = i < 9 ? String(i + 1) : '';
+      b.append(n, a.text);
+      b.addEventListener('click', () => a.pick());
+      li.append(b);
+      list.append(li);
+    });
+    $('dialogClose').hidden = answers.length > 0;
     $('dialog').hidden = false;
     dialogOpen = true;
   }
-  function closeDialog() { $('dialog').hidden = true; dialogOpen = false; }
+  function closeDialog() { $('dialog').hidden = true; dialogOpen = false; picks = []; }
+  // the answer with this number (from 1), if the dialogue is open and has one
+  function answer(i) { if (dialogOpen && picks[i - 1]) { picks[i - 1](); return true; } return false; }
   $('packToggle').addEventListener('click', () => document.body.classList.toggle('pack-open'));
 
   // ---------------------------------------------------------------- notes and talk
@@ -468,7 +485,7 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     },
     togglePack, toggleChar,
     countItem(it) { let c = 0; for (const s of pack) if (s && s[0] === it) c += s[1]; return c; },
-    setXp, setHp, setQuests, dialog, closeDialog, setClass, setBar, barState, setMeters, roll, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
+    setXp, setHp, setQuests, dialog, closeDialog, answer, setClass, setBar, barState, setMeters, roll, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
     // the keys, each as a key cap beside its word: [[key, word], ...]
     keys(e, list) { e.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },

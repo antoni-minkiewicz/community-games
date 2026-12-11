@@ -116,7 +116,8 @@ test('a new Story character comes ashore at the landing with the opening begun, 
   putAt(world, p, ...besideNpc(world, ise));
   const chs = run(world, 1, () => [[p, C.TALK, NPC_BASE + ise]]);
   const d = told(chs, p, S.DIALOG)[0];
-  assert.equal(d[2], DIALOG.CHAT);
+  assert.notEqual(d[2], DIALOG.OFFER);
+  assert.ok(content.quests.every((q, i) => q.auto || P.quest[p * Q + i] === 0), 'no other quest begun');
 });
 
 test('the opening: Olun, the walk, the trial, the vat, and Ise, who then has the first watch', () => {

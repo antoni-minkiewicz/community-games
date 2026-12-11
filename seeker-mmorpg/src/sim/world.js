@@ -46,6 +46,10 @@ export function playerFields(content) {
     // wave wakes (0 while one is on), the tide's end
     ['trial'], ['wave'], ['waveAt'], ['tideUntil'], ['tideAmt'],
     ['beatAt'], // the tick of this player's next beat of lasting things (Omen, the lamp, poison, the trial)
+    ['flag', Math.max(1, content.flags.length)], // per flag: 1 if the world's people remember it of you
+    // the conversation open now: with whom (npc + 1), at which node of their tree (+ 1), or
+    // which quest they offered (+ 1). Not saved: a loaded character is talking to nobody.
+    ['talkN'], ['talkNode'], ['talkQ'],
   ];
 }
 
@@ -60,6 +64,8 @@ export const NPC_FIELDS = [
   ['swingAt'], // the tick it may next strike
   // what abilities left on it, each until a tick (systems/class.js)
   ['soakUntil'], ['markUntil'], ['weakUntil'], ['foreseeBy'], ['foreseeUntil'],
+  ['greetAt'], // the tick it may next greet someone passing
+  ['chat'], ['chatLine'], ['chatWith'], // an exchange it leads (+ 1), the line it is on, with whom (+ 1)
 ];
 
 export const GROUND_FIELDS = [['place'], ['x'], ['y'], ['level'], ['item'], ['amt'], ['goneAt']];
