@@ -57,11 +57,11 @@ function wav(l, r, rate) {
 // the effects carve the music (Audio._carve): the ring-mod cut per unit of an effect's
 // level, the dip per unit of its envelope, how much the artifacts' voices count, and the
 // most of the music ever taken
-const CARVE_RING = 27;
-const CARVE_DIP = 48;
+const CARVE_RING = 12;
+const CARVE_DIP = 20;
 const CARVE_VOICES = 0.12;
 const CARVE_STEPS = 0.05;   // footsteps: walking must not pump the music
-const DUCK_MAX = 0.75;
+const DUCK_MAX = 0.4;
 
 export class Audio {
   constructor() {
