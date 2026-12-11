@@ -11,6 +11,7 @@ import { createInput } from './input.js';
 import { createPanels } from './panels.js';
 import { createMe } from './me.js';
 import { createView } from './view.js';
+import { Audio } from './audio/audio.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -52,6 +53,12 @@ async function boot() {
 
   const scene = createScene($('world'), content);
   const input = createInput($('world'), $('stick'));
+  // Low Pass's music and wind: started by the first key or touch, as browsers ask.
+  const audio = new Audio();
+  if (params.has('mute')) audio.unlock = () => {};
+  const wake = () => { audio.unlock(); audio.mood.title = 0; audio.mood.fog = 0.8; };
+  window.addEventListener('keydown', wake);
+  window.addEventListener('pointerdown', wake);
   let seq = 0;
   const send = (m) => { m[1] = ++seq; link.send(m); };
   panels = createPanels(content, {
@@ -71,6 +78,7 @@ async function boot() {
   const things = new Map(); // id on the ground -> { mesh, x, y, item }
   const nodeUntil = new Map(); // node -> the tick it is ready again
   const mine = { said: '', saidAt: 0 };
+  const xpSeen = new Map(); // skill -> total, to hear a gain
 
   // The host's time, in ticks, as the news tells it: the least delayed of the last few.
   const samples = [];
@@ -122,7 +130,8 @@ async function boot() {
       }
       case S.GROUND_GONE: removeThing(m[1]); break;
       case S.PACK: panels.setPack(m[1], m[2], m[3]); break;
-      case S.XP: panels.setXp(m[1], m[2]); break;
+      case S.XP: if (xpSeen.has(m[1]) && m[2] > xpSeen.get(m[1])) audio.play('gate', { i: m[2] });
+        xpSeen.set(m[1], m[2]); panels.setXp(m[1], m[2]); break;
       case S.SAID: {
         const e = m[1] === you ? mine : view.ents.get(m[1]);
         panels.said(m[1] === you ? strings.you : e?.name || '?', m[2]);
@@ -209,7 +218,7 @@ async function boot() {
   function label(who, e, x, z, now) {
     let el = labels.get(who);
     const talking = e.said && now - e.saidAt < 6000;
-    const s = (who !== you || talking) ? scene.toScreen(x, scene.groundY(x, z) + 1.75, z) : null;
+    const s = (who !== you || talking) ? scene.toScreen(x, scene.groundY(x, z) + 2.15, z) : null;
     if (!s) { if (el) el.hidden = true; return; }
     if (!el) { el = document.createElement('div'); $('labels').append(el); labels.set(who, el); }
     const text = (who === you ? '' : e.name) + '\u0000' + (talking ? e.said : '');
@@ -243,6 +252,7 @@ async function boot() {
     const first = scene.aim(px, pz, input.yaw, input.pitch, input.dist, dt);
     myFig.g.visible = !first;
     scene.pose(myFig, px, pz, myFace, Math.hypot(me.m.x - bx, me.m.y - by) / UNIT, myAct !== null, now, dt);
+    if (myFig.stepped) audio.foley.step({ gain: 0.7 });
     label(you, mine, px, pz, now);
 
     view.update(hostNow() - 1, dt);
@@ -271,7 +281,7 @@ async function boot() {
   }
   requestAnimationFrame(frame);
 
-  if (params.has('debug')) window.game = { content, view, scene, input, get me() { return me; }, hostNow, things, nodeUntil, send };
+  if (params.has('debug')) window.game = { content, view, scene, input, audio, get me() { return me; }, hostNow, things, nodeUntil, send };
 }
 
 boot().catch((e) => {

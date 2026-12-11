@@ -246,3 +246,12 @@ percentile. Movement is a tenth of that. Most of it is writing the news for 2 00
 who all stand in one 96 x 96 map and so all hear about each other, which a real world
 would not do. It is the next thing to look at when player counts matter (see "More players
 per world" in [future.md](future.md)).
+
+## The look and the scale (2026-12-11)
+
+The game takes the look of Soundings and Low Pass: low-resolution pixels, flat facets in the
+Codex palette, posterized with dither, a drifting fog. It also takes their scale: one tile is
+1.5 m, a Seeker 1.6 m, and the trees 20 to 35 m. The map's rock border became forest, and
+procedural land goes on past the map into the fog. Low Pass's sound is copied over.
+Details: [art-style.md](art-style.md).
+
