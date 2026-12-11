@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PAL } from './palette.js';
 import { worldMaterial, glowMaterial, figureMaterial, paint } from './materials.js';
+import { groundMaterial, waterMaterial } from './ground.js';
 import { treeGeometries } from './trees.js';
 import { Builder, mat } from './build.js';
 import { standinGeometry, standinDef } from './standins.js';
@@ -126,9 +127,86 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     return u >= v ? a + (b - a) * u + (d - b) * v : a + (c - a) * v + (d - c) * u;
   }
 
+  // ---------------------------------------------------------------- rivers and shores
+  // The land's rivers as segments in map tiles, each with how far down its river it starts
+  // (the lines run from the source down) and the river's speed, from its fall; sorted by the
+  // chunks they could reach, so a river's water knows which way it runs.
+  const rivSegs = [], rivAt = new Map();
+  if (land) {
+    for (const r of land.lines.rivers) {
+      const pts = r.pts.map(([x, y]) => [x - OX, y - OY]);
+      let len = 0;
+      for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      const fall = landH(...pts[0]) - landH(...pts[pts.length - 1]);
+      const speed = Math.min(3.2, Math.max(0.9, 0.9 + (fall / Math.max(1, len * M)) * 120));
+      let arc = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, az] = pts[i - 1], [bx, bz] = pts[i], l = Math.hypot(bx - ax, bz - az);
+        if (l < 1e-6) continue;
+        const s = rivSegs.length, g = (r.w | 0) / 2 + 8;
+        rivSegs.push({ ax, az, dx: (bx - ax) / l, dz: (bz - az) / l, l, arc, w: r.w | 0, speed });
+        arc += l;
+        for (let cy = Math.floor((Math.min(az, bz) - g) / CHUNK); cy <= Math.floor((Math.max(az, bz) + g) / CHUNK); cy++)
+          for (let cx = Math.floor((Math.min(ax, bx) - g) / CHUNK); cx <= Math.floor((Math.max(ax, bx) + g) / CHUNK); cx++) {
+            const k = cy * 100000 + cx;
+            if (!rivAt.has(k)) rivAt.set(k, []);
+            rivAt.get(k).push(s);
+          }
+      }
+    }
+  }
+  // The river at a corner: [metres along it, metres across it, how much it is river, speed].
+  const RIV = [0, 0, 0, 0];
+  function riverAt(x, z) {
+    RIV[0] = RIV[1] = RIV[2] = RIV[3] = 0;
+    const list = rivAt.get(Math.floor(z / CHUNK) * 100000 + Math.floor(x / CHUNK));
+    if (!list) return RIV;
+    let best = Infinity;
+    for (const i of list) {
+      const s = rivSegs[i], px = x - s.ax, pz = z - s.az;
+      const t = Math.max(0, Math.min(s.l, px * s.dx + pz * s.dz));
+      const ex = px - s.dx * t, ez = pz - s.dz * t, d = ex * ex + ez * ez;
+      if (d < best) { best = d; RIV[0] = (s.arc + t) * M; RIV[1] = (ex * -s.dz + ez * s.dx) * M; RIV[3] = s.speed; RIV[2] = s.w / 2 + 4.5; }
+    }
+    // a river while near its line and above the sea; at its mouth, the sea's
+    RIV[2] = Math.sqrt(best) <= RIV[2] ? Math.max(0, Math.min(1, landH(x, z) / 1.5)) : 0;
+    return RIV;
+  }
+  // Tiles from each tile of a chunk (and a margin round it) to the nearest tile of the other
+  // kind, water or not: how far out to sea, how far up the beach. 1 beside, capped.
+  const MG = 8, GW = CHUNK + 2 * MG;
+  function shoreField(cx, cy) {
+    const x0 = cx * CHUNK - MG, z0 = cy * CHUNK - MG, wet = new Uint8Array(GW * GW), d = new Float32Array(GW * GW);
+    let any = 0;
+    for (let j = 0; j < GW; j++) for (let i = 0; i < GW; i++) any += wet[j * GW + i] = T.water[charAt(x0 + i, z0 + j)];
+    if (!any) return null;
+    for (let j = 0; j < GW; j++) for (let i = 0; i < GW; i++) {
+      const w = wet[j * GW + i];
+      let v = 12;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const ii = i + a, jj = j + b;
+        if ((a || b) && ii >= 0 && jj >= 0 && ii < GW && jj < GW && wet[jj * GW + ii] !== w) v = Math.min(v, a && b ? 1.414 : 1);
+      }
+      d[j * GW + i] = v;
+    }
+    const pass = (j0, j1, s) => {
+      for (let j = j0; j !== j1; j += s) for (let i = s > 0 ? 0 : GW - 1; i >= 0 && i < GW; i += s) {
+        const t = j * GW + i, w = wet[t];
+        let v = d[t];
+        const step = (ii, jj, c) => { if (ii >= 0 && jj >= 0 && ii < GW && jj < GW && wet[jj * GW + ii] === w) v = Math.min(v, d[jj * GW + ii] + c); };
+        step(i - s, j, 1); step(i, j - s, 1); step(i - s, j - s, 1.414); step(i + s, j - s, 1.414);
+        d[t] = v;
+      }
+    };
+    pass(0, GW, 1); pass(GW - 1, -1, -1);
+    return { x0, z0, wet, d };
+  }
+  // tiles from a tile to the nearest of the other kind (12: none near), from a chunk's field
+  const fieldAt = (f, x, z) => (f ? f.d[(z - f.z0) * GW + x - f.x0] : 12);
+
   // ---------------------------------------------------------------- shared things
-  const groundMat = worldMaterial();
-  const waterMat = worldMaterial({ transparent: true, opacity: 0.86 });
+  const groundMat = groundMaterial();
+  const waterMat = waterMaterial({ opacity: 0.86 });
   const solid = worldMaterial();
   const treeMat = worldMaterial({ rime: 0.45, sway: true });
   const tallMat = worldMaterial({ sway: true, rime: 0.3 });
@@ -206,30 +284,37 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
   const chunks = new Map(); // key -> chunk
   const keyOf = (cx, cy) => cy * 100000 + cx;
 
-  function groundMesh(cx, cy, step) {
+  const SAND = ':'.charCodeAt(0), WET_SAND = new THREE.Color(0x4f5d73), WET = new THREE.Color(0x2a2f32);
+  function groundMesh(cx, cy, step, field) {
     const x0 = cx * CHUNK, z0 = cy * CHUNK, n = CHUNK / step, V = n + 1;
     const hv = new Float32Array(V * V);
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) hv[j * V + i] = cornerH(x0 + i * step, z0 + j * step);
     const skirt = step > 1 ? 4 * n : 0; // a curtain down the edges, over the cracks against finer neighbours
     const tris = n * n * 2 + skirt * 2;
-    const pos = new Float32Array(tris * 9), cc = new Float32Array(tris * 9);
-    let k = 0;
-    const put = (x, y, z) => { pos[k] = x * M; pos[k + 1] = y; pos[k + 2] = z * M; cc[k] = col.r; cc[k + 1] = col.g; cc[k + 2] = col.b; k += 3; };
+    const pos = new Float32Array(tris * 9), cc = new Float32Array(tris * 9), rk = new Float32Array(tris * 3);
+    let k = 0, rock = 0;
+    const put = (x, y, z) => { pos[k] = x * M; pos[k + 1] = y; pos[k + 2] = z * M; cc[k] = col.r; cc[k + 1] = col.g; cc[k + 2] = col.b; rk[k / 3] = rock; k += 3; };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const tx = x0 + i * step, tz = z0 + j * step;
       const ch = charAt(tx + (step >> 1), tz + (step >> 1));
       const a = hv[j * V + i], b = hv[j * V + i + 1], c = hv[(j + 1) * V + i], d = hv[(j + 1) * V + i + 1];
+      rock = T.rough[ch] ? 1 : 0;
+      // the beach wet where the sea last reached, darker nearer it; damp banks by a river
+      const near = T.water[ch] ? 12 : fieldAt(field, tx + (step >> 1), tz + (step >> 1));
+      const wet = near > 3.5 ? 0 : ch === SAND ? [0, 0.62, 0.4, 0.18][Math.round(near)] : [0, 0.3, 0.12, 0][Math.round(near)];
       for (let t = 0; t < 2; t++) {
         col.setHex(T.colour[ch]).multiplyScalar(0.92 + 0.12 * hash(tx * 2 + t, tz));
         // needles and shade under the trees; rock in the steep and the high
         if (T.tree[ch]) col.lerp(tmp.setHex(0x2a2f32), 0.35);
         const slope = Math.max(Math.abs(d - a), Math.abs(b - c)) / (step * M * 1.41);
         if (slope > 0.75 && !T.water[ch]) col.lerp(tmp.setHex(PAL.stone3), Math.min(0.7, (slope - 0.75) * 1.5));
+        if (wet) col.lerp(ch === SAND ? WET_SAND : WET, wet);
         if (t === 0) { put(tx, a, tz); put(tx + step, d, tz + step); put(tx + step, b, tz); } else { put(tx, a, tz); put(tx, c, tz + step); put(tx + step, d, tz + step); }
       }
     }
     if (skirt) {
       col.setHex(0x20242a);
+      rock = 0;
       const edge = (xa, za, ha, xb, zb, hb) => { put(xa, ha, za); put(xb, hb - 6, zb); put(xb, hb, zb); put(xa, ha, za); put(xa, ha - 6, za); put(xb, hb - 6, zb); };
       for (let i = 0; i < n; i++) {
         edge(x0 + i * step, z0, hv[i], x0 + (i + 1) * step, z0, hv[i + 1]);
@@ -241,21 +326,41 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, k), 3));
     g.setAttribute('color', new THREE.BufferAttribute(cc.subarray(0, k), 3));
+    g.setAttribute('rock', new THREE.BufferAttribute(rk.subarray(0, k / 3), 1));
     g.computeBoundingSphere();
     return new THREE.Mesh(g, groundMat);
   }
 
-  function waterMesh(cx, cy, chars) {
-    const x0 = cx * CHUNK, z0 = cy * CHUNK, p = [];
+  function waterMesh(cx, cy, chars, f) {
+    const x0 = cx * CHUNK, z0 = cy * CHUNK, p = [], sh = [], rv = [];
+    // per corner of the chunk: tiles to the shore (0 where it touches land), and the river
+    const V = CHUNK + 1, cs0 = new Float32Array(V * V), cr = new Float32Array(V * V * 4);
+    for (let j = 0; j <= CHUNK; j++) for (let i = 0; i <= CHUNK; i++) {
+      const t = j * V + i;
+      let s = 12;
+      for (let b = -1; b <= 0; b++) for (let a = -1; a <= 0; a++) {
+        const q = (j + b + MG) * GW + i + a + MG;
+        s = Math.min(s, f.wet[q] ? f.d[q] : 0);
+      }
+      cs0[t] = s;
+      if (s < 12) { const r = riverAt(x0 + i, z0 + j); cr.set(r, t * 4); }
+    }
     for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
       if (!T.water[chars[j * CHUNK + i]]) continue;
       const x = x0 + i, z = z0 + j;
       const a = surfaceH(x, z), b = surfaceH(x + 1, z), c = surfaceH(x, z + 1), d = surfaceH(x + 1, z + 1);
       p.push(x * M, a, z * M, (x + 1) * M, d, (z + 1) * M, (x + 1) * M, b, z * M, x * M, a, z * M, x * M, c, (z + 1) * M, (x + 1) * M, d, (z + 1) * M);
+      for (const [u, w] of [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]) {
+        const t = (j + w) * V + i + u;
+        sh.push(cs0[t]);
+        rv.push(cr[t * 4], cr[t * 4 + 1], cr[t * 4 + 2], cr[t * 4 + 3]);
+      }
     }
     if (!p.length) return null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setAttribute('shore', new THREE.Float32BufferAttribute(sh, 1));
+    g.setAttribute('river', new THREE.Float32BufferAttribute(rv, 4));
     const cs = new Float32Array(p.length);
     for (let i = 0; i < cs.length; i += 3) { cs[i] = WATER.r; cs[i + 1] = WATER.g; cs[i + 2] = WATER.b; }
     g.setAttribute('color', new THREE.BufferAttribute(cs, 3));
@@ -280,8 +385,9 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
   function makeChunkGroup(cx, cy) {
     const chars = charsOf(cx, cy), x0 = cx * CHUNK, z0 = cy * CHUNK;
     const group = new THREE.Group();
-    const ch = { cx, cy, group, ground: null, groundStep: 0, trees: [], treeLod: -1, trunks: new Map(), fires: [], nodes: [], tall: new Uint8Array(CHUNK * CHUNK) };
-    const water = waterMesh(cx, cy, chars);
+    const field = shoreField(cx, cy);
+    const ch = { cx, cy, group, field, ground: null, groundStep: 0, trees: [], treeLod: -1, trunks: new Map(), fires: [], nodes: [], tall: new Uint8Array(CHUNK * CHUNK) };
+    const water = field && waterMesh(cx, cy, chars, field);
     if (water) group.add(water);
     // what stands on each tile
     const trees = new Map(), models = new Map(), standins = new Map(), blocks = new Map();
@@ -401,7 +507,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     const step = d < GROUND_LOD[0] ? 1 : d < GROUND_LOD[1] ? 2 : 4;
     if (step !== ch.groundStep) {
       if (ch.ground) { ch.group.remove(ch.ground); ch.ground.geometry.dispose(); }
-      ch.ground = groundMesh(ch.cx, ch.cy, step);
+      ch.ground = groundMesh(ch.cx, ch.cy, step, ch.field);
       ch.groundStep = step;
       ch.group.add(ch.ground);
     }
