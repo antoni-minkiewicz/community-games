@@ -4,7 +4,7 @@ import { worldMaterial, glowMaterial, figureMaterial, paint } from './materials.
 import { groundMaterial, waterMaterial } from './ground.js';
 import { treeGeometries } from './trees.js';
 import { Builder, mat } from './build.js';
-import { standinGeometry, standinDef } from './standins.js';
+import { standinGeometry, standinDef, campGeometry } from './standins.js';
 import { nodeShape } from './gear/index.js';
 import { makeChunk } from '../../sim/land/chunk.js';
 import { builtMesh } from './built/index.js';
@@ -220,32 +220,48 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), E = new THREE.Euler(), col = new THREE.Color(), tmp = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
   const WATER = new THREE.Color(0x3e545b);
 
-  // The camp's things, each a list of parts: [geometry, material, place(x, y) -> {...}].
+  // The camp's things, each a list of parts: [geometry, material, place(x, y) -> {...}]. Their
+  // models are made in gfx/standins.js (campGeometry), in metres and their own colours; the
+  // lit parts (the posts' cores, the bench's edge, the vat's growth, the flames) are here.
   const glow = (c, o) => glowMaterial(c, { fog: 0.4, ...o });
   const flameMat = glowMaterial(PAL.ember, { fog: 0.3 });
+  const camp = campGeometry;
+  // Which way a thing stands: its back to the built tiles (hull, wall) beside it, its front
+  // along +z turned to face the open side; by itself, a quarter turn of its own.
+  const raisedAt = (x, y) => T.raised[charAt(x, y)] > 0;
+  function backTo(x, y) {
+    const n = raisedAt(x, y - 1), s = raisedAt(x, y + 1), w = raisedAt(x - 1, y), e = raisedAt(x + 1, y);
+    if (n && !s) return 0;
+    if (s && !n) return Math.PI;
+    if (w && !e) return Math.PI / 2;
+    if (e && !w) return -Math.PI / 2;
+    return Math.floor(hash(x, y) * 4) * (Math.PI / 2);
+  }
   const MODELS = {
-    boulder: [[paint(new THREE.IcosahedronGeometry(0.75, 0).translate(0, 0.3, 0), PAL.stone3), solid, (x, y) => ({ sx: 0.9 + 0.4 * hash(x, y), sy: 0.6 + 0.6 * hash(y, x), turn: hash(x, y + 1) * 6, shade: 0.8 + 0.4 * hash(x + 9, y) })]],
-    crate: [[paint(new THREE.BoxGeometry(1, 0.8, 1).translate(0, 0.4, 0), PAL.moss4), solid, (x, y) => ({ turn: hash(x, y) * 0.6 - 0.3, shade: 0.85 + 0.2 * hash(y, x) })]],
+    boulder: [[camp('boulder'), solid, (x, y) => ({ sx: 0.9 + 0.4 * hash(x, y), sy: 0.6 + 0.6 * hash(y, x), turn: hash(x, y + 1) * 6, shade: 0.85 + 0.3 * hash(x + 9, y) })]],
+    crate: [[camp('crate'), solid, (x, y) => ({ turn: hash(x, y) * 0.6 - 0.3 + Math.floor(hash(y, x + 2) * 4) * (Math.PI / 2), shade: 0.9 + 0.2 * hash(y, x) })]],
     // the camp's posts: Seeker technology, dark with a pale core of light
-    post: [[paint(new THREE.CylinderGeometry(0.08, 0.12, 2.3, 5).translate(0, 1.15, 0), 0x181c20), solid, () => ({})],
+    post: [[camp('post'), solid, (x, y) => ({ turn: hash(x, y) * 6 })],
       [new THREE.BoxGeometry(0.16, 0.3, 0.16).translate(0, 2.0, 0), glow(0xd6edf5), () => ({})]],
-    fire: [[paint(new THREE.CylinderGeometry(0.5, 0.6, 0.2, 7).translate(0, 0.1, 0), PAL.stone2), solid, () => ({})],
-      [new THREE.ConeGeometry(0.28, 0.85, 5).translate(0, 0.55, 0), flameMat, () => ({})]],
-    // the ship's bench by the landing pad: a dark slab on two legs, a pale lit edge, a rack of tools
-    bench: [[paint(new THREE.BoxGeometry(1.5, 0.12, 0.8).translate(0, 0.95, 0), 0x2a2f32), solid, () => ({})],
-      [paint(new THREE.BoxGeometry(1.3, 0.9, 0.6).translate(0, 0.45, 0), 0x181c20), solid, () => ({})],
-      [paint(new THREE.BoxGeometry(1.5, 1.4, 0.1).translate(0, 1.7, -0.4), 0x353e50), solid, () => ({})],
-      [new THREE.BoxGeometry(1.52, 0.03, 0.04).translate(0, 1.02, 0.4), glow(0x91cbde), () => ({})]],
-    // the growing vat: a dark stone tub with the pale glow of what grows in it
-    vat: [[paint(new THREE.CylinderGeometry(0.62, 0.5, 0.85, 8).translate(0, 0.42, 0), PAL.stone2), solid, () => ({})],
-      [new THREE.CylinderGeometry(0.52, 0.52, 0.06, 8).translate(0, 0.84, 0), glow(0x91cbde), () => ({})]],
-    // a spirit's cairn: three stones, the top one pale
-    cairn: [[paint(new THREE.IcosahedronGeometry(0.5, 0).translate(0, 0.35, 0), PAL.stone3), solid, (x, y) => ({ turn: hash(x, y) * 6 })],
-      [paint(new THREE.IcosahedronGeometry(0.36, 0).translate(0, 0.95, 0), PAL.stone4), solid, (x, y) => ({ turn: hash(y, x) * 6 })],
-      [paint(new THREE.IcosahedronGeometry(0.22, 0).translate(0, 1.38, 0), PAL.snow3), solid, () => ({})]],
+    fire: [[camp('fire'), solid, (x, y) => ({ turn: hash(x, y) * 6 })],
+      [camp('fireFlames'), flameMat, (x, y) => ({ turn: hash(y, x) * 6 })]],
+    // the ship's bench by the landing pad, its pale lit edge along the front
+    bench: [[camp('bench'), solid, () => ({})],
+      [new THREE.BoxGeometry(1.52, 0.03, 0.04).translate(0, 1.01, 0.41), glow(0x91cbde), () => ({})]],
+    // the growing vat, with the pale glow of what grows in it
+    vat: [[camp('vat'), solid, (x, y) => ({ turn: hash(x, y) * 6 })],
+      [new THREE.CylinderGeometry(0.53, 0.53, 0.06, 8).translate(0, 0.78, 0), glow(0x91cbde), () => ({})]],
+    // a spirit's cairn
+    cairn: [[camp('cairn'), solid, (x, y) => ({ turn: hash(x, y) * 6, s: 0.92 + 0.16 * hash(y, x) })]],
     // the small boat you came in on, tied at the landing
-    boat: [[paint(new THREE.BoxGeometry(0.9, 0.36, 2.3).translate(0, 0.22, 0), PAL.moss3), solid, () => ({ y: 0.1 })],
-      [paint(new THREE.BoxGeometry(0.7, 0.08, 0.5).translate(0, 0.42, 0.2), PAL.moss4), solid, () => ({ y: 0.1 })]],
+    boat: [[camp('boat'), solid, () => ({ y: 0.05 })]],
+    // the wreck's gun, looking out to sea (south)
+    gun: [[camp('gun'), solid, () => ({})]],
+    // the Watch's gate, a leaf a tile, across the gap in its wall
+    gate: [[camp('gate'), solid, (x, y) => ({ turn: raisedAt(x - 1, y) || raisedAt(x + 1, y) ? 0 : Math.PI / 2 })]],
+    // the wreck's locker and shelf, their backs to the hull
+    locker: [[camp('locker'), solid, (x, y) => ({ turn: backTo(x, y) })]],
+    shelf: [[camp('shelf'), solid, (x, y) => ({ turn: backTo(x, y) })]],
   };
   // a boat on the water floats on it
   const boatY = (x, y) => (T.water[charAt(x, y)] ? surfaceH(x + 0.5, y + 0.5) : groundY(x + 0.5, y + 0.5));
@@ -269,7 +285,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     drum.torus(0.33, 0.03, 3, 10, mat(0, 0.66, 0, Math.PI / 2, 0, 0), 0x181c20);
     drum.cyl(0.28, 0.28, 0.6, 8, mat(0.55, 0.28, 0.2, 0, 0, Math.PI / 2), 0x353e50);
     SALVAGE.drum = drum.build();
-    SALVAGE.tins = SALVAGE.drum; // the inspectors' tins in the wreck, until they have a shape of their own
+    SALVAGE.tins = campGeometry('tins'); // the inspectors' tins in the wreck
   }
   const glintGeo = new THREE.OctahedronGeometry(0.09, 0).translate(0.15, 0.95, 0.1), glintMat = glow(0xd6edf5);
   const bushGeo = paint(new THREE.IcosahedronGeometry(0.6, 0).translate(0, 0.4, 0), 0xffffff).scale(1, 0.8, 1);

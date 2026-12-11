@@ -109,7 +109,7 @@
     "cairn": { "h": 1.6, "w": 1, "shape": "rock", "color": "stone4" },
     "marker": { "h": 1, "w": 0.4, "shape": "thing", "color": "snow1" },
     "standing stone": { "h": 2.5, "w": 1, "shape": "rock", "color": "stone3" },
-    "well": { "h": 0.9, "w": 2, "shape": "thing", "color": "stone4" },
+    "well": { "h": 2, "w": 2, "shape": "thing", "color": "stone4" },
     "vent": { "h": 0.4, "w": 1.2, "shape": "thing", "color": "snow4" },
     "furnace": { "h": 5, "w": 3, "shape": "thing", "color": "ember" },
     "cold furnace": { "h": 5, "w": 3, "shape": "thing", "color": "stone2" },

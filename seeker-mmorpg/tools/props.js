@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { PAL } from '../src/client/gfx/palette.js';
 import { worldMaterial, paint, U } from '../src/client/gfx/materials.js';
 import { createPixelRenderer } from '../src/client/gfx/pixel.js';
-import { standinGeometry, standinDef } from '../src/client/gfx/standins.js';
+import { standinGeometry, standinDef, campGeometry, CAMP_THINGS } from '../src/client/gfx/standins.js';
 
 // The props page (props.html): each stand-in prop, five of it, placed and tinted as
-// gfx/terrain.js places and tints them, on flat tundra, each in its own frame.
+// gfx/terrain.js places and tints them, on flat tundra, each in its own frame; and each of
+// the camp's things (its MODELS, made in standins.js), in its own colours, without its lit
+// parts.
 //   ?only=birch,fern   just those
 //   ?clear             almost no fog, to see a model's own colours
 //   ?far               the camera three times as far
@@ -13,11 +15,12 @@ import { standinGeometry, standinDef } from '../src/client/gfx/standins.js';
 const M = 1.5;
 const hash = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const q = new URLSearchParams(location.search);
-// the camp's things and the trees have models in terrain.js; the rest are stand-ins
-const MODELLED = new Set(['pine', 'shore pine', 'dead pine', 'low pine', 'boulder', 'crate', 'post', 'fire', 'bench', 'vat', 'cairn', 'boat']);
+// the trees have models in terrain.js, the camp's things in standins.js; the rest are stand-ins
+const TREES = new Set(['pine', 'shore pine', 'dead pine', 'low pine']);
+const CAMP = new Set(CAMP_THINGS);
 
 const legend = await (await fetch('../content/legend.json')).json();
-const names = q.get('only') ? q.get('only').split(',') : Object.keys(legend.props).filter((n) => !MODELLED.has(n));
+const names = q.get('only') ? q.get('only').split(',') : [...Object.keys(legend.props).filter((n) => !TREES.has(n) && !CAMP.has(n)), ...CAMP_THINGS];
 
 const canvas = document.getElementById('world');
 const pixel = createPixelRenderer(canvas);
@@ -38,6 +41,21 @@ const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector
 const spots = [[0, 0], [1, 0.6], [-1, 0.8], [0.6, -1], [-0.7, -0.9]];
 const cells = [];
 names.forEach((name, i) => {
+  if (CAMP.has(name)) { // a camp thing: as it is, turned a little each copy
+    const geo = campGeometry(name), cx = i * 120;
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox, w = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z), h = bb.max.y, gap = Math.max(1.6, w / M + 0.6);
+    const mesh = new THREE.InstancedMesh(geo, solid, spots.length);
+    spots.forEach(([dx, dz], n) => {
+      P.set((cx + dx * gap + 0.5) * M, 0, (dz * gap + 0.5) * M);
+      Q.setFromAxisAngle(UP, n * 1.3);
+      mesh.setMatrixAt(n, M4.compose(P, Q, S.set(1, 1, 1)));
+      mesh.setColorAt(n, col.setRGB(1, 1, 1));
+    });
+    scene.add(mesh);
+    cells.push({ name, x: (cx + 0.5) * M, z: 0.5 * M, h, w, tris: geo.attributes.position.count / 3 });
+    return;
+  }
   const def = standinDef(legend.props, name), shape = def.shape;
   const base = PAL[def.color] ?? PAL.stone4;
   const gap = Math.max(1.6, def.w / M + 0.6);

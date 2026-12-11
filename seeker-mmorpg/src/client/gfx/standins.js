@@ -13,12 +13,19 @@ import { Builder, mat, roughen } from './build.js';
 // y = 0, never the same from two sides so the turn of each copy shows. By shape: the
 // broadleaf is a young birch, the stump a burnt pine snapped off, the bush a juniper (the
 // props that use those shapes). By name, where the shape is shared: reed, fern, the
-// waymark (marker), and the furnace, lit and cold. A prop with neither is still a plain
-// stand-in shape: tuft, rock, thing, conifer.
+// waymark (marker), the furnace, lit and cold, the beacon, the well, the vent, the nets,
+// the standing stone and the offering stone. A prop with neither is still a plain stand-in
+// shape: tuft, rock, thing, conifer.
 //
 // The instance is tinted with the prop's legend colour, so each model is coloured against
 // the colour it was made for (its DESIGN): with that legend colour it shows its palette
 // colours exactly, with another it is tinted by the difference.
+//
+// The camp's things are made here too, in the same manner, but drawn by terrain.js (its
+// MODELS) in metres and in their own colours, untinted, some beside a lit part and some
+// turned to face the way they stand (campGeometry): the crate, the post, the fire and its
+// flames, the bench, the vat, the cairn, the boat, the boulder, the wreck's gun, locker,
+// shelf and tins, and the Watch's gate.
 
 const hash = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // a seeded random sequence, so every model is made the same each time
@@ -268,6 +275,415 @@ function furnace(lit) {
   return finish(B, lit ? C.ember : C.slate);
 }
 
+// ---------------------------------------------------------------- more building blocks
+// A slab: a flat outline (points [u, v], u across and v up) given a thickness, its middle
+// at z = 0.
+function slab(pts, depth) {
+  const s = new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(u, v)));
+  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, steps: 1, curveSegments: 1 }).translate(0, 0, -depth / 2);
+}
+// A ring squashed to an oval: rx across x, rz across z.
+const oval = (x, y, z, rx, rz, sides, phase = 0, wobble = null) =>
+  ring(0, 0, 0, 1, sides, phase, wobble).map(([px, , pz]) => [x + px * rx, y, z + pz * rz]);
+// A lid over a ring: a fan to a point, facing up (or down, the ring run the other way).
+function cap(B, rg, mid, color) {
+  for (let k = 0; k < rg.length; k++) tri(B, rg[k], mid, rg[(k + 1) % rg.length], typeof color === 'function' ? color(k) : color);
+}
+// A triangle facing away from a point inside (out), and, seen from that side, the same
+// triangle in another colour (inn): a hull's planks, a basket's iron.
+function shell(B, a, b, c, inside, out, inn) {
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const away = n[0] * (a[0] - inside[0]) + n[1] * (a[1] - inside[1]) + n[2] * (a[2] - inside[2]) >= 0;
+  if (!away) [b, c] = [c, b];
+  tri(B, a, b, c, out);
+  if (inn != null) tri(B, a, c, b, inn);
+}
+// A box coloured face by face: color(x, y, z) at the middle of each face, in the box's own
+// frame before it is placed.
+const facets = (B, w, h, d, m, color) => B.add(new THREE.BoxGeometry(w, h, d), m, color, 0, { flat: true });
+// A cylinder from a to b (the points as [x, y, z]), its radius ra at a and rb at b.
+function rod(B, a, b, ra, rb, sides, color) {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  const m = new THREE.Matrix4().compose(new THREE.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q, new THREE.Vector3(1, 1, 1));
+  B.add(new THREE.CylinderGeometry(rb, ra, l, sides, 1), m, color, 0, { flat: true });
+}
+
+// ---------------------------------------------------------------- the places' things
+// Drawn as stand-ins (one unit tall and wide, tinted by their legend colour).
+
+// The Watch's beacon, long unlit: a square stone foot in courses, snow on its top, and on it
+// four iron legs drawn in to an iron basket, braced, the basket full of old ash and the
+// black ends of the last logs.
+function beacon() {
+  const B = new Builder(), Q4 = Math.PI / 4;
+  const foot = [[0.54, 0], [0.52, 0.1], [0.5, 0.2], [0.48, 0.3]].map(([r, y]) => ring(0, y, 0, r, 4, Q4));
+  skin(B, foot, (i, k) => ((i + k) % 2 ? C.slate : mixHex(C.slate, C.stone, 0.5)));
+  cap(B, foot[3], [0, 0.3, 0], (k) => (k % 2 ? C.snow : C.pale));
+  // the legs, and the bracing between them at two heights, crossed in the lower bay
+  const R = (y) => 0.36 + (0.13 - 0.36) * (y - 0.3) / 0.56;
+  const at = (k, y) => { const a = Q4 + (k * Math.PI) / 2; return [Math.cos(a) * R(y), y, Math.sin(a) * R(y)]; };
+  for (let k = 0; k < 4; k++) {
+    rod(B, at(k, 0.3), at(k, 0.87), 0.035, 0.025, 4, C.black);
+    for (const y of [0.52, 0.72]) rod(B, at(k, y), at(k + 1, y), 0.018, 0.018, 3, C.char);
+    rod(B, at(k, 0.32), at(k + 1, 0.52), 0.016, 0.016, 3, C.soot);
+  }
+  // the basket: iron outside, soot within, the ash in it grey
+  const bowl = [ring(0, 0.86, 0, 0.12, 8, 0.2), ring(0, 0.94, 0, 0.21, 8, 0.2), ring(0, 1.0, 0, 0.25, 8, 0.2)];
+  for (let i = 0; i < 2; i++) for (let k = 0; k < 8; k++) {
+    const a = bowl[i][k], b = bowl[i][(k + 1) % 8], c = bowl[i + 1][(k + 1) % 8], d = bowl[i + 1][k];
+    const o = k % 2 ? C.black : C.char;
+    shell(B, a, b, c, [0, 0.95, 0], o, C.soot);
+    shell(B, a, c, d, [0, 0.95, 0], o, C.soot);
+  }
+  cap(B, ring(0, 0.93, 0, 0.2, 8, 0.2), [0.02, 0.95, -0.01], (k) => (k % 3 ? C.grey : C.stone));
+  rod(B, [-0.12, 0.93, 0.05], [0.1, 0.99, -0.06], 0.03, 0.025, 4, C.black);
+  rod(B, [0.02, 0.93, 0.13], [-0.04, 0.98, -0.12], 0.025, 0.02, 4, C.char);
+  return finish(B, C.slate);
+}
+
+// The well of the empty village: a ring of stone courses round dark water, its rim worn
+// pale, and over it two crooked posts and a beam with the stub of a rope, nothing on it.
+function well() {
+  const B = new Builder(), S = 10;
+  const wob = (k) => (hash(k, 4) - 0.5) * 0.05;
+  const wall = [[0.48, 0], [0.47, 0.12], [0.46, 0.22], [0.45, 0.3]].map(([r, y]) => ring(0, y, 0, r, S, 0, wob));
+  skin(B, wall, (i, k) => (hash(i, k) < 0.3 ? C.stone : (i + k) % 2 ? C.grey : mixHex(C.grey, C.blue, 0.5)));
+  // the rim, and the inside down to the water
+  const lip = ring(0, 0.3, 0, 0.34, S, 0, wob), deep = ring(0, 0.14, 0, 0.33, S, 0, wob);
+  skin(B, [wall[3], lip], (i, k) => (k % 3 ? C.pale : C.snow));
+  skin(B, [lip, deep], (i, k) => (k % 2 ? C.slate : C.soot));
+  cap(B, deep, [0, 0.14, 0], C.black);
+  // the frame: two posts leaning a little, the beam across, the rope cut short
+  rod(B, [-0.4, 0.26, 0.02], [-0.37, 0.86, 0], 0.035, 0.028, 4, C.earth);
+  rod(B, [0.41, 0.26, -0.02], [0.38, 0.84, 0.01], 0.035, 0.028, 4, mixHex(C.earth, C.soot, 0.3));
+  rod(B, [-0.45, 0.85, 0], [0.44, 0.83, 0.01], 0.03, 0.03, 4, C.earth);
+  rod(B, [0.02, 0.83, 0], [0.03, 0.66, 0.01], 0.01, 0.008, 3, C.straw);
+  return finish(B, C.grey);
+}
+
+// A steam vent on the hot ground: a low crusted mound of pale sinter, ridged, with a dark
+// throat, and a second smaller mouth beside it.
+function vent() {
+  const B = new Builder(), S = 9;
+  const wob = (k) => (hash(k, 8) - 0.5) * 0.18;
+  const rings = [[0.5, 0], [0.42, 0.45], [0.27, 0.85], [0.2, 1.0], [0.12, 0.92], [0.09, 0.5]].map(([r, y], i) => ring(0.04, y, 0, r, S, 0.3, i < 3 ? wob : null));
+  skin(B, rings, (i, k) => {
+    if (i >= 3) return i === 3 ? C.soot : C.black; // the throat
+    if (i === 2) return k % 2 ? C.white : C.snow; // the rim, crusted white
+    return hash(k, i + 2) < 0.35 ? C.sage : i ? C.pale : mixHex(C.pale, C.mist, 0.6);
+  });
+  cap(B, rings[5], [0.04, 0.4, 0], C.black);
+  // the small mouth
+  const small = [ring(-0.3, -0.02, 0.22, 0.16, 6), ring(-0.3, 0.45, 0.22, 0.08, 6), ring(-0.3, 0.3, 0.22, 0.04, 6)];
+  skin(B, small, (i, k) => (i ? C.black : k % 2 ? C.snow : C.pale));
+  cap(B, small[2], [-0.3, 0.25, 0.22], C.black);
+  return finish(B, C.white);
+}
+
+// Nets hung to dry at the quay: two poles and a bar, the net hanging from it in folds,
+// ragged at the foot, pale floats along its head, and more of it heaped on the ground.
+function nets() {
+  const B = new Builder();
+  rod(B, [-0.44, -0.02, 0], [-0.42, 1.0, 0.02], 0.03, 0.025, 4, C.soot);
+  rod(B, [0.44, -0.02, 0.02], [0.43, 0.98, 0], 0.03, 0.025, 4, C.soot);
+  rod(B, [-0.48, 0.93, 0.02], [0.48, 0.92, 0.01], 0.022, 0.022, 4, C.earth);
+  // the net: columns folded in and out, three rows down, each row shorter where it is torn
+  const cols = 7, top = 0.91, foot = [0.3, 0.2, 0.34, 0.24, 0.38, 0.26, 0.32];
+  const P = (c, r) => {
+    const x = -0.4 + (c / (cols - 1)) * 0.8, z = (c % 2 ? 0.06 : -0.03) * (0.5 + r), y = top - (top - foot[c]) * (r / 3);
+    return [x, y, z + r * 0.02];
+  };
+  for (let r = 0; r < 3; r++) for (let c = 0; c < cols - 1; c++) {
+    const shade = (c + r) % 2 ? C.earth : mixHex(C.earth, C.soot, 0.5), low = r === 2 ? mixHex(C.earth, C.straw, 0.4) : shade;
+    both(B, P(c, r), P(c, r + 1), P(c + 1, r + 1), shade, low, low);
+    both(B, P(c, r), P(c + 1, r + 1), P(c + 1, r), shade, low, shade);
+  }
+  for (let c = 0; c < cols; c += 2) {
+    const [x, y, z] = P(c, 0);
+    B.add(new THREE.OctahedronGeometry(1, 0), mat(x, y - 0.03, z + 0.02, 0, c, 0, 0.035, 0.05, 0.035), C.pale, 0, { flat: true });
+  }
+  lump(B, 0.18, 0.05, 0.3, 0.26, 0.1, 0.16, 0.6, 81, (up, r) => (up > 0.3 ? (r < 0.5 ? C.earth : mixHex(C.earth, C.straw, 0.4)) : C.soot), 0.4);
+  return finish(B, C.earth);
+}
+
+// A standing stone: a tall slab, thicker one way than the other, leaning a little, its top
+// broken off at a slant, grey lichen on its lower faces and the foot dark with the wet.
+function standingStone() {
+  const B = new Builder(), S = 6;
+  const wob = (k) => (hash(k, 13) - 0.5) * 0.14;
+  const rings = [[0, 0.36, 0.22, 0], [0.3, 0.33, 0.2, 0.02], [0.62, 0.3, 0.18, 0.045], [0.86, 0.26, 0.16, 0.07]]
+    .map(([y, rx, rz, lean]) => oval(lean, y, 0, rx, rz, S, 0.25, wob));
+  // the top: each point a little lower toward one side
+  const top = rings[3].map((p) => [p[0], 0.9 + 0.1 * (0.5 + p[0] / 0.6) - hash(p[2] * 100 | 0, 3) * 0.02, p[2]]);
+  rings[3] = top;
+  skin(B, rings, (i, k) => {
+    if (i === 0) return k % 2 ? C.slate : C.soot;
+    if (hash(i, k + 20) < 0.3) return i === 1 ? C.sage : mixHex(C.sage, C.stone, 0.5); // lichen
+    return (i + k) % 2 ? C.stone : mixHex(C.stone, C.grey, 0.5);
+  });
+  cap(B, top, [0.08, 0.97, 0], (k) => (k % 2 ? C.grey : C.pale));
+  lump(B, 0.36, 0.03, 0.18, 0.1, 0.05, 0.08, 0.4, 91, (up) => (up > 0 ? C.grey : C.slate), 0.3, true);
+  lump(B, -0.3, 0.02, -0.2, 0.08, 0.04, 0.07, 1.3, 92, (up) => (up > 0 ? C.stone : C.slate), 0.3, true);
+  return finish(B, C.stone);
+}
+
+// The offering stone by each fire: a low flat stone, its top worn into a shallow hollow
+// paler than the rest by the hands and the things left on it, and two pebbles at its foot.
+function offeringStone() {
+  const B = new Builder(), S = 7;
+  const wob = (k) => (hash(k, 17) - 0.5) * 0.12;
+  const rings = [[0, 0.5, 0.42], [0.55, 0.5, 0.42], [0.9, 0.44, 0.37], [1.0, 0.32, 0.27], [0.82, 0.18, 0.15]]
+    .map(([y, rx, rz]) => oval(0, y, 0, rx, rz, S, 0.4, wob));
+  skin(B, rings, (i, k) => {
+    if (i === 0) return k % 2 ? C.stone : C.slate;
+    if (i === 1) return (k % 2 ? C.grey : mixHex(C.grey, C.stone, 0.5));
+    return i === 2 ? C.pale : mixHex(C.pale, C.snow, 0.5); // the hollow, worn pale
+  });
+  cap(B, rings[4], [0.02, 0.78, 0], C.snow);
+  lump(B, 0.5, 0.1, 0.22, 0.07, 0.12, 0.06, 0.3, 101, (up) => (up > 0 ? C.grey : C.stone), 0.3, true);
+  lump(B, 0.43, 0.08, 0.34, 0.05, 0.1, 0.05, 1.1, 102, (up) => (up > 0 ? C.pale : C.grey), 0.3, true);
+  return finish(B, C.grey);
+}
+
+// ---------------------------------------------------------------- the camp's things
+// Drawn by gfx/terrain.js (its MODELS), in metres and in their own colours, not tinted:
+// some have a lit part beside them there, and some are turned to face the way they stand.
+
+// A crate of the camp's stores: planks in rows, dark battens at its corners, its lid set
+// back on a little askew, a pale tag on one side.
+function crate() {
+  const B = new Builder();
+  const plank = (r) => (r % 2 ? C.earth : mixHex(C.earth, C.soot, 0.35));
+  B.add(new THREE.BoxGeometry(0.92, 0.72, 0.92, 1, 3, 1), mat(0, 0.38, 0), (x, y) => plank(Math.floor((y + 0.36) / 0.24)), 0, { flat: true });
+  for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) B.box(0.1, 0.76, 0.1, mat(x * 0.44, 0.38, z * 0.44), C.char);
+  facets(B, 0.98, 0.07, 0.98, mat(0.02, 0.78, -0.01, 0.03, 0.09, 0), (x, y) => (y > 0 ? mixHex(C.earth, C.grey, 0.35) : C.soot));
+  B.box(0.22, 0.14, 0.02, mat(0.12, 0.5, 0.47), C.pale);
+  return finish(B, 0xffffff);
+}
+
+// The camp's posts: Seeker technology, a dark six-sided shaft on a foot plate, its head
+// split in two prongs round the pale core of light (gfx/terrain.js draws the core).
+function post() {
+  const B = new Builder(), S = 6;
+  cap(B, ring(0, 0.06, 0, 0.24, S), [0, 0.06, 0], C.char);
+  skin(B, [ring(0, -0.02, 0, 0.24, S), ring(0, 0.06, 0, 0.24, S)], () => C.soot);
+  skin(B, [ring(0, 0.06, 0, 0.13, S, 0.5), ring(0, 1.0, 0, 0.11, S, 0.5), ring(0, 1.78, 0, 0.09, S, 0.5), ring(0, 1.84, 0, 0.12, S, 0.5)],
+    (i, k) => (k === 1 ? C.slate : i === 2 ? C.char : C.black));
+  cap(B, ring(0, 1.84, 0, 0.12, S, 0.5), [0, 1.84, 0], C.char);
+  for (const s of [-1, 1]) facets(B, 0.06, 0.48, 0.16, mat(s * 0.12, 2.06, 0, 0, 0, s * -0.08), (x) => (x * s > 0 ? C.black : C.slate));
+  facets(B, 0.3, 0.05, 0.18, mat(0, 2.3, 0), (x, y) => (y > 0 ? C.slate : C.black));
+  return finish(B, 0xffffff);
+}
+
+// The camp fire: a ring of stones round a bed of ash, the logs leant together, burnt black,
+// and embers at their foot (the flames are fireFlames, drawn by terrain.js in their light).
+function fire() {
+  const B = new Builder();
+  for (let i = 0; i < 8; i++) {
+    const a = i * 0.785 + hash(i, 1) * 0.3, r = 0.5 + hash(i, 2) * 0.06, s = 0.12 + hash(i, 3) * 0.06;
+    lump(B, Math.cos(a) * r, 0.06, Math.sin(a) * r, s * 1.2, s * 0.8, s, a, 110 + i, (up) => (up > 0.3 ? (i % 2 ? C.grey : C.stone) : up > -0.3 ? C.slate : C.soot), 0.35, true);
+  }
+  cap(B, ring(0, 0.03, 0, 0.44, 7), [0, 0.05, 0], (k) => (k % 2 ? C.soot : C.char));
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.571 + 0.4, ca = Math.cos(a), sa = Math.sin(a);
+    rod(B, [ca * 0.4, 0.04, sa * 0.4], [ca * 0.05, 0.42, sa * 0.05], 0.05, 0.04, 4, (x, y) => (y < 0 ? C.black : i % 2 ? C.soot : C.char));
+  }
+  for (let i = 0; i < 3; i++) B.add(new THREE.OctahedronGeometry(1, 0), mat(Math.cos(i * 2.1) * 0.15, 0.05, Math.sin(i * 2.1) * 0.15, 0, i, 0, 0.09, 0.05, 0.09), GLOW, 0, { flat: true });
+  return finish(B, 0xffffff);
+}
+// Its flames: a tall tongue and a smaller one leaning off it.
+function fireFlames() {
+  const B = new Builder();
+  B.cone(0.26, 0.8, 5, mat(0, 0.5, 0), 0xffffff);
+  B.cone(0.14, 0.5, 4, mat(0.12, 0.38, -0.06, 0, 0.5, -0.25), 0xffffff);
+  B.cone(0.1, 0.36, 4, mat(-0.1, 0.32, 0.1, 0.3, 1.2, 0.15), 0xffffff);
+  return B.build();
+}
+
+// The ship's bench by the landing pad: a dark slab on four legs with a shelf under it and
+// drawers to one side, a panel behind it with tools hung on it, and a case left on top
+// (terrain.js draws the pale lit edge along its front).
+function bench() {
+  const B = new Builder();
+  facets(B, 1.5, 0.1, 0.8, mat(0, 0.95, 0), (x, y, z) => (y > 0 ? C.soot : z > 0.3 ? C.slate : C.black));
+  for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) B.box(0.08, 0.9, 0.08, mat(x * 0.68, 0.45, z * 0.33), C.black);
+  B.box(1.4, 0.05, 0.66, mat(0, 0.22, 0), C.char);
+  facets(B, 0.5, 0.36, 0.7, mat(0.4, 0.71, 0), (x, y, z) => (z > 0.3 ? C.slate : C.char));
+  B.box(0.04, 0.02, 0.02, mat(0.4, 0.71, 0.36), C.pale);
+  B.box(0.22, 0.03, 0.02, mat(0.4, 0.78, 0.36), C.grey);
+  // the panel and its tools
+  facets(B, 1.5, 1.3, 0.06, mat(0, 1.65, -0.4), (x, y, z) => (z > 0 ? C.slate : C.char));
+  B.box(1.56, 0.06, 0.1, mat(0, 2.31, -0.38), C.black);
+  B.box(0.04, 0.55, 0.03, mat(-0.52, 1.66, -0.35, 0, 0, 0.05), C.grey);
+  B.box(0.05, 0.42, 0.03, mat(-0.3, 1.7, -0.35), C.pale);
+  B.box(0.16, 0.06, 0.03, mat(-0.3, 1.92, -0.35), C.pale);
+  B.torus(0.13, 0.025, 3, 6, mat(0.42, 1.74, -0.35), C.teal);
+  facets(B, 0.36, 0.14, 0.26, mat(-0.34, 1.07, 0.04, 0, 0.2, 0), (x, y) => (y > 0 ? C.sea : C.teal));
+  return finish(B, 0xffffff);
+}
+
+// The growing vat: a dark stone tub on a stepped foot, an iron band round it, its lip worn
+// pale (terrain.js draws the cold glow of what grows in it).
+function vat() {
+  const B = new Builder(), S = 8;
+  const P = [[0.48, 0], [0.56, 0.1], [0.6, 0.28], [0.64, 0.3], [0.64, 0.38], [0.61, 0.4], [0.62, 0.78], [0.66, 0.8], [0.66, 0.88], [0.55, 0.88], [0.53, 0.72]];
+  const rings = P.map(([r, y]) => ring(0, y, 0, r, S, 0.2));
+  skin(B, rings, (i, k) => {
+    if (i <= 1) return C.soot;
+    if (i >= 2 && i <= 4) return i === 3 ? C.black : C.char; // the band
+    if (i === 5) return (k % 2 ? C.slate : mixHex(C.slate, C.stone, 0.5));
+    if (i <= 7) return k % 2 ? C.grey : C.pale; // the lip
+    return C.black;
+  });
+  cap(B, rings[10], [0, 0.72, 0], C.black);
+  return finish(B, 0xffffff);
+}
+
+// A spirit's cairn: stones heaped and stacked, each smaller and turned, and on top one pale
+// stone stood on its edge.
+function cairn() {
+  const B = new Builder();
+  const shade = (c) => (up, r) => (up > 0.4 ? mixHex(c, C.pale, 0.2 + r * 0.2) : up < -0.4 ? C.slate : c);
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.57 + 0.4;
+    lump(B, Math.cos(a) * 0.25, 0.13, Math.sin(a) * 0.25, 0.24, 0.17, 0.2, a, 120 + i, shade(i % 2 ? C.stone : C.grey), 0.25);
+  }
+  const stack = [[0.36, 0.34, 0.2, C.stone], [0.64, 0.28, 0.15, C.grey], [0.88, 0.22, 0.13, C.blue], [1.08, 0.17, 0.1, C.grey]];
+  stack.forEach(([y, r, h, c], i) => lump(B, (hash(i, 5) - 0.5) * 0.08, y, (hash(i, 6) - 0.5) * 0.08, r, h, r * 0.85, i * 1.7, 125 + i, shade(c), 0.25));
+  facets(B, 0.22, 0.32, 0.08, mat(0.02, 1.3, 0, 0, 0.6, 0.12), (x, y) => (y > 0.05 ? C.white : C.snow));
+  return finish(B, 0xffffff);
+}
+
+// The small boat you came in on, tied at the landing: an open hull of dark planks, pointed
+// at the bow and square at the stern, two thwarts across it and the oars laid inside.
+function boat() {
+  const B = new Builder();
+  // stations from the stern to the bow: [z, half width, gunwale height, keel height]
+  const ST = [[-1.1, 0.32, 0.46, 0.06], [-0.7, 0.44, 0.4, -0.04], [0, 0.46, 0.38, -0.06], [0.6, 0.36, 0.42, -0.02], [1.15, 0, 0.58, 0.18]];
+  const sec = ([z, hw, top, keel]) => [[-hw, top, z], [-hw * 0.92, keel + (top - keel) * 0.45, z], [0, keel, z], [hw * 0.92, keel + (top - keel) * 0.45, z], [hw, top, z]];
+  const P = ST.map(sec);
+  for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < 4; j++) {
+    const a = P[i][j], b = P[i][j + 1], c = P[i + 1][j + 1], d = P[i + 1][j], mid = [0, 0.3, (a[2] + d[2]) / 2];
+    const out = j === 0 || j === 3 ? (i % 2 ? C.slate : mixHex(C.slate, C.grey, 0.4)) : (i + j) % 2 ? C.soot : mixHex(C.earth, C.soot, 0.5);
+    shell(B, a, b, c, mid, out, C.char);
+    shell(B, a, c, d, mid, out, C.char);
+  }
+  // the transom
+  const t = P[0], tm = [0, 0.26, -1.1];
+  for (let j = 0; j < 4; j++) shell(B, t[j], t[j + 1], tm, [0, 0.3, 0], C.soot, C.char);
+  shell(B, t[4], t[0], tm, [0, 0.3, 0], C.soot, C.char);
+  for (const z of [-0.45, 0.3]) B.box(0.84, 0.05, 0.18, mat(0, 0.3, z), mixHex(C.earth, C.grey, 0.3));
+  for (const s of [-1, 1]) B.box(0.05, 0.04, 1.7, mat(s * 0.16, 0.1, -0.05, 0, s * 0.06, 0), mixHex(C.straw, C.grey, 0.4));
+  return finish(B, 0xffffff);
+}
+
+// A boulder: a rough lump, paler where it faces the sky, dark at its foot.
+function boulder() {
+  const B = new Builder();
+  lump(B, 0, 0.3, 0, 0.75, 0.75, 0.75, 0, 131, (up, r) => (up > 0.45 ? (r < 0.5 ? C.grey : mixHex(C.stone, C.grey, 0.5)) : up > -0.3 ? (r < 0.3 ? C.slate : C.stone) : C.soot), 0.28);
+  return finish(B, 0xffffff);
+}
+
+// The wreck's gun, on its deck looking out to sea, long dead: an eight-sided mount bolted
+// down, two cheeks holding the breech, the barrel raised a little, a torn shield before it
+// and a cable from the mount to the breech. Points along +z.
+function gun() {
+  const B = new Builder(), E = 0.5, py = 0.9, pz = -0.28;
+  const mount = [[0.62, 0], [0.62, 0.12], [0.56, 0.16], [0.5, 0.3], [0.44, 0.34]].map(([r, y]) => ring(0, y, 0, r, 8, 0.39));
+  skin(B, mount, (i, k) => (i === 0 ? (k % 2 ? C.black : C.char) : i === 1 ? C.slate : i === 2 ? C.char : C.soot));
+  cap(B, mount[4], [0, 0.34, 0], C.black);
+  const cheek = [[-0.45, 0.32], [0.28, 0.32], [0.2, 0.95], [0.0, 1.1], [-0.32, 1.0], [-0.46, 0.62]];
+  for (const s of [-1, 1]) B.add(slab(cheek, 0.1), mat(s * 0.27, 0, 0, 0, -Math.PI / 2, 0), (x, y) => (y > 0.98 ? C.slate : x > 0.15 ? C.soot : C.char), 0, { flat: true });
+  rod(B, [-0.32, py, pz], [0.32, py, pz], 0.1, 0.1, 6, C.black);
+  // the breech, the sleeve and the barrel, along the raised line
+  const along = (d) => [0, py + Math.sin(E) * d, pz + Math.cos(E) * d];
+  facets(B, 0.36, 0.34, 0.6, mat(...along(-0.12), -E, 0, 0), (x, y) => (y > 0.1 ? C.char : C.black));
+  rod(B, along(0.15), along(0.5), 0.13, 0.12, 6, (x, y) => (y > 0 ? C.soot : C.char));
+  rod(B, along(0.5), along(1.08), 0.085, 0.07, 6, (x, y, z) => (x > 0.03 ? C.slate : C.char));
+  rod(B, along(1.04), along(1.14), 0.1, 0.1, 6, (x, y) => (y > 0.04 ? C.black : C.grey));
+  // the shield, torn at one corner, leant back against the cheeks
+  B.add(slab([[-0.52, 0], [0.52, 0], [0.46, 0.36], [0.3, 0.5], [-0.44, 0.54]], 0.06), mat(0, 0.36, 0.36, -0.32, 0, 0),
+    (x, y, z) => (z > 0 ? (y > 0.4 ? C.slate : C.char) : C.black), 0, { flat: true });
+  B.tube([[0.38, 0.3, -0.34], [0.5, 0.62, -0.46], [0.28, 0.86, -0.58], [0.08, 0.84, -0.5]].map((p) => new THREE.Vector3(...p)), 0.035, 4, C.black);
+  return finish(B, 0xffffff);
+}
+
+// A leaf of the Watch's gate, shut: dark planks bound with two iron bands and braced
+// across, under a stone lintel with snow on it, on a stone sill. Spans x, a tile wide.
+function gate() {
+  const B = new Builder();
+  for (let i = 0; i < 6; i++) {
+    const h = 3.5 + hash(i, 31) * 0.1;
+    B.box(0.24, h, 0.16, mat(-0.625 + i * 0.25, 0.1 + h / 2, (hash(i, 32) - 0.5) * 0.03), i % 2 ? C.char : mixHex(C.earth, C.char, 0.55));
+  }
+  for (const y of [0.8, 2.9]) facets(B, 1.5, 0.14, 0.22, mat(0, y, 0), (x, yy) => (yy > 0 ? C.slate : C.black));
+  B.box(0.14, 2.4, 0.2, mat(0, 1.85, 0, 0, 0, Math.atan2(1.3, 2.0)), C.soot);
+  facets(B, 1.5, 0.12, 0.6, mat(0, 0.04, 0), (x, y) => (y > 0 ? C.stone : C.slate));
+  facets(B, 1.5, 0.4, 0.5, mat(0, 3.85, 0), (x, y, z) => (y > 0.1 ? C.stone : C.slate));
+  facets(B, 1.56, 0.14, 0.7, mat(0, 4.12, 0), (x, y) => (y > 0 ? C.grey : C.slate));
+  B.box(1.5, 0.07, 0.6, mat(0, 4.22, 0.02), C.snow);
+  return finish(B, 0xffffff);
+}
+
+// A ship's locker in the wreck: a tall dark cabinet on a black plinth, its door standing a
+// hand's width open on the dark inside, slots in its upper half, a pale handle and a faded
+// stripe. Its back to the hull, its door along +z.
+function locker() {
+  const B = new Builder();
+  B.box(0.8, 0.1, 0.5, mat(0, 0.05, 0), C.black);
+  facets(B, 0.86, 1.78, 0.56, mat(0, 0.98, 0), (x, y, z) => (z > 0.2 ? C.black : y > 0.8 ? C.slate : C.char));
+  facets(B, 0.92, 0.06, 0.62, mat(0, 1.89, 0), (x, y) => (y > 0 ? C.stone : C.slate));
+  // the door, turned on its hinge at the left front edge
+  const door = mat(-0.41, 0, 0.29, 0, -0.32, 0), on = (x, y, z) => new THREE.Matrix4().multiplyMatrices(door, mat(x, y, z));
+  facets(B, 0.8, 1.64, 0.04, on(0.41, 0.98, 0.02), (x, y, z) => (z > 0 ? C.char : C.black));
+  for (let i = 0; i < 3; i++) B.box(0.42, 0.03, 0.02, on(0.41, 1.5 + i * 0.09, 0.05), C.black);
+  B.box(0.04, 0.16, 0.04, on(0.74, 1.0, 0.06), C.pale);
+  B.box(0.8, 0.06, 0.01, on(0.41, 0.42, 0.045), C.teal);
+  return finish(B, 0xffffff);
+}
+
+// A shelf in the wreck's store: two dark uprights and a back, three shelves (the middle one
+// come off its bracket at one end), tins on them, a case on top, one tin fallen to the
+// floor. Its back to the hull, open along +z.
+function shelf() {
+  const B = new Builder();
+  for (const s of [-1, 1]) facets(B, 0.06, 1.1, 0.42, mat(s * 0.57, 0.55, 0), (x, y, z) => (z > 0.15 ? C.slate : C.char));
+  B.box(1.14, 1.04, 0.03, mat(0, 0.55, -0.2), C.black);
+  for (const y of [0.06, 1.08]) facets(B, 1.16, 0.04, 0.42, mat(0, y, 0), (x, yy) => (yy > 0 ? C.slate : C.char));
+  facets(B, 1.12, 0.04, 0.42, mat(0, 0.64, 0, 0, 0, -0.14), (x, yy) => (yy > 0 ? C.slate : C.char));
+  const tin = (x, y, z, c, lying = 0) => rod(B, [x, y, z], lying ? [x + 0.15 * Math.cos(lying), y, z + 0.15 * Math.sin(lying)] : [x, y + 0.15, z], 0.065, 0.065, 6, (xx, yy) => (yy > 0.07 ? C.pale : c));
+  tin(-0.38, 0.08, 0.02, C.teal);
+  tin(-0.22, 0.08, -0.06, C.grey);
+  tin(0.3, 0.08, 0.04, C.teal);
+  tin(0.32, 0.6, 0.02, C.grey, 0.2);
+  tin(0.25, 0.02, 0.44, C.teal, 2.4);
+  facets(B, 0.34, 0.16, 0.26, mat(-0.2, 1.18, 0, 0, 0.15, 0), (x, y) => (y > 0 ? mixHex(C.earth, C.grey, 0.3) : C.earth));
+  return finish(B, 0xffffff);
+}
+
+// The inspectors' tins in the wreck: a few of them standing together, two fallen against
+// them and a lid on the deck.
+function tins() {
+  const B = new Builder();
+  const tin = (a, b, c) => rod(B, a, b, 0.11, 0.11, 7, (x, y) => (y > 0.1 ? C.pale : c));
+  tin([0, 0, 0], [0, 0.26, 0], C.teal);
+  tin([0.23, 0, 0.05], [0.23, 0.26, 0.05], C.slate);
+  tin([0.1, 0, -0.2], [0.1, 0.26, -0.2], C.grey);
+  tin([0.1, 0.26, -0.05], [0.12, 0.52, -0.08], C.teal);
+  tin([-0.34, 0.11, 0.08], [-0.12, 0.13, 0.22], C.slate);
+  tin([0.32, 0.11, -0.3], [0.5, 0.11, -0.12], C.teal);
+  rod(B, [-0.2, 0, -0.3], [-0.2, 0.02, -0.3], 0.12, 0.12, 7, C.pale);
+  return finish(B, 0xffffff);
+}
+
+const CAMP = { crate, post, fire, fireFlames, bench, vat, cairn, boat, boulder, gun, gate, locker, shelf, tins };
+// The geometry of one of the camp's things, made once (its own colours, in metres).
+const campMade = {};
+export const campGeometry = (name) => campMade[name] || (campMade[name] = CAMP[name]());
+export const CAMP_THINGS = Object.keys(CAMP);
+
 // ---------------------------------------------------------------- the plain stand-ins
 // For props with no model yet: one unit tall and one unit wide, crowns white (the instance's
 // colour shows as it is), trunks a darker share of it.
@@ -302,9 +718,15 @@ const SHAPES = {
   reed, fern, waymark,
   furnace: () => furnace(true),
   'cold furnace': () => furnace(false),
+  beacon, well, vent, nets,
+  'standing stone': standingStone,
+  'offering stone': offeringStone,
 };
 // Props whose shape is shared with others but which have a model of their own.
-const NAMED = { reed: 'reed', fern: 'fern', marker: 'waymark', furnace: 'furnace', 'cold furnace': 'cold furnace' };
+const NAMED = {
+  reed: 'reed', fern: 'fern', marker: 'waymark', furnace: 'furnace', 'cold furnace': 'cold furnace',
+  beacon: 'beacon', well: 'well', vent: 'vent', nets: 'nets', 'standing stone': 'standing stone', 'offering stone': 'offering stone',
+};
 const UNKNOWN = { h: 1, w: 0.8, shape: 'thing', color: 'stone4' };
 
 // The shared geometry of a shape, made once.
