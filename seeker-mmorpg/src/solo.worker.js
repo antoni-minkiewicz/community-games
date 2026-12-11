@@ -15,10 +15,11 @@
 //   { t: 'delete', id }                        remove a character and its world
 //   { t: 'export', id }                        answer 'export' with the file and its name
 //   { t: 'import', text, into }                into 'story' adds a character; into 'test' replaces it
-//   { t: 'send', m }  a protocol message       { t: 'save' }  save now
+//   { t: 'send', m }  a protocol message       { t: 'save', reply }  save now; with reply, answer 'saved'
 // To the page:
 //   { t: 'list', roster }  { t: 'created', id }  { t: 'playing', entry }  { t: 'atMenu' }
 //   { t: 'news', text }  { t: 'export', text, file }  { t: 'trouble', why, fatal }
+//   { t: 'saved', ok, fly }  after a save asked with reply: ok if it was kept; fly if nothing is kept here
 
 import { loadContent } from './load-content.js';
 import { createWorld, fromSave, unpackSave, toSave, packSave } from './sim/index.js';
@@ -126,16 +127,19 @@ async function stop() {
 }
 
 let saving = null;
+// Answers whether the world is kept: true when it was written, or had nothing new to write.
 async function save(force = false) {
-  if (!host || entry?.mode === 'fly' || (!host.dirty && !force)) return;
-  if (saving) { await saving; if (!force) return; }
+  if (!host || entry?.mode === 'fly') return false;
+  if (!host.dirty && !force) return true;
+  if (saving) { const ok = await saving; if (!force) return ok; }
   const h = host, e = entry;
   saving = (async () => {
-    try { await put([['roster', roster], [R.worldKey(e), h.save()]]); }
-    catch (err) { postMessage({ t: 'trouble', why: 'The game could not be saved in this browser: ' + (err?.message || err) }); }
+    try { await put([['roster', roster], [R.worldKey(e), h.save()]]); return true; }
+    catch (err) { postMessage({ t: 'trouble', why: 'The game could not be saved in this browser: ' + (err?.message || err) }); return false; }
   })();
-  await saving;
+  const ok = await saving;
   saving = null;
+  return ok;
 }
 
 // Refuses what would not load; returns the world's text.
@@ -221,7 +225,11 @@ function nameInSave(text) {
 onmessage = async (ev) => {
   const d = ev.data;
   if (d.t === 'send') { if (session) session.send(d.m); else early.push(d.m); return; }
-  if (d.t === 'save') { save(true); return; }
+  if (d.t === 'save') {
+    const fly = entry?.mode === 'fly';
+    save(true).then((ok) => { if (d.reply) postMessage({ t: 'saved', ok, fly }); });
+    return;
+  }
   try {
     await ready;
     await handlers[d.t]?.(d);
