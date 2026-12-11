@@ -621,6 +621,11 @@
     "markHelp": "Where you marked the map. Click it there to take it away.",
     "questsFinished": "Finished",
     "noQuests": "No quests yet. Someone with a quest for you has a mark over their head.",
+    "findWork": "Find work",
+    "workFrom": "Offered by {who}. Their mark is on the map.",
+    "and": "and",
+    "noWork": "Nobody has work for you",
+    "noWorkWhy": "This is a gap in the story, not something you missed. Please report it.",
     "mapKeys": [
       [
         "Click",

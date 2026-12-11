@@ -355,6 +355,7 @@ async function boot() {
 
   // ---------------------------------------------------------------- ships (fleet.js)
   let helpTimer = 0;
+  let workWas = null; // who had work for you when the quest list was last drawn
   const showKeys = (list) => {
     if (touch) return;
     panels.keys($('help'), list || ui.keys);
@@ -444,8 +445,43 @@ async function boot() {
   const followed = () => {
     if (tracked === -1 && mark) return -1;
     const list = activeQuests();
-    return list.includes(tracked) ? tracked : list[0] ?? (mark ? -1 : null);
+    if (list.length) return list.includes(tracked) ? tracked : list[0];
+    return workLeads()?.length ? WORK : mark ? -1 : null;
   };
+  // On no quest, the list has a lead to work instead (WORK): who offers some now (the mark over
+  // their head), and your spirit while its column stands; the arrow goes to the nearest. With
+  // nobody at all, the story has a hole (test/quest-chain.test.js should have caught it): said
+  // plainly in a Story game, not left as an empty list.
+  const WORK = -3;
+  // [{ x, y, name }], or null while you are on a quest (or before the host has told you yours)
+  function workLeads() {
+    if (!joined || activeQuests().length) return null;
+    const ents = [...view.ents.values()], out = [];
+    content.npcKinds.forEach((k, kind) => {
+      if (!k?.talk || questMark(kind) !== '!') return;
+      const at = trail.personAt(kind, ents);
+      if (at) out.push({ x: at[0], y: at[1], name: trailWords.npc(kind) });
+    });
+    const so = spiritOffer();
+    if (so >= 0) { const w = content.quests[so].where; out.push({ x: w[0] + 0.5, y: w[1] + 0.5, name: fill('{Spirit}') }); }
+    return out;
+  }
+  function workGoal(leads) {
+    const names = [...new Set(leads.map((l) => l.name))];
+    const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} ${ui.and} ${names.at(-1)}` : names[0];
+    return ui.workFrom.replace('{who}', who);
+  }
+  let saidHole = false;
+  function workRow(leads) {
+    if (!leads) return null;
+    if (leads.length) return { q: WORK, name: ui.findWork, goal: workGoal(leads), on: followed() === WORK };
+    if (playing?.mode !== 'story') return null; // a test or a level jump starts mid-story: nobody may have work, and that is no hole
+    if (!saidHole) {
+      saidHole = true;
+      console.error('Seeker: on no quest and nobody offers one. Done:', content.quests.filter((_, q) => questDone(q)).map((x) => x.id).join(', '));
+    }
+    return { name: ui.noWork, goal: ui.noWorkWhy };
+  }
   function track(q) { tracked = q; refreshQuests(); }
   // The places worth flying to, for the bearing strip (bearing.js): the strip's named places
   // (each camp stands at one), in tiles.
@@ -473,7 +509,13 @@ async function boot() {
     const offers = [];
     content.npcKinds.forEach((k, kind) => { if (k?.talk && questMark(kind) === '!') offers.push(kind); });
     const finished = content.quests.map((_, q) => q).filter((q) => questDone(q)).map((q) => ({ q, name: questStrings(q).name }));
-    return { ents, quests, finished, givers: trail.givers(ents, offers) };
+    const leads = workLeads();
+    if (leads?.length) {
+      const by = (l) => (ctx.me ? Math.hypot(l.x - ctx.me[0], l.y - ctx.me[1]) : 0);
+      const near = leads.reduce((a, l) => (by(l) < by(a) ? l : a));
+      quests.push({ q: WORK, name: ui.findWork, goal: workGoal(leads), target: { kind: 'spot', x: near.x, y: near.y, name: near.name } });
+    }
+    return { ents, quests, finished, givers: trail.givers(ents, offers), work: leads ? leads.map((l) => l.name).join() : null };
   }
   function refreshQuests() {
     const list = [];
@@ -484,6 +526,8 @@ async function boot() {
       list.push({ q, name: questStrings(q).name, goal: goalOf(q), hint: searchHint(q), on: q === followed() });
       if (content.quests[q].auto) list.unshift(list.pop()); // the opening first
     }
+    const work = workRow(workLeads());
+    if (work) list.push(work);
     if (mark) list.push({ q: -1, name: ui.yourMark, goal: '', on: followed() === -1 });
     panels.setQuests(list);
   }
@@ -1295,6 +1339,7 @@ async function boot() {
     // the quest trail: the maps, the beam over where the followed quest leads, its arrow
     if (frames++ % 3 === 0 || atlas.isOpen) {
       const tm = trailModel(), f = followed();
+      if (tm.work !== workWas) { workWas = tm.work; refreshQuests(); } // who offers work changed (a level, a ship, a quest done)
       // with the quest helper off, the quests are still listed but lead nowhere; your own mark still does
       const help = settings.helper;
       const quests = help ? tm.quests : tm.quests.map((q) => ({ ...q, target: null }));
