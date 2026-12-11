@@ -10,8 +10,9 @@
 
 import { saveTable, loadTable } from './table.js';
 import { createWorld, rebuild, settle, NPC_FIELDS } from './world.js';
+import { WEAR_PLACES } from './kinds.js';
 
-export const FORMAT = 4;
+export const FORMAT = 5;
 
 // Each migration turns a parsed save of format n into one of format n + 1.
 // { world: [records], players: { key: [records] } }
@@ -45,6 +46,24 @@ const MIGRATIONS = {
   2: (s) => s,
   // 3 -> 4: ships. All new; nothing old changes shape.
   3: (s) => s,
+  // 4 -> 5: what is worn, and pockets after the backpack's slots. A character from before
+  // wore nothing, so they are given what a new one starts in (the backpack is left alone).
+  4: (s, content) => {
+    for (const recs of Object.values(s.players)) {
+      for (const r of recs) {
+        if (r.format) r.format = 5;
+        if (r.player && !r.player.worn) {
+          const worn = new Array(WEAR_PLACES.length).fill(0);
+          for (const id of content.raw.rules.kit?.worn || []) {
+            const it = content.items[content.itemId[id]];
+            if (it && it.wear >= 0) worn[it.wear] = id;
+          }
+          r.player.worn = worn;
+        }
+      }
+    }
+    return s;
+  },
 };
 
 export function stableStringify(v) {
@@ -84,6 +103,7 @@ export function toSave(world) {
   for (const rec of saved) {
     const key = world.keys[rec.row];
     if (rec.packItem) rec.packItem = rec.packItem.map((i) => (i ? world.content.items[i].id : 0));
+    if (rec.worn) rec.worn = rec.worn.map((i) => (i ? world.content.items[i].id : 0));
     if (rec.xp) rec.xp = Object.fromEntries(rec.xp.map((v, i) => [world.content.skills[i].id, v]).filter(([, v]) => v));
     if (rec.quest || rec.questN) {
       const st = rec.quest || [], c = rec.questN || [];
@@ -107,7 +127,7 @@ export function fromSave(content, save) {
   let players = {};
   for (const [key, text] of Object.entries(save.players || {})) players[key] = parseLines(text);
   let s = { world: worldRecs, players };
-  for (let f = head.format; f < FORMAT; f++) s = MIGRATIONS[f](s);
+  for (let f = head.format; f < FORMAT; f++) s = MIGRATIONS[f](s, content);
   worldRecs = s.world; players = s.players;
 
   const world = createWorld(content, worldRecs[0].seed);
@@ -151,6 +171,7 @@ export function fromSave(content, save) {
     if (head.format > FORMAT) throw new Error('this save is from a newer version of the game: update the game');
     const rec = { ...recs.find((r) => r.player).player };
     if (rec.packItem) rec.packItem = rec.packItem.map((id) => (id ? content.itemId[id] || 0 : 0));
+    if (rec.worn) rec.worn = rec.worn.map((id, w) => { const i = id ? content.itemId[id] || 0 : 0; return i && content.items[i].wear === w ? i : 0; });
     if (rec.packItem && rec.packAmt) rec.packAmt = rec.packAmt.map((a, i) => (rec.packItem[i] ? a : 0));
     if (rec.xp) rec.xp = content.skills.map((s) => rec.xp[s.id] | 0);
     if (rec.quest) {

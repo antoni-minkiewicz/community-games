@@ -7,6 +7,8 @@ import { rows } from '../src/sim/table.js';
 import { parseMap } from '../src/sim/map.js';
 import { hits, advance, travel, norm, isqrt, UNIT } from '../src/sim/motion.js';
 import { makeBot, toIntent } from '../tools/bot.mjs';
+import { WEAR, WEAR_PLACES } from '../src/sim/kinds.js';
+import { slotTakes } from '../src/sim/systems/pack.js';
 
 function setup(nBots, seed = 3) {
   const world = createWorld(content, seed);
@@ -39,10 +41,17 @@ test('the same intents give the same world (recorded fixture)', () => {
 test('random play keeps the invariants for 50 000 ticks, and repeats', () => {
   const items = new Map(); // item -> total ever made is bounded by what was gathered
   const check = (world) => {
-    const P = world.players.cols, n = content.rules.packSlots, map = content.map;
+    const P = world.players.cols, n = content.rules.slots, map = content.map, W = WEAR_PLACES.length;
     for (const p of rows(world.players)) {
       assert.ok(!hits(map, P.x[p], P.y[p], content.rules.radius), 'nobody stands inside anything solid');
+      for (let w = 0; w < W; w++) {
+        const it = P.worn[p * W + w];
+        if (it) assert.equal(content.items[it].wear, w, 'everything worn is worn where it belongs');
+      }
+      const main = P.worn[p * W + WEAR.MAIN];
+      if (main && content.items[main].twoHands) assert.equal(P.worn[p * W + WEAR.OFF], 0, 'a thing for both hands leaves no hand free');
       for (let i = 0; i < n; i++) {
+        if (P.packItem[p * n + i]) assert.ok(slotTakes(world, p, i, P.packItem[p * n + i]), 'nothing sits in a pocket that is closed or not for it');
         if (P.packItem[p * n + i]) assert.ok(P.packAmt[p * n + i] > 0, 'no slot holds zero or less');
         else assert.equal(P.packAmt[p * n + i], 0);
         if (P.packItem[p * n + i] && !content.items[P.packItem[p * n + i]].stack) assert.equal(P.packAmt[p * n + i], 1);

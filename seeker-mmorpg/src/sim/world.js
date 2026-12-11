@@ -5,7 +5,8 @@
 import { createTable, addRow, rows, hashTable, hashInt, copyTable } from './table.js';
 import { nearestInArea } from './path.js';
 import { hits, UNIT, SHIFT, HEAD } from './motion.js';
-import { NPC } from './kinds.js';
+import { NPC, WEAR_PLACES } from './kinds.js';
+import { giveKit } from './systems/pack.js';
 
 export function playerFields(content) {
   return [
@@ -18,7 +19,8 @@ export function playerFields(content) {
     ['act'], ['actTarget'], ['actSince'],
     ['nextAt'], // the tick something is next due for this player, 0 for nothing
     ['xp', Math.max(1, content.skills.length)],
-    ['packItem', content.rules.packSlots], ['packAmt', content.rules.packSlots],
+    ['packItem', content.rules.slots], ['packAmt', content.rules.slots], // the backpack, then the pockets
+    ['worn', WEAR_PLACES.length], // per place on the body (WEAR): the item worn or held there
     ['hurt'], // health lost: 0 is whole, so a new character and an old save start well
     ['healAt'], // the tick the next point of health comes back, 0 for none due
     ['quest', Math.max(1, content.quests.length)], // per quest: 0 not begun, s + 1 on step s, steps + 1 done
@@ -166,6 +168,7 @@ export function addPlayer(world, key) {
     const [sx, sy] = world.content.rules.start;
     const P = world.players.cols;
     P.x[p] = sx * UNIT + UNIT / 2; P.y[p] = sy * UNIT + UNIT / 2; P.fy[p] = HEAD;
+    giveKit(world, p);
   }
   return p;
 }

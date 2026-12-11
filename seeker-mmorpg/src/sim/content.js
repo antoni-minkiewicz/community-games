@@ -3,27 +3,33 @@
 
 import { parseMap } from './map.js';
 import { hashString } from './table.js';
+import { WEAR, WEAR_PLACES } from './kinds.js';
+
+const KINDS = ['made', 'grown', 'kept', 'named'];
 
 export function compileContent(raw) {
-  const items = [null];
-  const itemId = {};
-  for (const [id, it] of Object.entries(raw.items)) {
-    itemId[id] = items.length;
-    items.push({ id, stack: !!it.stack, heal: it.heal | 0 });
-  }
   const skills = [];
   const skillId = {};
   for (const id of Object.keys(raw.skills)) {
     skillId[id] = skills.length;
     skills.push({ id });
   }
+  const { items, itemId } = compileItems(raw, skillId);
   const nodeKinds = [null];
   const nodeKindId = {};
   for (const [id, n] of Object.entries(raw.nodes)) {
     nodeKindId[id] = nodeKinds.length;
+    const loot = (n.loot || []).map((l) => {
+      if (!itemId[l.item]) throw new Error(`node "${id}" gives "${l.item}", which is not in items.json`);
+      return [itemId[l.item], l.w | 0 || 1];
+    });
+    if (!loot.length && !itemId[n.item]) throw new Error(`node "${id}" gives "${n.item}", which is not in items.json`);
+    if (skillId[n.skill] === undefined) throw new Error(`node "${id}" asks for the skill "${n.skill}", which is not in skills.json`);
     nodeKinds.push({
       id,
-      item: itemId[n.item],
+      item: loot.length ? 0 : itemId[n.item], // one item, or a pick from the loot list
+      loot,
+      lootTotal: loot.reduce((a, l) => a + l[1], 0),
       skill: skillId[n.skill],
       level: n.level | 0,
       uses: n.uses | 0,
@@ -42,6 +48,22 @@ export function compileContent(raw) {
   const ships = compileShips(raw, itemId);
   for (const k of npcKinds) if (k) k.gives = quests.map((q, i) => (q.giver === npcKindId[k.id] ? i : -1)).filter((i) => i >= 0);
   const r = raw.rules;
+  // The pockets come after the backpack's own slots, one run of slots per place that opens one.
+  const pockets = [];
+  let base = r.packSlots | 0;
+  for (const [place, max] of Object.entries(r.pockets || {})) {
+    if (WEAR[place.toUpperCase()] === undefined) throw new Error(`rules.pockets names "${place}", which is not a place on the body`);
+    pockets.push({ wear: WEAR[place.toUpperCase()], base, max: max | 0 });
+    base += max | 0;
+  }
+  for (const it of items) {
+    if (it?.pocket && !pockets.some((k) => k.wear === it.wear && k.max >= it.pocket)) throw new Error(`"${it.id}" opens a pocket of ${it.pocket} where rules.pockets has no room for one`);
+  }
+  // What a new character starts with: worn, and in the backpack.
+  const kit = {
+    worn: (r.kit?.worn || []).map((id) => { if (!(items[itemId[id]]?.wear >= 0)) throw new Error(`the kit wears "${id}", which cannot be worn`); return itemId[id]; }),
+    pack: (r.kit?.pack || []).map(([id, n]) => { if (!itemId[id]) throw new Error(`the kit carries "${id}", which is not an item`); return [itemId[id], n | 0 || 1]; }),
+  };
   return {
     raw,
     items, itemId, skills, skillId, nodeKinds, nodeKindId, map, npcKinds, npcKindId, spawns, quests, questId, ships,
@@ -52,6 +74,9 @@ export function compileContent(raw) {
       moveSlack: r.moveSlack | 0,
       groundTicks: r.groundTicks | 0,
       packSlots: r.packSlots | 0,
+      slots: (r.packSlots | 0) + pockets.reduce((a, k) => a + k.max, 0), // every slot, pockets included
+      pockets,
+      kit,
       chunk: r.chunk | 0,
       sayLength: r.sayLength | 0,
       start: r.start,
@@ -64,6 +89,41 @@ export function compileContent(raw) {
     levels: levelTable(),
     hash: hashString(0x811c9dc5, JSON.stringify(raw)),
   };
+}
+
+// Items. Each has a family (what kind of thing it is: food, worn, held...) and a kind (made,
+// grown, kept or named, in place of "common, rare, epic"). What can be worn says where; what is
+// held in the main hand may need both. Armour, hit and a pocket are all an item may change.
+function compileItems(raw, skillId) {
+  const items = [null];
+  const itemId = {};
+  for (const [id, it] of Object.entries(raw.items)) {
+    itemId[id] = items.length;
+    const wear = it.wear === undefined ? -1 : WEAR[String(it.wear).toUpperCase()];
+    if (wear === undefined) throw new Error(`item "${id}" is worn on "${it.wear}", which is not one of ${WEAR_PLACES.join(', ')}`);
+    if (wear >= 0 && it.stack) throw new Error(`item "${id}" is worn, so it cannot stack`);
+    if (it.kind && !KINDS.includes(it.kind)) throw new Error(`item "${id}" is of kind "${it.kind}", which is not one of ${KINDS.join(', ')}`);
+    if (it.twoHands && wear !== WEAR.MAIN) throw new Error(`item "${id}" takes two hands but is not held in the main hand`);
+    const needs = Object.entries(it.needs || {}).map(([s, l]) => {
+      if (skillId[s] === undefined) throw new Error(`item "${id}" needs the skill "${s}", which is not in skills.json`);
+      return [skillId[s], l | 0];
+    });
+    items.push({
+      id,
+      stack: !!it.stack,
+      heal: it.heal | 0,
+      family: it.family || 'raw',
+      kind: it.kind || 'made',
+      wear,
+      twoHands: !!it.twoHands,
+      armour: it.armour | 0,
+      hit: it.hit | 0,
+      needs,
+      pocket: it.pocket ? it.pocket.slots | 0 : 0,
+      holds: it.pocket?.holds ? new Set(it.pocket.holds) : null, // null: anything
+    });
+  }
+  return { items, itemId };
 }
 
 // The people and creatures. A kind says what it is; a spawn says where one of them lives.
