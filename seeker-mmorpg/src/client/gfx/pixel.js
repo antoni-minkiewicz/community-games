@@ -40,6 +40,10 @@ export function createPixelRenderer(canvas) {
     const least = Math.ceil((matchMedia('(pointer: coarse)').matches ? 2 : 1.5) * dpr);
     const u = Math.max(least, Math.round(fit(TALL) * st.hud)) / dpr;
     if (u !== st.uiUnit) { st.uiUnit = u; document.documentElement.style.setProperty('--u', u + 'px'); }
+    // the text's pixel (--t): about four fifths of the interface's, still whole device pixels,
+    // so the pixel font keeps its pixels but they are finer and the words read more easily
+    const t = Math.max(Math.ceil(1.5 * dpr), Math.round(u * dpr * 0.8)) / dpr;
+    if (t !== st.textUnit) { st.textUnit = t; document.documentElement.style.setProperty('--t', t + 'px'); }
     scale = Math.max(1, Math.min(12, scale + (st.pixels === 'auto' ? st.bias : 0)));
     const w = Math.ceil(devW / scale), h = Math.ceil(devH / scale), css = scale / dpr;
     if (w !== st.width || h !== st.height || css !== st.css) {

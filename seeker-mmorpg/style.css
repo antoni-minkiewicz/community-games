@@ -1,7 +1,7 @@
 /* The interface shares the world's pixel, as in Low Pass (lowpass/style.css, from which the
    plates, keys and fonts are taken): --u is one pixel of the world on screen (main.js sets
-   it from the pixel renderer), and everything is drawn at it: The Seeker's pixel font at
-   the size where one of its pixels is one u, lines one u wide, plates with cut corners.
+   it from the pixel renderer), and everything is drawn at it, The Seeker's pixel font a little finer:
+   one of its pixels is one --t, about four fifths of a u; lines one u wide, plates with cut corners.
    Colors are the Codex's interface palette; the cold glow is the one accent. */
 
 @font-face { font-family: 'Seeker Pixel'; src: url('assets/fonts/SeekerPixel.woff2') format('woff2'); font-display: block; }
@@ -10,16 +10,19 @@
 
 :root {
   --u: 3px;
+  /* the text's pixel: finer than the interface's, so the pixel font reads easily (pixel.js
+     sets it to whole device pixels, about four fifths of --u) */
+  --t: 2px;
   --panel: rgba(4, 6, 10, 0.92); --soft: rgba(4, 6, 10, 0.55); --well: #12151d; --empty: #0b0d13; --line: #29303e;
   --text: #f0f2e8; --muted: #8a919e; --disabled: #454a4f; --pos: #abe3d9;
   --gold: #b9a87b; --glow: #91cbde; --glow2: #d6edf5; --hp: #d9673a; --foe: #f0a080;
-  --px: calc(var(--u) * 10); --lh: calc(var(--u) * 12);
+  --px: calc(var(--t) * 10); --lh: calc(var(--t) * 12);
   --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
   --gap: calc(var(--u) * 5);
   /* sentences (what people say, quest goals, the talk, descriptions) are set in Tektur, the
      pixel font's smooth sister, to be read at length; names, titles and keys stay in pixels.
      The Interface page can turn all text back to pixels (body.pixeltext). */
-  --read: 'Tektur', ui-sans-serif, system-ui, sans-serif; --rs: calc(var(--u) * 7.5); --rlh: calc(var(--u) * 11);
+  --read: 'Tektur', ui-sans-serif, system-ui, sans-serif; --rs: calc(var(--t) * 7.5); --rlh: calc(var(--t) * 11);
   --cut1: polygon(var(--u) 0, calc(100% - var(--u)) 0, calc(100% - var(--u)) var(--u), 100% var(--u), 100% calc(100% - var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - var(--u)) 100%, var(--u) 100%, var(--u) calc(100% - var(--u)), 0 calc(100% - var(--u)), 0 var(--u), var(--u) var(--u));
   --cut2: polygon(calc(var(--u) * 2) 0, calc(100% - var(--u) * 2) 0, calc(100% - var(--u) * 2) var(--u), calc(100% - var(--u)) var(--u), calc(100% - var(--u)) calc(var(--u) * 2), 100% calc(var(--u) * 2), 100% calc(100% - var(--u) * 2), calc(100% - var(--u)) calc(100% - var(--u) * 2), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - var(--u) * 2) calc(100% - var(--u)), calc(100% - var(--u) * 2) 100%, calc(var(--u) * 2) 100%, calc(var(--u) * 2) calc(100% - var(--u)), var(--u) calc(100% - var(--u)), var(--u) calc(100% - var(--u) * 2), 0 calc(100% - var(--u) * 2), 0 calc(var(--u) * 2), var(--u) calc(var(--u) * 2), var(--u) var(--u), calc(var(--u) * 2) var(--u));
   font-family: 'Seeker Pixel', 'Tektur', ui-monospace, monospace; font-size: var(--px); line-height: var(--lh);
@@ -27,7 +30,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #22252e; overscroll-behavior: none; }
-body { user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: none; text-shadow: var(--u) var(--u) 0 #000; }
+body { user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: none; text-shadow: var(--t) var(--t) 0 #000; }
 #world { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; touch-action: none; outline: none; }
 [hidden] { display: none !important; }
 p { margin: 0; }
@@ -45,7 +48,7 @@ p { margin: 0; }
   clip-path: var(--cut2);
 }
 button { font: inherit; color: inherit; text-shadow: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-.btn { background: #1b2029; border-bottom: var(--u) solid #0b0d13; padding: var(--u) calc(var(--u) * 5); clip-path: var(--cut1); letter-spacing: calc(var(--u) * 0.5); color: var(--text); }
+.btn { background: #1b2029; border-bottom: var(--u) solid #0b0d13; padding: var(--u) calc(var(--u) * 5); clip-path: var(--cut1); letter-spacing: calc(var(--t) * 0.5); color: var(--text); }
 .btn.ghost { background: var(--soft); border: var(--u) solid var(--line); color: var(--muted); padding: 0 calc(var(--u) * 3); }
 @media (hover: hover) { .btn:hover { background: #262d3a; } .btn.ghost:hover { color: var(--text); border-color: var(--muted); } }
 .kc { display: inline-block; min-width: calc(var(--u) * 9); height: calc(var(--u) * 10); padding: 0 calc(var(--u) * 2); margin-right: calc(var(--u) * 2); background: #1b2029; border-bottom: var(--u) solid #0b0d13; color: var(--text); text-align: center; line-height: calc(var(--u) * 9); clip-path: var(--cut1); text-shadow: none; vertical-align: middle; }
@@ -73,7 +76,7 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #atlasPlate { width: calc(100vw - var(--gap) * 4 - var(--sl) - var(--sr)); height: calc(100vh - var(--gap) * 4 - var(--st) - var(--sb)); padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 4); display: flex; flex-direction: column; gap: calc(var(--u) * 3); }
 #atlasPlate .phead { justify-content: flex-start; }
 #atlasPlate .phead h2 { cursor: default; }
-#atlasPlace { font-weight: normal; color: var(--gold); letter-spacing: var(--u); text-transform: uppercase; }
+#atlasPlace { font-weight: normal; color: var(--gold); letter-spacing: var(--t); text-transform: uppercase; }
 #atlasPlate .grow { flex: 1; }
 #atlasBody { flex: 1; min-height: 0; display: flex; gap: calc(var(--u) * 4); }
 #atlasWrap { position: relative; flex: 1; min-width: 0; overflow: hidden; background: #04060a; border: var(--u) solid var(--line); display: grid; place-items: center; }
@@ -83,7 +86,7 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #atlasTags > div.goal { color: var(--text); background: rgba(4, 6, 10, 0.85); }
 #atlasTags > div.hover { color: var(--text); }
 #atlasSide { width: calc(var(--u) * 80); flex: none; display: flex; flex-direction: column; gap: calc(var(--u) * 2); overflow-y: auto; }
-#atlasSide h2 { margin: 0; font: inherit; letter-spacing: var(--u); text-transform: uppercase; color: var(--muted); }
+#atlasSide h2 { margin: 0; font: inherit; letter-spacing: var(--t); text-transform: uppercase; color: var(--muted); }
 #atlasQuests { display: flex; flex-direction: column; gap: var(--u); }
 #atlasQuests .muted { color: var(--muted); white-space: normal; }
 .aq { display: block; width: 100%; text-align: left; padding: var(--u) calc(var(--u) * 3); background: var(--well); clip-path: var(--cut1); border-left: var(--u) solid transparent; }
@@ -124,7 +127,7 @@ body:not(.pixeltext) .aq span { font-family: var(--read); font-size: var(--rs); 
 .bar { height: calc(var(--u) * 2); margin: var(--u) 0 calc(var(--u) * 3); background: var(--empty); }
 .bar i { display: block; height: 100%; width: 0; background: var(--glow); transition: width 0.3s steps(4); }
 .bar.hp i { background: var(--hp); }
-#quests h2, #dialog b { margin: 0 0 var(--u); font: inherit; letter-spacing: var(--u); text-transform: uppercase; color: var(--muted); }
+#quests h2, #dialog b { margin: 0 0 var(--u); font: inherit; letter-spacing: var(--t); text-transform: uppercase; color: var(--muted); }
 #questList div { margin-top: var(--u); }
 #questList b { display: block; font-weight: normal; color: var(--gold); }
 #questList span { color: var(--muted); white-space: normal; }
@@ -142,9 +145,9 @@ body:has(#fps:not([hidden])) #left { top: calc(var(--gap) + var(--st) + var(--lh
 /* ---------------------------------------------------------------- the ship's bench */
 #hangar { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(calc(var(--u) * 190), calc(100vw - var(--gap) * 2)); max-height: calc(100vh - var(--gap) * 4); overflow-y: auto; padding: calc(var(--u) * 4) calc(var(--u) * 6) calc(var(--u) * 6); z-index: 3; white-space: normal; }
 #hangar .hhead { display: flex; justify-content: space-between; align-items: center; }
-#hangar .hhead b { color: var(--gold); font-weight: normal; letter-spacing: var(--u); text-transform: uppercase; }
+#hangar .hhead b { color: var(--gold); font-weight: normal; letter-spacing: var(--t); text-transform: uppercase; }
 #hangar .hnote { color: var(--muted); margin: var(--u) 0 calc(var(--u) * 2); }
-#hangar h2 { margin: calc(var(--u) * 4) 0 var(--u); font: inherit; letter-spacing: var(--u); text-transform: uppercase; color: var(--muted); border-bottom: var(--u) solid var(--line); }
+#hangar h2 { margin: calc(var(--u) * 4) 0 var(--u); font: inherit; letter-spacing: var(--t); text-transform: uppercase; color: var(--muted); border-bottom: var(--u) solid var(--line); }
 #hangar .hrow { display: flex; justify-content: space-between; align-items: center; gap: calc(var(--u) * 4); padding: var(--u) 0; }
 #hangar .hrow b { font-weight: normal; }
 #hangar .muted { color: var(--muted); }
@@ -197,7 +200,7 @@ body:not(.pixeltext) #log p { margin: calc(var(--u) * 0.5) 0; }
 /* ---------------------------------------------------------------- the backpack, and the skill it serves */
 #pack { position: fixed; right: calc(var(--gap) + var(--sr)); bottom: calc(var(--gap) + var(--sb)); padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 4); width: calc(var(--u) * 104); }
 #pack .head { display: flex; justify-content: space-between; align-items: baseline; gap: calc(var(--u) * 4); }
-#pack h2 { margin: 0; font: inherit; letter-spacing: var(--u); text-transform: uppercase; color: var(--muted); }
+#pack h2 { margin: 0; font: inherit; letter-spacing: var(--t); text-transform: uppercase; color: var(--muted); }
 /* progress to the next level, as a track of steps */
 .track { display: grid; grid-template-columns: repeat(10, 1fr); gap: var(--u); height: calc(var(--u) * 2); margin: var(--u) 0 calc(var(--u) * 3); }
 .track i { background: var(--empty); }
@@ -219,13 +222,13 @@ body.pack-shut #pack { display: none; }
 .slot.want { border-color: var(--muted); }
 /* the pockets a pack and a belt open, under the backpack's own slots */
 #pockets h3 { margin: calc(var(--u) * 3) 0 var(--u); font: inherit; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#pockets h3 b { font-weight: normal; letter-spacing: var(--u); text-transform: uppercase; margin-right: calc(var(--u) * 3); }
+#pockets h3 b { font-weight: normal; letter-spacing: var(--t); text-transform: uppercase; margin-right: calc(var(--u) * 3); }
 #pockets .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--u); }
 
 /* ---------------------------------------------------------------- the character: what is worn, and the skills */
 #char { z-index: 2; position: fixed; right: calc(var(--gap) + var(--sr) + var(--u) * 108); bottom: calc(var(--gap) + var(--sb)); padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 4); width: calc(var(--u) * 100); }
 #char .head { display: flex; flex-direction: column; margin-bottom: calc(var(--u) * 3); }
-#char h2 { margin: 0; font: inherit; letter-spacing: var(--u); text-transform: uppercase; color: var(--muted); }
+#char h2 { margin: 0; font: inherit; letter-spacing: var(--t); text-transform: uppercase; color: var(--muted); }
 #charStats { color: var(--pos); }
 #doll { display: grid; grid-template-columns: calc(var(--u) * 15) 1fr calc(var(--u) * 15); gap: calc(var(--u) * 2); align-items: start; }
 #doll .col { display: flex; flex-direction: column; gap: var(--u); }
@@ -246,12 +249,12 @@ body.pack-shut #pack { display: none; }
 #tip .bad { color: #d9673a; }
 #tip .a { color: var(--muted); margin-top: var(--u); white-space: normal; }
 #tip .h { color: var(--disabled); margin-top: var(--u); }
-.made { color: var(--text); } .grown { color: #8ca893; } .kept { color: var(--glow); } .named { color: var(--glow2); text-shadow: 0 0 calc(var(--u) * 2) var(--glow), var(--u) var(--u) 0 #000; }
+.made { color: var(--text); } .grown { color: #8ca893; } .kept { color: var(--glow); } .named { color: var(--glow2); text-shadow: 0 0 calc(var(--t) * 2) var(--glow), var(--t) var(--t) 0 #000; }
 #dragIcon { position: fixed; z-index: 7; pointer-events: none; width: calc(var(--u) * 14); height: calc(var(--u) * 14); image-rendering: pixelated; transform: translate(-50%, -50%); }
 
 /* ---------------------------------------------------------------- what is said and what can be done */
 #mid { position: fixed; left: 50%; bottom: calc(var(--gap) + var(--sb)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 3); pointer-events: none; text-align: center; white-space: nowrap; }
-#note { opacity: 0; transition: opacity 0.4s steps(3); background: var(--soft); clip-path: var(--cut1); padding: 0 calc(var(--u) * 5); letter-spacing: calc(var(--u) * 0.5); }
+#note { opacity: 0; transition: opacity 0.4s steps(3); background: var(--soft); clip-path: var(--cut1); padding: 0 calc(var(--u) * 5); letter-spacing: calc(var(--t) * 0.5); }
 #note.on { opacity: 1; }
 #hint { pointer-events: auto; background: var(--soft); clip-path: var(--cut1); padding: calc(var(--u) * 2) calc(var(--u) * 5); }
 #help { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 4); color: var(--muted); transition: opacity 1.5s; }
@@ -265,7 +268,7 @@ body.pack-shut #pack { display: none; }
 
 /* ---------------------------------------------------------------- rolling panels up (panels.js): each to its title */
 .phead { display: flex; justify-content: space-between; align-items: center; gap: calc(var(--u) * 3); }
-.phead h2 { margin: 0; font: inherit; letter-spacing: var(--u); text-transform: uppercase; color: var(--muted); cursor: pointer; }
+.phead h2 { margin: 0; font: inherit; letter-spacing: var(--t); text-transform: uppercase; color: var(--muted); cursor: pointer; }
 #skill .phead { margin-top: var(--u); }
 button.roll { pointer-events: auto; min-width: calc(var(--u) * 8); height: calc(var(--u) * 8); line-height: calc(var(--u) * 7); text-align: center; color: var(--muted); background: #1b2029; border-bottom: var(--u) solid #0b0d13; clip-path: var(--cut1); text-shadow: none; }
 @media (hover: hover) { button.roll:hover { color: var(--text); background: #262d3a; } }
@@ -299,7 +302,7 @@ body.rolled-pack #pack { width: auto; min-width: calc(var(--u) * 50); }
 @media (hover: hover) { .ab:hover { border-color: var(--muted); } }
 body:has(#bar:not([hidden])) #mid { bottom: calc(var(--gap) + var(--sb) + var(--u) * 40); }
 body:has(#bar:not([hidden])) #dialog { bottom: calc(var(--gap) + var(--sb) + var(--u) * 62); }
-#labels .pop.cast { color: var(--glow2); letter-spacing: calc(var(--u) * 0.5); }
+#labels .pop.cast { color: var(--glow2); letter-spacing: calc(var(--t) * 0.5); }
 #labels div i.thread { color: var(--glow); }
 
 /* ---------------------------------------------------------------- the interface hidden (H): only the menu's button stays */
@@ -310,7 +313,7 @@ body.nohud #menuBtn { opacity: 0.4; }
 .menu { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; background: rgba(4, 6, 10, 0.5); opacity: 0; transition: opacity 0.2s steps(3); pointer-events: none; }
 .menu.on { opacity: 1; pointer-events: auto; }
 .menu .mpanel { --edge: #6b6258; width: min(94vw, calc(var(--u) * 170)); max-height: 92vh; overflow-y: auto; padding: calc(var(--u) * 6) calc(var(--u) * 8); touch-action: pan-y; }
-.menu .mhead { color: var(--gold); letter-spacing: var(--u); text-transform: uppercase; margin-bottom: calc(var(--u) * 3); }
+.menu .mhead { color: var(--gold); letter-spacing: var(--t); text-transform: uppercase; margin-bottom: calc(var(--u) * 3); }
 .menu .mtext { margin: 0 0 calc(var(--u) * 4); white-space: normal; }
 .menu .muted { color: var(--muted); }
 .menu .mrow { display: grid; grid-template-columns: calc(var(--u) * 8) 1fr auto; align-items: center; color: var(--muted); cursor: pointer; min-height: var(--lh); }
@@ -366,7 +369,7 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .front .ffoot .btn.off { color: var(--disabled); cursor: default; }
 .front .ffoot .btn.off .kc { color: var(--disabled); }
 .front .fplate { padding: calc(var(--u) * 5) calc(var(--u) * 7) calc(var(--u) * 6); }
-.front .fhead { display: flex; justify-content: space-between; align-items: center; color: var(--gold); letter-spacing: var(--u); text-transform: uppercase; margin-bottom: calc(var(--u) * 3); }
+.front .fhead { display: flex; justify-content: space-between; align-items: center; color: var(--gold); letter-spacing: var(--t); text-transform: uppercase; margin-bottom: calc(var(--u) * 3); }
 .front .muted { color: var(--muted); }
 .front .mtext { margin: 0 0 calc(var(--u) * 3); }
 .front .mrow { display: grid; grid-template-columns: calc(var(--u) * 8) 1fr auto; align-items: center; color: var(--muted); cursor: pointer; min-height: var(--lh); column-gap: calc(var(--u) * 3); }
@@ -406,7 +409,7 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 /* the title: Low Pass's name in Tektur Pixel 30 */
 .front .ftitle { display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
 .front .ftitle .tname { font-family: 'Tektur Pixel 30', 'Tektur', sans-serif; font-size: calc(var(--u) * 30); line-height: 1; letter-spacing: calc(var(--u) * 3); }
-.front .ftitle .tsub { color: var(--muted); letter-spacing: var(--u); white-space: nowrap; }
+.front .ftitle .tsub { color: var(--muted); letter-spacing: var(--t); white-space: nowrap; }
 .front[data-screen="title"] .fplate { background: none; border-color: transparent; clip-path: none; padding-left: 0; }
 .front[data-screen="title"] .fplate .mrow { min-height: calc(var(--lh) * 1.25); }
 .front[data-screen="title"] .ffoot { display: none; }
@@ -422,7 +425,7 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 
 /* ---------------------------------------------------------------- the Guide: for whoever tests this build, marked as a dev thing */
 :root { --dev: #e39a3b; --dev-dark: #1a1206; }
-.devtag { display: inline-block; margin-left: calc(var(--u) * 3); padding: 0 calc(var(--u) * 2); background: repeating-linear-gradient(-45deg, var(--dev) 0 calc(var(--u) * 2), #c97f22 calc(var(--u) * 2) calc(var(--u) * 4)); color: var(--dev-dark); text-shadow: none; letter-spacing: calc(var(--u) * 0.5); text-transform: uppercase; font-size: 0.8em; line-height: 1.4; vertical-align: middle; clip-path: var(--cut1); }
+.devtag { display: inline-block; margin-left: calc(var(--u) * 3); padding: 0 calc(var(--u) * 2); background: repeating-linear-gradient(-45deg, var(--dev) 0 calc(var(--u) * 2), #c97f22 calc(var(--u) * 2) calc(var(--u) * 4)); color: var(--dev-dark); text-shadow: none; letter-spacing: calc(var(--t) * 0.5); text-transform: uppercase; font-size: 0.8em; line-height: 1.4; vertical-align: middle; clip-path: var(--cut1); }
 .mrow.dev { color: var(--dev) !important; box-shadow: inset var(--u) 0 0 var(--dev); }
 .mrow.dev.sel { background: rgba(227, 154, 59, 0.12); }
 .mrow.dev .dia, .mrow.dev .mdet { color: var(--dev) !important; }
@@ -447,7 +450,7 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .front .fstats { display: grid; grid-template-columns: auto 1fr; column-gap: calc(var(--u) * 5); margin: calc(var(--u) * 3) 0; }
 .front .fsv { display: flex; align-items: center; gap: calc(var(--u) * 3); }
 .front .fbar i.h { background: var(--hp); }
-.front .fsec { display: flex; justify-content: space-between; align-items: center; margin: calc(var(--u) * 4) 0 var(--u); color: var(--gold); letter-spacing: var(--u); text-transform: uppercase; }
+.front .fsec { display: flex; justify-content: space-between; align-items: center; margin: calc(var(--u) * 4) 0 var(--u); color: var(--gold); letter-spacing: var(--t); text-transform: uppercase; }
 .front .fsec .muted { letter-spacing: 0; text-transform: none; }
 .front .fsec .kc { min-width: calc(var(--u) * 14); }
 .front .flad { display: flex; flex-direction: column; }
@@ -489,7 +492,7 @@ button.pclose { min-width: calc(var(--u) * 8); height: calc(var(--u) * 8); line-
 #spirit .spfact.heat { border-left-color: var(--hp); } #spirit .spfact.heat b { color: #eea27f; }
 #spirit .spfact span { font-size: 0.8em; white-space: normal; }
 #spirit .spslots { white-space: normal; }
-#spirit .spsec { display: flex; justify-content: space-between; margin: calc(var(--u) * 4) 0 var(--u); color: var(--gold); letter-spacing: var(--u); text-transform: uppercase; }
+#spirit .spsec { display: flex; justify-content: space-between; margin: calc(var(--u) * 4) 0 var(--u); color: var(--gold); letter-spacing: var(--t); text-transform: uppercase; }
 #spirit .spsec .muted { letter-spacing: 0; text-transform: none; }
 #spirit .sprung { display: grid; grid-template-columns: calc(var(--u) * 10) 1fr auto calc(var(--u) * 30); align-items: center; column-gap: calc(var(--u) * 3); color: var(--muted); border-left: var(--u) solid transparent; padding-left: calc(var(--u) * 2); cursor: default; }
 #spirit .sprung .flv { color: var(--disabled); text-align: right; }
