@@ -5,18 +5,19 @@ Status: proposal, nothing built. The companion file is [IDEAS.md](IDEAS.md).
 ## The short answer
 
 Write the game's rules once, as a simulation that knows nothing about networks or screens. Then
-run that same simulation in three places, each a bigger step than the last:
+give the player three ways to play, all running that same simulation:
 
-| Step | Where the world runs | Who can join | What it costs |
-| --- | --- | --- | --- |
-| 1. Solo | In your own browser | You | Nothing |
-| 2. Party | In one player's browser | A handful of friends | Nothing |
-| 3. Dedicated host | On a machine that stays on | Hundreds per world | A spare computer or a small rented one |
+| Way to play | Where the world runs | Who can join | Where the save lives | What it costs |
+| --- | --- | --- | --- | --- |
+| 1. Solo | In your own browser | You | Your browser | Nothing |
+| 2. Your own world | On your computer, reached over Tailscale | Friends you let in | A GitHub repository the group shares | Nothing |
+| 3. Our world | On a server we run | Subscribers | Our database | A subscription |
 
-The client is the same static page in all three. Only step 3 needs anything beyond what the
-community games already do, and it needs no change to the game, only a different place to run it.
+The client is the same page in all three. We build them in that order.
 
-We build step 1, then 2, then 3, and decide the hosting of step 3 when we get there.
+The GitHub repository in way 2 is not touched while people play. Live play goes over Tailscale.
+The repository is where the world rests between sessions, so that whoever turns up next can
+carry it on, even if the last host is offline.
 
 ## What the community games do today
 
@@ -37,8 +38,7 @@ This is a good model for finding each other and it is free. It cannot carry an M
 - **Small.** Every guest connects to one browser on a home connection.
 - **Not always reachable.** Some networks allow no direct connection and there is no fallback.
 
-What we keep from it: the static client, the browser-made key as identity, and the relays as a
-free directory of rooms and worlds.
+What we keep from it: the static client and the browser-made key as identity.
 
 ## The simulation
 
@@ -62,81 +62,109 @@ player needs very little traffic. The exact figures are to be measured, not prom
 The client draws the world between ticks by gliding things from where they were to where they
 are now. That is all the "netcode" a tick game needs. No prediction, no rollback.
 
-## The three places it runs
+## The three ways to play
 
 ### 1. Solo: in a Web Worker
 The page starts the simulation in a worker and talks to it by messages, exactly as it would to
 a server. The save is kept in the browser (IndexedDB) and can be exported as a file.
 This alone meets the community-games rules: static files, runs in the browser.
 
-### 2. Party: in the host's browser
-The host's worker also serves guests. Guests find the room over Nostr and connect by WebRTC,
-the way kinetic bounce does it (its `room.js` can be adapted, with credit). The difference is
-that the host now *decides*: guests send intentions and receive changes.
-
-Limits to be honest about:
-- The world lives while the host's tab is open. Browsers slow down tabs in the background, so
-  this needs testing, and the save belongs to the host.
-- The host can cheat. Among friends that is fine.
-- Players see each other's IP addresses, as in kinetic bounce, and the game must say so.
-- Roughly a handful to a dozen players. Some will not be able to connect.
-
-### 3. Dedicated host: the same code on a machine
+### 2. Your own world: a runner on your computer, over Tailscale
 A small runner (`node server.mjs`, in a `tools/` folder like the existing `relay.mjs`) loads the
-same simulation and speaks WebSocket instead of WebRTC. The save is one SQLite file.
-The client connects when given a world address (`?world=wss://…`), or picks one from a list.
+same simulation and speaks WebSocket. It runs on the host's computer, not in a browser tab,
+because a tab cannot accept connections and is slowed down in the background.
 
-A browser on an `https://` page will only open a secure connection (`wss://`). So a host needs
-a real certificate. Ways to get one, cheapest first:
+Friends reach it over Tailscale. Two details decide how smooth that is:
 
-| Way | Who can join | Notes |
-| --- | --- | --- |
-| **Tailscale Serve** | People in your tailnet | Gives the machine an HTTPS name. Every guest must install Tailscale and be let in. |
-| **Tailscale Funnel** | Anyone with the link | Publishes that name to the internet. Guests install nothing. Traffic goes through Tailscale's relays and is rate limited. |
-| **Cloudflare Tunnel** | Anyone with the link | Same idea, different company. |
-| **Small rented server** | Anyone | A few dollars a month, a domain, Caddy for the certificate. The only one fit for a public world. |
+- **Getting friends onto the network.** Either they join the host's tailnet, or the host shares
+  just that one machine with them. Both mean every player installs Tailscale and signs in.
+  The free plan limits how many people one tailnet holds.
+- **The secure connection.** A page served from `https://` may only open `wss://`. Tailscale
+  Serve gives the host's machine an HTTPS name inside the tailnet, which solves it. The other
+  way is for the runner to serve the client page itself over the tailnet.
 
-(The Tailscale and Cloudflare details are from memory and need checking before we rely on them.)
+(The Tailscale details are from memory and need checking before we rely on them.)
 
-## The two ideas from the prompt
+Tailscale Funnel, which publishes the host to anyone with a link, stays possible for a host who
+wants guests to install nothing. It is not the main road.
 
-### Tailscale for parties: yes, as one option for step 3
-It works, and a tick game does not mind the extra delay. Funnel is the useful form, because
-friends only need a link. Plain Tailscale, where everyone joins the tailnet, is too much to ask
-of players and the free plan limits how many people can be in one.
+#### The repository as the world's resting place
 
-For a party of friends, step 2 (a room in the host's browser) asks even less: nobody installs
-anything. Tailscale earns its place when the host wants a world that stays up overnight on a
-spare machine without renting a server or opening a port.
+The save is text files in a private GitHub repository that the group can all write to:
 
-### A GitHub repository for the state of the game: partly
-Not for live state:
-- A commit takes seconds. A world changes twice a second.
-- GitHub limits how often its API may be called, and its terms do not allow using a repository as a live database.
-- A browser cannot write to a repository without a token, and a token in a static page is public.
-- Two writers at once means merge conflicts in the players' inventories.
+```
+world.json            the shared world: what is on the ground, shops, timers, the random seed
+players/<key>.json    one file per character: position, skills, backpack, bank
+HOST                  who is hosting right now, and since when
+```
 
-But a repository is a good fit for three slower things:
+The rules:
 
-1. **The world itself.** Maps, items, creatures, quests and dialogue as data files in the repo,
-   served by GitHub Pages. New content is a pull request. This is the main one.
-2. **Backups.** A dedicated host can commit its save to a private repository every night. The
-   save is text, so the history is small and you can go back to any day.
-3. **Published lists.** A host can push hiscores as a JSON file that Pages then serves to everyone
-   for free, with no load on the game server.
+1. **Starting a session.** The runner pulls the repository, writes its name into `HOST`, and
+   pushes. If the push is refused, somebody else got there first, and the runner offers to join
+   their world instead.
+2. **During the session.** Nothing goes to GitHub per tick. The runner keeps the world in memory
+   and commits a checkpoint every few minutes, so a crash loses minutes and not the evening.
+3. **Ending the session.** The runner commits the final state, clears `HOST`, and pushes.
+4. **The next session.** Anyone in the group can be the host. They pull and carry on from where
+   it was left. This is the async part: Ana plays on Monday, Ben on Tuesday while Ana is
+   offline, and Ben finds the tree Ana cut down still gone.
 
-So: git holds what the world *is* and what it *was*. The simulation's memory holds what it is doing now.
+Why this works where "GitHub as the live database" does not:
+
+- There is one writer at a time, so nothing ever has to be merged. Git itself refuses the
+  second host's push, which is the lock.
+- It writes a few times an hour, far below any limit.
+- The runner is a program on the host's computer and uses the host's own git login. No token
+  ever sits in a web page.
+- The history is free: the world can be put back to any earlier checkpoint.
+
+What it does not do:
+
+- **Two separate sessions at once.** If Ana and Ben both want to play and cannot reach each
+  other, one of them waits or plays solo. Merging two worlds that went different ways is not
+  something we attempt.
+- **Stop cheating.** Anyone who can write to the repository can edit their backpack. That is
+  fine among friends, and it is the reason these characters cannot move to our world.
+- **A host that dies without saying goodbye** leaves its name in `HOST`. The next host is told
+  whose it is and how old, and can take over. Work since the last checkpoint is lost.
+
+### 3. Our world: the same runner on a server we keep up
+The same runner on a rented machine with a domain and a real certificate, open all day, with the
+save in a database (SQLite to start). Hundreds of players per world.
+
+What it adds beyond way 2:
+
+- **Payment.** A subscription needs a payment provider and a small service that knows which keys
+  have paid. This is the first part of the whole design that is not static files or the runner.
+- **Trust.** We are the host, so nobody can edit a save. Characters here start here.
+- **Care.** Backups, updates without losing the world, moderation, somebody answering when it is down.
+
+## Git for the other slow things
+
+Apart from the saves in way 2, a repository suits:
+
+1. **The world's content.** Maps, items, creatures, quests and dialogue as data files, served
+   with the client. New content is a pull request.
+2. **Published lists.** Our world can push hiscores as a JSON file that is served for free.
+
+## A fourth way we are not planning: a room in the host's browser
+
+The other community games connect browsers directly (Nostr to find each other, WebRTC to
+connect). The simulation could be hosted that way too, with nobody installing anything. It is
+left out because the world would live only while one tab is open, some networks refuse the
+connection, and it does not fit the repository save. The design allows adding it later.
 
 ## Identity and trust
 
 - **A key made in the browser** is the account, as in the other games. To log in, the host sends
   a random challenge and the browser signs it. No password, no e-mail, no wallet. The key can be
   exported so a player can move to another device. Losing it loses the character.
-- **Characters belong to a world.** A character from a friend's world cannot be carried into a
-  public one, because nobody can check how it was earned. Like servers in Minecraft.
-- **A list of worlds** can ride on the Nostr relays: each host announces its address, name and
-  player count, the way public rooms announce themselves now. No central server is needed for it.
-- **An "official" world** is then simply one that someone the community trusts keeps running.
+- **Characters belong to a world.** A solo character or one from a friends' world cannot be
+  carried into our world, because nobody can check how it was earned. Like servers in Minecraft.
+- **In a friends' world** the character file is named after the player's key, so each player
+  finds their own character whoever is hosting.
+- **In our world** the key is also what the subscription is tied to.
 
 ## Performance budget
 
@@ -152,15 +180,20 @@ To be measured as we go. The aims:
 
 1. The simulation with walking, one gathering skill, a backpack. Tests that replay recorded runs.
 2. The client around it, solo, with the save in the browser. This can already go to community-games.
-3. Party play over WebRTC with the host deciding.
-4. The runner for a dedicated host, with SQLite and key login. Try it behind Tailscale Funnel.
-5. The world list, backups to git, a public world if people come.
+3. The runner, with key login, tried between two computers on one tailnet.
+4. The repository save: pull, the `HOST` file, checkpoints, handing the world from one host to another.
+5. Our world: a rented server, the database save, then payment.
 
 ## Open questions
 
-- Does a world that needs someone's server still belong in community-games, or only its solo and
-  party forms? Ask the maintainers before step 4.
-- Is a browser tab good enough as a party host, or do background-tab limits rule it out?
-- How do updates work when hosts run different versions? A version number in the handshake at least.
-- Moderation and chat rules on a public world.
+- Solo fits community-games as it is. A friends' world needs a runner and Tailscale, and our
+  world needs payment. Do those two belong in community-games, or in a repository of their own
+  that shares the simulation? Ask the maintainers before step 3.
+- Is installing Tailscale too much to ask of a friend who just wants to try the game? If so,
+  Funnel or the browser room become more interesting.
+- How does a group set up the shared repository without it feeling like homework? A template
+  repository and one command in the runner would be the aim.
+- How do updates work when hosts run different versions? A version number in the save and in
+  the handshake at least.
+- Moderation and chat rules on our world.
 - Rendering (2D or 3D) is in the ideas file. It changes the client, not this design.

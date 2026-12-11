@@ -107,8 +107,12 @@ nothing signed). That could be a companion or a cosmetic here. It must never be 
 - **What death costs.** It decides how much the economy and the danger mean.
 - **Characters per world or carried between worlds.** See the architecture file: per world is
   the honest answer unless one host is trusted by everyone.
-- **How much of this belongs in community-games.** The solo game and the party game fit there as
-  static files. A big always-on world may want a repository of its own.
+- **How much of this belongs in community-games.** The solo game fits there as static files.
+  A friends' world over Tailscale and a paid world on our server may want a repository of
+  their own. See the architecture file for the three ways to play.
+- **What a subscription asks of the player.** Paying for our world needs some way to bill and to
+  tie the payment to the player's key. It must not turn into wallets, paid items, or a
+  password-and-e-mail account, which stay under "Not doing".
 
 ## Not doing
 
