@@ -15,18 +15,14 @@ import { PAL } from './palette.js';
 import { U, worldMaterial, glowMaterial, figureMaterial, skyMesh, paint, MAX_LIGHTS } from './materials.js';
 import { createPixelRenderer } from './pixel.js';
 import { treeGeometries } from './trees.js';
-<<<<<<< HEAD
 import { Builder, mat } from './build.js';
 import { Seeker, GOLD, NEUTRAL, CLOAKS, pose as pose0, mixPose, walkPose, pickPose, hopPose, fightPose, blowPose } from './seeker.js';
 import { dress, groundMesh, nodeShape } from './gear/index.js';
 import { WEAR } from '../../sim/kinds.js';
-=======
 import { BLOCK, blockMeshes, forestBlocks } from './blocks.js';
 import { createStandins, createBlocks } from './standins.js';
 import { createPerf } from './perf.js';
 import { createHorizon, GIANTS } from './horizon.js';
-import { Seeker, GOLD, NEUTRAL, pose as pose0, mixPose, walkPose, pickPose, hopPose } from './seeker.js';
->>>>>>> map
 
 export const M = 1.5; // meters in a tile
 const PAD = 270; // how far the land goes past the map, in tiles (about 405 m: past the fog)
@@ -679,31 +675,21 @@ export function createScene(canvas, content) {
       if (p) { U.uPointPos.value[i].set(p.x, p.y, p.z, 15); U.uPointColor.value[i].setHex(PAL.ember).multiplyScalar(1.1 * flick); }
       else U.uPointPos.value[i].set(0, -999, 0, 0);
     }
-<<<<<<< HEAD
     for (const m of things) { if (m.userData.still) continue; m.rotation.y = time * 0.0016 + m.userData.seed; m.position.y = m.userData.y + Math.sin(time * 0.003 + m.userData.seed) * 0.08; }
-    pixel.render(scene, camera);
-=======
-    for (const m of things) { m.rotation.y = time * 0.0016 + m.userData.seed; m.position.y = m.userData.y + Math.sin(time * 0.003 + m.userData.seed) * 0.08; }
     perf.begin(camera);
     pixel.render(scene, camera, back);
     perf.end(dt, pixel.width + ' x ' + pixel.height);
->>>>>>> map
     pixel.adapt(dt, time);
   }
 
   // the menu's video settings: { pixels, hud, cap } for the pixel renderer, fov in degrees
-<<<<<<< HEAD
-  function settings({ fov, ...px }) {
-    if (fov) menuFov = fov;
-=======
   function settings({ fov, giants, ...px }) {
->>>>>>> map
+    if (fov) menuFov = fov;
     if (fov && fov !== camera.fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (giants !== undefined) { showGiants = giants; horizonMesh?.setGiants(giants); }
     pixel.set(px);
   }
 
-<<<<<<< HEAD
   // Looking from a point at a point (meters), for the ships; fov in degrees (null: the menu's).
   let menuFov = camera.fov;
   function look(from, to, fov = null, up = null) {
@@ -722,9 +708,6 @@ export function createScene(canvas, content) {
     const x = xm / M, z = zm / M, g = groundY(x, z);
     return g + (wildness(x, z) > 1.2 ? 36 : 2);
   }
-  const isCritter = (look) => !!CRITTERS[look];
-  return { groundY, setNode, mark, beacon, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, three: scene, camera, M };
-=======
   // The land past the fog (gfx/horizon.js): { heights, size, cellTiles, originX, originY }.
   let horizonMesh = null, showGiants = GIANTS;
   function horizon(land) {
@@ -732,7 +715,6 @@ export function createScene(canvas, content) {
     horizonMesh = createHorizon({ ...land, giants: showGiants, hole: [-PAD, -PAD, W + PAD, H + PAD] });
     back.scene.add(horizonMesh);
   }
-
-  return { groundY, setNode, mark, figure, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings, horizon };
->>>>>>> map
+  const isCritter = (look) => !!CRITTERS[look];
+  return { groundY, setNode, mark, beacon, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, horizon, three: scene, camera, M };
 }
