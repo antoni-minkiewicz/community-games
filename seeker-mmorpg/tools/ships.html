@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seeker MMORPG: ships</title>
+<!-- The hangar: every ship, outside and in, to turn round and look at. A tool, not the game:
+     node tools/serve.mjs, then open /tools/ships.html. -->
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js" } }</script>
+<style>
+  @font-face { font-family: SeekerPixel; src: url(../assets/fonts/SeekerPixel.woff2) format('woff2'); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1c2333; color: #c4ccd4; font: 13px/1.35 SeekerPixel, ui-monospace, monospace; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+  canvas.pixel { image-rendering: pixelated; }
+  canvas:active { cursor: grabbing; }
+  .plate { position: fixed; background: rgba(12, 15, 22, 0.82); border: 1px solid #29303e; padding: 10px 12px; }
+  #ships { top: 12px; left: 12px; display: flex; gap: 4px; padding: 6px; }
+  #modes { top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 6px; }
+  #info { top: 62px; left: 12px; width: 260px; }
+  #info h1 { margin: 0 0 2px; font-size: 18px; letter-spacing: 2px; color: #e6edf2; font-weight: normal; }
+  #info .tag { color: #91cbde; }
+  #info p { margin: 6px 0 0; color: #8a919e; }
+  #opts { top: 12px; right: 12px; width: 210px; display: flex; flex-direction: column; gap: 8px; }
+  #opts label { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  #opts input[type=range] { width: 110px; accent-color: #91cbde; }
+  #opts input[type=checkbox] { accent-color: #91cbde; }
+  #opts .row { display: flex; gap: 4px; flex-wrap: wrap; }
+  #opts h2 { margin: 4px 0 0; font-size: 11px; font-weight: normal; color: #6c7983; letter-spacing: 1px; }
+  #help { bottom: 12px; left: 50%; transform: translateX(-50%); color: #8a919e; white-space: nowrap; padding: 6px 12px; }
+  #help b { color: #c4ccd4; font-weight: normal; }
+  button { font: inherit; color: #c4ccd4; background: #12151d; border: 1px solid #29303e; padding: 5px 9px; cursor: pointer; }
+  button:hover { border-color: #4f5d73; color: #e6edf2; }
+  button.on { background: #1f2a36; border-color: #91cbde; color: #e6edf2; }
+  button small { color: #6c7983; margin-right: 4px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ships" class="plate"></div>
+<div id="modes" class="plate"></div>
+<div id="info" class="plate"><h1 id="name"></h1><div class="tag" id="tag"></div><p id="line"></p><p id="inside"></p></div>
+<div id="opts" class="plate">
+  <div id="views">
+    <h2>VIEW FROM</h2>
+    <div class="row" id="presets"></div>
+    <label style="margin-top:8px">Turn by itself <input type="checkbox" id="spin"></label>
+  </div>
+  <label id="cutRow">Roof cut at <input type="range" id="cut" min="0.3" max="4.5" step="0.05" value="1.9"></label>
+  <h2>SHIP</h2>
+  <label>In the air <input type="checkbox" id="hover"></label>
+  <label>Legs down <input type="checkbox" id="gear" checked></label>
+  <label>Ramp down <input type="checkbox" id="ramp"></label>
+  <label>Wear <input type="range" id="wear" min="0" max="1" step="0.01" value="0"></label>
+  <h2>LOOK</h2>
+  <label>Clear air (no fog) <input type="checkbox" id="clear"></label>
+  <label>Person for scale <input type="checkbox" id="person" checked></label>
+  <label>Pixels <input type="range" id="pix" min="1" max="5" step="1" value="1"></label>
+</div>
+<div id="help" class="plate"></div>
+
+<script type="module">
+import * as THREE from 'three';
+// first: the game's colors are written as they are drawn (it turns color management off)
+import '../src/client/gfx/pixel.js';
+import { U, skyMesh } from '../src/client/gfx/materials.js';
+import { SHIPS } from '../src/client/gfx/ship/designs.js';
+import { Ship } from '../src/client/gfx/ship/ship.js';
+import { Interior } from '../src/client/gfx/ship/interior.js';
+import { clamp, damp } from '../src/client/gfx/ship/math.js';
+import { cutAbove, shipBox } from '../src/client/gfx/ship/preview.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 2500);
+scene.add(skyMesh());
+
+// the ground: a dark field with a grid, a meter to a line (it shows through the glass floors)
+const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2b3038 }));
+scene.add(ground);
+const grid = new THREE.GridHelper(120, 120, 0x4f5d73, 0x3a414d);
+grid.position.y = 0.01;
+scene.add(grid);
+const grid5 = new THREE.GridHelper(400, 80, 0x5d6b80, 0x5d6b80);
+grid5.position.y = 0.02;
+grid5.material.transparent = true; grid5.material.opacity = 0.35;
+scene.add(grid5);
+
+// a person, 1.8 m, by the ramp
+const person = new THREE.Group();
+const pm = new THREE.MeshBasicMaterial({ color: 0xb9a87b });
+const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 1.45, 10), pm); body.position.y = 0.72;
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), pm); head.position.y = 1.62;
+person.add(body, head);
+scene.add(person);
+
+// the roof cut (preview.js): above CUT.value the ship's shaders draw nothing
+const CUT = { value: 1e9 };
+const patch = (root) => cutAbove(root, CUT);
+
+// ------------------------------------------------------------------ the ship
+let ship = null, interior = null;
+const state = { id: SHIPS[0].id, mode: 'outside', hover: false, gear: true, ramp: false };
+const HOVER = 9;
+
+function build(id) {
+  const design = SHIPS.find((s) => s.id === id) || SHIPS[0];
+  state.id = design.id;
+  if (!ship) { ship = new Ship(scene, design); interior = new Interior(ship); }
+  else { ship.setDesign(design); interior.setDesign(design); }
+  interior.drawScreen(design.name, 1, [0, 0, 0], state.hover);
+  place();
+  patch(ship.root);
+  // the hull's extent, for the orbit
+  const box = shipBox(ship);
+  state.box = box;
+  person.position.set(-(ship.span || 3) - 1.6, 0, 3);
+  $('name').textContent = design.name;
+  $('tag').textContent = `${design.cockpit.style} cockpit` + (design.price ? ` · ${design.price}` : '');
+  $('line').textContent = design.line || '';
+  $('inside').textContent = design.inside || '';
+  for (const b of $('ships').children) b.classList.toggle('on', b.dataset.id === design.id);
+  resetView();
+  save();
+}
+
+function place() {
+  ship.stand(0, 0, 0, 0);
+  if (state.hover) ship.y += HOVER;
+  ship.setGear(state.hover ? 0 : state.gear ? 1 : 0);
+  ship.setRamp(!state.hover && state.ramp ? 1 : 0);
+  ship.sync(performance.now() / 1000);
+}
+
+// ------------------------------------------------------------------ the modes
+const MODES = {
+  outside: { label: 'Outside', key: 'O', help: '<b>drag</b> turn · <b>right-drag / shift-drag</b> pan · <b>wheel</b> zoom · <b>double-click</b> reset' },
+  cutaway: { label: 'Cutaway', key: 'C', help: '<b>drag</b> turn · <b>right-drag</b> pan · <b>wheel</b> zoom · the roof slider lifts the lid' },
+  seat: { label: 'Seat', key: 'S', help: '<b>drag</b> look about from the pilot’s seat · <b>double-click</b> reset' },
+  walk: { label: 'Walk', key: 'W', help: '<b>WASD / arrows</b> walk · <b>drag</b> look · <b>shift</b> faster' },
+};
+const orbit = { theta: 0.75, phi: 1.15, dist: 30, target: new THREE.Vector3(), want: null };
+const look = { yaw: 0, pitch: 0 };
+const walker = { x: 0, z: 0 };
+const EYE = 1.58;
+
+function setMode(m) {
+  state.mode = m;
+  for (const b of $('modes').children) b.classList.toggle('on', b.dataset.mode === m);
+  $('views').hidden = !(m === 'outside' || m === 'cutaway');
+  $('cutRow').hidden = m !== 'cutaway';
+  $('help').innerHTML = MODES[m].help;
+  resetView();
+  save();
+}
+
+function resetView() {
+  if (!ship) return;
+  const m = state.mode, box = state.box, c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+  if (m === 'outside') {
+    orbit.target.copy(c);
+    orbit.dist = Math.max(size.x, size.y, size.z) * 1.35 + 4;
+    Object.assign(orbit, { theta: 0.75, phi: 1.15 });
+  } else if (m === 'cutaway') {
+    orbit.target.set(0, ship.y + 0.8, c.z);
+    orbit.dist = size.z * 1.15 + 4;
+    Object.assign(orbit, { theta: -0.6, phi: 0.75 });
+  } else if (m === 'seat') {
+    look.yaw = 0; look.pitch = interior.seatPitch;
+  } else if (m === 'walk') {
+    walker.x = interior.stand.x; walker.z = interior.stand.z;
+    look.yaw = 0; look.pitch = 0.1;
+  }
+  orbit.want = null;
+}
+
+// views to jump to (the ship faces +z; its left is +x)
+const PRESETS = [
+  ['Front', 0, Math.PI / 2], ['Back', Math.PI, Math.PI / 2], ['Left', Math.PI / 2, Math.PI / 2], ['Right', -Math.PI / 2, Math.PI / 2],
+  ['Top', 0, 0.02], ['Belly', 0, Math.PI - 0.02], ['¾', 0.75, 1.15],
+];
+function jump(theta, phi) {
+  // the shorter way round
+  let t = theta;
+  while (t - orbit.theta > Math.PI) t -= Math.PI * 2;
+  while (t - orbit.theta < -Math.PI) t += Math.PI * 2;
+  orbit.want = { theta: t, phi };
+}
+
+// ------------------------------------------------------------------ input
+const drag = { on: false, pan: false, x: 0, y: 0, pts: new Map(), pinch: 0 };
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  drag.pts.set(e.pointerId, [e.clientX, e.clientY]);
+  drag.on = true; drag.pan = e.button === 2 || e.button === 1 || e.shiftKey; drag.x = e.clientX; drag.y = e.clientY;
+  if (drag.pts.size === 2) { const [a, b] = [...drag.pts.values()]; drag.pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  orbit.want = null;
+});
+canvas.addEventListener('pointerup', (e) => { drag.pts.delete(e.pointerId); if (!drag.pts.size) drag.on = false; });
+canvas.addEventListener('pointercancel', (e) => { drag.pts.delete(e.pointerId); if (!drag.pts.size) drag.on = false; });
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag.on || !drag.pts.has(e.pointerId)) return;
+  drag.pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (drag.pts.size === 2) {
+    const [a, b] = [...drag.pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (drag.pinch) zoom(drag.pinch / d);
+    drag.pinch = d;
+    return;
+  }
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY;
+  const orbiting = state.mode === 'outside' || state.mode === 'cutaway';
+  if (orbiting && drag.pan) {
+    const k = orbit.dist * 0.0016;
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    orbit.target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
+  } else if (orbiting) {
+    orbit.theta -= dx * 0.008;
+    orbit.phi = clamp(orbit.phi - dy * 0.008, 0.02, Math.PI - 0.02);
+  } else {
+    look.yaw -= dx * 0.005;
+    look.pitch = clamp(look.pitch + dy * 0.005, -1.4, 1.45);
+  }
+});
+function zoom(f) { orbit.dist = clamp(orbit.dist * f, 1.5, 250); }
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+canvas.addEventListener('dblclick', resetView);
+
+const keys = new Set();
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' && e.target.type === 'range') return;
+  keys.add(e.code);
+  const n = Number(e.key);
+  if (n >= 1 && n <= SHIPS.length) build(SHIPS[n - 1].id);
+  if (state.mode !== 'walk') {
+    for (const [m, d] of Object.entries(MODES)) if (e.key.toUpperCase() === d.key) setMode(m);
+  } else if (e.key === 'Escape') setMode('cutaway');
+  if (e.key === 'r' || e.key === 'R') resetView();
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+// ------------------------------------------------------------------ the panels
+SHIPS.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.dataset.id = s.id;
+  b.innerHTML = `<small>${i + 1}</small>${s.name}`;
+  b.onclick = () => build(s.id);
+  $('ships').append(b);
+});
+for (const [m, d] of Object.entries(MODES)) {
+  const b = document.createElement('button');
+  b.dataset.mode = m;
+  b.innerHTML = `<small>${d.key}</small>${d.label}`;
+  b.onclick = () => setMode(m);
+  $('modes').append(b);
+}
+for (const [label, t, p] of PRESETS) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.onclick = () => jump(t, p);
+  $('presets').append(b);
+}
+$('hover').onchange = (e) => { state.hover = e.target.checked; place(); interior.drawScreen(ship.design.name, 1, [0, 0, 0], state.hover); resetView(); save(); };
+$('gear').onchange = (e) => { state.gear = e.target.checked; place(); save(); };
+$('ramp').onchange = (e) => { state.ramp = e.target.checked; place(); save(); };
+$('wear').oninput = (e) => ship.setWear(Number(e.target.value));
+const FOG = U.uFogDensity.value;
+$('clear').onchange = (e) => { U.uFogDensity.value = e.target.checked ? 0 : FOG; };
+$('person').onchange = (e) => { person.visible = e.target.checked; };
+$('pix').oninput = () => resize();
+
+function save() { history.replaceState(null, '', `#${state.id}/${state.mode}${state.hover ? '/air' : ''}`); }
+
+function resize() {
+  const px = Number($('pix').value);
+  canvas.classList.toggle('pixel', px > 1);
+  renderer.setPixelRatio(px > 1 ? 1 / px : Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+// ------------------------------------------------------------------ each frame
+const tmp = new THREE.Vector3(), at = new THREE.Vector3();
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  const m = state.mode, inside = m === 'seat' || m === 'walk', orbiting = !inside;
+  ship.exterior.visible = !inside;
+  interior.group.visible = m !== 'outside';
+  CUT.value = m === 'cutaway' ? ship.y + Number($('cut').value) : 1e9;
+
+  if (orbiting) {
+    if (orbit.want) {
+      orbit.theta = damp(orbit.theta, orbit.want.theta, 7, dt);
+      orbit.phi = damp(orbit.phi, orbit.want.phi, 7, dt);
+      if (Math.abs(orbit.theta - orbit.want.theta) + Math.abs(orbit.phi - orbit.want.phi) < 0.002) orbit.want = null;
+    } else if ($('spin').checked && !drag.on) orbit.theta += dt * 0.25;
+    const s = Math.sin(orbit.phi);
+    camera.position.set(s * Math.sin(orbit.theta), Math.cos(orbit.phi), s * Math.cos(orbit.theta)).multiplyScalar(orbit.dist).add(orbit.target);
+    camera.up.set(0, 1, 0);
+    camera.fov = 50;
+    camera.lookAt(orbit.target);
+  } else {
+    if (m === 'walk') {
+      const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+      const side = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+      if (fwd || side) {
+        const sp = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 4 : 2) * dt / Math.hypot(fwd, side);
+        const sy = Math.sin(look.yaw), cy = Math.cos(look.yaw);
+        const dx = (sy * fwd - cy * side) * sp, dz = (cy * fwd + sy * side) * sp;
+        if (interior.free(walker.x + dx, walker.z + dz)) { walker.x += dx; walker.z += dz; }
+        else if (interior.free(walker.x + dx, walker.z)) walker.x += dx;
+        else if (interior.free(walker.x, walker.z + dz)) walker.z += dz;
+      }
+    }
+    const eye = m === 'walk' ? tmp.set(walker.x, EYE, walker.z) : tmp.copy(interior.seatEye);
+    const cp = Math.cos(look.pitch), sp = Math.sin(look.pitch);
+    at.set(eye.x + Math.sin(look.yaw) * cp, eye.y - sp, eye.z + Math.cos(look.yaw) * cp);
+    ship.toWorld(eye); ship.toWorld(at);
+    camera.position.copy(eye);
+    camera.fov = 74;
+    camera.lookAt(at);
+  }
+  camera.updateProjectionMatrix();
+  const below = camera.position.y < 0;
+  ground.visible = !below; grid.visible = grid5.visible = !below || orbiting;
+  person.visible = $('person').checked && m !== 'walk' && m !== 'seat';
+
+  ship.sync(now / 1000);
+  U.uTime.value = now / 1000;
+  U.uCamPos.value.copy(camera.position);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+// start where the address says (#id/mode[/air]), or on the first ship, outside
+const [hid, hmode, hair] = location.hash.slice(1).split('/');
+state.hover = hair === 'air';
+$('hover').checked = state.hover;
+build(SHIPS.some((s) => s.id === hid) ? hid : SHIPS[0].id);
+setMode(MODES[hmode] ? hmode : 'outside');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
