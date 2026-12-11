@@ -8,7 +8,12 @@
     "heron": { "cost": { "plate": 12, "wire": 6, "cell": 3, "pelt": 4 }, "speed": 20, "boost": 1.3, "turn": 0.42 },
     "moth": { "cost": { "plate": 10, "wire": 8, "cell": 3, "sealant": 4 }, "speed": 14, "boost": 1.5, "turn": 0.75 },
     "kestrel": { "cost": { "plate": 16, "wire": 10, "cell": 5, "spine": 4 }, "speed": 23, "boost": 1.8, "turn": 0.62 },
-    "ark": { "cost": { "plate": 24, "wire": 14, "cell": 8, "sealant": 6, "shard": 2 }, "speed": 13, "boost": 1.35, "turn": 0.44 }
+    "ark": { "cost": { "plate": 24, "wire": 14, "cell": 8, "sealant": 6, "shard": 2 }, "speed": 13, "boost": 1.35, "turn": 0.44 },
+    "samara": { "cost": { "plate": 4, "wire": 4, "cell": 2 }, "speed": 11, "boost": 1.1, "turn": 1.15, "high": 40 },
+    "censer": { "cost": { "plate": 6, "wire": 4, "cell": 2, "sealant": 3 }, "speed": 9, "boost": 0.9, "turn": 1.0, "high": 30 },
+    "scarab": { "cost": { "plate": 8, "wire": 5, "cell": 3, "pelt": 2 }, "speed": 13, "boost": 1.3, "turn": 0.95, "high": 35 },
+    "skate": { "cost": { "plate": 7, "wire": 6, "cell": 3, "sealant": 2 }, "speed": 15, "boost": 1.4, "turn": 1.05, "high": 40 },
+    "needle": { "cost": { "plate": 6, "wire": 8, "cell": 4, "spine": 2 }, "speed": 18, "boost": 1.7, "turn": 0.85, "high": 45 }
   },
   "upgrades": {
     "engine": [{ "wire": 3, "cell": 2 }, { "wire": 5, "cell": 3 }, { "wire": 8, "cell": 5, "shard": 1 }],

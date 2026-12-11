@@ -11,6 +11,9 @@
 //
 // Modes: foot (not aboard), cabin (walking inside, landed or flying), seat (at the controls),
 // up and down (taking off and landing: short, nothing to do but watch), crash (coming down).
+//
+// The small craft (designs.js, under) have no cabin: aboard is in the seat, E takes off and
+// L steps out again; and they fly down among the trunks, not over the crowns (Ship.flyUnder).
 
 import * as THREE from 'three';
 import { C, SHIP_DO, SHIP_STATE } from '../protocol.js';
@@ -48,6 +51,17 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   const states = new Map(); // who -> the state of their ship, as last told
   const name = (i) => strings.ships?.[Object.keys(content.raw.ships.designs)[i]]?.name || '';
   const say = (t) => panels.note(t);
+  // the land for the small craft that fly among the trees, in meters (Ship.flyUnder)
+  const land = {
+    ground: (x, z) => Math.max(0, scene.groundY(x / M, z / M)),
+    trunk: (x, z, reach) => {
+      // (a trunk's r keeps the camera 0.45 m off its bark: the bark itself, here)
+      const t = scene.terrain.trunkNear?.(x / M, z / M, reach + 0.45);
+      return t && { x: t.x * M, z: t.z * M, r: t.r - 0.45 };
+    },
+  };
+  // is yours a small craft (no cabin; it flies under the trees)?
+  const small = () => !!own()?.ship.under;
 
   // ---------------------------------------------------------------- the ships, from the news
   function headingOf(fx, fy) { return Math.atan2(fx, fy); }
@@ -121,9 +135,12 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   }
   function board() {
     if (!own()) return;
-    setMode('cabin');
-    fp.x = interior.entry.x; fp.z = interior.entry.z;
-    input.yaw = Math.PI / 2 + 0.6; input.pitch = 0.05;
+    if (small()) { setMode('seat'); input.yaw = 0; input.pitch = interior.seatPitch; }
+    else {
+      setMode('cabin');
+      fp.x = interior.entry.x; fp.z = interior.entry.z;
+      input.yaw = Math.PI / 2 + 0.6; input.pitch = 0.05;
+    }
     own().ship.setRamp(0);
     audio.play('door');
     if (flyOnBoard) { flyOnBoard = false; send([C.SHIP, 0, SHIP_DO.TAKEOFF]); }
@@ -139,9 +156,10 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   function takeOff() {
     const e = own();
     if (!e) return;
-    e.ship.lift = Math.min(10, flying().high);
-    // up to the height it will fly at (over the trees round the clearing), never less than 14 m
-    anim = { t: 0, y0: e.ship.y, goal: e.ship.y + 14 };
+    // up to the height it will fly at (over the trees round the clearing), never less than 14 m;
+    // a small craft only lifts off its legs, to fly on among the trunks
+    e.ship.lift = e.ship.under ? 0 : Math.min(10, flying().high);
+    anim = { t: 0, y0: e.ship.y, goal: e.ship.y + (e.ship.under ? 1 : 14) };
     setMode('up');
     audio.play('ascend');
     say(ui.shipUp);
@@ -151,8 +169,8 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     anim = null; // down and done: the chase camera lets go, and the cabin is drawn again
     const e = own();
     if (e) { e.ship.setRamp(0); e.ship.setGear(1); }
-    setMode('cabin');
-    fp.x = interior.stand.x; fp.z = interior.stand.z; input.yaw = 0; input.pitch = 0.1;
+    if (small()) { setMode('seat'); input.yaw = 0; input.pitch = interior.seatPitch; }
+    else { setMode('cabin'); fp.x = interior.stand.x; fp.z = interior.stand.z; input.yaw = 0; input.pitch = 0.1; }
     if (crashed) { veil?.classList.remove('on'); shake = 0.25; say(ui.crashed); audio.play('fell'); }
     else audio.play('touchdown');
   }
@@ -167,7 +185,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     scraped = time;
     send([C.SHIP, 0, SHIP_DO.STRIKE, strike]);
     audio.play('hit', { gain: 1.4, low: true });
-    say(ui.scrape);
+    say(s.hit === 'trunk' ? ui.trunk : ui.scrape);
   }
   function crash(s) {
     if (mode === 'cabin') setMode('seat'); // walking about when it came down: thrown into the seat
@@ -230,6 +248,11 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   }
   function use() {
     if (mode === 'crash') return true;
+    if (mode === 'seat' && small()) {
+      // no cabin to stand up into: landed, E takes off
+      if (mine.aboard === SHIP_STATE.ABOARD) send([C.SHIP, 0, SHIP_DO.TAKEOFF]);
+      return true;
+    }
     if (mode === 'seat') { setMode('cabin'); fp.x = interior.stand.x; fp.z = interior.stand.z; input.yaw = Math.PI; input.pitch = 0.1; return true; }
     if (mode !== 'cabin') return mode !== 'foot';
     const s = spot();
@@ -271,7 +294,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     for (const e of ships.values()) {
       if (e.state === SHIP_STATE.FLYING) continue;
       const s = e.ship, dx = (x / UNIT) * M - s.x, dz = (y / UNIT) * M - s.z;
-      const along = (dx * Math.sin(s.heading) + dz * Math.cos(s.heading)) / SHIP_SCALE, across = (dx * Math.cos(s.heading) - dz * Math.sin(s.heading)) / SHIP_SCALE;
+      const along = (dx * Math.sin(s.heading) + dz * Math.cos(s.heading)) / s.scale, across = (dx * Math.cos(s.heading) - dz * Math.sin(s.heading)) / s.scale;
       if (along > s.H.zMin + 0.5 && along < s.H.zMax - 0.8 && Math.abs(across) < s.H.section(along)[0] * 0.95) return true;
     }
     return false;
@@ -302,6 +325,10 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       const d = sh.designs[i], S = strings.ships?.[d.id] || {};
       preview.show(shipById(d.id), S.name || d.id);
       el.querySelector('.hpick').textContent = S.name || d.id;
+      // a small craft has no cabin to show
+      const cabinBtn = el.querySelector('[data-do="view:cabin"]');
+      cabinBtn.hidden = !!shipById(d.id).under;
+      if (cabinBtn.hidden && preview.view === 'cabin') showView('outside');
       for (const r of list.querySelectorAll('[data-pick]')) r.classList.toggle('sel', Number(r.dataset.pick) === i);
     }
     function showView(v) {
@@ -383,7 +410,8 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     const dt = Math.min(0.1, dtMs / 1000), time = now / 1000;
     for (const [who, e] of ships) {
       e.ship.sync(time);
-      const inside = who === you && mode !== 'foot' && !(mode === 'seat' && cam === 'chase') && !(anim && cam === 'chase');
+      // (a small craft has no cabin: its pilot sits in its nose, and sees it round them)
+      const inside = who === you && mode !== 'foot' && !(mode === 'seat' && cam === 'chase') && !(anim && cam === 'chase') && !e.ship.under;
       e.ship.exterior.visible = !inside;
       if (who === you && interior) interior.group.visible = inside;
     }
@@ -401,10 +429,10 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       const k = anim.t / UP_S;
       s.setRamp(0);
       s.setGear(1 - smoothstep(0.55, 0.95, k));
-      anim.goal = Math.max(anim.goal, s.target(scene.canopy));
+      anim.goal = Math.max(anim.goal, s.target(scene.canopy, land));
       s.y = anim.y0 + smoothstep(0, 1, k) * (anim.goal - anim.y0);
-      // forward only once clear of the trees just round it
-      const clear = s.y > scene.canopy(s.x, s.z) + OVER;
+      // forward only once clear of the trees just round it (a small craft goes among them)
+      const clear = s.under || s.y > scene.canopy(s.x, s.z) + OVER;
       s.speed = clear ? smoothstep(0.5, 1, k) * flying().speed * 0.6 : 0;
       const [fx, fz] = s.forward();
       s.x += fx * s.speed * dt; s.z += fz * s.speed * dt;
@@ -417,7 +445,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       s.z = anim.z0 + (anim.z - anim.z0) * smoothstep(0, 0.6, k);
       // eased down, but kept over the treetops on the way to the clearing (eased off them, not dropped)
       const path = anim.y0 + (anim.ground + s.rest - anim.y0) * ease;
-      const floor = scene.canopy(s.x, s.z) + OVER;
+      const floor = s.under ? land.ground(s.x, s.z) + s.keel + 0.5 : scene.canopy(s.x, s.z) + OVER;
       anim.floor = Math.max(floor, damp(anim.floor ?? floor, floor, 2.5, dt));
       s.y = path + Math.max(0, anim.floor - path) * (1 - smoothstep(0.5, 0.85, k));
       s.bank = anim.b0 * (1 - ease); s.pitch = anim.p0 * (1 - ease);
@@ -436,7 +464,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       s.speed = anim.v0 * (1 - smoothstep(0, 0.8, k));
       const [fx, fz] = s.forward();
       s.x += fx * s.speed * dt; s.z += fz * s.speed * dt;
-      s.y = Math.max(scene.canopy(s.x, s.z) - 6, anim.y0 - 14 * k * k);
+      s.y = Math.max(s.under ? land.ground(s.x, s.z) + s.keel * 0.4 : scene.canopy(s.x, s.z) - 6, anim.y0 - 14 * k * k);
       s.pitch = anim.p0 + (0.35 - anim.p0) * smoothstep(0, 0.4, k) + Math.sin(anim.t * 13) * 0.04 * (1 - k);
       s.bank = anim.b0 + anim.roll * 0.7 * smoothstep(0, 0.7, k);
       shake = Math.max(shake, 0.35 * (1 - k));
@@ -471,7 +499,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
         if (now - warned > 6000) { warned = now; say(ui.tooFarOut); }
       }
       const fl = flying();
-      const depth = s.fly(dt, steer, boosting, climb, fl, scene.canopy);
+      const depth = s.fly(dt, steer, boosting, climb, fl, scene.canopy, land);
       if (climb > 0 && fl.high < 70 && s.lift >= fl.high && now - warned > 6000) { warned = now; say(ui.ceiling); }
       if (depth > 0) touched(depth, s, time);
       audio.engine?.(mode === 'crash' ? 0 : s.boost);
@@ -497,13 +525,15 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     shake = damp(shake, 0, 3, dt);
     const jolt = (v) => shake > 0.005 && v.set(v.x + (Math.random() - 0.5) * shake, v.y + (Math.random() - 0.5) * shake, v.z + (Math.random() - 0.5) * shake);
     if ((mode === 'seat' || anim) && cam === 'chase') {
-      const [fx, fz] = s.forward(), back = 24 + Math.max(0, s.H.extra) * SHIP_SCALE + s.boost * 8;
-      tmp.set(s.x - fx * back, s.y + 9, s.z - fz * back);
+      // (a small craft's camera close behind it and low, under the crowns with it)
+      const k = s.scale / SHIP_SCALE;
+      const [fx, fz] = s.forward(), back = 24 * Math.max(0.3, k) + Math.max(0, s.H.extra) * s.scale + s.boost * 8 * Math.max(0.3, k);
+      tmp.set(s.x - fx * back, s.y + (s.under ? 2.4 : 9), s.z - fz * back);
       tmp2.set(s.x + fx * 60, s.y, s.z + fz * 60);
       jolt(tmp);
       scene.look(tmp, tmp2, 58);
     } else {
-      const eye = mode === 'cabin' ? tmp.set(fp.x, EYE, fp.z) : tmp.copy(interior.seatEye);
+      const eye = mode === 'cabin' ? tmp.set(fp.x, EYE, fp.z) : tmp.copy(s.perch || interior.seatEye);
       const cp = Math.cos(input.pitch), sp = Math.sin(input.pitch);
       tmp2.set(eye.x + Math.sin(input.yaw) * cp, eye.y - sp, eye.z + Math.cos(input.yaw) * cp);
       s.toWorld(eye); s.toWorld(tmp2);
@@ -516,6 +546,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
 
   // What E would do now, inside (for the hint).
   function hint() {
+    if (mode === 'seat' && small()) return mine.aboard === SHIP_STATE.FLYING ? '' : ui.takeOff;
     if (mode === 'seat') return mine.aboard === SHIP_STATE.FLYING ? ui.standUp : '';
     const s = spot();
     return s ? spotLabel(s) : '';
@@ -524,12 +555,14 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   function key(code) {
     if (mode === 'crash' && code === 'KeyL') return true;
     if (code === 'KeyC' && (mode === 'seat' || anim)) { cam = cam === 'chase' ? 'eyes' : 'chase'; return true; }
+    if (code === 'KeyL' && mode === 'seat' && small() && mine.aboard === SHIP_STATE.ABOARD) { send([C.SHIP, 0, SHIP_DO.LEAVE]); return true; }
     if (code === 'KeyL' && mode === 'seat') { tryLand(); return true; }
     return false;
   }
 
   // the keys for each mode, for the help line
   function keys() {
+    if (mode === 'seat' && small()) return mine.aboard === SHIP_STATE.FLYING ? ui.keysPerchFlying : ui.keysPerch;
     if (mode === 'seat') return ui.keysSeat;
     if (mode === 'cabin') return mine.aboard === SHIP_STATE.FLYING ? ui.keysCabinFlying : ui.keysCabin;
     return null;

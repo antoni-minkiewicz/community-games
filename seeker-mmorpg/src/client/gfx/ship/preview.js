@@ -69,7 +69,8 @@ export function createShipPreview(canvas, { px = 3 } = {}) {
 
   function frameView() {
     const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
-    if (view === 'cabin') { orbit.target.set(0, ship.y + 0.6, c.z); orbit.dist = s.z * 0.8 + 1.5; orbit.phi = 0.62; }
+    // (a small craft has no cabin to look into: it is shown from outside)
+    if (view === 'cabin' && !ship.under) { orbit.target.set(0, ship.y + 0.6, c.z); orbit.dist = s.z * 0.8 + 1.5; orbit.phi = 0.62; }
     else { orbit.target.copy(c); orbit.dist = Math.max(s.x, s.z) * 1.05 + 2; orbit.phi = 1.2; }
   }
 
@@ -121,7 +122,7 @@ export function createShipPreview(canvas, { px = 3 } = {}) {
     const s = Math.sin(orbit.phi);
     camera.position.set(s * Math.sin(orbit.theta), Math.cos(orbit.phi), s * Math.cos(orbit.theta)).multiplyScalar(d).add(orbit.target);
     camera.lookAt(orbit.target);
-    const cabin = view === 'cabin';
+    const cabin = view === 'cabin' && !ship.under;
     interior.group.visible = cabin;
     cut.value = cabin ? ship.y + 1.9 : 1e9;
     ship.sync(now / 1000);

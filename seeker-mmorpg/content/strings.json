@@ -495,6 +495,10 @@
     "tooFarOut": "Past here the fog is too thick. The ship turns back.",
     "hullFailing": "The hull is failing. It cannot hold its height: land now.",
     "scrape": "The hull scrapes the treetops.",
+    "trunk": "The hull glances off a trunk.",
+    "stepOut": "Step out",
+    "keysPerch": [["E", "take off"], ["L", "step out"], ["Drag", "look"]],
+    "keysPerchFlying": [["A D", "steer"], ["W", "boost"], ["Space Shift", "higher, lower"], ["L", "land"], ["C", "camera"], ["Drag", "look"]],
     "crashed": "The ship came down hard and dragged itself to open ground. The hull is worn out: mend it before you fly again.",
     "crashLost": "The ship pulls itself up out of the trees.",
     "keysSeat": [
@@ -1995,6 +1999,26 @@
     "ark": {
       "name": "Ark",
       "line": "A house that flies. Slow and steady. A lounge, a library, a garden."
+    },
+    "samara": {
+      "name": "Samara",
+      "line": "A maple key: one long blade turning slowly over a seat. Small enough to fly under the trees."
+    },
+    "censer": {
+      "name": "Censer",
+      "line": "A thurible hung on chains from its stone, embers in its bands. Slow and quiet. Flies under the trees."
+    },
+    "scarab": {
+      "name": "Scarab",
+      "line": "A beetle carrying the sun. Split wing cases, fast wings under them. Flies under the trees."
+    },
+    "skate": {
+      "name": "Skate",
+      "line": "A ray. A wave runs back along its blades. Low, flat and quick under the trees."
+    },
+    "needle": {
+      "name": "Needle",
+      "line": "A dart of dark steel with a thread of light behind. The quickest thing under the trees."
     }
   },
   "wear": {
