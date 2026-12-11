@@ -13,8 +13,10 @@ import { Builder, mat, roughen } from './build.js';
 // y = 0, never the same from two sides so the turn of each copy shows. By shape: the
 // broadleaf is a young birch, the stump a burnt pine snapped off, the bush a juniper (the
 // props that use those shapes). By name, where the shape is shared: reed, fern, the
-// waymark (marker), and the furnace, lit and cold. A prop with neither is still a plain
-// stand-in shape: tuft, rock, thing, conifer.
+// waymark (marker), the furnace, lit and cold, the cut stump, the standing stone and the
+// offering stone. A prop with neither is still a plain stand-in shape: tuft, rock, thing,
+// conifer. (The birch of the land is a tree now, gfx/trees.js; things measured in metres,
+// long or lit, are in gfx/wild.js.)
 //
 // The instance is tinted with the prop's legend colour, so each model is coloured against
 // the colour it was made for (its DESIGN): with that legend colour it shows its palette
@@ -268,6 +270,69 @@ function furnace(lit) {
   return finish(B, lit ? C.ember : C.slate);
 }
 
+// A pine stump, snapped off under a metre long ago: grey bark flared into three roots, the
+// break pale old wood with a dark heart, a hinge of splinters left standing along one edge,
+// moss up one side.
+function stump() {
+  const B = new Builder(), R = rng(81), S = 6;
+  const wob = (k) => (hash(k, 8) - 0.5) * 0.14;
+  const rise = [0, 0.03, 0.06, 0.02, 0, -0.03];
+  const top = ring(0.01, 0, 0, 0.27, S, 0.3, wob).map((p, k) => [p[0], 0.62 + rise[k], p[2]]);
+  skin(B, [ring(0, -0.03, 0, 0.4, S, 0.3, wob), ring(0, 0.14, 0, 0.3, S, 0.3, wob), top], (i, k) => {
+    if (k === 4 || (k === 3 && i === 0)) return i ? C.moss : C.sea; // the mossed side
+    return R() < 0.5 ? C.slate : C.soot;
+  });
+  const mid = [0.02, 0.63, 0.01];
+  for (let k = 0; k < S; k++) tri(B, top[k], mid, top[(k + 1) % S], k % 2 ? C.straw : C.mist, C.earth, C.straw);
+  for (const [k, h, r] of [[2, 0.3, 0.09], [1, 0.16, 0.08]]) {
+    const p = top[k], bx = p[0] * 0.82, bz = p[2] * 0.82;
+    stem(B, [[bx, p[1] - 0.05, bz], [bx * 0.9, p[1] + h, bz * 0.9]], (t) => r * (1 - t), 3, (i, kk) => (kk ? C.grey : C.pale));
+  }
+  for (let j = 0; j < 3; j++) {
+    const a = j * 2.1 + 0.4, ca = Math.cos(a), sa = Math.sin(a), sx = -sa * 0.09, sz = ca * 0.09;
+    const foot = [ca * 0.3, 0.16, sa * 0.3], tip = [ca * 0.5, -0.01, sa * 0.5];
+    tri(B, [ca * 0.3 + sx, -0.01, sa * 0.3 + sz], tip, foot, C.soot, C.char, j === 1 ? C.moss : C.slate);
+    tri(B, [ca * 0.3 - sx, -0.01, sa * 0.3 - sz], foot, tip, C.char, C.slate, C.soot);
+  }
+  return finish(B, C.char);
+}
+
+// A standing stone: a tall slab set on end by somebody, wider than it is deep, narrowing to
+// a slanted top; a little off upright, one worked band round it, moss at the foot and rime
+// on its head.
+function standingStone() {
+  const B = new Builder(), R = rng(91), S = 5;
+  const wob = (k) => (hash(k, 12) - 0.5) * 0.16;
+  const slab = (y, r, lean) => ring(lean, y, 0, r, S, 0.5, wob).map((p) => [p[0], p[1], p[2] * 0.56]);
+  const top = slab(0, 0.22, 0.05).map((p, k) => [p[0], 0.92 + [0.08, 0.05, 0, -0.02, 0.04][k], p[2]]);
+  skin(B, [slab(-0.04, 0.5, 0), slab(0.1, 0.45, 0.005), slab(0.6, 0.41, 0.03), slab(0.635, 0.4, 0.032), slab(0.85, 0.33, 0.045), top], (i, k) => {
+    if (i === 0) return k % 2 ? C.moss : C.slate;
+    if (i === 2) return C.soot; // the band
+    if (i === 4) return R() < 0.5 ? C.grey : C.blue;
+    return R() < 0.3 ? C.slate : R() < 0.6 ? C.stone : mixHex(C.stone, C.grey, 0.5);
+  });
+  const mid = [0.05, 0.96, 0];
+  for (let k = 0; k < S; k++) tri(B, top[k], mid, top[(k + 1) % S], k % 2 ? C.pale : C.snow);
+  return finish(B, C.stone);
+}
+
+// An offering stone: a low flat table of rock, its top worn into a shallow bowl, dark where
+// the wet stands in it, and one small pale thing left there.
+function offeringStone() {
+  const B = new Builder(), R = rng(95), S = 7;
+  const wob = (k) => (hash(k, 14) - 0.5) * 0.14;
+  const lip = ring(0, 1, 0, 0.44, S, 0.2, wob).map((p, k) => [p[0], 0.92 + hash(k, 15) * 0.1, p[2]]);
+  skin(B, [ring(0, -0.12, 0, 0.4, S, 0.2, wob), ring(0, 0.3, 0, 0.5, S, 0.2, wob), ring(0, 0.8, 0, 0.5, S, 0.2, wob), lip,
+    ring(0.02, 0.97, 0, 0.26, S, 0.2, wob), ring(0.02, 0.84, 0, 0.17, S, 0.2), [[0.02, 0.8, 0]]], (i, k) => {
+    if (i === 0) return k === 2 ? C.moss : C.slate;
+    if (i === 3) return R() < 0.5 ? C.pale : C.blue; // the worn rim
+    if (i >= 4) return i === 4 ? C.stone : C.char; // the bowl
+    return k === 3 && i === 1 ? C.moss : R() < 0.5 ? C.stone : C.grey;
+  });
+  B.add(new THREE.OctahedronGeometry(1, 0), mat(0.05, 0.92, 0.03, 0.3, 0.7, 0, 0.05, 0.14, 0.045), (x, y) => (y > 0 ? C.white : C.snow), 0, { flat: true });
+  return finish(B, C.grey);
+}
+
 // ---------------------------------------------------------------- the plain stand-ins
 // For props with no model yet: one unit tall and one unit wide, crowns white (the instance's
 // colour shows as it is), trunks a darker share of it.
@@ -302,9 +367,14 @@ const SHAPES = {
   reed, fern, waymark,
   furnace: () => furnace(true),
   'cold furnace': () => furnace(false),
+  'cut stump': stump,
+  'standing stone': standingStone,
+  'offering stone': offeringStone,
 };
 // Props whose shape is shared with others but which have a model of their own.
-const NAMED = { reed: 'reed', fern: 'fern', marker: 'waymark', furnace: 'furnace', 'cold furnace': 'cold furnace' };
+const NAMED = { reed: 'reed', fern: 'fern', marker: 'waymark', furnace: 'furnace', 'cold furnace': 'cold furnace', stump: 'cut stump', 'standing stone': 'standing stone', 'offering stone': 'offering stone' };
+// the makers' own tools, for the models in metres (gfx/wild.js)
+export { C, rng, rgb, mixHex, tri, skin, ring, stem, lump };
 const UNKNOWN = { h: 1, w: 0.8, shape: 'thing', color: 'stone4' };
 
 // The shared geometry of a shape, made once.

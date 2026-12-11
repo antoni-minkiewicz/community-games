@@ -90,7 +90,16 @@
     "A": { "tile": "deck", "blocked": true, "prop": "locker", "node": "page", "round": 90 },
     "X": { "tile": "deck", "blocked": true, "prop": "crate", "node": "ledger" },
     "y": { "tile": "deck", "blocked": true, "prop": "shelf", "node": "husk", "round": 90 },
-    "j": { "tile": "stone", "blocked": true, "prop": "offering stone", "round": 60 }
+    "j": { "tile": "stone", "blocked": true, "prop": "offering stone", "round": 60 },
+    "1": { "tile": "moss", "blocked": true, "prop": "old pine", "round": 120 },
+    "2": { "tile": "moss", "blocked": true, "prop": "fallen pine", "round": 110 },
+    "3": { "tile": "moss", "blocked": true, "prop": "stump", "round": 50 },
+    "4": { "tile": "moss", "blocked": true, "prop": "birch", "round": 40 },
+    "5": { "tile": "tundra", "blocked": true, "prop": "pylon", "round": 110 },
+    "6": { "tile": "tundra", "blocked": true, "prop": "fallen pylon", "round": 120 },
+    "7": { "tile": "moss", "blocked": true, "prop": "old machine", "round": 120 },
+    "8": { "tile": "moss", "blocked": true, "prop": "lamp", "round": 30 },
+    "9": { "tile": "moss", "blocked": true, "prop": "boulder", "round": 110 }
   },
   "props": {
     "pine": { "h": 30, "w": 6, "shape": "conifer", "color": "moss2" },
@@ -122,6 +131,13 @@
     "vat": { "h": 1.2, "w": 1.4, "shape": "thing", "color": "stone2" },
     "locker": { "h": 1.9, "w": 0.9, "shape": "thing", "color": "stone1" },
     "shelf": { "h": 1.1, "w": 1.2, "shape": "thing", "color": "moss4" },
-    "offering stone": { "h": 0.35, "w": 1.3, "shape": "rock", "color": "stone4" }
+    "offering stone": { "h": 0.35, "w": 1.3, "shape": "rock", "color": "stone4" },
+    "old pine": { "h": 46, "w": 10, "shape": "conifer", "color": "moss2" },
+    "fallen pine": { "h": 1.1, "w": 1.6, "shape": "stump", "color": "stone1" },
+    "stump": { "h": 0.9, "w": 1.1, "shape": "stump", "color": "stone1" },
+    "pylon": { "h": 42, "w": 3, "shape": "thing", "color": "stone1" },
+    "fallen pylon": { "h": 2.2, "w": 3, "shape": "thing", "color": "stone1" },
+    "old machine": { "h": 5, "w": 3.5, "shape": "thing", "color": "stone2" },
+    "lamp": { "h": 1.4, "w": 0.4, "shape": "thing", "color": "snow1" }
   }
 }
