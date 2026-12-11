@@ -7,6 +7,9 @@ import { Builder, mat } from './build.js';
 import { standinGeometry, standinDef } from './standins.js';
 import { nodeShape } from './gear/index.js';
 import { makeChunk } from '../../sim/land/chunk.js';
+import { builtMesh } from './built/index.js';
+import './built/hull.js';
+import './built/wall.js';
 
 // The land near the camera, drawn a chunk (32 x 32 tiles) at a time from the same tiles the
 // rules walk on: the ground at the land's real height, the water, the trees and the other
@@ -54,7 +57,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
 
   // ---------------------------------------------------------------- what each character is
   const tileNames = Object.keys(legend.tiles);
-  const T = { water: new Uint8Array(128), shallow: new Uint8Array(128), rough: new Float32Array(128), raised: new Float32Array(128), colour: new Int32Array(128), prop: [], tree: [], node: [] };
+  const T = { name: [], water: new Uint8Array(128), shallow: new Uint8Array(128), rough: new Float32Array(128), raised: new Float32Array(128), colour: new Int32Array(128), prop: [], tree: [], node: [] };
   for (const [c, d] of Object.entries(legend.chars)) {
     const i = c.charCodeAt(0), t = legend.tiles[d.tile] || {};
     T.water[i] = (t.h || 0) <= -2 ? 1 : 0;
@@ -62,6 +65,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     T.rough[i] = d.tile === 'cliff' ? (t.rough || 10) : 0;
     T.raised[i] = d.tile !== 'cliff' && (t.h || 0) > 0 ? t.h : 0; // hull, wall: built, drawn as blocks
     T.colour[i] = PAL[t.color] ?? 0x808080;
+    T.name[i] = d.tile;
     T.prop[i] = d.prop || '';
     T.tree[i] = d.prop && TREES[d.prop] ? d.prop : '';
     T.node[i] = d.node || '';
@@ -94,6 +98,8 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     if (k !== lastK) { lastK = k; lastC = charsOf(cx, cy); }
     return lastC[(y - cy * CHUNK) * CHUNK + (x - cx * CHUNK)];
   }
+
+  const tileAt = (x, y) => T.name[charAt(x, y)] || '';
 
   // ---------------------------------------------------------------- heights
   // The land's height field, one value per cell (16 tiles) at the cell's middle, blended.
@@ -459,10 +465,11 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
       group.add(mesh);
     }
     // built raised tiles (hull, wall): a box a tile wide on each, its top a little uneven
+    // (gfx/built/: each kind of tile its own maker, plain boxes for one without)
     for (const [c, list] of blocks) {
-      const base = T.colour[c], h = T.raised[c];
-      group.add(instanced(standinGeometry('thing'), solid, list, (x, y) => ({ sx: M / 0.8, sz: M / 0.8, sy: h * (0.94 + 0.12 * hash(x * 7 + 3, y * 3 - 1)) + 0.2, y: -0.2, shade: 0.9 + 0.18 * hash(x + 2, y + 9) })));
-      void base;
+      const o = builtMesh(T.name[c], list, { tileAt, groundY, M, height: T.raised[c], colour: T.colour[c], material: solid, hash });
+      o.traverse((m) => { if (m.isMesh && !m.isInstancedMesh) m.userData.built = true; }); // its own geometry, freed with the chunk
+      group.add(o);
     }
     // shrubs and salvage
     for (const n of ch.nodes) {
@@ -492,7 +499,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     scene.remove(ch.group);
     ch.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
-      else if (o.isMesh && (o === ch.ground || o.material === waterMat)) o.geometry.dispose();
+      else if (o.isMesh && (o === ch.ground || o.material === waterMat || o.userData.built)) o.geometry.dispose();
     });
     for (const n of ch.nodes) nodeShows.delete(n);
   }
