@@ -38,6 +38,11 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   const ships = new Map(); // who -> { ship, design, x, y, fx, fy, state }
   const mine = { owned: 0, design: -1, wear: 0, ups: [0, 0, 0], flewAt: 0, aboard: 0, known: false };
   let you = -1, mode = 'foot', cam = 'eyes', interior = null, anim = null, warned = 0;
+  // the height assist (H): on, the ship keeps itself over the trees; off, it is flown by hand.
+  // Kept in this browser.
+  const ASSIST_KEY = 'seeker-mmorpg-assist';
+  let assist = true;
+  try { assist = globalThis.localStorage?.getItem(ASSIST_KEY) !== 'off'; } catch { /* no storage */ }
   let flyOnBoard = false; // the title's Fly: once aboard, straight up and into the seat
   let shake = 0, scraped = 0; // the camera's shake (meters); when the hull last scraped (seconds)
   let grace = 0; // seconds left in which touching the trees neither scrapes nor brings it down
@@ -408,7 +413,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       s.speed = clear ? smoothstep(0.5, 1, k) * flying().speed * 0.6 : 0;
       const [fx, fz] = s.forward();
       s.x += fx * s.speed * dt; s.z += fz * s.speed * dt;
-      if (k >= 1) { anim = null; s.vy = 0; grace = GRACE_S; setMode('seat'); input.yaw = 0; input.pitch = interior?.seatPitch ?? 0.08; }
+      if (k >= 1) { anim = null; s.vy = 0; s.hold = s.y; grace = GRACE_S; setMode('seat'); input.yaw = 0; input.pitch = interior?.seatPitch ?? 0.08; }
     } else if (mode === 'down') {
       anim.t += dt;
       const k = Math.min(1, anim.t / anim.len), ease = smoothstep(0, 1, k);
@@ -426,7 +431,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       if (k >= 1 && !anim.sent) { anim.sent = true; send([C.SHIP, 0, SHIP_DO.LAND, anim.ux, anim.uy, anim.fx, anim.fy]); }
       if (anim.sent && anim.t > anim.len + 3) {
         // the host said no: back up over the trees, and on
-        anim = null; s.y = Math.max(s.y, scene.canopy(s.x, s.z) + OVER); s.vy = 4; grace = GRACE_S;
+        anim = null; s.y = Math.max(s.y, scene.canopy(s.x, s.z) + OVER); s.hold = s.y + 6; s.vy = 4; grace = GRACE_S;
         setMode('seat'); say(ui.noLanding);
       }
     } else if (mode === 'crash') {
@@ -452,7 +457,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       if (anim.sent && anim.t > CRASH_S + 4) {
         // the host said no: up out of the trees, and on
         anim = null; veil?.classList.remove('on');
-        s.y = scene.canopy(s.x, s.z) + 20; s.vy = 0; grace = GRACE_S;
+        s.y = scene.canopy(s.x, s.z) + 20; s.hold = s.y; s.vy = 0; grace = GRACE_S;
         setMode('seat'); say(ui.crashLost);
       }
     } else if (flyingNow) {
@@ -471,6 +476,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
         if (now - warned > 6000) { warned = now; say(ui.tooFarOut); }
       }
       const fl = flying();
+      if (s.assist !== assist) s.setAssist(assist, scene.canopy, fl.high);
       const depth = s.fly(dt, steer, boosting, climb, fl, scene.canopy);
       if (climb > 0 && fl.high < 70 && s.lift >= fl.high && now - warned > 6000) { warned = now; say(ui.ceiling); }
       if (depth > 0) touched(depth, s, time);
@@ -525,6 +531,12 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     if (mode === 'crash' && code === 'KeyL') return true;
     if (code === 'KeyC' && (mode === 'seat' || anim)) { cam = cam === 'chase' ? 'eyes' : 'chase'; return true; }
     if (code === 'KeyL' && mode === 'seat') { tryLand(); return true; }
+    if (code === 'KeyH' && mode === 'seat') {
+      assist = !assist;
+      try { globalThis.localStorage?.setItem(ASSIST_KEY, assist ? 'on' : 'off'); } catch { /* no storage */ }
+      say(assist ? ui.assistOn : ui.assistOff);
+      return true;
+    }
     return false;
   }
 
