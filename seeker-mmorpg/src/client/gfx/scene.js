@@ -23,6 +23,8 @@ import { createPerf } from './perf.js';
 import { createHorizon, GIANTS } from './horizon.js';
 import { setFogTop } from './fog.js';
 
+const UP = new THREE.Vector3(0, 1, 0); // the camera's up, put back by look() and the menu view
+
 export const M = 1.5; // meters in a tile
 const HOLE_M = 400; // the horizon sinks within this many metres of the camera, where the near land is drawn
 
