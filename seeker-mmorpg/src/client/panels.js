@@ -7,7 +7,9 @@ import { PAL, ICON, css } from './gfx/palette.js';
 
 const $ = (id) => document.getElementById(id);
 
-export function createPanels(content, { onDrop, onSay, onEat }) {
+const ROLLED = 'seeker-mmorpg-rolled';
+
+export function createPanels(content, { onDrop, onSay, onEat, onCast }) {
   const strings = content.raw.strings;
   const n = content.rules.packSlots;
   const pack = new Array(n).fill(null); // [item, amount]
@@ -86,6 +88,83 @@ export function createPanels(content, { onDrop, onSay, onEat }) {
     $('hpBar').style.width = Math.max(0, Math.min(100, (hp / most) * 100)) + '%';
   }
 
+  // ---------------------------------------------------------------- rolling a panel up
+  // The talk, the backpack, the quests and the skills each roll up to their title and back,
+  // by the small button on the title, a click on the title, or a key. Kept between visits.
+  const rolled = new Set((() => { try { return JSON.parse(localStorage.getItem(ROLLED)) || []; } catch { return []; } })());
+  const KEYS = { chat: 'T', pack: 'B', quests: 'J', skills: 'K' };
+  function showRolled() {
+    for (const b of document.querySelectorAll('button.roll')) {
+      const which = b.dataset.roll, on = rolled.has(which);
+      document.body.classList.toggle('rolled-' + which, on);
+      b.textContent = on ? '+' : '-';
+      b.title = `${on ? strings.ui.unroll : strings.ui.rollUp} (${KEYS[which]})`;
+    }
+  }
+  function roll(which, on = !rolled.has(which)) {
+    if (on) rolled.add(which); else rolled.delete(which);
+    try { localStorage.setItem(ROLLED, JSON.stringify([...rolled])); } catch { /* private mode: only for this visit */ }
+    showRolled();
+  }
+  for (const b of document.querySelectorAll('button.roll')) {
+    b.addEventListener('click', (e) => { e.stopPropagation(); roll(b.dataset.roll); });
+    b.parentElement.querySelector('h2')?.addEventListener('click', () => roll(b.dataset.roll));
+  }
+  $('skillsTitle').textContent = strings.ui.skills;
+  $('chatTitle').textContent = strings.ui.chat;
+  showRolled();
+
+  // ---------------------------------------------------------------- the class and the bar
+  // A row under health: the class, its level and the way to the next as ten steps.
+  function setClass(name, level, frac, bonded) {
+    $('clsRow').hidden = !name;
+    if (!name) return;
+    $('clsText').textContent = bonded ? `${name} ${level}` : `${name} · ${strings.ui.notBonded}`;
+    const track = $('clsTrack');
+    if (track.children.length !== 10) track.replaceChildren(...Array.from({ length: 10 }, () => document.createElement('i')));
+    const k = bonded ? Math.floor(Math.max(0, Math.min(1, frac)) * 10) : 0;
+    [...track.children].forEach((el, i) => el.classList.toggle('on', i < k));
+  }
+  // The bar: one button per open slot, with its key. list: [{ a, name, kind, about }]
+  let barKey = '';
+  const barButtons = [];
+  function setBar(list) {
+    const key = list.map((x) => x.a + ':' + x.name).join(',');
+    $('bar').hidden = !list.length;
+    if (key === barKey) return;
+    barKey = key;
+    barButtons.length = 0;
+    $('barSlots').replaceChildren(...list.map((x, i) => {
+      const b = document.createElement('button');
+      b.className = 'ab ' + (x.kind === 2 ? 'tech' : 'spirit');
+      b.title = `${x.name}: ${x.about}`;
+      const k = document.createElement('span'); k.className = 'kc'; k.textContent = String(i + 1);
+      const n = document.createElement('b'); n.textContent = x.name;
+      const w = document.createElement('u');
+      b.append(k, n, w);
+      b.addEventListener('click', () => onCast?.(i));
+      barButtons.push({ b, w, wait: -1, off: null });
+      return b;
+    }));
+  }
+  // Each frame: how much of each slot's wait is left (0 to 1), and whether it can be used.
+  function barState(i, wait, off) {
+    const s = barButtons[i];
+    if (!s) return;
+    const w = Math.round(wait * 20) / 20;
+    if (w !== s.wait) { s.wait = w; s.w.style.height = (w * 100) + '%'; }
+    if (off !== s.off) { s.off = off; s.b.classList.toggle('off', !!off); }
+  }
+  function setMeters(bond, heat, locked, shield) {
+    $('bondBar').style.width = bond + '%';
+    $('heatBar').style.width = heat + '%';
+    $('bondText').textContent = `${strings.ui.bond} ${bond}`;
+    $('heatText').textContent = `${strings.ui.heat} ${heat}${locked ? ' · ' + strings.ui.hot : ''}`;
+    $('shieldBox').hidden = !shield;
+    if (shield) $('shieldText').textContent = `${strings.ui.shield} ${shield}`;
+    document.getElementById('meters').classList.toggle('locked', !!locked);
+  }
+
   // ---------------------------------------------------------------- quests
   $('questsTitle').textContent = strings.ui.quests;
   // list: [{ name, goal, done }]
@@ -155,8 +234,17 @@ export function createPanels(content, { onDrop, onSay, onEat }) {
     if (map.nodeAt[i] >= 0) c = PAL.berry;
     base.data[i * 4] = c >> 16; base.data[i * 4 + 1] = (c >> 8) & 255; base.data[i * 4 + 2] = c & 255; base.data[i * 4 + 3] = 255;
   }
-  function drawMini(x, y, yaw, others) {
+  // goal: [x, y] in tiles, where the opening sends you next (a gold mark), or null
+  function drawMini(x, y, yaw, others, goal = null) {
     mg.putImageData(base, 0, 0);
+    if (goal) {
+      mg.fillStyle = '#b9a87b';
+      mg.fillRect(Math.floor(goal[0]) - 2, Math.floor(goal[1]) - 2, 5, 5);
+      mg.fillStyle = '#04060a';
+      mg.fillRect(Math.floor(goal[0]) - 1, Math.floor(goal[1]) - 1, 3, 3);
+      mg.fillStyle = '#b9a87b';
+      mg.fillRect(Math.floor(goal[0]), Math.floor(goal[1]), 1, 1);
+    }
     for (const e of others) {
       if (e.downAt) continue;
       const k = e.npc ? content.npcKinds[e.npc.kind] : null;
@@ -172,7 +260,7 @@ export function createPanels(content, { onDrop, onSay, onEat }) {
   return {
     setPack(slot, item, amt) { pack[slot] = item ? [item, amt] : null; drawSlot(slot); if (slot === chosen) choose(item ? slot : -1); },
     countItem(item) { let c = 0; for (const s of pack) if (s && s[0] === item) c += s[1]; return c; },
-    setXp, setHp, setQuests, dialog, closeDialog, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
+    setXp, setHp, setQuests, dialog, closeDialog, setClass, setBar, barState, setMeters, roll, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
     // the keys, each as a key cap beside its word: [[key, word], ...]
     keys(el, list) { el.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },

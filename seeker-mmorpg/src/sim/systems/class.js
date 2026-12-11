@@ -16,10 +16,10 @@ import { schedule, DUE, chunkOfPlayer, chunkOfNpc, indexPlayer, unindexPlayer } 
 import { dist, norm, hits, UNIT } from '../motion.js';
 import { roll } from '../rng.js';
 import { AB, classLevelOf } from '../content.js';
-import { addXp, hurtPlayer, maxHp, hpMessage, fightLevel } from './fight.js';
+import { addXp, hurtPlayer, maxHp, hpMessage, fightLevel, beginFight } from './fight.js';
 import { kindOf, npcAlive, npcHpLeft, killNpc, provoke, startFight, placeNpc } from './npc.js';
 import { countItem } from './pack.js';
-import { forgetMotion, moveMessage, moving } from './move.js';
+import { forgetMotion, moveMessage, moving, motionOf, STANDING } from './move.js';
 import { stopAct } from './gather.js';
 import { trialGives, trialBeat, trialStruck } from './trial.js';
 
@@ -165,9 +165,16 @@ export function cast(world, ch, p, a, who, T) {
   if (target === null) { tell(ch, p, [S.NOTE, NOTE.NO_TARGET]); return true; }
   if (!inReach(world, p, ab, target)) { tell(ch, p, [S.NOTE, NOTE.TOO_FAR]); return true; }
   if (ab.takes === 0) { resolve(world, ch, p, a, target, T); return true; }
-  if (P.act[p] === 2 /* ACT.FIGHT */) { P.queued[p] = a + 1; P.queuedWho[p] = target; return true; }
+  if (P.act[p] === ACT.FIGHT) { P.queued[p] = a + 1; P.queuedWho[p] = target; return true; }
   if (P.castAt[p] && T < P.castAt[p] + world.content.rules.beat) { tell(ch, p, [S.NOTE, NOTE.NOT_READY]); return true; }
   resolve(world, ch, p, a, target, T);
+  // on a creature, standing within reach of your plain attack: the fight goes on from here
+  const n = target - NPC_BASE;
+  if (n >= 0 && npcAlive(world, n) && P.act[p] !== ACT.FIGHT && motionOf(P, p) === STANDING && dist(P.x[p], P.y[p], world.npcs.cols.x[n], world.npcs.cols.y[n]) <= plainReach(world, p) + 128) {
+    beginFight(world, ch, p, n, T);
+    P.nextAt[p] = T + world.content.rules.beat;
+    schedule(world, P.nextAt[p], DUE.PLAYER, p);
+  }
   return true;
 }
 
@@ -186,7 +193,7 @@ function targetOf(world, p, ab, who) {
   if (!ab.reach) return p;
   if (ab.ally) return isPlayer(world, who) ? who : p;
   if (isNpc(world, who) && kindOf(world, who - NPC_BASE).hp) return who;
-  if (P.act[p] === 2 && npcAlive(world, P.actTarget[p])) return NPC_BASE + P.actTarget[p];
+  if (P.act[p] === ACT.FIGHT && npcAlive(world, P.actTarget[p])) return NPC_BASE + P.actTarget[p];
   return null;
 }
 function inReach(world, p, ab, target) {

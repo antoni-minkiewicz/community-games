@@ -3,8 +3,8 @@
 // own character, places the others, and draws.
 
 import { loadContent } from '../load-content.js';
-import { C, S, ACT, NPC, NPC_BASE, DIALOG, PROTOCOL } from '../protocol.js';
-import { STEP } from '../sim/content.js';
+import { C, S, ACT, NPC, NPC_BASE, DIALOG, PROTOCOL, NOTE, TRIAL_IS } from '../protocol.js';
+import { STEP, AB, classLevelOf, classXpFor } from '../sim/content.js';
 import { UNIT, SHIFT, dist } from '../sim/motion.js';
 import { connect } from './link.js';
 import { createScene } from './gfx/scene.js';
@@ -69,6 +69,7 @@ async function boot() {
     onDrop: (slot) => send([C.DROP, 0, slot]),
     onSay: (text) => send([C.SAY, 0, text]),
     onEat: (slot) => send([C.EAT, 0, slot]),
+    onCast: (i) => castSlot(i),
   });
   for (const [id, key] of [['packTitle', 'backpack'], ['packToggle', 'backpack'], ['drop', 'drop'], ['eat', 'eat'], ['troubleClose', 'close'], ['jump', 'jump']]) $(id).textContent = ui[key];
   $('say').placeholder = ui.talk;
@@ -111,6 +112,53 @@ async function boot() {
   const quests = new Map(); // quest -> [stage, count]
   const questDoneAt = new Map(); // quest -> when it was finished, to show it a little longer
   let joined = false, talkedAt = -1e9, dialogWho = -1;
+  // your class, as the host tells it (systems/class.js): the spirit, bonded yet, experience;
+  // Bond and Heat as stored with their ticks; each ability's ready tick; the trial
+  const klass = { cls: 0, bonded: 0, cxp: 0, bond: 100, bondAt: 0, heat: 0, heatAt: 0, lock: 0, shield: 0, rootUntil: 0, planted: 0, waits: new Map(), trial: false, wave: 0, seen: false };
+  const beat = content.rules.beat;
+  const myClass = () => (klass.cls ? content.classes[klass.cls - 1] : null);
+  const myClassText = () => (klass.cls ? classes[klass.cls - 1] : null);
+  const myLevel = () => classLevelOf(klass.cxp);
+  // the spirit and where it lives, put into the opening's words
+  const fill = (text) => {
+    const c = myClassText();
+    const sp = c?.spirit || 'Your spirit';
+    return (text || '').replaceAll('{Spirit}', sp).replaceAll('{spirit}', sp[0].toLowerCase() + sp.slice(1)).replaceAll('{where}', c?.where || 'nearby');
+  };
+  // What is on the bar, as the rules work it out: learned by your level, as far as the open
+  // slots of each kind go; in a trial before bonding, what the spirit has handed you.
+  function myBar() {
+    const c = myClass();
+    if (!c?.answers) return [];
+    if (!klass.bonded) {
+      const spot = content.opening?.spots[c.i];
+      if (!klass.trial || !spot) return [];
+      return c.abilities.map((_, a) => a).filter((a) => spot.waves.some((w, i) => w.gives === a && klass.wave >= i + 1));
+    }
+    const L = myLevel(), open = [0, 0, 0], out = [];
+    for (const [l, k] of c.slots) if (l <= L) open[k]++;
+    c.abilities.forEach((ab, a) => { if (ab.level <= L && open[ab.kind] > 0) { open[ab.kind]--; out.push(a); } });
+    return out;
+  }
+  const active = () => !!myClass()?.answers && (klass.bonded || klass.trial);
+  const bondNow = (t) => Math.min(100, klass.bond + Math.floor((t - klass.bondAt) / beat) * (myClass()?.bondBack || 0));
+  const heatNow = (t) => Math.max(0, klass.heat - Math.floor((t - klass.heatAt) / beat) * (myClass()?.cool || 0));
+  const rootedNow = (t) => klass.rootUntil > t || klass.planted === 1;
+  // how far your plain attack reaches: an arm, or further for a class that shoots
+  function plainReach() {
+    const c = myClass();
+    if (!active()) return content.rules.reach;
+    const plant = c.abilities.find((a) => a.plant);
+    return Math.max(content.rules.reach, c.plain.reach + (klass.planted && plant ? plant.plant[0] * UNIT : 0));
+  }
+  function showClass() {
+    const c = myClassText();
+    const L = myLevel(), a = classXpFor(L), b = classXpFor(L + 1);
+    panels.setClass(c?.name || '', L, (klass.cxp - a) / (b - a), !!klass.bonded);
+    const ab = myClass();
+    panels.setBar(myBar().map((i) => ({ a: i, name: ab.abilities[i] && (classAbilityText(i)?.name || ab.abilities[i].id), kind: ab.abilities[i].kind, about: classAbilityText(i)?.about || '' })));
+  }
+  const classAbilityText = (i) => myClassText()?.abilities?.find((x) => x.id === myClass()?.abilities[i]?.id);
 
   // ---------------------------------------------------------------- the world's people
   const kindOfEnt = (e) => (e?.npc ? content.npcKinds[e.npc.kind] : null);
@@ -127,8 +175,10 @@ async function boot() {
         if (step.npc === kind && step.type !== STEP.KILL) return '?';
       }
     }
+    if (content.quests.some((qq, q) => qq.auto && stageOf(q) >= 1 && !questDone(q))) return ''; // nothing offered during the opening
     for (const q of content.npcKinds[kind].gives) {
       const quest = content.quests[q];
+      if (quest.auto) continue;
       if (stageOf(q) === 0 && (quest.needs < 0 || questDone(quest.needs))) return '!';
     }
     return '';
@@ -137,10 +187,26 @@ async function boot() {
     const st = stageOf(q), quest = content.quests[q];
     if (st < 1 || st > quest.steps.length) return '';
     const step = quest.steps[st - 1];
-    let goal = questStrings(q).steps[st - 1]?.goal || '';
+    let goal = fill(questStrings(q).steps[st - 1]?.goal || '');
     if (step.type === STEP.KILL) goal += ` (${quests.get(q)[1]}/${step.count})`;
     else if (step.type === STEP.BRING) goal += ` (${Math.min(step.count, panels.countItem(step.item))}/${step.count})`;
     return goal;
+  }
+  // Where the opening sends you next, in tiles: the person to talk to, your spirit's spot, the vat.
+  function goalSpot() {
+    const q = content.questId.opening;
+    if (q === undefined) return null;
+    const st = stageOf(q), quest = content.quests[q];
+    if (st < 1 || st > quest.steps.length) return null;
+    const step = quest.steps[st - 1];
+    if (step.type === STEP.TALK) {
+      for (const e of view.ents.values()) if (e.npc?.kind === step.npc && !e.downAt) return [e.rx, e.ry];
+      const sp = content.spawns.find((x) => x.kind === step.npc);
+      return sp ? [sp.x + 0.5, sp.y + 0.5] : null;
+    }
+    if (step.type === STEP.GO || step.type === STEP.TRIAL) { const sp = content.opening?.spots[klass.cls - 1]; return sp ? [sp.x / UNIT, sp.y / UNIT] : null; }
+    if (step.type === STEP.GROW) return vatAt;
+    return null;
   }
   function refreshQuests() {
     const list = [];
@@ -150,6 +216,7 @@ async function boot() {
       if (st < 1) continue;
       if (questDone(q)) { if (now - (questDoneAt.get(q) ?? -1e9) < 10000) list.push({ name: questStrings(q).name, goal: ui.questDone, done: true }); continue; }
       list.push({ name: questStrings(q).name, goal: goalOf(q) });
+      if (content.quests[q].auto) list.unshift(list.pop()); // the opening first
     }
     panels.setQuests(list);
   }
@@ -196,10 +263,11 @@ async function boot() {
       audio.play('gate', { i: s });
     } else if (what === DIALOG.DONE) {
       text = qs.done;
-      goal = `${ui.questDone}: ${qs.name}. ${rewardText(q)}`;
+      goal = `${ui.questDone}: ${qs.name}. ${rewardText(q)}`.replace(/\. $/, '.');
       audio.play('recorded');
     }
     if (what === DIALOG.OFFER) audio.play('open');
+    text = fill(text);
     panels.dialog(e.name, text, goal);
     panels.said(e.name, text);
     dialogWho = who;
@@ -216,6 +284,21 @@ async function boot() {
     el.className = 'pop' + (dmg ? '' : ' miss') + (ow && dmg ? ' ow' : '');
     el.textContent = dmg ? String(dmg) : '·';
     el.style.left = s[0] + (Math.random() * 16 - 8) + 'px'; el.style.top = s[1] + 'px';
+    $('labels').append(el);
+    setTimeout(() => el.remove(), 900);
+  }
+
+  // A word rising over whoever an ability of yours touched: its name.
+  function popText(who, text) {
+    if (!text) return;
+    const e = who === you ? null : view.ents.get(who);
+    const x = e ? e.rx : (me.m.x / UNIT), z = e ? e.ry : (me.m.y / UNIT);
+    const s = scene.toScreen(x, scene.groundY(x, z) + (e ? (figs.get(who)?.tall ?? 2) : 2.15) * 1.05, z);
+    if (!s) return;
+    const el = document.createElement('div');
+    el.className = 'pop cast';
+    el.textContent = text;
+    el.style.left = s[0] + 'px'; el.style.top = s[1] + 'px';
     $('labels').append(el);
     setTimeout(() => el.remove(), 900);
   }
@@ -313,6 +396,38 @@ async function boot() {
         break;
       }
       case S.NOTE: panels.note(strings.notes[m[1]] || ''); break;
+      case S.CLASS: {
+        const [, cls, bonded, cxp] = m;
+        const before = klass.seen ? myLevel() : -1, wasBonded = klass.bonded;
+        Object.assign(klass, { cls, bonded, cxp, seen: true });
+        const L = myLevel(), name = myClassText()?.name || '';
+        if (bonded && !wasBonded && joined) { panels.note(`${name} ${L}`); audio.play('recorded'); }
+        else if (before > 0 && L > before && bonded) {
+          const c = myClass(), fresh = c.abilities.map((ab, i) => (ab.level > before && ab.level <= L ? classAbilityText(i)?.name : null)).filter(Boolean);
+          panels.note(`${name} ${L}${fresh.length ? ' · ' + ui.learned + ': ' + fresh.join(', ') : ''}`);
+          audio.play('gate', { i: L });
+        }
+        showClass();
+        break;
+      }
+      case S.METERS: { const [, bond, bondAt, heat, heatAt, lock, shield, rootUntil, planted] = m; Object.assign(klass, { bond, bondAt, heat, heatAt, lock, shield, rootUntil, planted }); break; }
+      case S.WAIT: klass.waits.set(m[1], m[2]); break;
+      case S.TRIAL: {
+        const [, cls, wave, what] = m;
+        const id = classes[cls - 1]?.id, t = strings.trials?.[id] || {}, spirit = classes[cls - 1]?.spirit || '';
+        klass.trial = what === TRIAL_IS.WAVE || what === TRIAL_IS.AGAIN; klass.wave = wave;
+        const text = what === TRIAL_IS.WAVE ? t.lines?.[wave] : what === TRIAL_IS.WON ? t.won : what === TRIAL_IS.AGAIN ? t.again : t.waits;
+        if (text) { panels.dialog(spirit, text, ''); panels.said(spirit, text); dialogWho = -1; }
+        if (what === TRIAL_IS.WON) audio.play('recorded');
+        else if (what === TRIAL_IS.WAVE && wave) audio.play('gate', { i: wave });
+        showClass();
+        break;
+      }
+      case S.USED: {
+        const [, who, a, target] = m;
+        if (who === you) popText(target >= NPC_BASE ? target : you, classAbilityText(a)?.name || '');
+        break;
+      }
       default:
     }
   }
@@ -381,14 +496,17 @@ async function boot() {
   // The nearest thing within reach: a node with something on it, something on the ground, or
   // someone to talk to or fight.
   function nearest() {
-    const reach = content.rules.reach, x = me.m.x, y = me.m.y;
+    const reach = content.rules.reach, x = me.m.x, y = me.m.y, far = plainReach();
     let best = null, bd = Infinity;
     for (const e of view.ents.values()) {
       const k = kindOfEnt(e);
       if (!k || e.downAt || (!k.talk && !k.hp)) continue;
       const ex = e.rx * UNIT, ey = e.ry * UNIT, d = dist(x, y, ex, ey);
-      if (d <= (k.talk ? content.rules.talkReach : reach) && d < bd) { bd = d; best = { npc: e.who, x: ex, y: ey, talk: k.talk, name: e.name }; }
+      // a creature further than an arm counts as further than anything near at hand
+      const dd = k.talk || d <= reach ? d : d + far;
+      if (d <= (k.talk ? content.rules.talkReach : far) && dd < bd) { bd = dd; best = { npc: e.who, x: ex, y: ey, talk: k.talk, name: e.name }; }
     }
+    if (vatAt && klass.bonded) { const vx = vatAt[0] * UNIT, vy = vatAt[1] * UNIT, d = dist(x, y, vx, vy); if (d <= (content.opening?.vatReach || 640) && d < bd) { bd = d; best = { vat: true, x: vx, y: vy }; } }
     for (const [id, t] of things) { const d = dist(x, y, t.x, t.y); if (d <= reach && d < bd) { bd = d; best = { thing: id, x: t.x, y: t.y, item: t.item }; } }
     const tx = x >> SHIFT, ty = y >> SHIFT;
     for (let b = ty - 2; b <= ty + 2; b++) for (let a = tx - 2; a <= tx + 2; a++) {
@@ -403,6 +521,7 @@ async function boot() {
   function use(t) {
     if (!t || !me?.known) return;
     if (t.npc !== undefined && t.talk) { talkedAt = performance.now(); send([C.TALK, 0, t.npc]); return; }
+    if (t.vat) { send([C.GROW, 0]); return; }
     me.stop(performance.now());
     if (t.npc !== undefined) { waitRelease = input.held(); send([C.ATTACK, 0, t.npc]); return; }
     waitRelease = input.held();
@@ -410,6 +529,36 @@ async function boot() {
     else send([C.TAKE, 0, t.thing]);
   }
   input.onUse = () => use(nearest());
+  // The vat, from the map: where it stands, in tiles (its middle).
+  const vatAt = (() => {
+    const name = content.opening?.vat;
+    for (let i = 0; name && i < map.w * map.h; i++) if (map.propNames[map.prop[i]] === name) return [(i % map.w) + 0.5, Math.floor(i / map.w) + 0.5];
+    return null;
+  })();
+  // An ability from the bar (its slot, from 0): on what you fight, or the nearest creature it
+  // reaches, or on yourself.
+  function castSlot(i) {
+    if (!me?.known || !active()) return;
+    const a = myBar()[i], ab = myClass()?.abilities[a];
+    if (!ab) return;
+    let who = -1;
+    if (ab.reach && !ab.ally) {
+      if (myAct?.act === ACT.FIGHT && view.ents.get(myAct.target) && !view.ents.get(myAct.target).downAt) who = myAct.target;
+      else {
+        const plant = myClass().abilities.find((x) => x.plant);
+        const reach = ab.reach + (klass.planted && plant && ab.kind === AB.TECH ? plant.plant[0] * UNIT : 0);
+        let bd = Infinity;
+        for (const e of view.ents.values()) {
+          const k = kindOfEnt(e);
+          if (!k?.hp || k.talk || e.downAt) continue;
+          const d = dist(me.m.x, me.m.y, e.rx * UNIT, e.ry * UNIT);
+          if (d <= reach && d < bd) { bd = d; who = e.who; }
+        }
+        if (who < 0) { panels.note(strings.notes[NOTE.NO_TARGET]); return; }
+      }
+    }
+    send([C.CAST, 0, a, who]);
+  }
   // A hop: yours at once, and the host tells those nearby. It changes nothing in the game.
   const jump = () => {
     if (!me?.known || scene.hopHeight(myFig, performance.now()) > 0) return;
@@ -421,7 +570,12 @@ async function boot() {
   $('jump').onclick = jump;
   $('hint').onclick = () => use(nearest());
   input.onChat = () => panels.focusSay();
-  input.onKey = (code) => { if (code === 'Escape') panels.closeDialog(); };
+  const ROLL_KEYS = { KeyT: 'chat', KeyB: 'pack', KeyJ: 'quests', KeyK: 'skills' };
+  input.onKey = (code) => {
+    if (code === 'Escape') panels.closeDialog();
+    else if (/^Digit[1-8]$/.test(code)) castSlot(Number(code.slice(5)) - 1);
+    else if (ROLL_KEYS[code]) panels.roll(ROLL_KEYS[code]);
+  };
   // A click on a shrub or a thing on the ground: use it if it is within reach.
   input.onClick = (px, py) => {
     if (!me?.known) return;
@@ -492,7 +646,7 @@ async function boot() {
     if (!me?.known) return;
 
     if (waitRelease && !input.held()) waitRelease = false;
-    const [wx, wy] = waitRelease ? [0, 0] : input.want();
+    const [wx, wy] = waitRelease || rootedNow(hostNow()) ? [0, 0] : input.want();
     if (wx || wy) { myAct = null; if (!helped) { helped = true; setTimeout(() => $('help').classList.add('gone'), 4000); } }
     const bx = me.m.x, by = me.m.y;
     me.update(dt, wx, wy, now);
@@ -539,13 +693,26 @@ async function boot() {
 
     const target = myAct === null ? nearest() : null;
     if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
-    const hintFor = (t) => (t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
+    const hintFor = (t) => (t.vat ? ui.grow : t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
     panels.hint(myAct ? (myAct.act === ACT.FIGHT ? ui.fighting : ui.picking) : target ? hintFor(target) : '', !myAct && target && !touch ? 'E' : '');
 
     const meshes = [];
     for (const g of things.values()) meshes.push(g.mesh);
     scene.render(now, meshes);
-    if (frames++ % 6 === 0) panels.drawMini(px, pz, input.yaw, view.ents.values());
+    // the class: Bond and Heat as they come back and cool, each slot's wait and whether it can go
+    if (active()) {
+      const ht = hostNow(), c = myClass(), bond = bondNow(ht), heat = heatNow(ht), locked = klass.lock && heat > 50;
+      panels.setMeters(bond, heat, locked, klass.shield);
+      myBar().forEach((a, i) => {
+        const ab = c.abilities[a], ready = klass.waits.get(a) || 0;
+        const wait = ready > ht ? Math.min(1, (ready - ht) / (Math.max(1, ab.wait) * beat)) : 0;
+        const off = (ab.bond && bond < ab.bond) || (ab.kind === AB.TECH && (locked || !panels.countItem(ab.piece)));
+        panels.barState(i, wait, off);
+      });
+    }
+    const goal = goalSpot();
+    scene.beacon(goal && !klass.trial ? goal[0] : null, goal ? goal[1] : 0);
+    if (frames++ % 6 === 0) panels.drawMini(px, pz, input.yaw, view.ents.values(), goal);
   }
   requestAnimationFrame(frame);
   await front.show(params);
