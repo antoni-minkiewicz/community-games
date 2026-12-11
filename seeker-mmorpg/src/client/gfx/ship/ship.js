@@ -444,8 +444,9 @@ export class Ship {
   }
 
   // Fly for dt seconds. steer -1 (left) to 1 (right); boosting: W held; climb: -1, 0, 1.
-  // fly: { speed, boost, turn, high, failing } (upgrades counted; high: how far over its usual
-  // height it may climb, HIGH if not given; failing: the hull is worn out);
+  // fly: { speed, boost, turn, high, failing, throttle } (upgrades counted; high: how far over its
+  // usual height it may climb, HIGH if not given; failing: the hull is worn out; throttle: 0 to 1,
+  // how much of its speed the pilot asks for, 0 a hover, 1 if not given);
   // canopy(x, z): the treetops, in meters. Returns how deep it went into the trees (meters,
   // 0 if it did not touch them); it is put back on top of them.
   // A small craft flies by flyUnder, given land: { ground(x, z), trunk(x, z, reach) }.
@@ -454,7 +455,7 @@ export class Ship {
     this.hit = 'trees';
     this._t += dt;
     this.boost = damp(this.boost, boosting ? 1 : 0, boosting ? 1.4 : 0.9, dt);
-    const want = fly.speed * (1 + fly.boost * this.boost);
+    const want = fly.speed * (fly.throttle ?? 1) * (1 + fly.boost * this.boost);
     this.speed = damp(this.speed, want, 1.2, dt);
     // a failing hull sinks whatever the pilot asks; holding Space only slows it
     const high = fly.high ?? HIGH;
@@ -508,7 +509,7 @@ export class Ship {
     this.boost = damp(this.boost, boosting ? 1 : 0, boosting ? 1.6 : 1.0, dt);
     // (it eases off by itself where the trunks crowd ahead: this.wary, from the whiskers)
     this.wary = this.wary || 0;
-    this.speed = damp(this.speed, fly.speed * (1 + fly.boost * this.boost) * (1 - 0.35 * this.wary), 1.5, dt);
+    this.speed = damp(this.speed, fly.speed * (fly.throttle ?? 1) * (1 + fly.boost * this.boost) * (1 - 0.35 * this.wary), 1.5, dt);
     const high = fly.high ?? HIGH;
     if (fly.failing) this.lift -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * 6;
     else this.lift = clamp(this.lift + climb * dt * 7, -UNDER_LIFT, Math.max(high, this.lift));

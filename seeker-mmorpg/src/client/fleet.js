@@ -1,8 +1,8 @@
 // Ships on the page: everyone's landed ships, and yours from the inside. The rules keep what
 // a ship is (built, upgraded, worn, where it stands, who is aboard: sim/systems/ship.js); the
 // page flies it, as Low Pass does: the ship keeps its own height over the treetops, the
-// pilot steers left and right, boosts with W, and asks it higher or lower with Space and
-// Shift. Inside, one walks about the cabin in the first person; the seat takes the controls.
+// pilot steers left and right, slows it with S (down to a hover) and speeds it up again with
+// W (held at full, a boost), and asks it higher or lower with Space and Shift. Inside, one walks about the cabin in the first person; the seat takes the controls.
 //
 // Flown low it can touch the trees: a brush scrapes the hull (it wears), and flying into
 // a hillside or the forest's edge, or touching the trees with the hull worn out (a worn-out
@@ -35,6 +35,7 @@ const CRASH_S = 2.2; // coming down, before the dark
 const LAND_REACH = 40; // tiles: asked to land over the trees, the ship comes down on open ground this near
 const GRACE_S = 1.5; // seconds after taking off (or a landing refused) when the trees only push it up
 const OVER = 2.5; // meters over the treetops a ship landing keeps until over its clearing
+const THROTTLE_RATE = 0.7; // how quickly S and W move the throttle (its whole way in 1.4 s)
 
 export function createFleet({ scene, content, send, input, panels, strings, audio, hostNow, me, onMode }) {
   const M = scene.M, sh = content.ships, ui = strings.ui;
@@ -49,6 +50,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   let flyOnBoard = false; // the title's Fly: once aboard, straight up and into the seat
   let shake = 0, scraped = 0; // the camera's shake (meters); when the hull last scraped (seconds)
   let grace = 0; // seconds left in which touching the trees neither scrapes nor brings it down
+  let throttle = 1; // how much of its speed the pilot asks for: 0 a hover, 1 its cruise
   const veil = document.getElementById('veil');
   const fp = { x: 0, z: 0 };
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), up = new THREE.Vector3();
@@ -137,7 +139,34 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     mode = m;
     input.fp = m !== 'foot';
     showAssist();
+    showFlight();
     onMode?.(m);
+  }
+  // At the controls in the air: the speed, the throttle, and the keys for height and speed, in
+  // light grey, for as long as one flies (#flight).
+  const flightEl = document.getElementById('flight');
+  let flightShown = '';
+  function showFlight(s) {
+    if (!flightEl) return;
+    const on = mode === 'seat' && mine.aboard === SHIP_STATE.FLYING;
+    flightEl.hidden = !on;
+    if (!on) { flightShown = ''; return; }
+    if (!flightEl.firstChild) {
+      flightEl.innerHTML = `<div class="fspeed"><b></b><span></span></div><div class="track"></div><div class="fkeys"></div>`;
+      flightEl.querySelector('.fkeys').replaceChildren(...(ui.flightKeys || []).map(([k, w]) => {
+        const row = document.createElement('span'), c = document.createElement('span');
+        c.className = 'kc'; c.textContent = k; row.append(c, w); return row;
+      }));
+    }
+    if (!s) return;
+    const kmh = Math.round(s.speed * 3.6), pips = Math.round(throttle * 10);
+    const words = kmh < 2 && throttle === 0 ? ui.hovering : s.boost > 0.3 ? ui.boosting : '';
+    const key = `${kmh}|${pips}|${words}`;
+    if (key === flightShown) return;
+    flightShown = key;
+    flightEl.querySelector('.fspeed b').textContent = `${kmh} km/h`;
+    flightEl.querySelector('.fspeed span').textContent = words;
+    flightEl.querySelector('.track').innerHTML = Array.from({ length: 10 }, (_, i) => `<i class="${i < pips ? 'on' : ''}"></i>`).join('');
   }
   // While you fly, which height mode it is in stays on screen (#assist), with the key for it.
   const assistEl = document.getElementById('assist');
@@ -176,6 +205,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     // a small craft only lifts off its legs, to fly on among the trunks
     e.ship.lift = e.ship.under ? 0 : Math.min(10, flying().high);
     anim = { t: 0, y0: e.ship.y, goal: e.ship.y + (e.ship.under ? 1 : 14) };
+    throttle = 1;
     setMode('up');
     audio.play('ascend');
     say(ui.shipUp);
@@ -434,6 +464,8 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     }
     if (hangarUi?.on && mode === 'foot' && myX !== undefined && !benches.some((b) => dist(myX, myY, b[0], b[1]) <= sh.benchReach * 1.5)) hangarUi.close();
     if (mode === 'foot' || mine.aboard !== SHIP_STATE.FLYING) audio.engine?.(0);
+    // in the air, the fog thins off the horizon (scene.js, setAir)
+    scene.setAir?.(mode !== 'foot' && (mine.aboard === SHIP_STATE.FLYING || !!anim));
     if (mode === 'foot') return false;
     const e = own();
     if (!e) { setMode('foot'); return false; }
@@ -503,8 +535,11 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     } else if (flyingNow) {
       // at the controls, or walking about while it flies on by itself
       const atSeat = mode === 'seat';
-      const [r] = atSeat ? input.axes() : [0];
-      const boosting = atSeat && input.axes()[1] > 0.5;
+      const [r, f] = atSeat ? input.axes() : [0, 0];
+      // S eases the throttle down to a hover, W back up; W held at full throttle boosts
+      if (f < -0.5) throttle = Math.max(0, throttle - THROTTLE_RATE * dt);
+      else if (f > 0.5 && throttle < 1) throttle = Math.min(1, throttle + THROTTLE_RATE * dt);
+      const boosting = f > 0.5 && throttle >= 1;
       const climb = atSeat ? (input.down('Space') ? 1 : 0) - (input.down('ShiftLeft') || input.down('ShiftRight') ? 1 : 0) : 0;
       // the fog past the map's edge is too thick: well out past it, the ship turns back by itself
       // toward the nearest point of the map
@@ -513,14 +548,17 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       if (far > 250) {
         const home = Math.atan2(cx - s.x, cz - s.z), d = angleDelta(s.heading, home);
         steer = clamp(-d * 2, -1, 1);
+        throttle = Math.max(throttle, 0.5);
         if (now - warned > 6000) { warned = now; say(ui.tooFarOut); }
       }
       const fl = flying();
+      fl.throttle = throttle;
       if (s.assist !== assist) s.setAssist(assist, scene.canopy, fl.high);
       const depth = s.fly(dt, steer, boosting, climb, fl, scene.canopy, land);
       if (climb > 0 && fl.high < 70 && s.lift >= fl.high && now - warned > 6000) { warned = now; say(ui.ceiling); }
       if (depth > 0) touched(depth, s, time);
       audio.engine?.(mode === 'crash' ? 0 : s.boost);
+      if (atSeat) showFlight(s);
       if (mode !== 'crash' && wearNow() >= sh.most && now - warned > 8000) { warned = now; say(ui.hullFailing); }
     }
 

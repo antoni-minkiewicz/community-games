@@ -493,6 +493,8 @@ export function createScene(canvas, content) {
     return [(v.x * 0.5 + 0.5) * canvas.clientWidth, (-v.y * 0.5 + 0.5) * canvas.clientHeight];
   }
 
+  let air = 0, airWant = false; // flying (fleet.js says so each frame)
+  const setAir = (on) => { airWant = !!on; };
   const perf = createPerf(pixel.renderer, t0);
   let lastTime = 0;
   const facing = new THREE.Vector3();
@@ -507,7 +509,9 @@ export function createScene(canvas, content) {
     const above = camera.position.y - groundY(camera.position.x / M, camera.position.z / M);
     const k = Math.min(1, Math.max(0, (above - 8) / 30)), want = EXPOSURE + (EXPOSURE_AIR - EXPOSURE) * k * k * (3 - 2 * k);
     U.uExposure.value += (want - U.uExposure.value) * Math.min(1, dt / 600);
-    groundFog.update(camera.position, camera.position.y - above);
+    // flying, the fog thins and lifts off the horizon (fog.js, AIR_THIN), eased in and out
+    air += ((airWant ? 1 : 0) - air) * Math.min(1, dt / 900);
+    groundFog.update(camera.position, camera.position.y - above, air * air * (3 - 2 * air));
     sky.position.copy(camera.position);
     camera.getWorldDirection(facing);
     terrain.update(camera.position, facing);
@@ -571,5 +575,5 @@ export function createScene(canvas, content) {
     back.scene.add(horizonMesh);
   }
   const isCritter = (look) => !!CRITTERS[look];
-  return { terrain, groundY, setNode, mark, lockOn, beacon, spiritLight, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, talkShot, toScreen, render, settings, look, onFoot, canopy, horizon, studio, three: scene, camera, M };
+  return { terrain, groundY, setNode, mark, lockOn, beacon, spiritLight, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, talkShot, toScreen, render, settings, look, onFoot, setAir, canopy, horizon, studio, three: scene, camera, M };
 }
