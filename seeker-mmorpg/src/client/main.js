@@ -7,12 +7,14 @@ import { C, S, PROTOCOL } from '../protocol.js';
 import { UNIT, SHIFT, dist } from '../sim/motion.js';
 import { connect } from './link.js';
 import { createScene } from './gfx/scene.js';
+import { loadHeights } from './gfx/horizon.js';
 import { createInput } from './input.js';
 import { createPanels } from './panels.js';
 import { createMe } from './me.js';
 import { createView } from './view.js';
 import { createMenu, loadSettings } from './menu.js';
 import { Audio } from './audio/audio.js';
+import { testMapName, withTestMap } from '../test-map.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -38,11 +40,11 @@ function oneTab(strings, lost) {
 }
 
 async function boot() {
-  const read = async (f) => {
+  const read = withTestMap(async (f) => {
     const r = await fetch(new URL('../../content/' + f, import.meta.url));
     if (!r.ok) throw new Error('could not load ' + f);
     return r.text();
-  };
+  }, new URL('../../', import.meta.url), testMapName(location.search));
   const content = await loadContent(read);
   const strings = content.raw.strings, ui = strings.ui, map = content.map;
   document.title = strings.game;
@@ -50,9 +52,15 @@ async function boot() {
   let link = null, dead = false;
   const lost = () => { dead = true; link?.close(); panels?.trouble(ui.lost, true); };
   let panels = null;
-  await oneTab(strings, lost);
+  if (!testMapName(location.search)) await oneTab(strings, lost); // a test map keeps no save
 
   const scene = createScene($('world'), content);
+  // The land past the fog, when the map is a window of a land: its origin comes with the map
+  // (map.ox, map.oy), or from a test map's legend (src/test-map.js).
+  const land = map.ox !== undefined ? { height: 'content/land/world/small/height.png', ox: map.ox, oy: map.oy } : content.raw.legend.land;
+  if (land) loadHeights(new URL('../../' + land.height, import.meta.url))
+    .then((h) => scene.horizon({ ...h, cellTiles: 16384 / h.size, originX: land.ox, originY: land.oy }))
+    .catch((e) => console.warn('no horizon:', e.message));
   const input = createInput($('world'), $('stick'));
   // Low Pass's music and wind: started by the first key or touch, as browsers ask.
   const audio = new Audio();
@@ -76,7 +84,7 @@ async function boot() {
   // ---------------------------------------------------------------- the menu and its settings
   const settings = loadSettings();
   const applySettings = (st) => {
-    scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov });
+    scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov, giants: st.giants });
     $('world').style.filter = st.bright === 1 ? '' : `brightness(${st.bright})`;
     document.body.classList.toggle('nohud', !st.hudOn);
     $('fps').hidden = !st.fps;
@@ -167,7 +175,7 @@ async function boot() {
     }
   }
 
-  link = connect({ lag: Number(params.get('lag')) || 0 });
+  link = connect({ lag: Number(params.get('lag')) || 0, map: testMapName(location.search) });
   link.onControl((d) => {
     if (d.t === 'trouble') panels.trouble(d.why, d.fatal);
     else if (d.t === 'imported') location.reload();

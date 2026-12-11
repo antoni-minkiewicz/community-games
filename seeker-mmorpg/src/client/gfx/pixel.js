@@ -65,9 +65,20 @@ export function createPixelRenderer(canvas) {
     else st.good = 0;
   };
 
-  st.render = (scene, camera) => {
+  // far: { scene, camera }, drawn first with its own depth range (the sky and the horizon);
+  // its camera follows the near one
+  st.render = (scene, camera, far) => {
     if (st.dirty) st.resize();
+    if (!far) { renderer.render(scene, camera); return; }
+    const fc = far.camera;
+    fc.position.copy(camera.position);
+    fc.quaternion.copy(camera.quaternion);
+    if (fc.fov !== camera.fov || fc.aspect !== camera.aspect) { fc.fov = camera.fov; fc.aspect = camera.aspect; fc.updateProjectionMatrix(); }
+    renderer.render(far.scene, fc);
+    renderer.autoClear = false;
+    renderer.clearDepth();
     renderer.render(scene, camera);
+    renderer.autoClear = true;
   };
   return st;
 }

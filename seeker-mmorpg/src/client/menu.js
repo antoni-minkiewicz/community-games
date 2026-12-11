@@ -6,9 +6,11 @@
 // The settings are kept in this browser (localStorage) and applied through apply().
 // Keys: Esc opens and closes it, F switches full screen, H hides the interface.
 
+import { GIANTS } from './gfx/horizon.js';
+
 const KEEP = 'seeker-mmorpg-settings';
 const DEFAULTS = {
-  pixels: 'auto', fov: 52, bright: 1, cap: 0, fps: false,
+  pixels: 'auto', fov: 52, bright: 1, cap: 0, fps: false, giants: GIANTS,
   hud: 0.75, hudOn: true, look: 1,
   master: 0.85, music: 0.85, sfx: 0.8, ambience: 0.5,
 };
@@ -81,7 +83,8 @@ export function createMenu({ s, apply, audio, input, save, touch }) {
         { label: 'Brightness', value: `${Math.round(s.bright * 100)}%`, change: (d) => { s.bright = Math.max(0.6, Math.min(1.6, Math.round((s.bright + d * 0.1) * 10) / 10)); changed(); } },
         choice('Frame rate limit', 'cap', CAP),
         onOff('Show frame rate', 'fps'),
-        { label: 'Reset video', act: () => { for (const k of ['pixels', 'fov', 'bright', 'cap', 'fps']) s[k] = DEFAULTS[k]; changed(); render(); } },
+        onOff('Mountains in the fog', 'giants', 'Shown', 'Hidden'),
+        { label: 'Reset video', act: () => { for (const k of ['pixels', 'fov', 'bright', 'cap', 'fps', 'giants']) s[k] = DEFAULTS[k]; changed(); render(); } },
         back,
       ];
       case 'interface': return [
@@ -106,7 +109,7 @@ export function createMenu({ s, apply, audio, input, save, touch }) {
 
   const NOTES = {
     main: 'The world goes on while this is open.',
-    video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly.',
+    video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly. Mountains in the fog: far mountains show through the fog as pale shapes, or the fog takes them too.',
     interface: 'Interface size is the size of the panels and text. H hides the interface, and shows it again.',
   };
   const KEYS = touch

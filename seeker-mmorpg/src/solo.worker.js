@@ -8,16 +8,18 @@
 import { loadContent } from './load-content.js';
 import { createWorld, fromSave, unpackSave } from './sim/index.js';
 import { createHost } from './host/host.js';
+import { testMapName, withTestMap } from './test-map.js';
 
 const KEY = 'solo';
 const TICK_MS = 250;
 const CATCH_UP = 1200; // ticks run at once after the browser held the timer back: five minutes
 
-const read = async (f) => {
+const TEST = testMapName(self.location.search); // a test map: no save is read or written
+const read = withTestMap(async (f) => {
   const r = await fetch(new URL('../content/' + f, import.meta.url));
   if (!r.ok) throw new Error('could not load ' + f);
   return r.text();
-};
+}, new URL('../', import.meta.url), TEST);
 
 function db() {
   return new Promise((ok, no) => {
@@ -44,7 +46,7 @@ const early = [];
 
 async function start() {
   content = await loadContent(read);
-  const text = await loadText();
+  const text = TEST ? null : await loadText();
   let world;
   if (text) {
     try { world = fromSave(content, unpackSave(text)); }
@@ -71,7 +73,7 @@ async function start() {
 
 let saving = false;
 async function save(force = false) {
-  if (!host || saving || (!host.dirty && !force)) return;
+  if (!host || TEST || saving || (!host.dirty && !force)) return;
   saving = true;
   try { await storeText(host.save()); } catch (e) { postMessage({ t: 'trouble', why: 'The game could not be saved in this browser: ' + (e?.message || e) }); }
   saving = false;
