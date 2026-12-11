@@ -219,8 +219,9 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     if (!e) return null;
     const s = e.ship, ux = Math.round((s.x / M) * UNIT), uy = Math.round((s.z / M) * UNIT);
     const fx = Math.round(Math.sin(s.heading) * 1024), fy = Math.round(Math.cos(s.heading) * 1024);
-    if (canLand({ content }, ux, uy, fx, fy)) return [ux, uy, fx, fy];
-    return clearSpotNear({ content }, ux, uy, UNIT, LAND_REACH * UNIT, fx, fy);
+    // (a small craft sets down in any gap in the woods its short keel fits)
+    if (canLand({ content }, ux, uy, fx, fy, small())) return [ux, uy, fx, fy];
+    return clearSpotNear({ content }, ux, uy, UNIT, LAND_REACH * UNIT, fx, fy, small());
   }
   // for the strip: checked now and then, not every frame (a search over the trees costs)
   let landSeen = null, landAt = -1e9;
@@ -288,7 +289,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     const out = [];
     const e = own();
     if (e && e.state === SHIP_STATE.LANDED) {
-      const [rx, ry] = rampFoot(e.x, e.y, e.fx, e.fy);
+      const [rx, ry] = rampFoot(e.x, e.y, e.fx, e.fy, !!sh.designs[e.design]?.small);
       if (dist(x, y, rx, ry) < content.rules.reach * 2) out.push({ x: rx, y: ry, label: `${ui.board} ${name(mine.design)}`, go: () => send([C.SHIP, 0, SHIP_DO.BOARD]) });
     }
     for (const b of benches) if (dist(x, y, b[0], b[1]) <= sh.benchReach) out.push({ x: b[0], y: b[1], label: ui.shipBench, go: () => openHangar(true) });
@@ -488,7 +489,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       if (k >= 1 && !anim.sent) {
         anim.sent = true;
         const ux = Math.round((s.x / M) * UNIT), uy = Math.round((s.z / M) * UNIT);
-        const [x, y, fx2, fy2] = crashSite({ content }, ux, uy, Math.round(Math.sin(s.heading) * 1024), Math.round(Math.cos(s.heading) * 1024));
+        const [x, y, fx2, fy2] = crashSite({ content }, ux, uy, Math.round(Math.sin(s.heading) * 1024), Math.round(Math.cos(s.heading) * 1024), small());
         s.stand((x / UNIT) * M, (y / UNIT) * M, headingOf(fx2, fy2), scene.groundY(x / UNIT, y / UNIT));
         s.setGear(1); s.setRamp(0); s.lift = Math.min(10, flying().high);
         send([C.SHIP, 0, SHIP_DO.CRASH, x, y, fx2, fy2]);

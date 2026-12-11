@@ -493,7 +493,8 @@ export function classLevelOf(xp) {
 
 // Ships: the designs one may build and what each costs, the upgrades by track and level, how
 // fast a hull wears in flight and what mends it, where a new ship stands. Costs are lists
-// of [item, count]. How each design flies is for the page (the rules never fly it).
+// of [item, count]. A small design (one seat, flown among the trunks) comes down on a
+// shorter keel, its step-out close beside it (systems/ship.js). How each design flies is for the page (the rules never fly it).
 export const UPGRADES = ['engine', 'wings', 'hull'];
 function compileShips(raw, itemId, map) {
   const S = raw.ships;
@@ -502,7 +503,7 @@ function compileShips(raw, itemId, map) {
     if (!itemId[i]) throw new Error(`${where} needs "${i}", which is not an item`);
     return [itemId[i], n | 0];
   });
-  const designs = Object.entries(S.designs).map(([id, d]) => ({ id, cost: cost(`ship "${id}"`, d.cost) }));
+  const designs = Object.entries(S.designs).map(([id, d]) => ({ id, small: !!d.small, cost: cost(`ship "${id}"`, d.cost) }));
   const dirs = { east: [1024, 0], west: [-1024, 0], south: [0, 1024], north: [0, -1024] };
   return {
     designs,
