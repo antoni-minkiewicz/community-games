@@ -127,7 +127,7 @@ function strollSpot(world, n, tick) {
 }
 
 function validFoe(world, p) {
-  return p >= 0 && p < world.players.count && world.players.alive[p] && world.players.cols.here[p] === 1;
+  return p >= 0 && p < world.players.count && world.players.alive[p] && world.players.cols.here[p] === 1 && !world.players.cols.aboard[p];
 }
 
 // The nearest player within its hunting range, or -1.

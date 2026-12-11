@@ -19,7 +19,7 @@ export function parseMap(text, legend, nodeKindId = {}) {
   const solid = new Uint8Array(n); // 0 open, 1 a square, 2 a circle
   const round = new Uint16Array(n); // the circle's radius
   const nodeAt = new Int32Array(n).fill(-1);
-  const nodes = { x: [], y: [], kind: [] };
+  const nodes = { x: [], y: [], kind: [], kindName: Object.fromEntries(Object.entries(nodeKindId).map(([n, k]) => [k, n])) };
   for (let y = 0; y < h; y++) {
     const line = lines[y];
     if (line.length !== w) throw new Error(`map line ${y + 1} is ${line.length} long, not ${w}`);
@@ -91,9 +91,9 @@ export function printMap(map, legend) {
       const i = y * map.w + x;
       const tileName = map.tileNames[map.tile[i]];
       const propName = map.propNames[map.prop[i]];
-      const node = map.nodeAt[i] >= 0;
+      const node = map.nodeAt[i] >= 0 ? map.nodes.kindName[map.nodes.kind[map.nodeAt[i]]] : '';
       for (const [ch, d] of Object.entries(legend.chars)) {
-        if (d.tile === tileName && !!d.blocked === !!map.blocked[i] && (d.prop || '') === propName && !!d.node === node) { line += ch; break; }
+        if (d.tile === tileName && !!d.blocked === !!map.blocked[i] && (d.prop || '') === propName && (d.node || '') === node) { line += ch; break; }
       }
     }
     out.push(line);

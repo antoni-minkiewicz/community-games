@@ -7,7 +7,12 @@
 // MOVE: slot, slot   DROP: slot   SAY: text   JUMP: nothing (a hop, for others to see)
 // TALK: who (a person)   ATTACK: who (a creature)   EAT: slot
 // EQUIP: slot (wear or hold what is in it)   UNEQUIP: place on the body (WEAR), slot or -1 for any
-export const C = { HELLO: 1, GO: 2, USE: 3, MOVE: 4, DROP: 5, SAY: 6, PING: 7, TAKE: 8, TALK: 9, ATTACK: 10, EAT: 11, JUMP: 12, EQUIP: 13, UNEQUIP: 14 };
+// SHIP: what (SHIP_DO below), then its numbers: BUILD and CHOOSE a design, UPGRADE a track,
+// LAND x, y, facing x, facing y (where the ship comes down, in units)
+export const C = { HELLO: 1, GO: 2, USE: 3, MOVE: 4, DROP: 5, SAY: 6, PING: 7, TAKE: 8, TALK: 9, ATTACK: 10, EAT: 11, JUMP: 12, SHIP: 13, EQUIP: 14, UNEQUIP: 15 };
+export const SHIP_DO = { BUILD: 1, UPGRADE: 2, REPAIR: 3, BOARD: 4, LEAVE: 5, TAKEOFF: 6, LAND: 7, CHOOSE: 8 };
+// Where a ship is: none, standing empty, standing with its owner aboard, flying.
+export const SHIP_STATE = { NONE: 0, LANDED: 1, ABOARD: 2, FLYING: 3 };
 
 // Players are known by their row; the people and creatures of the world by NPC_BASE + their
 // row, so one number ("who") names either and the client draws both the same way.
@@ -38,7 +43,9 @@ export const S = {
   HP: 120, // health, most (to you only)
   BARK: 121, // who, line: a person says one of their lines aloud
   JUMPED: 122, // who (a hop: only for the picture, it changes nothing)
-  WORN: 123, // who, place on the body (WEAR), item (0: nothing): what someone wears or holds
+  SHIP: 123, // who (its owner), design, x, y, facing x, facing y, state (SHIP_STATE)
+  HANGAR: 124, // owned (a bit per design), design, wear, engine, wings, hull, flying since (tick, 0), aboard (SHIP_STATE) (to you only)
+  WORN: 125, // who, place on the body (WEAR), item (0: nothing): what someone wears or holds
 };
 
 export const DIALOG = { CHAT: 0, OFFER: 1, REMIND: 2, STEP: 3, DONE: 4 };
@@ -46,7 +53,9 @@ export const DIALOG = { CHAT: 0, OFFER: 1, REMIND: 2, STEP: 3, DONE: 4 };
 export const ACT = { NONE: 0, GATHER: 1, FIGHT: 2 };
 export const NPC = { IDLE: 0, WANDER: 1, FIGHT: 2, RETURN: 3, DEAD: 4 };
 export const GOAL = { NONE: 0, GATHER: 1, PICKUP: 2, FIGHT: 3 };
-export const NOTE = { CANNOT_REACH: 1, PACK_FULL: 2, NOTHING_LEFT: 3, BAD: 4, LEVEL: 5, DOWN: 6, NOT_HURT: 7, CANNOT_EAT: 8, TOO_FAR: 9, CANNOT_WEAR: 10, POCKET_FULL: 11, WONT_FIT: 12 };
+export const NOTE = { CANNOT_REACH: 1, PACK_FULL: 2, NOTHING_LEFT: 3, BAD: 4, LEVEL: 5, DOWN: 6, NOT_HURT: 7, CANNOT_EAT: 8, TOO_FAR: 9,
+  NEED_MORE: 10, NO_SHIP: 11, WORN: 12, CANNOT_LAND: 13, BUILT: 14, UPGRADED: 15, MENDED: 16, TOP: 17, NOT_HERE: 18, WHOLE: 19, OWNED: 20,
+  CANNOT_WEAR: 21, POCKET_FULL: 22, WONT_FIT: 23, SPAWNED: 24, HULL_SET: 25 };
 
 // The places on the body, in the order a character's "worn" field keeps them. A pack on the
 // back and a belt each open a pocket: extra slots after the backpack's own (see pack.js).

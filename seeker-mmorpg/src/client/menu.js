@@ -48,11 +48,16 @@ function setFullscreen(on) {
 }
 
 // s: the settings (loadSettings()); apply(s): put them into effect; audio: for the menu's
-// sounds; input: paused while the menu is open; save: { export(), import() }; touch: a touch screen.
-export function createMenu({ s, apply, audio, input, save, touch }) {
+// sounds; input: paused while the menu is open; save: { export() }; touch: a touch screen;
+// atTitle(): true while the title and character screens are up, where Esc belongs to them and
+// this menu is only Settings; toTitle(): save and go back to the title.
+// dev: the Dev page's cheats, for trying things out: { ships: [names], spawn(i, level), kit(), wear(part) }.
+export function createMenu({ s, apply, audio, input, save, touch, escape, atTitle = () => false, toTitle = () => {}, dev = null }) {
   const root = el('div', 'menu', document.body);
   const panel = el('div', 'mpanel plate', root);
   let open = false, page = 'main', sel = 0;
+  const devPick = { ship: 0, level: 0 };
+  const UP_WORDS = ['None', '1', '2', 'Full'];
   root.addEventListener('pointerdown', (e) => { if (e.target === root) hide(); });
 
   const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(s)); } catch { /* private window */ } };
@@ -92,14 +97,31 @@ export function createMenu({ s, apply, audio, input, save, touch }) {
       ];
       case 'sound': return [pct('Master', 'master'), pct('Music', 'music'), pct('Effects', 'sfx'), pct('Ambience', 'ambience'), back];
       case 'controls': return [back];
-      default: return [
+      case 'dev': return [
+        { label: 'Ship', value: dev.ships[devPick.ship], change: (d) => { devPick.ship = (devPick.ship + d + dev.ships.length) % dev.ships.length; } },
+        { label: 'Upgrades', value: UP_WORDS[devPick.level], change: (d) => { devPick.level = Math.max(0, Math.min(3, devPick.level + d)); } },
+        { label: 'Spawn ship beside me', act: () => { hide(); dev.spawn(devPick.ship, devPick.level); } },
+        { label: 'Salvage kit', act: () => { dev.kit(); } },
+        { label: 'Wear the hull out', act: () => { hide(); dev.wear(1); } },
+        { label: 'Hull nearly worn', act: () => { hide(); dev.wear(0.9); } },
+        { label: 'Mend the hull', act: () => { hide(); dev.wear(0); } },
+        back,
+      ];
+      default: return atTitle() ? [
+        { label: 'Video', act: go('video') },
+        { label: 'Interface', act: go('interface') },
+        { label: 'Sound', act: go('sound') },
+        { label: 'Controls', act: go('controls') },
+        { label: 'Back', act: hide },
+      ] : [
         { label: 'Resume', act: hide },
         { label: 'Video', act: go('video') },
         { label: 'Interface', act: go('interface') },
         { label: 'Sound', act: go('sound') },
         { label: 'Controls', act: go('controls') },
-        { label: 'Export save', act: () => { save.export(); } },
-        { label: 'Import save', act: () => { hide(); save.import(); } },
+        { label: 'Export character', act: () => { save.export(); } },
+        ...(dev ? [{ label: 'Dev', act: go('dev') }] : []),
+        { label: 'Main menu', act: () => { hide(); toTitle(); } },
       ];
     }
   }
@@ -107,6 +129,7 @@ export function createMenu({ s, apply, audio, input, save, touch }) {
   const NOTES = {
     main: 'The world goes on while this is open.',
     video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly.',
+    dev: 'Cheats for trying things out. They change this world: a Story character keeps what they do.',
     interface: 'Interface size is the size of the panels and text. H hides the interface, and shows it again.',
   };
   const KEYS = touch
@@ -115,11 +138,11 @@ export function createMenu({ s, apply, audio, input, save, touch }) {
 
   function render() {
     panel.replaceChildren();
-    el('div', 'mhead', panel, page === 'main' ? 'Menu' : page[0].toUpperCase() + page.slice(1));
+    el('div', 'mhead', panel, page === 'main' ? (atTitle() ? 'Settings' : 'Menu') : page[0].toUpperCase() + page.slice(1));
     if (page === 'controls') {
       const t = el('div', 'mtext', panel);
       for (const [k, v] of KEYS) { const r = el('div', 'krow', t); el('span', 'kc', r, k); el('span', 'muted', r, v); }
-    } else if (NOTES[page]) el('p', 'mtext muted', panel, NOTES[page]);
+    } else if (NOTES[page] && !(page === 'main' && atTitle())) el('p', 'mtext muted', panel, NOTES[page]);
     const list = rows();
     sel = Math.max(0, Math.min(list.length - 1, sel));
     const box = el('div', 'mrows', panel);
@@ -161,12 +184,13 @@ export function createMenu({ s, apply, audio, input, save, touch }) {
   window.addEventListener('keydown', (e) => {
     if (typing() || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!open) {
-      if (e.repeat) return;
-      if (e.code === 'Escape') { e.preventDefault(); show(); }
+      if (e.repeat || atTitle()) return;
+      if (e.code === 'Escape') { e.preventDefault(); if (!escape?.()) show(); }
       else if (e.code === 'KeyF') { e.preventDefault(); setFullscreen(!isFullscreen()); }
       else if (e.code === 'KeyH') { e.preventDefault(); s.hudOn = !s.hudOn; changed(); }
       return;
     }
+    e.stopImmediatePropagation(); // the title's screens behind it do not hear the keys
     const list = rows(), r = list[sel];
     const c = e.code;
     if (c === 'Escape' || c === 'Backspace') { e.preventDefault(); if (e.repeat) return; if (page !== 'main') go('main')(); else hide(); return; }

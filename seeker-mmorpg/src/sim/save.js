@@ -12,7 +12,7 @@ import { saveTable, loadTable } from './table.js';
 import { createWorld, rebuild, settle, NPC_FIELDS } from './world.js';
 import { WEAR_PLACES } from './kinds.js';
 
-export const FORMAT = 4;
+export const FORMAT = 5;
 
 // Each migration turns a parsed save of format n into one of format n + 1.
 // { world: [records], players: { key: [records] } }
@@ -44,12 +44,14 @@ const MIGRATIONS = {
   },
   // 2 -> 3: people and creatures, health, quests. All new; nothing old changes shape.
   2: (s) => s,
-  // 3 -> 4: what is worn, and pockets after the backpack's slots. A character from before
+  // 3 -> 4: ships. All new; nothing old changes shape.
+  3: (s) => s,
+  // 4 -> 5: what is worn, and pockets after the backpack's slots. A character from before
   // wore nothing, so they are given what a new one starts in (the backpack is left alone).
-  3: (s, content) => {
+  4: (s, content) => {
     for (const recs of Object.values(s.players)) {
       for (const r of recs) {
-        if (r.format) r.format = 4;
+        if (r.format) r.format = 5;
         if (r.player && !r.player.worn) {
           const worn = new Array(WEAR_PLACES.length).fill(0);
           for (const id of content.raw.rules.kit?.worn || []) {

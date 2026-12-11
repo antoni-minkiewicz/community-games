@@ -21,6 +21,7 @@ import { say, jump } from './systems/talk.js';
 import { attack, beginFight, swing, dueHeal, eat, hpMessage } from './systems/fight.js';
 import { dueNpc, describeNpc } from './systems/npc.js';
 import { talk, questMessage } from './systems/quest.js';
+import { shipIntent, shipMessage, hangarMessage, settleShip } from './systems/ship.js';
 
 const FREE = new Set([C.SAY, C.MOVE, C.DROP, C.EAT, C.JUMP, C.EQUIP, C.UNEQUIP]);
 const MAX_FREE = 4;
@@ -117,6 +118,8 @@ function handle(world, ch, p, it, T) {
   const P = world.players.cols;
   const map = world.content.map;
   const kind = it[1];
+  // aboard a ship one does nothing on the land but leave it
+  if (P.aboard[p] && kind !== C.SHIP && kind !== C.SAY && kind !== C.MOVE && kind !== C.DROP && kind !== C.EAT) return kind === C.GO ? undefined : bad(ch, p);
   switch (kind) {
     case C.GO: {
       const [, , place, x, y, level, hx, hy] = it;
@@ -169,6 +172,11 @@ function handle(world, ch, p, it, T) {
       if (!okInt(slot) || !eat(world, ch, p, slot)) bad(ch, p);
       return;
     }
+    case C.SHIP: {
+      const [, , op, a, b, c, d] = it;
+      if (!okInt(op) || !shipIntent(world, ch, p, op, a | 0, b | 0, c | 0, d | 0, T)) bad(ch, p);
+      return;
+    }
     case C.EQUIP: {
       const [, , slot] = it;
       if (!okInt(slot) || !equip(world, ch, p, slot)) bad(ch, p);
@@ -190,6 +198,7 @@ export function enterWorld(world, ch, key, name) {
   const p = addPlayer(world, key);
   const P = world.players.cols;
   world.names[p] = name || key;
+  settleShip(world, p);
   if (!P.here[p]) {
     P.here[p] = 1;
     indexPlayer(world, p, chunkOfPlayer(world, p));
@@ -234,6 +243,7 @@ export function describePlayer(world, p) {
   } else if (P.act[p] === ACT.FIGHT) {
     out.push([S.ACT, p, P.act[p], NPC_BASE + P.actTarget[p], P.actSince[p], world.content.rules.beat]);
   }
+  if (P.ship[p]) out.push(shipMessage(world, p));
   return out;
 }
 
@@ -286,6 +296,7 @@ export function describeSelf(world, p) {
   out.push(hpMessage(world, p));
   const q = Math.max(1, world.content.quests.length);
   for (let i = 0; i < world.content.quests.length; i++) if (P.quest[p * q + i]) out.push(questMessage(world, p, i));
+  if (world.content.ships) out.push(hangarMessage(world, p));
   return out;
 }
 

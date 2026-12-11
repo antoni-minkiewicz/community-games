@@ -3,6 +3,24 @@
 Status: a plan, written on 2026-12-11. Nothing built. Read [DECISIONS.md](DECISIONS.md),
 [stage-1-solo.md](stage-1-solo.md) and [classes.md](classes.md) first.
 
+**Built on 2026-12-11: the menus.** The title, the Story character list, making a character
+and the Test roll are in (`src/client/front.js`, `src/roster.js`, `src/solo.worker.js`,
+`content/classes.json`, `content/looks.json`). How it differs from the plan below, for now:
+
+- **The save keeps format 2.** The roster (one line per character) and one world per
+  character are in; the class, look and roll live on the roster and on a `#character` line
+  at the head of an exported file, which older versions skip. Format 3 comes with the class
+  system, which is when the player record needs them.
+- **Look is height, build and the cloak's weather** (new, worn, faded). The cloak stays the
+  Seeker's gold, because the Codex keeps it the one yellowish thing in view, so there is no
+  coat colour. One cowl, so no choice of head yet.
+- **Test's Go makes a fresh world** with the rolled name and look. The level, points and ship
+  are on the card and in the list, but nothing in the world uses them until the class system
+  exists. No gear line and no F2 panel yet.
+- **Settings on the title is the Esc menu's settings.** In the world, the Esc menu has
+  Main menu (saves, then back to the title) and Export character; import is in the
+  character list and the Test screen.
+
 This changes one line of the stage 1 plan: "No title screen that has to be clicked through,
 no name to enter, no account." There is now a title screen with two ways in. It still
 gets you playing within seconds: the title opens with **Continue** chosen, so Enter puts
@@ -275,6 +293,21 @@ The address can skip the menu:
 - `?story=<id>` plays that character, `?story=new` opens making a character.
 - `?test` rolls and goes. `?test=4817-2203&class=lancer&level=46` gives a fixed roll.
 - `?menu` always shows the menu, even with Continue.
+- `?fly=kestrel&level=3` skips to Fly (below) with that ship and its upgrades at that level.
+
+**Fly (built 2026-12-11).** A third row on the title, for trying the ships: the five of
+`content/ships.json` hang over the pad one at a time, with their speed, boost and turn, and an
+Upgrades pin (none to full). Fly makes a fresh world that is never saved and never touches the
+roster, owns every ship, puts the chosen one on the pad with its pilot inside, and takes off
+at once into the seat. Main menu in the Esc menu comes back to the title. The rules side is
+`giveShips` in `sim/systems/ship.js`, reached only through the solo worker's `fly` message.
+
+**Dev (built 2026-12-11).** A row in the Esc menu while playing, with cheats for trying things:
+spawn any ship (with its upgrades at a level) on clear ground beside you, a salvage kit, and the
+hull worn out, nearly worn or mended. They are solo only (the worker's `dev` message) and they
+change the world they are used in, Story included. The rules side is `spawnShip` and `setWear`.
+There is no crashing yet: a hull worn out in the air only halves the ship's speed, and a worn
+hull will not take off.
 
 ## What goes where
 

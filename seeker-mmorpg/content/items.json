@@ -75,6 +75,58 @@
     "family": "kept",
     "kind": "kept"
   },
+  "plate": {
+    "stack": true,
+    "icon": [
+      "........",
+      "..pppp..",
+      ".pwwwpp.",
+      ".pwppdp.",
+      ".pppppd.",
+      ".pdpppd.",
+      "..dddd..",
+      "........"
+    ]
+  },
+  "wire": {
+    "stack": true,
+    "icon": [
+      "........",
+      "..oooo..",
+      ".o....o.",
+      ".o.oo.o.",
+      ".o.o..o.",
+      "..o..o..",
+      "...oo...",
+      "........"
+    ]
+  },
+  "sealant": {
+    "stack": true,
+    "icon": [
+      "...dd...",
+      "..dwwd..",
+      ".dggggd.",
+      ".dggggd.",
+      ".dggggd.",
+      ".dggggd.",
+      "..dddd..",
+      "........"
+    ]
+  },
+  "cell": {
+    "stack": true,
+    "icon": [
+      "...pp...",
+      "..dddd..",
+      "..dggd..",
+      "..dgwd..",
+      "..dggd..",
+      "..dggd..",
+      "..dddd..",
+      "........"
+    ]
+  },
   "ration-tin": {"stack": true, "family": "food", "kind": "kept", "heal": 6},
   "crew-tag": {"stack": true, "family": "kept", "kind": "kept"},
   "flint-knife": {"family": "held", "kind": "made", "wear": "main", "hit": 1},

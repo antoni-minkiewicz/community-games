@@ -15,6 +15,9 @@ import { viewOf, distribute } from './areas.js';
 
 const MAX_FREE = 4;
 
+import { addItem } from '../sim/systems/pack.js';
+import { giveShips, spawnShip, setWear } from '../sim/systems/ship.js';
+
 export function createHost({ world, now = () => 0, tickMs = 250, recorder = null }) {
   const sessions = new Set();
   let pending = newChanges();
@@ -74,6 +77,32 @@ export function createHost({ world, now = () => 0, tickMs = 250, recorder = null
       if (ch.any || intents.length || busy) host.dirty = true;
       distribute(world, sessions, ch, T);
       lastTickAt = now();
+    },
+
+    // For trying things out in development (the page's ?debug): put things in a backpack.
+    gift(p, item, amt) {
+      addItem(world, pending, p, item, amt);
+      host.dirty = true;
+    },
+
+    // For the title's Fly (never a played world): every ship, this one chosen, upgraded to
+    // `level` on each track, and the player aboard it on the pad.
+    giveShips(p, design, level) {
+      const ok = giveShips(world, pending, p, design, level, world.tick);
+      host.dirty = true;
+      return ok;
+    },
+
+    // The Esc menu's Dev page (solo only): a ship set down beside the player, the hull worn to a part.
+    spawnShip(p, design, level) {
+      const ok = spawnShip(world, pending, p, design, level, world.tick);
+      host.dirty = true;
+      return ok;
+    },
+    setWear(p, part) {
+      const ok = setWear(world, pending, p, part);
+      host.dirty = true;
+      return ok;
     },
 
     // The world and every character, as one text.

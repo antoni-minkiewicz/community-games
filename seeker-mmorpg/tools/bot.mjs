@@ -15,6 +15,8 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
   const map = content.map;
   const N = map.nodes.x.length;
   const mid = (t) => t * UNIT + UNIT / 2;
+  // a heading toward a far point, scaled down to what the rules take (at most 4096 a side)
+  const toward = (dx, dy) => { const k = Math.max(1, Math.abs(dx) / 4096, Math.abs(dy) / 4096); return [Math.round(dx / k), Math.round(dy / k)]; };
   let seq = 0;
   let target = -1; // the node it is making for
   let stopped = false;
@@ -27,7 +29,7 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
       const near = Math.hypot(tx - x, ty - y) <= content.rules.reach - 40;
       if (near && stopped) { const n = target; target = -1; stopped = false; return [C.USE, seq, 0, map.nodes.x[n], map.nodes.y[n], 0]; }
       if (near) { stopped = true; return [C.GO, seq, 0, x, y, 0, 0, 0]; }
-      if (r() < 0.9) return [C.GO, seq, 0, x, y, 0, Math.round(tx - x), Math.round(ty - y)];
+      if (r() < 0.9) return [C.GO, seq, 0, x, y, 0, ...toward(tx - x, ty - y)];
       target = -1; // gave up on it
     }
     const u = r();
@@ -43,7 +45,7 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
       const d = (k) => Math.abs(mid(map.nodes.x[k]) - x) + Math.abs(mid(map.nodes.y[k]) - y);
       for (let i = 0; i < 2; i++) { const k = (r() * N) | 0; if (d(k) < d(n)) n = k; }
       target = n; stopped = false;
-      return [C.GO, seq, 0, x, y, 0, Math.round(mid(map.nodes.x[n]) - x), Math.round(mid(map.nodes.y[n]) - y)];
+      return [C.GO, seq, 0, x, y, 0, ...toward(mid(map.nodes.x[n]) - x, mid(map.nodes.y[n]) - y)];
     }
     if (u < 0.7) return [C.GO, seq, 0, x, y, 0, ((r() * 2 - 1) * 1000) | 0, ((r() * 2 - 1) * 1000) | 0];
     if (u < 0.78) return [C.GO, seq, 0, x, y, 0, 0, 0];

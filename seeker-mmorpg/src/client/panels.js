@@ -190,7 +190,7 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     if (from.slot !== undefined && to.slot !== undefined) onMove(from.slot, to.slot);
     else if (from.slot !== undefined) {
       if (item(at(from)).wear === to.place) onEquip(from.slot);
-      else note(strings.notes['12']);
+      else note(strings.notes['23']);
     } else if (to.slot !== undefined) onUnequip(from.place, to.slot);
   }
 
@@ -230,9 +230,9 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
 
   // ---------------------------------------------------------------- the character
   $('charTitle').textContent = ui.character;
-  const skillRows = content.skills.map((s) => {
+  const charSkillRows = content.skills.map((s) => {
     const name = el('span', '', strings.skills[s.id]?.name || s.id), lvl = el('b', '', '1');
-    $('skills').append(name, lvl);
+    $('charSkills').append(name, lvl);
     return lvl;
   });
   function drawStats() {
@@ -250,22 +250,66 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
   function toggleChar(on = $('char').hidden) { $('char').hidden = !on; drawPortrait(); if (!on) hideTip(); }
   function togglePack(on = document.body.classList.contains('pack-shut')) { document.body.classList.toggle('pack-shut', !on); if (!on) { hideTip(); choose(null); } }
 
-  // ---------------------------------------------------------------- the skill
-  // Its name and level at the backpack's head, and the way to the next level as ten steps.
-  const track = $('skillTrack');
-  const steps = Array.from({ length: 10 }, () => track.appendChild(document.createElement('i')));
+  // ---------------------------------------------------------------- health and skills
+  // Each skill's name and level, and the way to the next level as ten steps.
+  const skillRows = content.skills.map((sk) => {
+    const row = document.createElement('div');
+    const name = document.createElement('span');
+    const track = document.createElement('div'); track.className = 'track';
+    const steps = Array.from({ length: 10 }, () => track.appendChild(document.createElement('i')));
+    row.append(name, track);
+    $('skills').append(row);
+    return { name, steps, id: sk.id, lvl: -1 };
+  });
   function setXp(skill, total) {
-    const id = content.skills[skill].id;
+    const r = skillRows[skill];
     const lvl = levelOf(content.levels, total);
     const a = content.levels[lvl], b = content.levels[lvl + 1] ?? a + 1;
-    const name = strings.skills[id]?.name || id;
-    $('skillName').textContent = `${name} ${lvl}`;
+    const name = strings.skills[r.id]?.name || r.id;
+    r.name.textContent = `${name} ${lvl}`;
     const k = Math.floor(Math.max(0, Math.min(1, (total - a) / (b - a))) * 10);
-    steps.forEach((e, i) => e.classList.toggle('on', i < k));
-    if (levels.has(skill) && lvl > levels.get(skill)) note(`${name} ${lvl}`);
+    r.steps.forEach((el, i) => el.classList.toggle('on', i < k));
+    if (r.lvl >= 0 && lvl > r.lvl) note(`${name} ${lvl}`);
+    r.lvl = lvl;
     levels.set(skill, lvl);
-    skillRows[skill].textContent = lvl;
+    charSkillRows[skill].textContent = lvl;
   }
+  content.skills.forEach((_, i) => setXp(i, 0));
+  function setHp(hp, most) {
+    $('hpText').textContent = `${strings.ui.health} ${hp} / ${most}`;
+    $('hpBar').style.width = Math.max(0, Math.min(100, (hp / most) * 100)) + '%';
+  }
+
+  // ---------------------------------------------------------------- quests
+  $('questsTitle').textContent = strings.ui.quests;
+  // list: [{ name, goal, done }]
+  function setQuests(list) {
+    const el = $('questList');
+    el.textContent = '';
+    for (const q of list) {
+      const d = document.createElement('div');
+      if (q.done) d.className = 'done';
+      const b = document.createElement('b'); b.textContent = q.name;
+      const sp = document.createElement('span'); sp.textContent = q.goal;
+      d.append(b, sp);
+      el.append(d);
+    }
+    $('quests').hidden = !list.length;
+  }
+
+  // ---------------------------------------------------------------- talking with someone
+  let dialogOpen = false;
+  $('dialogClose').textContent = strings.ui.goodbye;
+  $('dialogClose').addEventListener('click', () => closeDialog());
+  function dialog(name, text, goal) {
+    $('dialogName').textContent = name;
+    $('dialogText').textContent = text;
+    $('dialogGoal').textContent = goal || '';
+    $('dialogGoal').hidden = !goal;
+    $('dialog').hidden = false;
+    dialogOpen = true;
+  }
+  function closeDialog() { $('dialog').hidden = true; dialogOpen = false; }
   $('packToggle').addEventListener('click', () => document.body.classList.toggle('pack-open'));
 
   // ---------------------------------------------------------------- notes and talk
@@ -308,8 +352,12 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
   }
   function drawMini(x, y, yaw, others) {
     mg.putImageData(base, 0, 0);
-    mg.fillStyle = css(PAL.moss7);
-    for (const e of others) mg.fillRect(Math.floor(e.rx) - 1, Math.floor(e.ry) - 1, 2, 2);
+    for (const e of others) {
+      if (e.downAt) continue;
+      const k = e.npc ? content.npcKinds[e.npc.kind] : null;
+      mg.fillStyle = !k ? css(PAL.moss7) : k.talk ? '#d8c58f' : k.hit ? (k.aggro ? '#e0623a' : '#d9a07a') : '#c4ced4';
+      mg.fillRect(Math.floor(e.rx) - 1, Math.floor(e.ry) - 1, 2, 2);
+    }
     mg.strokeStyle = '#fff'; mg.lineWidth = 1;
     mg.beginPath(); mg.moveTo(x, y); mg.lineTo(x - Math.sin(yaw) * 5, y - Math.cos(yaw) * 5); mg.stroke();
     mg.fillStyle = '#fff';
@@ -331,7 +379,8 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
       portraitDue = true; drawPortrait();
     },
     togglePack, toggleChar,
-    setXp, note, said, drawMini,
+    countItem(it) { let c = 0; for (const s of pack) if (s && s[0] === it) c += s[1]; return c; },
+    setXp, setHp, setQuests, dialog, closeDialog, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
     // the keys, each as a key cap beside its word: [[key, word], ...]
     keys(e, list) { e.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },

@@ -3,7 +3,8 @@
 // own character, places the others, and draws.
 
 import { loadContent } from '../load-content.js';
-import { C, S, PROTOCOL, WEAR, WEAR_PLACES } from '../protocol.js';
+import { C, S, ACT, NPC, NPC_BASE, DIALOG, PROTOCOL, WEAR, WEAR_PLACES } from '../protocol.js';
+import { STEP } from '../sim/content.js';
 import { UNIT, SHIFT, dist } from '../sim/motion.js';
 import { connect } from './link.js';
 import { createScene } from './gfx/scene.js';
@@ -12,7 +13,9 @@ import { createPanels } from './panels.js';
 import { createMe } from './me.js';
 import { createView } from './view.js';
 import { createMenu, loadSettings } from './menu.js';
+import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
+import { createFleet } from './fleet.js';
 import { dress, portrait } from './gfx/gear/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -44,7 +47,7 @@ async function boot() {
     if (!r.ok) throw new Error('could not load ' + f);
     return r.text();
   };
-  const content = await loadContent(read);
+  const [content, classes, looks] = await Promise.all([loadContent(read), read('classes.json').then((t) => JSON.parse(t).classes), read('looks.json').then(JSON.parse)]);
   const strings = content.raw.strings, ui = strings.ui, map = content.map;
   document.title = strings.game;
 
@@ -58,7 +61,8 @@ async function boot() {
   // Low Pass's music and wind: started by the first key or touch, as browsers ask.
   const audio = new Audio();
   if (params.has('mute')) audio.unlock = () => {};
-  const wake = () => { audio.unlock(); audio.mood.title = 0; audio.mood.fog = 1; audio.mood.night = 0.6; };
+  const wake = () => { audio.unlock(); audio.mood.title = front?.on ? 1 : 0; audio.mood.fog = 1; audio.mood.night = 0.6; };
+  let front = null;
   window.addEventListener('keydown', wake);
   window.addEventListener('pointerdown', wake);
   let seq = 0;
@@ -100,8 +104,16 @@ async function boot() {
   };
   applySettings(settings);
   const menu = createMenu({
-    s: settings, apply: applySettings, audio, input, touch,
-    save: { export: () => link.control({ t: 'export' }), import: () => $('file').click() },
+    s: settings, apply: applySettings, audio, input, touch, escape: () => fleet?.escape(),
+    atTitle: () => !!front?.on,
+    save: { export: () => link.control({ t: 'export' }) },
+    toTitle: () => { $('trouble').hidden = true; link.control({ t: 'menu' }); },
+    dev: {
+      ships: Object.keys(content.raw.ships.designs).map((id) => strings.ships?.[id]?.name || id),
+      spawn: (design, level) => link.control({ t: 'dev', what: 'ship', design, level }),
+      kit: () => link.control({ t: 'dev', what: 'kit' }),
+      wear: (part) => link.control({ t: 'dev', what: 'wear', part }),
+    },
   });
   if (touch) $('menuBtn').textContent = ui.menu;
   else panels.keys($('menuBtn'), [['Esc', ui.menu]]);
@@ -118,6 +130,132 @@ async function boot() {
   const wearOn = (who, f) => { const w = wornBy.get(who); if (f && w) w.forEach((it, place) => scene.wear(f, place, it ? content.items[it].id : '')); };
   const mine = { said: '', saidAt: 0 };
   const xpSeen = new Map(); // skill -> total, to hear a gain
+  const quests = new Map(); // quest -> [stage, count]
+  const questDoneAt = new Map(); // quest -> when it was finished, to show it a little longer
+  let joined = false, talkedAt = -1e9, dialogWho = -1;
+
+  // ---------------------------------------------------------------- ships (fleet.js)
+  let helpTimer = 0;
+  const showKeys = (list) => {
+    if (touch) return;
+    panels.keys($('help'), list || ui.keys);
+    $('help').classList.remove('gone');
+    clearTimeout(helpTimer);
+    helpTimer = setTimeout(() => $('help').classList.add('gone'), list ? 9000 : 4000);
+  };
+  let fleet = null;
+  fleet = createFleet({
+    scene, content, send, input, panels, strings, audio, hostNow: () => hostNow(),
+    onMode: (m) => { showKeys(fleet?.keys() || (m === 'foot' ? null : [])); if (m === 'foot') myFig && (myFig.g.visible = true); },
+  });
+
+  // ---------------------------------------------------------------- the world's people
+  const kindOfEnt = (e) => (e?.npc ? content.npcKinds[e.npc.kind] : null);
+  const npcStrings = (e) => strings.npcs?.[kindOfEnt(e)?.id] || {};
+  const questStrings = (q) => strings.quests?.[content.quests[q].id] || { steps: [] };
+  const stageOf = (q) => quests.get(q)?.[0] ?? 0;
+  const questDone = (q) => stageOf(q) > content.quests[q].steps.length;
+  // '!' they have a quest for you, '?' they are part of one you are on, '' neither
+  function questMark(kind) {
+    for (let q = 0; q < content.quests.length; q++) {
+      const st = stageOf(q), quest = content.quests[q];
+      if (st >= 1 && st <= quest.steps.length) {
+        const step = quest.steps[st - 1];
+        if (step.npc === kind && step.type !== STEP.KILL) return '?';
+      }
+    }
+    for (const q of content.npcKinds[kind].gives) {
+      const quest = content.quests[q];
+      if (stageOf(q) === 0 && (quest.needs < 0 || questDone(quest.needs))) return '!';
+    }
+    return '';
+  }
+  function goalOf(q) {
+    const st = stageOf(q), quest = content.quests[q];
+    if (st < 1 || st > quest.steps.length) return '';
+    const step = quest.steps[st - 1];
+    let goal = questStrings(q).steps[st - 1]?.goal || '';
+    if (step.type === STEP.KILL) goal += ` (${quests.get(q)[1]}/${step.count})`;
+    else if (step.type === STEP.BRING) goal += ` (${Math.min(step.count, panels.countItem(step.item))}/${step.count})`;
+    return goal;
+  }
+  function refreshQuests() {
+    const list = [];
+    const now = performance.now();
+    for (let q = 0; q < content.quests.length; q++) {
+      const st = stageOf(q);
+      if (st < 1) continue;
+      if (questDone(q)) { if (now - (questDoneAt.get(q) ?? -1e9) < 10000) list.push({ name: questStrings(q).name, goal: ui.questDone, done: true }); continue; }
+      list.push({ name: questStrings(q).name, goal: goalOf(q) });
+    }
+    panels.setQuests(list);
+  }
+  function rewardText(q) {
+    const quest = content.quests[q];
+    const parts = quest.items.map(([i, n]) => (n > 1 ? `${n} × ` : '') + itemName(i));
+    for (const [sk, n] of quest.xp) parts.push(`${n} ${strings.skills[content.skills[sk].id]?.name || ''}`);
+    return parts.length ? `${ui.reward}: ${parts.join(', ')}` : '';
+  }
+  function setQuest(q, st, n) {
+    const before = quests.get(q);
+    quests.set(q, [st, n]);
+    const now = performance.now();
+    if (st > content.quests[q].steps.length && (!before || before[0] <= content.quests[q].steps.length)) questDoneAt.set(q, now);
+    const quiet = !joined || now - talkedAt < 1500; // the dialogue says it already
+    if (!quiet && before && st > before[0]) {
+      if (questDone(q)) { panels.note(`${ui.questDone}: ${questStrings(q).name}`); audio.play('recorded'); }
+      else { panels.note(`${ui.stepDone}: ${questStrings(q).steps[before[0] - 1]?.goal || ''}`); audio.play('gate', { i: st }); }
+    }
+    refreshQuests();
+  }
+  // What a person says, from the code the host sent.
+  function speak(who, what, q, s, line) {
+    const e = view.ents.get(who);
+    if (!e) return;
+    const ns = npcStrings(e), kind = e.npc.kind;
+    const qs = q >= 0 ? questStrings(q) : null;
+    let text = '', goal = '';
+    if (what === DIALOG.CHAT) {
+      const lines = ns.chatter?.length ? ns.chatter : ['…'];
+      text = lines[line % lines.length];
+    } else if (what === DIALOG.OFFER) {
+      text = qs.offer;
+      goal = `${ui.newQuest}: ${qs.name} · ${qs.steps[0]?.goal || ''}`;
+    } else if (what === DIALOG.REMIND) {
+      const step = content.quests[q].steps[s], ss = qs.steps[s] || {};
+      const own = step.npc === kind || (step.type === STEP.KILL && content.quests[q].giver === kind);
+      text = (own ? ss.remind : ss.nudge) || ss.remind || ss.nudge || '';
+      goal = goalOf(q);
+    } else if (what === DIALOG.STEP) {
+      const next = qs.steps[s + 1] || {};
+      text = qs.steps[s]?.done || (content.quests[q].steps[s + 1]?.npc === kind ? next.remind : next.nudge) || '';
+      goal = `${ui.stepDone} · ${goalOf(q)}`;
+      audio.play('gate', { i: s });
+    } else if (what === DIALOG.DONE) {
+      text = qs.done;
+      goal = `${ui.questDone}: ${qs.name}. ${rewardText(q)}`;
+      audio.play('recorded');
+    }
+    if (what === DIALOG.OFFER) audio.play('open');
+    panels.dialog(e.name, text, goal);
+    panels.said(e.name, text);
+    dialogWho = who;
+  }
+
+  // A number rising from whoever was struck.
+  function pop(who, dmg, ow) {
+    const e = who === you ? null : view.ents.get(who);
+    const x = e ? e.rx : (me.m.x / UNIT), z = e ? e.ry : (me.m.y / UNIT);
+    const tall = e ? (figs.get(who)?.tall ?? 2) : 2.15;
+    const s = scene.toScreen(x, scene.groundY(x, z) + tall * 0.75, z);
+    if (!s) return;
+    const el = document.createElement('div');
+    el.className = 'pop' + (dmg ? '' : ' miss') + (ow && dmg ? ' ow' : '');
+    el.textContent = dmg ? String(dmg) : '·';
+    el.style.left = s[0] + (Math.random() * 16 - 8) + 'px'; el.style.top = s[1] + 'px';
+    $('labels').append(el);
+    setTimeout(() => el.remove(), 900);
+  }
 
   // The host's time, in ticks, as the news tells it: the least delayed of the last few.
   const samples = [];
@@ -141,9 +279,10 @@ async function boot() {
       case S.WELCOME:
         if (m[1] !== PROTOCOL) { panels.trouble('This page and the game it reached are different versions. Reload the page.', true); return; }
         tickMs = m[4]; you = m[5];
-        me = createMe(content, tickMs, send);
-        myFig = scene.figure(true);
+        me = createMe(content, tickMs, send, fleet.blocked);
+        myFig = scene.figure(true, playing?.look);
         wearOn(m[5], myFig);
+        fleet.setYou(you);
         clock(m[3]);
         break;
       case S.TICK: clock(m[1] + 1); break;
@@ -157,8 +296,41 @@ async function boot() {
       case S.MOVE: if (m[1] !== you) view.move(m[1], m[2], m[5], m[6], m[7], m[8], m[9], m[10], m[11]); break;
       case S.FIX: me.place(m[1], m[2], true); break;
       case S.ACT: {
-        if (m[1] === you) myAct = m[2] ? m[3] : null;
+        if (m[1] === you) myAct = m[2] ? { act: m[2], target: m[3] } : null;
         else { const e = view.ents.get(m[1]); if (e) { e.act = m[2]; e.target = m[3]; } }
+        break;
+      }
+      case S.NPC: {
+        const [, who, kind, x, y, fx, fy, hp, state] = m;
+        const id = content.npcKinds[kind].id;
+        const e = view.enter(who, x, y, fx, fy, strings.npcs?.[id]?.name || id, { kind, hp, state });
+        if (state !== NPC.FIGHT) e.foe = null;
+        break;
+      }
+      case S.HIT: {
+        const [, from, to, dmg, left] = m;
+        const t = view.ents.get(to);
+        if (t) { if (t.npc) t.npc.hp = left; else t.hp = left; t.hurtAt = performance.now(); }
+        const a = view.ents.get(from);
+        if (a?.npc) { a.foe = to; a.npc.state = NPC.FIGHT; }
+        const mineToo = from === you || to === you;
+        pop(to, dmg, to === you);
+        if (dmg) audio.play('hit', { gain: mineToo ? 1 : 0.4, low: to === you });
+        else if (mineToo) audio.play('miss');
+        break;
+      }
+      case S.DOWN: {
+        if (m[1] >= NPC_BASE) { view.down(m[1], performance.now()); audio.play('fell'); }
+        if (myAct?.act === ACT.FIGHT && myAct.target === m[1]) myAct = null;
+        break;
+      }
+      case S.HP: panels.setHp(m[1], m[2]); break;
+      case S.QUEST: setQuest(m[1], m[2], m[3]); break;
+      case S.DIALOG: speak(m[1], m[2], m[3], m[4], m[5]); break;
+      case S.BARK: {
+        const e = view.ents.get(m[1]);
+        const lines = npcStrings(e).barks;
+        if (e && lines?.length) { e.said = lines[m[2] % lines.length]; e.saidAt = performance.now(); }
         break;
       }
       case S.NODE: nodeUntil.set(m[1], m[2]); break;
@@ -169,7 +341,7 @@ async function boot() {
         break;
       }
       case S.GROUND_GONE: removeThing(m[1]); break;
-      case S.PACK: panels.setPack(m[1], m[2], m[3]); break;
+      case S.PACK: panels.setPack(m[1], m[2], m[3]); refreshQuests(); break;
       case S.XP: if (xpSeen.has(m[1]) && m[2] > xpSeen.get(m[1])) audio.play('gate', { i: m[2] });
         xpSeen.set(m[1], m[2]); panels.setXp(m[1], m[2]); break;
       case S.WORN: {
@@ -189,24 +361,65 @@ async function boot() {
         break;
       }
       case S.NOTE: panels.note(strings.notes[m[1]] || ''); break;
+      case S.SHIP: fleet.onShip(m); break;
+      case S.HANGAR: fleet.onHangar(m); break;
       default:
     }
   }
 
   link = connect({ lag: Number(params.get('lag')) || 0 });
+  // Questions to the worker answered in turn: the roster, a character made, back at the menu.
+  const waiting = [];
+  const ask = (msg) => new Promise((ok) => { waiting.push(ok); link.control(msg); });
+  let playing = null; // the character being played
   link.onControl((d) => {
-    if (d.t === 'trouble') panels.trouble(d.why, d.fatal);
-    else if (d.t === 'imported') location.reload();
+    if (d.t === 'playing') {
+      playing = d.entry;
+      front.hide();
+      input.pause(false);
+      audio.mood.title = 0;
+      $('modeLine').hidden = playing.mode !== 'test' && playing.mode !== 'fly';
+      $('modeLine').textContent = playing.mode === 'test' ? `Test · roll ${playing.roll}` : playing.mode === 'fly' ? `Fly · nothing here is saved` : '';
+    } else if (d.t === 'atMenu') {
+      // a clean page for the next character, without the address's way past the menu
+      const q = new URLSearchParams(location.search);
+      for (const k of ['story', 'test', 'class', 'level', 'fly']) q.delete(k);
+      location.replace(location.pathname + (q.size ? '?' + q : ''));
+    }
     else if (d.t === 'export') {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([d.text], { type: 'text/plain' }));
-      a.download = 'seeker-mmorpg-save.txt';
+      a.download = d.file || 'seeker-save.txt';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    }
+    } else if (waiting.length && ['list', 'created', 'trouble'].includes(d.t)) waiting.shift()(d);
+    else if (d.t === 'trouble') { if (front.on && !d.fatal) front.trouble(d.why); else panels.trouble(d.why, d.fatal); }
   });
-  link.onNews((text) => { if (!dead) for (const m of JSON.parse(text)) on(m); });
-  $('file').onchange = async () => { const f = $('file').files[0]; if (f) link.control({ t: 'import', text: await f.text() }); $('file').value = ''; };
+  // A file chosen for import goes to Story or to Test; the answer is the worker's.
+  let fileInto = null;
+  const importFile = (into) => new Promise((ok) => {
+    fileInto = { into, ok };
+    $('file').click();
+  });
+  front = createFront({
+    scene, audio, touch, ask,
+    start: [content.rules.start[0] + 2.2, content.rules.start[1] + 1.4], // beside the fire, not in it
+    data: { classes, looks, ships: content.raw.ships, shipWords: strings.ships, pad: content.ships.pad },
+    hooks: {
+      play: (c) => link.control({ t: 'play', id: c.id }),
+      fly: (design, level) => { fleet.flyWhenAboard(); link.control({ t: 'fly', design, level }); },
+      settings: () => menu.show(),
+      blocked: () => menu.open,
+      exportChar: (id) => link.control({ t: 'export', id }),
+      importFile,
+    },
+  });
+  link.onNews((text) => { if (!dead) { for (const m of JSON.parse(text)) on(m); if (you >= 0) joined = true; } });
+  $('file').onchange = async () => {
+    const f = $('file').files[0], w = fileInto;
+    $('file').value = ''; fileInto = null;
+    if (f && w) w.ok(await ask({ t: 'import', text: await f.text(), into: w.into }));
+  };
   const saveNow = () => link.control({ t: 'save' });
   window.addEventListener('pagehide', saveNow);
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
@@ -217,11 +430,19 @@ async function boot() {
   const nodeName = (n) => nodeWords(n).name || '';
   const itemName = (i) => strings.items[content.items[i].id]?.name || '';
 
-  // The nearest thing within reach: a node with something on it, or something on the ground.
+  // The nearest thing within reach: a node with something on it, something on the ground, or
+  // someone to talk to or fight.
   function nearest() {
     const reach = content.rules.reach, x = me.m.x, y = me.m.y;
     let best = null, bd = Infinity;
+    for (const e of view.ents.values()) {
+      const k = kindOfEnt(e);
+      if (!k || e.downAt || (!k.talk && !k.hp)) continue;
+      const ex = e.rx * UNIT, ey = e.ry * UNIT, d = dist(x, y, ex, ey);
+      if (d <= (k.talk ? content.rules.talkReach : reach) && d < bd) { bd = d; best = { npc: e.who, x: ex, y: ey, talk: k.talk, name: e.name }; }
+    }
     for (const [id, t] of things) { const d = dist(x, y, t.x, t.y); if (d <= reach && d < bd) { bd = d; best = { thing: id, x: t.x, y: t.y, item: t.item }; } }
+    for (const t of fleet.targets(x, y)) { const d = dist(x, y, t.x, t.y) - reach; if (d < bd) { bd = d; best = { fleet: t, x: t.x, y: t.y }; } }
     const tx = x >> SHIFT, ty = y >> SHIFT;
     for (let b = ty - 2; b <= ty + 2; b++) for (let a = tx - 2; a <= tx + 2; a++) {
       if (a < 0 || b < 0 || a >= map.w || b >= map.h) continue;
@@ -234,25 +455,30 @@ async function boot() {
   }
   function use(t) {
     if (!t || !me?.known) return;
+    if (t.fleet) { me.stop(performance.now()); t.fleet.go(); return; }
+    if (t.npc !== undefined && t.talk) { talkedAt = performance.now(); send([C.TALK, 0, t.npc]); return; }
     me.stop(performance.now());
+    if (t.npc !== undefined) { waitRelease = input.held(); send([C.ATTACK, 0, t.npc]); return; }
     waitRelease = input.held();
     if (t.node !== undefined) send([C.USE, 0, 0, map.nodes.x[t.node], map.nodes.y[t.node], 0]);
     else send([C.TAKE, 0, t.thing]);
   }
-  input.onUse = () => use(nearest());
+  input.onUse = () => { if (me?.known && fleet.use()) return; use(nearest()); };
   // A hop: yours at once, and the host tells those nearby. It changes nothing in the game.
   const jump = () => {
-    if (!me?.known || scene.hopHeight(myFig, performance.now()) > 0) return;
+    if (!me?.known || fleet.aboard || scene.hopHeight(myFig, performance.now()) > 0) return;
     scene.hop(myFig, performance.now());
     audio.foley.step({ gain: 0.5 });
     send([C.JUMP, 0]);
   };
   input.onJump = jump;
   $('jump').onclick = jump;
-  $('hint').onclick = () => use(nearest());
+  $('hint').onclick = () => { if (fleet.use()) return; use(nearest()); };
   input.onChat = () => panels.focusSay();
   input.onKey = (code) => {
-    if (code === 'KeyB' || code === 'KeyI') panels.togglePack();
+    if (fleet.key(code)) return;
+    if (code === 'Escape') panels.closeDialog();
+    else if (code === 'KeyB' || code === 'KeyI') panels.togglePack();
     else if (code === 'KeyC') panels.toggleChar();
   };
   // A click on a shrub or a thing on the ground: use it if it is within reach.
@@ -266,6 +492,12 @@ async function boot() {
       if (d < bd) { bd = d; best = t; }
     };
     for (const [id, t] of things) consider({ thing: id, x: t.x, y: t.y }, t.x / UNIT, t.y / UNIT);
+    for (const e of view.ents.values()) {
+      const k = kindOfEnt(e);
+      if (!k || e.downAt || (!k.talk && !k.hp)) continue;
+      const s = scene.toScreen(e.rx, scene.groundY(e.rx, e.ry) + (figs.get(e.who)?.tall ?? 1) * 0.5, e.ry);
+      if (s && Math.hypot(s[0] - px, s[1] - py) < bd + 14) { bd = Math.hypot(s[0] - px, s[1] - py) - 14; best = { npc: e.who, x: e.rx * UNIT, y: e.ry * UNIT, talk: k.talk, name: e.name }; }
+    }
     const tx = me.m.x >> SHIFT, ty = me.m.y >> SHIFT;
     for (let n = 0; n < map.nodes.x.length; n++) {
       const a = map.nodes.x[n], b = map.nodes.y[n];
@@ -273,20 +505,29 @@ async function boot() {
       consider({ node: n, x: mid(a), y: mid(b) }, a + 0.5, b + 0.5);
     }
     if (!best) return;
-    if (dist(me.m.x, me.m.y, best.x, best.y) > content.rules.reach) panels.note(ui.tooFar);
+    if (dist(me.m.x, me.m.y, best.x, best.y) > (best.talk ? content.rules.talkReach : content.rules.reach)) panels.note(ui.tooFar);
     else use(best);
   };
 
-  function label(who, e, x, z, now) {
+  function label(who, e, x, z, now, tall = 2.15) {
     let el = labels.get(who);
     const talking = e.said && now - e.saidAt < 6000;
-    const s = (who !== you || talking) ? scene.toScreen(x, scene.groundY(x, z) + 2.15, z) : null;
+    const k = kindOfEnt(e);
+    // a creature's health shows while it is hurt or fighting
+    const bar = k && k.hp && !e.downAt && (e.npc.hp < k.hp || e.npc.state === NPC.FIGHT) ? Math.round((e.npc.hp / k.hp) * 100) : -1;
+    const mark = k?.talk ? questMark(e.npc.kind) : '';
+    const near = !k || k.talk || bar >= 0 || Math.hypot(x - me.m.x / UNIT, z - me.m.y / UNIT) < 14;
+    const s = ((who !== you && near) || talking) && !e.downAt ? scene.toScreen(x, scene.groundY(x, z) + tall, z) : null;
     if (!s) { if (el) el.hidden = true; return; }
     if (!el) { el = document.createElement('div'); $('labels').append(el); labels.set(who, el); }
-    const text = (who === you ? '' : e.name) + '\u0000' + (talking ? e.said : '');
+    const text = (who === you ? '' : e.name) + '\u0000' + (talking ? e.said : '') + '\u0000' + mark + '\u0000' + bar;
     if (el.dataset.t !== text) {
       el.dataset.t = text;
-      el.textContent = who === you ? '' : e.name;
+      el.className = !k ? '' : k.talk ? 'npc' : k.hit ? 'foe' : 'beast';
+      el.textContent = '';
+      if (mark) { const i = document.createElement('i'); i.textContent = mark; if (mark === '?') i.className = 'turn'; el.append(i); }
+      el.append(who === you ? '' : e.name);
+      if (bar >= 0) { const b = document.createElement('s'); const u = document.createElement('u'); u.style.width = bar + '%'; b.append(u); el.append(b); }
       if (talking) { const q = document.createElement('q'); q.textContent = e.said; el.append(q); }
     }
     el.hidden = false;
@@ -306,42 +547,65 @@ async function boot() {
     last = now;
     fpsN++;
     if (now - fpsAt >= 500) { if (settings.fps) $('fps').textContent = `${Math.round((fpsN * 1000) / (now - fpsAt))} fps`; fpsAt = now; fpsN = 0; }
+    if (front.on) { input.pause(true); front.frame(now, dt); scene.render(now, []); return; }
     if (!me?.known) return;
 
     if (waitRelease && !input.held()) waitRelease = false;
-    const [wx, wy] = waitRelease ? [0, 0] : input.want();
+    const aboard = fleet.update(dt, now, me.m.x, me.m.y);
+    const [wx, wy] = waitRelease || aboard || fleet.hangarOpen ? [0, 0] : input.want();
     if (wx || wy) { myAct = null; if (!helped) { helped = true; setTimeout(() => $('help').classList.add('gone'), 4000); } }
     const bx = me.m.x, by = me.m.y;
     me.update(dt, wx, wy, now);
     const [ox, oy] = me.offset();
     const px = (me.m.x + ox) / UNIT, pz = (me.m.y + oy) / UNIT;
-    if (myAct !== null) myFace = Math.atan2(map.nodes.x[myAct] + 0.5 - px, map.nodes.y[myAct] + 0.5 - pz);
+    if (myAct?.act === ACT.GATHER) myFace = Math.atan2(map.nodes.x[myAct.target] + 0.5 - px, map.nodes.y[myAct.target] + 0.5 - pz);
+    else if (myAct?.act === ACT.FIGHT && view.ents.get(myAct.target)) { const t = view.ents.get(myAct.target); myFace = Math.atan2(t.rx - px, t.ry - pz); }
     else if (me.moving) myFace = Math.atan2(me.m.hx, me.m.hy);
-    const first = scene.aim(px, pz, input.yaw, input.pitch, input.dist, dt, scene.hopHeight(myFig, now));
+    const first = aboard ? true : scene.aim(px, pz, input.yaw, input.pitch, input.dist, dt, scene.hopHeight(myFig, now));
     myFig.g.visible = !first;
     scene.pose(myFig, px, pz, myFace, Math.hypot(me.m.x - bx, me.m.y - by) / UNIT, myAct !== null, now, dt);
     if (myFig.stepped) audio.foley.step({ gain: 0.7 });
     if (myFig.landed) audio.foley.step({ gain: 1 });
-    label(you, mine, px, pz, now);
+    if (!aboard) label(you, mine, px, pz, now); else labels.get(you) && (labels.get(you).hidden = true);
 
-    view.update(hostNow() - 1, dt);
+    view.update(hostNow() - 1, dt, now);
+    const posOf = (who) => (who === you ? [px, pz] : view.ents.has(who) ? [view.ents.get(who).rx, view.ents.get(who).ry] : null);
     for (const e of view.ents.values()) {
       let f = figs.get(e.who);
-      if (!f) { f = scene.figure(false); f.face = Math.atan2(e.m.fx, e.m.fy); f.turn = f.face; figs.set(e.who, f); wearOn(e.who, f); }
+      if (!f) {
+        const look = kindOfEnt(e)?.look;
+        f = e.npc ? (scene.isCritter(look) ? scene.critter(look) : scene.figure(false, look)) : scene.figure(false);
+        f.face = Math.atan2(e.m.fx, e.m.fy); f.turn = f.face; figs.set(e.who, f);
+        if (!e.npc) wearOn(e.who, f);
+      }
       const sp = Math.hypot(e.vx, e.vy);
-      if (e.act) f.face = Math.atan2(map.nodes.x[e.target] + 0.5 - e.rx, map.nodes.y[e.target] + 0.5 - e.ry);
+      const foe = e.npc ? (e.npc.state === NPC.FIGHT && e.foe != null ? posOf(e.foe) : null) : e.act === ACT.FIGHT ? posOf(e.target) : null;
+      if (foe) f.face = Math.atan2(foe[0] - e.rx, foe[1] - e.ry);
+      else if (e.act === ACT.GATHER) f.face = Math.atan2(map.nodes.x[e.target] + 0.5 - e.rx, map.nodes.y[e.target] + 0.5 - e.ry);
       else if (sp > 0.002) f.face = Math.atan2(e.vx, e.vy);
-      scene.pose(f, e.rx, e.ry, f.face, sp, !!e.act, now, dt);
-      label(e.who, e, e.rx, e.ry, now);
+      const acting = e.npc ? !!foe && sp < 0.004 : !!e.act;
+      scene.pose(f, e.rx, e.ry, f.face, sp, acting, now, dt);
+      if (e.downAt) scene.fall(f, (now - e.downAt) / 1000);
+      // aboard their ship: not on the land
+      const gone = !e.npc && fleet.hides(e.who);
+      f.g.visible = !gone;
+      if (gone) { const el = labels.get(e.who); if (el) el.hidden = true; } else label(e.who, e, e.rx, e.ry, now, f.tall);
     }
+    if (panels.dialogOpen && dialogWho >= 0) {
+      const e = view.ents.get(dialogWho);
+      if (!e || Math.hypot(e.rx - px, e.ry - pz) * UNIT > content.rules.talkReach * 1.6) { panels.closeDialog(); dialogWho = -1; }
+    }
+    if (frames % 120 === 0) refreshQuests();
     for (const [who, f] of figs) if (!view.ents.has(who)) { scene.drop(f); figs.delete(who); labels.get(who)?.remove(); labels.delete(who); }
 
     const t = hostNow();
     for (const [n, until] of nodeUntil) { const ready = t >= until; scene.setNode(n, ready); if (ready) nodeUntil.delete(n); }
 
-    const target = myAct === null ? nearest() : null;
-    if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
-    panels.hint(myAct !== null ? (nodeWords(myAct).doing || ui.picking) : target ? (target.node !== undefined ? `${nodeWords(target.node).verb || ui.pick} ${nodeName(target.node)}` : `${ui.take} ${itemName(target.item)}`) : '', myAct === null && !touch ? 'E' : '');
+    const target = myAct === null && !aboard ? nearest() : null;
+    if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.fleet ? 0.5 : target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
+    const hintFor = (t) => (t.fleet ? t.fleet.label : t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${nodeWords(t.node).verb || ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
+    if (aboard) { const h = fleet.hint(); panels.hint(h, h && !touch ? 'E' : ''); }
+    else panels.hint(myAct ? (myAct.act === ACT.FIGHT ? ui.fighting : nodeWords(myAct.target).doing || ui.picking) : target ? hintFor(target) : '', !myAct && target && !touch ? 'E' : '');
 
     const meshes = [];
     for (const g of things.values()) meshes.push(g.mesh);
@@ -349,8 +613,9 @@ async function boot() {
     if (frames++ % 6 === 0) panels.drawMini(px, pz, input.yaw, view.ents.values());
   }
   requestAnimationFrame(frame);
+  await front.show(params);
 
-  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send };
+  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, fleet, front, ask, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
 }
 
 boot().catch((e) => {
