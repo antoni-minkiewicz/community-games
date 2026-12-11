@@ -482,6 +482,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       line('Played', ago(c.played));
       line('Saved', c.mode === 'story' || c.mode === 'test' ? `${lastSaved(c)}, as you play` : 'never');
       if (c.mode === 'story') line('Slots', `${c.slots?.length || 0} of ${MAX_SLOTS}`);
+      if (c.mode === 'story' && c.autos?.length) line('Autosaves', `${c.autos.length}, the last ${ago(c.autos[0].at)}`);
       return;
     }
     if (screen === 'list' && r?.make) {
