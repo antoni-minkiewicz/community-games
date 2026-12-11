@@ -37,6 +37,11 @@ look again for the number that says when it next matters.
 
 ## A bigger world
 
+The plan for this is [land.md](land.md): a land 24.6 km a side in about thirty regions,
+made by a generator at three scales (a coarse skeleton of the whole, one region at a time
+finely, tiles worked out by chunk), with places made by hand stamped onto it. One region
+is opened first and the rest lie under fog.
+
 **Start when:** the map no longer fits the first-load budget (about 500 x 500 tiles), or
 ships are next. Flying needs a land measured in kilometres.
 
