@@ -7,6 +7,33 @@ four class files, and the Codex wins over all of it.
 Names follow the same rule as the classes: plain words that already exist, a little cold.
 No invented compounds.
 
+## Built so far (2026-12-11)
+
+A first slice of this is in the game. Everything else below is still ideas.
+
+- **Nine places on the body:** head, coat, hands, legs, feet, back, belt, main hand, other
+  hand. A thing for both hands (boat hook, maul) frees the other hand. A level asked for is
+  checked when it is put on.
+- **Pockets instead of more backpack.** The backpack stays at 28. A pack on the back opens a
+  pocket of its own (satchel 6, carrying frame 10); a belt opens one for food and medicine only
+  (rope belt 2, pouch belt 4). Food goes to the belt first. A bag with things in it will not
+  come off; a new bag takes over the old one's things if they fit. (This is closer to "bags"
+  than the side pocket suggested below; the belt keeps the family rule.)
+- **Two numbers:** armour (every worn thing adds; each point is a little less chance for a
+  creature to land a blow) and attack (what the main hand holds; it lands more often and
+  harder). Nothing touches Bond or Heat yet, because neither exists in the game yet.
+- **Made, grown, kept, named** are each item's kind, shown by colour in the interface.
+- **Where things come from:** a new character starts in a felt wrap, soft boots, a rope belt
+  and a flint knife. Ten heaps of **wreck debris** around the camp are searched with a new
+  skill, **Salvage**, and turn up kept things, rations and gear from a weighted list. The camp's
+  three quests now also give a satchel, a sabre and an oilskin coat. Thornbacks sometimes
+  carry a crew tag. (This bends "creatures drop material, not gear": salvage is the stand-in
+  for makers until making exists.)
+- **On screen:** gear is drawn on the figure, also on other players; things on the ground are
+  their own shapes; icons are the same shapes drawn small. B opens the backpack, C the
+  character. Right click wears, holds or eats; drag moves, wears, takes off, or drops onto the
+  world. The models are made from code in `src/client/gfx/gear/`.
+
 ## What an item is in this world
 
 Five ideas the rest hangs on.

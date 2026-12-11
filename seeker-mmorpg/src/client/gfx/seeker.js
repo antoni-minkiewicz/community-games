@@ -184,7 +184,7 @@ function foreArmGeometry(left) {
 }
 
 // Smoothed normals: the average of the faces meeting at each position (cloth shading).
-function smoothNormals(geo) {
+export function smoothNormals(geo) {
   const p = geo.attributes.position;
   const acc = new Map();
   const key = (i) => `${Math.round(p.getX(i) * 2000)},${Math.round(p.getY(i) * 2000)},${Math.round(p.getZ(i) * 2000)}`;
