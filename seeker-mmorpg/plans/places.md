@@ -58,9 +58,11 @@ Both are kept one deep to start: a place rides on a mover that is itself in the 
 
 ## On foot: nothing changes
 
-Walking, paths, gathering and everything in stage 0 work per place and per level exactly as
-planned. A path is found on one level of one place. To go through a link or up a stair, the
-simulation walks you to it, moves you across, and finds the next path on the other side.
+Moving, gathering and everything in stage 0 work per place and per level exactly as
+planned. Movement is free ([movement.md](movement.md)): a mover slides along what is solid
+on its own level of its own place. A link or a stair is a spot you walk onto, and the
+simulation moves you across. Flying "a heading from this tick" is now the same sentence as
+for a person on foot, with the same code underneath.
 
 ## Flying
 

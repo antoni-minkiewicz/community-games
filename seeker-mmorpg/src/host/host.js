@@ -69,8 +69,9 @@ export function createHost({ world, now = () => 0, tickMs = 250, recorder = null
       recorder?.intents(T, intents);
       const ch = pending;
       pending = newChanges();
+      const busy = world.due.has(T); // somebody is on the move or something is due: the world changes
       step(world, intents, ch);
-      if (ch.any || intents.length) host.dirty = true;
+      if (ch.any || intents.length || busy) host.dirty = true;
       distribute(world, sessions, ch, T);
       lastTickAt = now();
     },

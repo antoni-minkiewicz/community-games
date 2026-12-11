@@ -1,6 +1,7 @@
 # Stages: what we build, in what order
 
-Status: plan, nothing built. The design behind it is in [ARCHITECTURE.md](ARCHITECTURE.md), the
+Status: stage 0 is built, and stage 1 can be played (`npm run serve`, then open the link).
+Stage 2 is a plan. The design behind it is in [ARCHITECTURE.md](ARCHITECTURE.md), the
 game ideas are in [IDEAS.md](IDEAS.md).
 
 Two things get built now, side by side. Everything else waits in "Future plans" at the bottom.
@@ -22,8 +23,8 @@ Small, and done first, because it is what lets stages 1 and 2 go on in parallel 
 drifting apart.
 
 - **The simulation.** `step(world, intents) -> changes`. No screen, no network, no clock.
-  To start: a small map, walking, one thing to gather, a backpack.
-- **The messages.** The short list of what a client may send ("walk to", "gather") and what it
+  To start: a small map, moving about, one thing to gather, a backpack.
+- **The messages.** The short list of what a client may send ("I am heading this way", "use that") and what it
   gets back ("these things changed"). The client speaks only this, and does not know whether a
   worker or a server is on the other end.
 - **The host.** The loop that feeds intents to the simulation each tick and hands each player
@@ -38,7 +39,8 @@ Done when: a test can feed it recorded moves and get the same world every time.
 
 Detail: [plans/stage-1-solo.md](plans/stage-1-solo.md).
 
-- The client: draws the map, the player and what is in the backpack, and sends clicks as intents.
+- The client: draws the world in 3D from behind the character, moves you with WASD, and
+  shows the backpack. Movement is free, not on tiles: [plans/movement.md](plans/movement.md).
 - The simulation runs in a worker in the same page.
 - The save lives in the browser and can be exported to a file.
 - Static files only, so it can be offered to community-games as it is.

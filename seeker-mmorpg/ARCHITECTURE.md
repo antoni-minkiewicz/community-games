@@ -1,6 +1,6 @@
 # Architecture: how a Seeker MMORPG could run
 
-Status: proposal, nothing built. The companion file is [IDEAS.md](IDEAS.md). The decisions
+Status: the proposal the game is being built from. The companion file is [IDEAS.md](IDEAS.md). The decisions
 made since, with measurements, are in [plans/DECISIONS.md](plans/DECISIONS.md). Where the
 two differ, that file is the newer one.
 
@@ -51,8 +51,9 @@ step(world, intentsThisTick) -> changes
 ```
 
 - **Tick based.** The world advances in fixed steps of 250 ms.
-- **Tile based.** Whole-number positions, pathfinding on a grid.
-- **Authoritative.** Clients send intentions only ("walk to 31,12", "use item 4 on object 880").
+- **A grid underneath, free movement on top.** The map is tiles. Characters move in any
+  direction, in whole-number positions of 1/256 of a tile. See [plans/movement.md](plans/movement.md).
+- **Authoritative.** Clients send intentions only ("I am here, heading this way", "use item 4 on object 880").
   The simulation checks every one: is it in reach, do you own it, is your level enough.
 - **Seeded randomness** kept in the world state, so a run can be replayed and tested.
 - **Area of interest.** The world is cut into chunks. A player is told only about the chunks
@@ -62,8 +63,9 @@ Because the rules are slow and the numbers small, one process can carry a whole 
 player needs very little traffic. The exact figures are to be measured, not promised.
 
 The client draws the world between ticks by gliding things from where they were to where they
-are now. That is nearly all the "netcode" a tick game needs. The one exception: your own walk starts
-on the click, because the client can find the path itself. No rollback.
+are now. That is nearly all the "netcode" a tick game needs. The one exception: your own
+character moves in the frame you press the key, and the host follows it at walking speed.
+No rollback.
 
 ## The three ways to play
 

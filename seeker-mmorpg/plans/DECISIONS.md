@@ -1,24 +1,25 @@
 # Decisions that hold for every stage
 
-Status: decided on 2026-12-11, nothing built. These are the choices the stage plans stand on.
+Status: decided on 2026-12-11. Stage 0 and a first playable stage 1 are built on them. These
+are the choices the stage plans stand on.
 Each one says what we do, why, and what would make us change it.
 
-The plans: [stage 0](stage-0-core.md), [stage 1](stage-1-solo.md),
+The plans: [stage 0](stage-0-core.md), [movement](movement.md), [stage 1](stage-1-solo.md),
 [graphics](graphics-stage-1.md), [places](places.md),
 [stage 2](stage-2-tailscale.md), [future](future.md).
 
 ## The one idea
 
 **Store when, not whether.** A cut tree is not a flag with a countdown that somebody has to
-tick down. It is one number: "ready again at tick 48210". A walk is not a position sent four
-times a second. It is one path with a starting tick.
+tick down. It is one number: "ready again at tick 48210". A run is not a position sent four
+times a second. It is one course: from here, this heading, from this tick.
 
 Everything fast in this design follows from that:
 
 - The simulation does work only for things that are due this tick. A world of 200 000 trees
   that nobody is touching costs nothing.
 - The network carries a message only when something changes course. A standing player costs
-  nothing. A walking player costs one message for the whole walk.
+  nothing. A running player costs one message for the whole run.
 - The client knows where things will be, so it draws them smoothly without guessing.
 - A world that rested for a week starts again without replaying the week.
 
@@ -41,16 +42,20 @@ ratios as "what the obvious version costs", not as a promise.
 At two players none of this is needed. It is chosen now because each of these is cheap to do
 from the start and a rewrite to add later.
 
-Where the measurement said the simple way is already free, we take the simple way. Walkers
-are moved one tile at a time inside the simulation (2 000 of them cost about 6 µs a tick).
-Only on the wire is a walk one message.
+Where the measurement said the simple way is already free, we take the simple way. Movers
+are moved every tick inside the simulation. Only on the wire is a run one message.
+
+The table was measured for click-to-walk on tiles, which was built first and then replaced
+by free movement ([movement.md](movement.md)). The path rows now matter for creatures only.
+With free movement, 2 000 bots all running cost about 0.5 ms of a tick for the movement
+itself.
 
 ## Time
 
 - **A tick is 250 ms. Four ticks a second.** The earlier notes said "about half a second".
   That figure comes from games that had to visit everything every tick. Ours does not, so a
   finer grain costs nothing and halves the wait between a click and the world reacting.
-- Speeds and durations are content, counted in ticks: walking starts at 2 ticks a tile,
+- Speeds and durations are content, counted in ticks: running is three tiles a second,
   a gathering attempt every 4 ticks. They get tuned by playing.
 - The tick number is the only time the simulation knows. It is a whole number in the save.
   At four a second it lasts 17 years of played time.
@@ -65,7 +70,8 @@ Only on the wire is a walk one message.
 - **Pure.** Files under `src/sim/` use no screen, no network, no clock, no `Math.random`, no
   decimals. A test greps for the forbidden words. This is what lets the same code run in a
   worker, in Node, and in a test, and give the same world each time.
-- **Whole numbers only.** Positions, amounts, experience, chances (as parts per 65 536).
+- **Whole numbers only.** Positions (in 1/256 of a tile), headings, amounts, experience,
+  chances (as parts per 65 536).
 - **State in columns.** Each kind of thing (players, creatures, items on the ground) is a
   table of flat number arrays, one array per field, made by one small module (`table.js`).
   From the field list that module gives us, for free: saving, loading, a hash of the world,
@@ -76,34 +82,42 @@ Only on the wire is a walk one message.
 - **Dice without memory.** A random number is a function of (world seed, tick, who, what for).
   There is no generator state to save, and the order in which things are processed cannot
   change anybody's luck.
-- **One intent per player per tick**, the latest wins, plus a few free ones (chat, moving a
-  stack in the backpack). This bounds the work a client can cause.
-- **Players do not block each other.** Nobody can be boxed in, paths depend only on the map,
-  and the client can know its own path without asking.
+- **One intent per player per tick**, the latest wins, plus the latest "where I am and where
+  I am heading" and a few free ones (chat, moving a stack in the backpack). This bounds the
+  work a client can cause.
+- **Players do not block each other.** Nobody can be boxed in, a course depends only on the
+  map, and the client can move its own character without asking.
 
-## Paths
+## Movement
 
-- Eight directions, no cutting corners, a flood over a 128 x 128 window around the walker,
-  on flat arrays that are reused and never cleared. 0.15 ms in the worst case.
-- Every walkable tile carries the label of the connected area it belongs to, worked out when
-  the map loads. "Can I get there at all" is a comparison of two labels. The client snaps a
-  click to the nearest reachable tile before sending it.
-- The same module runs in the client. That is what the next section uses.
+The whole of it is in [movement.md](movement.md).
+
+- **Free, in any direction.** A mover is a circle that slides along what is solid. The map
+  is still a grid of tiles underneath, but a mover never snaps to it.
+- **One piece of movement code** runs in the host and in every page, on whole numbers, so
+  a course is all anybody has to be told.
+- **The page leads, the host follows.** Your page moves you on the key press and says where
+  you are when your heading changes. The host walks its copy of you there at walking speed.
+  It never jumps, so nobody can go faster than the rules allow.
+- **Paths are for creatures.** The flood over tiles (eight directions, no cutting corners,
+  a 128 x 128 window, 0.15 ms at worst) and the label of each connected area stay, for
+  things that have to find their own way.
+- This replaced click-to-walk on 2026-12-11, before anything could be played.
 
 ## Feel: what the player notices
 
-The risk in a tick game is that a click seems to be ignored for a moment. We remove that
+The risk in a tick game is that a key seems to be ignored for a moment. We remove that
 without adding the heavy machinery of fast games:
 
-- **Your own walk starts at once.** The client finds the path itself (same code, same map)
-  and starts walking on the click. The answer from the host almost always says the same.
-  If it starts a tick later, the client shifts speed slightly over the next tiles. If it
-  says something else, the client glides to the truth. Nothing else is predicted.
-- **Every click is acknowledged at once**: a marker on the tile, a highlight on the thing.
-- **Other players are drawn about one tick behind** the host's time, so their paths are
-  always already known and they never stutter.
-- The client keeps an estimate of the host's clock (a ping every few seconds) to do this.
-- Aim: playable up to 300 ms there and back. A relayed Tailscale connection is well inside that.
+- **You move in the frame you press the key.** The page runs the movement code itself.
+  Nothing waits for a tick and nothing is rolled back.
+- **Other players are drawn one tick behind** the host's time, so their courses are always
+  already known and they never stutter.
+- The page reads the host's clock from the news itself (the least delayed of the last few
+  messages).
+- Using something is acknowledged at once: a ring under what E would use, and its name.
+- Aim: playable up to 300 ms there and back. Tested without a screen at 0, 150 and 400 ms:
+  the host ends exactly where the page is, with no correction.
 
 ## Messages
 
@@ -161,18 +175,36 @@ The whole of it is in [places.md](places.md).
 ## The client
 
 - Plain modules, no framework, no build step, as the other games here.
-- **A WebGL2 canvas for the world, ordinary page elements for the interface** (backpack,
+- **A WebGL canvas for the world, ordinary page elements for the interface** (backpack,
   chat, skills). Text stays sharp, phones and screen readers get real buttons, and it is
   less code.
-- **Low-poly 3D, a tilted camera that turns freely, our own small renderer, no library.**
-  See [graphics-stage-1.md](graphics-stage-1.md). A walk is given to the graphics card
-  once, as a path and a starting tick, so the page works only when something changes course.
-- The ground is also drawn once per chunk into a 2D picture that is kept. Those pictures
-  are the minimap and the fallback where WebGL2 is missing.
-- Nothing is redrawn when nothing on the screen changed.
-- Mouse and touch through the same pointer events. The picture is scaled up by a whole
-  number so pixels stay square.
+- **Low-poly 3D with three.js, and a camera behind the character** that turns freely and
+  can be pulled in to first person.
+- Mouse and touch through the same pointer events.
 - No yellow or gold in the interface. That colour is the Seeker's.
+
+### three.js or our own renderer
+
+The first plan was our own small WebGL2 renderer and no library. We changed to three.js on
+2026-12-11, to get to something playable in a day instead of a week.
+
+| | three.js | Our own renderer |
+| --- | --- | --- |
+| First load | 692 KB for the library, about 170 KB sent compressed. Breaks the 150 KB budget. | About 25 KB |
+| Time to a playable world | One day, done | A week or more, with a bench page first |
+| Already in this repository | Yes, Low Pass and Soundings carry the same file | No |
+| Lights, fog, instancing, picking, camera maths | There | To write and to debug |
+| Drawing to the horizon in rings, movers moved on the graphics card, a frame only when something changed | Possible, but against the grain of a scene tree | What it was designed for |
+| Risk | Slow on an old phone with a large world | Our bugs in our own maths |
+
+What we gave up: the small first load, and for now "no work while nothing moves" (the page
+draws every frame). What stays open: the rings and the other ideas in
+[graphics-stage-1.md](graphics-stage-1.md) can be built on three.js where they pay off, and
+the drawing sits behind one file (`src/client/gfx/scene.js`), so replacing what is under it
+later does not touch the rest of the client.
+
+Change it if: a mid-range phone cannot hold a steady frame once the world is larger than
+one small map.
 
 ## Content
 
@@ -191,8 +223,9 @@ The whole of it is in [places.md](places.md).
 
 ## Dependencies
 
-None. The client is static files. The server and tools use Node 20 or later and nothing from
-npm, as the other games' tools do. Tests run with `node --test`.
+One: three.js, as a file in `vendor/`, the same one Low Pass uses. The client is static
+files. The server and tools use Node 20 or later and nothing from npm, as the other games'
+tools do. Tests run with `node --test`.
 
 ## Budgets
 
@@ -201,9 +234,15 @@ These are checked by `tools/bench.mjs`. A change that breaks one is a bug.
 | What | Budget |
 | --- | --- |
 | A tick with 2 players | under 0.05 ms |
-| A tick with 2 000 bots walking and gathering | under 5 ms at the 99th percentile (2% of a tick) |
+| A tick with 2 000 bots running and gathering | under 5 ms at the 99th percentile (2% of a tick). **Not met: 8 ms**, see below |
 | Traffic to a player who stands still | none, apart from a ping every few seconds |
 | Traffic to a player in a busy place | under 2 KB a second |
-| First load, before you can walk | under 150 KB sent, under one second on a laptop |
+| First load, before you can move | under 150 KB sent, under one second on a laptop. **Not met with three.js**, see "The client" |
 | A frame while walking | under 4 ms on a mid-range phone |
-| A frame while nothing moves | no work |
+| A frame while nothing moves | no work. **Not met yet**: the page draws every frame |
+
+The 2 000-bot tick was measured on 2026-12-11 at a median of 4.7 ms and 8.4 ms at the 99th
+percentile. Movement is a tenth of that. Most of it is writing the news for 2 000 players
+who all stand in one 96 x 96 map and so all hear about each other, which a real world
+would not do. It is the next thing to look at when player counts matter (see "More players
+per world" in [future.md](future.md)).

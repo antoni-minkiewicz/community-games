@@ -1,13 +1,13 @@
 # Ideas: a Seeker MMORPG (working title)
 
-Status: brainstorm, nothing built. The companion file is [ARCHITECTURE.md](ARCHITECTURE.md).
+Status: brainstorm. What is built so far is in [STAGES.md](STAGES.md). The companion file is [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Where this is going
 
 A persistent online RPG set on The Seeker's planet that many people can play in the same
 world at once, in a browser, and that stays fast on an ordinary laptop or phone. The reference
 point for *shape and feel* is the old-school tick-based MMORPG (RuneScape is the obvious one):
-a big shared tile world, click to walk, skills that level slowly, gathering and crafting loops,
+a big shared world, seen from behind your character, free movement, skills that level slowly, gathering and crafting loops,
 an economy between players.
 
 Feature parity is not the goal. The direction is. Every step should be a small game that is
@@ -50,7 +50,7 @@ Walk somewhere → gather a raw thing → refine it → make something useful �
 ## Feature list, by how soon
 
 ### First slice (a game already)
-- A tile world of a few connected areas, click to walk with pathfinding
+- A world of a few connected areas, free movement with WASD and a camera behind you
 - A backpack with a fixed number of slots, and a store (bank) in one settlement
 - Three skills that feed each other: one gathering, one refining, one making
 - XP and levels per skill, with level gates on better resources and tools

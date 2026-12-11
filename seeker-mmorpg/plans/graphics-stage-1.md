@@ -1,8 +1,19 @@
 # Graphics for stage 1: seeing far, for almost nothing
 
-Status: decided on 2026-12-11. Nothing built and nothing measured. Every number about
-our own renderer below is arithmetic or an estimate, and is marked. The numbers about Low
-Pass are read from its code.
+Status: partly overtaken on 2026-12-11. The first playable version is drawn with **three.js**
+and a camera **behind the character**, not with our own renderer and a tilted camera from
+above. Why is in [DECISIONS.md](DECISIONS.md), "The client". What is built is a plain scene:
+the land as one mesh, instanced trees and rocks, box figures, fog.
+
+What still holds from this file: the look (low-poly, flat colours), box figures made from
+code, a camera that turns freely, and the ideas for seeing far (the four rings, things that
+must be seen from far, movers given to the graphics card as courses). None of those is
+built. They are what to reach for when the world is larger than one small map, and they can
+be built on three.js or under it. What no longer holds: "no library", the 25 KB renderer,
+the bench page as the first step, and the 2D pictures as the fallback.
+
+Nothing below is measured. Every number about our own renderer is arithmetic or an
+estimate, and is marked. The numbers about Low Pass are read from its code.
 
 This is the drawing plan for [stage 1](stage-1-solo.md). The three open questions at the
 end are answered, and the other plans have been brought in line. How the same renderer

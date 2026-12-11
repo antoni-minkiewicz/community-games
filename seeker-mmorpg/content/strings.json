@@ -2,12 +2,33 @@
   "game": "Seeker MMORPG",
   "place": "The settlement",
   "items": {
-    "berries": { "name": "Frost berries", "about": "Pale and sour. They keep for ever in this cold." },
-    "shard": { "name": "Rime shard", "about": "A sliver of clear ice that does not melt in the hand." }
+    "berries": {
+      "name": "Frost berries",
+      "about": "Pale and sour. They keep for ever in this cold."
+    },
+    "shard": {
+      "name": "Rime shard",
+      "about": "A sliver of clear ice that does not melt in the hand."
+    }
   },
-  "skills": { "forage": { "name": "Foraging" } },
-  "nodes": { "shrub": { "name": "Frost shrub", "used": "Picked bare" } },
-  "props": { "pine": "Pine", "boulder": "Boulder", "fire": "Fire pit", "post": "Post", "crate": "Crate" },
+  "skills": {
+    "forage": {
+      "name": "Foraging"
+    }
+  },
+  "nodes": {
+    "shrub": {
+      "name": "Frost shrub",
+      "used": "Picked bare"
+    }
+  },
+  "props": {
+    "pine": "Pine",
+    "boulder": "Boulder",
+    "fire": "Fire pit",
+    "post": "Post",
+    "crate": "Crate"
+  },
   "notes": {
     "1": "You cannot reach that.",
     "2": "Your backpack is full.",
@@ -15,5 +36,22 @@
     "4": "That did not work.",
     "5": "Your level is too low for that."
   },
-  "you": "You"
+  "you": "You",
+  "ui": {
+    "pick": "Pick",
+    "take": "Take",
+    "picking": "Picking…",
+    "tooFar": "Too far away.",
+    "backpack": "Backpack",
+    "drop": "Drop",
+    "talk": "Press Enter to talk",
+    "export": "Export save",
+    "import": "Import save",
+    "help": "WASD to move · drag to look · wheel to zoom · E to use",
+    "helpTouch": "Left thumb to move · drag to look · pinch to zoom",
+    "otherTab": "The game is open in another tab.",
+    "takeOver": "Play here instead",
+    "lost": "The game was opened in another tab. This one has stopped.",
+    "close": "Close"
+  }
 }
