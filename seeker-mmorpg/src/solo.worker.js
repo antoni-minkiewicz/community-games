@@ -5,7 +5,7 @@
 //
 // From the page:
 //   { t: 'list' }                              answer with the roster
-//   { t: 'create', name, cls, look }           a new Story character; answer 'created'
+//   { t: 'create', name, cls, look, past }         a new Story character; answer 'created'
 //   { t: 'setClass', id, cls }                 give a character made before classes its class
 //   { t: 'rollGo', card }                      make the test character from a roll, replacing the last
 //   { t: 'play', id }                          load that world, start the host, join; answer 'playing'
@@ -15,25 +15,31 @@
 //   { t: 'delete', id }                        remove a character and its world
 //   { t: 'export', id }                        answer 'export' with the file and its name
 //   { t: 'import', text, into }                into 'story' adds a character; into 'test' replaces it
-//   { t: 'send', m }  a protocol message       { t: 'save' }  save now
+//   { t: 'send', m }  a protocol message       { t: 'save', reply }  save now; with reply, answer 'saved'
 // To the page:
 //   { t: 'list', roster }  { t: 'created', id }  { t: 'playing', entry }  { t: 'atMenu' }
 //   { t: 'news', text }  { t: 'export', text, file }  { t: 'trouble', why, fatal }
+//   { t: 'saved', ok, fly }  after a save asked with reply: ok if it was kept; fly if nothing is kept here
 
 import { loadContent } from './load-content.js';
 import { createWorld, fromSave, unpackSave, toSave, packSave } from './sim/index.js';
 import { createHost } from './host/host.js';
 import * as R from './roster.js';
+import { testMapName, withTestMap } from './test-map.js';
+import { inflateBrowser } from './sim/land/png.js';
 
 const KEY = 'solo';
 const TICK_MS = 250;
 const CATCH_UP = 1200; // ticks run at once after the browser held the timer back: five minutes
 
-const read = async (f) => {
+const TEST = testMapName(self.location.search); // a test map: no save is read or written
+const fetchContent = async (f) => {
   const r = await fetch(new URL('../content/' + f, import.meta.url));
   if (!r.ok) throw new Error('could not load ' + f);
-  return r.text();
+  return r;
 };
+const read = withTestMap(async (f) => (await fetchContent(f)).text(), new URL('../', import.meta.url), TEST);
+const readBytes = !TEST ? async (f) => new Uint8Array(await (await fetchContent(f)).arrayBuffer()) : null;
 
 function db() {
   return new Promise((ok, no) => {
@@ -63,7 +69,9 @@ const early = [];
 const now = () => Date.now();
 
 async function start() {
-  content = await loadContent(read);
+  const t0 = performance.now();
+  content = await loadContent(read, readBytes, inflateBrowser);
+  console.info(`worker: content and map in ${Math.round(performance.now() - t0)} ms`);
   classes = JSON.parse(await read('classes.json')).classes;
   roster = await get('roster');
   if (!roster) {
@@ -80,7 +88,7 @@ const ready = start();
 async function play(id) {
   const e = roster.chars.find((c) => c.id === id);
   if (!e) throw new Error('That character is not here any more.');
-  const text = await get(R.worldKey(e));
+  const text = TEST ? null : await get(R.worldKey(e));
   const world = text ? fromSave(content, unpackSave(text)) : createWorld(content, (now() % 2147483647) | 0);
   run(e, world);
   R.played(roster, e.id, now());
@@ -126,16 +134,19 @@ async function stop() {
 }
 
 let saving = null;
+// Answers whether the world is kept: true when it was written, or had nothing new to write.
 async function save(force = false) {
-  if (!host || entry?.mode === 'fly' || (!host.dirty && !force)) return;
-  if (saving) { await saving; if (!force) return; }
+  if (!host || TEST || entry?.mode === 'fly') return false;
+  if (!host.dirty && !force) return true;
+  if (saving) { const ok = await saving; if (!force) return ok; }
   const h = host, e = entry;
   saving = (async () => {
-    try { await put([['roster', roster], [R.worldKey(e), h.save()]]); }
-    catch (err) { postMessage({ t: 'trouble', why: 'The game could not be saved in this browser: ' + (err?.message || err) }); }
+    try { await put([['roster', roster], [R.worldKey(e), h.save()]]); return true; }
+    catch (err) { postMessage({ t: 'trouble', why: 'The game could not be saved in this browser: ' + (err?.message || err) }); return false; }
   })();
-  await saving;
+  const ok = await saving;
   saving = null;
+  return ok;
 }
 
 // Refuses what would not load; returns the world's text.
@@ -175,6 +186,7 @@ const handlers = {
     else if (d.what === 'ship') host.spawnShip(session.p, d.design | 0, d.level | 0);
     else if (d.what === 'wear') host.setWear(session.p, Number(d.part) || 0);
     else if (d.what === 'go') host.goTo(session.p, d.x, d.y);
+    else if (d.what === 'level') host.levelUp(session.p);
   },
   delete: async (d) => {
     const e = roster.chars.find((c) => c.id === d.id);
@@ -206,7 +218,7 @@ const handlers = {
       return;
     }
     if (head.mode === 'test') throw new Error('That is a Test character. It can be opened in Test, not in Story.');
-    const e = R.addStory(roster, { name: R.freeName(head.name || nameInSave(file.text) || 'Wanderer', roster), cls: head.cls, look: head.look }, now());
+    const e = R.addStory(roster, { name: R.freeName(head.name || nameInSave(file.text) || 'Wanderer', roster), cls: head.cls, look: head.look, past: head.past }, now());
     await put([['roster', roster], [R.worldKey(e), file.text]]);
     postMessage({ t: 'created', id: e.id });
   },
@@ -221,7 +233,11 @@ function nameInSave(text) {
 onmessage = async (ev) => {
   const d = ev.data;
   if (d.t === 'send') { if (session) session.send(d.m); else early.push(d.m); return; }
-  if (d.t === 'save') { save(true); return; }
+  if (d.t === 'save') {
+    const fly = entry?.mode === 'fly';
+    save(true).then((ok) => { if (d.reply) postMessage({ t: 'saved', ok, fly }); });
+    return;
+  }
   try {
     await ready;
     await handlers[d.t]?.(d);

@@ -6,7 +6,8 @@
 //              stops for a few words with someone they know when they stand near
 //   wander  -> walk the stroll a tick at a time, then idle a while
 //   fight   -> close in on its foe and strike once a beat, until the foe is gone or it has
-//              strayed too far from home
+//              strayed too far from home. One with a heavy blow winds it up every so many
+//              blows: it stands still for some beats, then strikes hard at what is in front
 //   return  -> walk home, and be whole again on arriving
 //   dead    -> come back at home when the respawn tick comes
 //
@@ -120,13 +121,13 @@ function strollSpot(world, n, tick) {
   const k = kindOf(world, n);
   const map = world.content.map;
   const sp = world.content.spawns[n];
-  const home = map.label[sp.y * map.w + sp.x];
+  const home = map.areaAt(sp.x, sp.y);
   const who = NPC_BASE + n;
   for (let i = 0; i < 4; i++) {
     const r = rand(world.seed, tick, who, WHAT_WANDER * 16 + i);
     const tx = sp.x + ((r & 0xff) % (2 * k.wander + 1)) - k.wander;
     const ty = sp.y + (((r >>> 8) & 0xff) % (2 * k.wander + 1)) - k.wander;
-    if (!walkable(map, tx, ty) || map.label[ty * map.w + tx] !== home) continue;
+    if (map.areaAt(tx, ty) !== home || !home) continue;
     const x = tx * UNIT + 64 + ((r >>> 16) & 127), y = ty * UNIT + 64 + ((r >>> 24) & 127);
     if (hits(map, x, y, world.content.rules.radius)) continue;
     return [x, y];
@@ -158,11 +159,69 @@ function nearestPlayer(world, n, range) {
 
 export function startFight(world, ch, n, p, tick) {
   const N = world.npcs.cols;
+  const was = N.state[n];
   N.state[n] = NPC.FIGHT;
   N.target[n] = p + 1;
   if (N.swingAt[n] < tick + 2) N.swingAt[n] = tick + 2;
   emit(ch, chunkOfNpc(world, n), npcMessage(world, n));
   wake(world, n, tick + 1);
+  if (was !== NPC.FIGHT) rouse(world, ch, n, p, tick);
+}
+
+const ROUSE = 8 * UNIT; // those that wake with it, this close, wake when it does
+
+// It woke to fight: those of its home that wake with its kind come for the same player.
+function rouse(world, ch, n, p, tick) {
+  const N = world.npcs.cols;
+  const kind = world.content.spawns[n].kind;
+  for (let i = 0; i < world.content.spawns.length; i++) {
+    if (i === n || !npcAlive(world, i) || kindOf(world, i).wakesWith !== kind) continue;
+    if (N.state[i] !== NPC.IDLE && N.state[i] !== NPC.WANDER) continue;
+    if (dist(N.x[n], N.y[n], N.x[i], N.y[i]) > ROUSE) continue;
+    stand(world, ch, i, tick);
+    startFight(world, ch, i, p, tick);
+  }
+}
+
+// A blow from player p, softened by a hard front: a creature with one takes only part of
+// what lands from in front of it (its shell turns it); from the side or behind, all of it.
+export function throughFront(world, n, p, dmg) {
+  const k = kindOf(world, n);
+  if (!k.front || dmg <= 0) return dmg;
+  const N = world.npcs.cols, P = world.players.cols;
+  const d = dist(N.x[n], N.y[n], P.x[p], P.y[p]);
+  if (d && ((P.x[p] - N.x[n]) * N.fx[n] + (P.y[p] - N.y[n]) * N.fy[n]) / d < FRONT) return dmg;
+  return Math.max(1, Math.round((dmg * k.front) / 100));
+}
+
+const WHAT_DIVE = 39;
+
+// Struck and still standing. One that dives goes under at half its health, once a life, and
+// comes up somewhere else near home, out of reach for two beats.
+export function struck(world, ch, n, p, tick) {
+  const N = world.npcs.cols, P = world.players.cols, k = kindOf(world, n);
+  if (!k.dive || N.dived[n] || N.hurt[n] * 2 < k.hp) return;
+  const map = world.content.map, sp = world.content.spawns[n];
+  const area = map.areaAt(sp.x, sp.y);
+  let to = null;
+  for (let i = 0; i < 16 && !to; i++) {
+    const r = rand(world.seed, tick, NPC_BASE + n, WHAT_DIVE * 16 + i);
+    const tx = sp.x + ((r & 0xff) % 9) - 4, ty = sp.y + (((r >>> 8) & 0xff) % 9) - 4;
+    if (!walkable(map, tx, ty) || map.areaAt(tx, ty) !== area) continue;
+    const x = tx * UNIT + UNIT / 2, y = ty * UNIT + UNIT / 2;
+    if (hits(map, x, y, world.content.rules.radius)) continue;
+    if (i < 12 && dist(x, y, P.x[p], P.y[p]) < 3 * UNIT) continue; // somewhere else, not underfoot
+    to = [x, y];
+  }
+  if (!to) return;
+  N.dived[n] = 1; N.heavyAt[n] = 0; N.blows[n] = 0;
+  placeNpc(world, ch, n, to[0], to[1]);
+  face(N, n, P.x[p], P.y[p]);
+  emit(ch, chunkOfNpc(world, n), [S.DIVE, NPC_BASE + n, to[0], to[1]]);
+  emit(ch, chunkOfNpc(world, n), npcMessage(world, n));
+  const back = tick + 2 * world.content.rules.beat;
+  N.swingAt[n] = back;
+  wake(world, n, back);
 }
 
 // Struck by a player: it turns on them, unless it is already fighting someone still there.
@@ -209,6 +268,58 @@ function strike(world, ch, n, p, tick) {
   if (dmg) hurtPlayer(world, ch, p, dmg, tick);
 }
 
+// ---------------------------------------------------------------- the heavy blow
+
+const FRONT = 870; // of 1024: in front is within about 30 degrees of where it faces
+
+// Other players this close to it, to make the heavy blow grow with a crowd.
+function othersNear(world, n, p, range) {
+  const N = world.npcs.cols, P = world.players.cols;
+  const key = chunkOfNpc(world, n);
+  const cy = (key >> 8) & 255, cx = key & 255;
+  let count = 0;
+  for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) {
+    if (x < 0 || y < 0) continue;
+    for (const q of world.inChunk.get(y * 256 + x) || []) if (q !== p && validFoe(world, q) && dist(N.x[n], N.y[n], P.x[q], P.y[q]) <= range) count++;
+  }
+  return count;
+}
+
+// Nothing solid between two points (a crate, a wall): a step of a quarter tile at a time.
+function clearBetween(map, ax, ay, bx, by) {
+  const steps = Math.ceil(dist(ax, ay, bx, by) / (UNIT / 4));
+  for (let i = 1; i < steps; i++) {
+    const tx = (ax + (((bx - ax) * i) / steps | 0)) >> 8, ty = (ay + (((by - ay) * i) / steps | 0)) >> 8;
+    if (!walkable(map, tx, ty)) return false;
+  }
+  return true;
+}
+
+// It raises the blow: it stops where it is, facing its foe, and everyone near is told when it lands.
+function windUp(world, ch, n, p, tick) {
+  const N = world.npcs.cols, k = kindOf(world, n);
+  N.heavyAt[n] = tick + k.heavy.windup * world.content.rules.beat;
+  emit(ch, chunkOfNpc(world, n), [S.WINDUP, NPC_BASE + n, p, N.heavyAt[n]]);
+  wake(world, n, N.heavyAt[n]);
+}
+
+// It comes down: on whoever is still in reach, in front, with nothing in the way. Brace and
+// the rest soften it as they do any blow.
+function heavyBlow(world, ch, n, p, tick) {
+  const N = world.npcs.cols, P = world.players.cols, k = kindOf(world, n);
+  N.heavyAt[n] = 0;
+  const d = dist(N.x[n], N.y[n], P.x[p], P.y[p]);
+  const ahead = d === 0 || ((P.x[p] - N.x[n]) * N.fx[n] + (P.y[p] - N.y[n]) * N.fy[n]) / d >= FRONT;
+  let dmg = 0;
+  if (d <= world.content.rules.reach && ahead && clearBetween(world.content.map, N.x[n], N.y[n], P.x[p], P.y[p])) {
+    const crowd = k.group ? othersNear(world, n, p, 8 * UNIT) : 0;
+    dmg = Math.max(1, Math.round((k.hit * k.heavy.times * (100 + k.group * crowd)) / 10000));
+    dmg = softenBlow(world, ch, p, n, dmg, tick);
+  }
+  emit(ch, chunkOfNpc(world, n), [S.HIT, NPC_BASE + n, p, dmg, Math.max(0, maxHp(world, p) - P.hurt[p] - dmg)]);
+  if (dmg) hurtPlayer(world, ch, p, dmg, tick);
+}
+
 function fightTick(world, ch, n, tick) {
   const N = world.npcs.cols, P = world.players.cols;
   const k = kindOf(world, n);
@@ -217,14 +328,27 @@ function fightTick(world, ch, n, tick) {
   const reach = world.content.rules.reach;
   // the foe is gone, has left its ground, or it has strayed too far chasing them
   if (!validFoe(world, p) || dist(N.x[n], N.y[n], hx, hy) > k.leash * UNIT || dist(P.x[p], P.y[p], hx, hy) > k.leash * UNIT + reach) {
+    N.heavyAt[n] = 0;
     goHome(world, ch, n, tick);
+    return;
+  }
+  // winding up a heavy blow: it holds still until it lands
+  if (N.heavyAt[n]) {
+    if (tick < N.heavyAt[n]) { wake(world, n, N.heavyAt[n]); return; }
+    heavyBlow(world, ch, n, p, tick);
+    N.swingAt[n] = tick + world.content.rules.beat * k.every;
+    if (N.state[n] === NPC.FIGHT) wake(world, n, tick + 1);
     return;
   }
   const d = dist(N.x[n], N.y[n], P.x[p], P.y[p]);
   if (d <= reach) {
     stand(world, ch, n, tick);
     face(N, n, P.x[p], P.y[p]);
-    if (tick >= N.swingAt[n]) { strike(world, ch, n, p, tick); N.swingAt[n] = tick + world.content.rules.beat * k.every; }
+    if (tick >= N.swingAt[n]) {
+      if (k.heavy && ++N.blows[n] >= k.heavy.every) { N.blows[n] = 0; windUp(world, ch, n, p, tick); return; }
+      strike(world, ch, n, p, tick);
+      N.swingAt[n] = tick + world.content.rules.beat * k.every;
+    }
     if (N.state[n] === NPC.FIGHT) wake(world, n, tick + 1);
     return;
   }
@@ -322,6 +446,20 @@ function sociable(world, ch, n, tick) {
   return startChat(world, ch, n, tick);
 }
 
+// Is any player within AWAKE chunks of it? A creature with nobody near stands still: on the
+// land it would otherwise walk ground nobody has made yet (land/landmap.js makes chunks as
+// asked). The people, who are few and live by the camp, go about their day regardless.
+const AWAKE = 4;
+function anyoneNear(world, n) {
+  const key = chunkOfNpc(world, n);
+  const cy = (key >> 8) & 255, cx = key & 255;
+  for (let y = cy - AWAKE; y <= cy + AWAKE; y++) for (let x = cx - AWAKE; x <= cx + AWAKE; x++) {
+    if (x < 0 || y < 0 || x > 255 || y > 255) continue;
+    if (world.inChunk.get(y * 256 + x)?.size) return true;
+  }
+  return false;
+}
+
 function think(world, ch, n, tick) {
   const N = world.npcs.cols;
   const k = kindOf(world, n);
@@ -334,7 +472,7 @@ function think(world, ch, n, tick) {
   if (k.barks && roll(world.seed, tick, who, WHAT_BARK, k.talk ? 5000 : 9000)) {
     emit(ch, chunkOfNpc(world, n), [S.BARK, who, rand(world.seed, tick, who, WHAT_BARK + 1) % k.barks, BARK.SELF, -1]);
   }
-  if (k.wander && roll(world.seed, tick, who, WHAT_GO, k.aggro ? 14000 : k.talk ? 24000 : 40000)) {
+  if (k.wander && roll(world.seed, tick, who, WHAT_GO, k.aggro ? 14000 : k.talk ? 24000 : 40000) && (k.talk || anyoneNear(world, n))) {
     const spot = strollSpot(world, n, tick);
     if (spot) {
       N.state[n] = NPC.WANDER;
@@ -358,7 +496,7 @@ export function dueNpc(world, ch, n, tick) {
       if (!walk(world, ch, n)) { wake(world, n, tick + 1); return; }
       const [hx, hy] = npcHome(world, n);
       if (dist(N.x[n], N.y[n], hx, hy) > UNIT) placeNpc(world, ch, n, hx, hy); // stuck on the way: home at once
-      N.state[n] = NPC.IDLE; N.hurt[n] = 0;
+      N.state[n] = NPC.IDLE; N.hurt[n] = 0; N.dived[n] = 0;
       emit(ch, chunkOfNpc(world, n), npcMessage(world, n));
       wake(world, n, tick + 20);
       return;
@@ -385,6 +523,7 @@ export function killNpc(world, ch, n, p, tick) {
   });
   unindexNpc(world, n, key);
   N.state[n] = NPC.DEAD; N.target[n] = 0; N.hurt[n] = 0; N.wOn[n] = 0; N.wx[n] = 0; N.wy[n] = 0;
+  N.blows[n] = 0; N.heavyAt[n] = 0; N.dived[n] = 0;
   if (!world.content.spawns[n].trial) wake(world, n, tick + Math.max(1, k.respawn));
   questKill(world, ch, p, world.content.spawns[n].kind);
   addClassXp(world, ch, p, k.xp);

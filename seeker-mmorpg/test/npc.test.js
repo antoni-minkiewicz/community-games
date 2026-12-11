@@ -1,13 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { content } from './helpers.js';
+import { content, campContent } from './helpers.js';
 import { createWorld, step, enterWorld, newChanges, hashWorld, toSave, fromSave, packSave, unpackSave, advance, C, S, NPC, NPC_BASE, DIALOG } from '../src/sim/index.js';
 import { rebuild, npcHome } from '../src/sim/world.js';
 import { hits, dist, UNIT } from '../src/sim/motion.js';
 import { walkable } from '../src/sim/map.js';
+import { SPIRIT } from '../src/sim/content.js';
 import { createHost } from '../src/host/host.js';
 
-const spawnOf = (id) => content.spawns.findIndex((s) => s.id === id);
+const spawnOf = (id, c = content) => c.spawns.findIndex((s) => s.id === id);
+// the n-th (from 0) spawn of a kind: creatures are named by where they live, not numbered
+const kindAt = (kind, n = 0, c = content) => c.spawns.map((s, i) => (s.kind === c.npcKindId[kind] ? i : -1)).filter((i) => i >= 0)[n];
 const mid = (t) => t * UNIT + UNIT / 2;
 
 // A player set down at a spot (in units), with the world's indexes made to match.
@@ -22,13 +25,13 @@ function besideNpc(world, n) {
   const N = world.npcs.cols;
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
     const x = N.x[n] + dx * 200, y = N.y[n] + dy * 200;
-    if (!hits(content.map, x, y, content.rules.radius)) return [x, y];
+    if (!hits(world.content.map, x, y, world.content.rules.radius)) return [x, y];
   }
   throw new Error('no room beside npc ' + n);
 }
 
-function setup(seed = 7) {
-  const world = createWorld(content, seed);
+function setup(seed = 7, c = content) {
+  const world = createWorld(c, seed);
   const ch = newChanges();
   const p = enterWorld(world, ch, 'ana', 'Ana');
   return { world, p };
@@ -41,16 +44,21 @@ const run = (world, ticks, intents = () => [], until = null) => {
 };
 const told = (chs, p, kind) => chs.flatMap((ch) => (ch.player.get(p) || []).filter((m) => m[0] === kind));
 
-test('every spawn stands on open ground that can be walked to from the camp', () => {
+// (That every creature's home can be walked to from the landing is made sure of when the
+// strip's index is made: tools/strip-index.mjs leaves out the homes it cannot reach.)
+test('every spawn stands on open ground, and the people stand near the camp', () => {
   const map = content.map;
   const [sx, sy] = content.rules.start;
-  const camp = map.label[sy * map.w + sx];
   for (const sp of content.spawns) {
+    if (sp.trial) continue;
     assert.ok(walkable(map, sp.x, sp.y), `${sp.id} stands on open ground`);
-    assert.equal(map.label[sp.y * map.w + sp.x], camp, `${sp.id} can be reached from the camp`);
     assert.ok(!hits(map, mid(sp.x), mid(sp.y), content.rules.radius), `${sp.id} is not inside anything`);
   }
-  for (const q of content.quests) assert.ok(content.npcKinds[q.giver].talk, `${q.id}'s giver can be talked to`);
+  for (const id of ['olun', 'ise', 'maro', 'fen', 'tam']) {
+    const sp = content.spawns[spawnOf(id)];
+    assert.ok(Math.hypot(sp.x - sx, sp.y - sy) < 40, `${id} stands near the camp`);
+  }
+  for (const q of content.quests) assert.ok(q.giver === SPIRIT || content.npcKinds[q.giver].talk, `${q.id}'s giver can be talked to`);
 });
 
 test('people and creatures wander near home, never into anything, and a watcher can follow them', () => {
@@ -95,7 +103,7 @@ test('people and creatures wander near home, never into anything, and a watcher 
 
 test('a marten fought to the end drops its pelt, gives experience, and comes back at home', () => {
   const { world, p } = setup();
-  const n = spawnOf('marten');
+  const n = kindAt('marten');
   const N = world.npcs.cols, P = world.players.cols;
   // level the fighter a little so the test is not a coin toss
   P.xp[p * content.skills.length + content.skillId.fight] = content.levels[6];
@@ -115,9 +123,12 @@ test('a marten fought to the end drops its pelt, gives experience, and comes bac
   assert.equal(N.hurt[n], 0, 'whole again');
 });
 
+// Thornbacks live on the burn of the scar, in the hot ground; this one is the nearest.
 test('a thornback comes for whoever is near; standing still against it, you wake by the fire', () => {
-  const { world, p } = setup(11);
-  const n = spawnOf('thornback');
+  const { world, p } = setup(11, content);
+  const [sx0, sy0] = content.rules.start;
+  const n = content.spawns.map((s, i) => [i, s]).filter(([, s]) => s.kind === content.npcKindId.thornback)
+    .sort((a, b) => Math.hypot(a[1].x - sx0, a[1].y - sy0) - Math.hypot(b[1].x - sx0, b[1].y - sy0))[0][0];
   const P = world.players.cols;
   putAt(world, p, ...besideNpc(world, n));
   const chs = run(world, 600);
@@ -195,7 +206,7 @@ test('the first quest, from Warden Ise to the end, then the next one opens', () 
 test('people, creatures, health and quests survive a save mid-fight, and the world carries on the same', () => {
   const a = setup(5), b = setup(5);
   for (const w of [a, b]) {
-    const n = spawnOf('marten-2');
+    const n = kindAt('marten', 1);
     w.world.players.cols.hurt[w.p] = 4;
     w.world.players.cols.quest[w.p * content.quests.length + content.questId['first-watch']] = 2;
     w.world.players.cols.healAt[w.p] = w.world.tick + 3;
@@ -204,7 +215,7 @@ test('people, creatures, health and quests survive a save mid-fight, and the wor
     run(w.world, 13);
   }
   const text = packSave(toSave(b.world));
-  assert.match(text, /"npc":"marten-2"/);
+  assert.ok(text.includes(`"npc":"${content.spawns[kindAt('marten', 1)].id}"`));
   assert.match(text, /"first-watch":\[2,0\]/);
   const c = fromSave(content, unpackSave(text));
   assert.equal(hashWorld(c), hashWorld(b.world), 'nothing lost in the save');

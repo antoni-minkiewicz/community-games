@@ -1,6 +1,8 @@
 // Ships: built at the bench by the landing pad out of what the old wreck left (hull plate,
 // wire, sealant, cells), upgraded there, mended there or beside the ship, boarded by its
-// ramp, flown, and landed wherever the ground is clear.
+// ramp, flown, and landed wherever the ground is clear. Flown too low it scrapes the trees,
+// and a hard strike, or a hull worn out in the air, brings it down: it comes to rest on the
+// nearest open ground, its hull worn out, and flies again only once mended.
 //
 // The rules never fly a ship. While it flies its owner's page moves it, and the rules only
 // know that it is up and since which tick: the hull wears by the minute in the air, counted
@@ -92,7 +94,7 @@ function nearBench(world, p) {
   const map = world.content.map, P = world.players.cols, r = world.content.ships.benchReach;
   const tx = P.x[p] >> SHIFT, ty = P.y[p] >> SHIFT, k = Math.ceil(r / UNIT) + 1;
   for (let b = ty - k; b <= ty + k; b++) for (let a = tx - k; a <= tx + k; a++) {
-    if (!inMap(map, a, b) || map.propNames[map.prop[b * map.w + a]] !== 'bench') continue;
+    if (map.propNames[map.propAt(a, b)] !== 'bench') continue;
     if (dist(P.x[p], P.y[p], a * UNIT + UNIT / 2, b * UNIT + UNIT / 2) <= r) return true;
   }
   return false;
@@ -221,11 +223,20 @@ export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
       told(world, ch, p);
       return true;
     }
-    case SHIP_DO.LAND: {
+    case SHIP_DO.STRIKE: {
+      // the page felt the trees: the hull wears by that much (a strike never brings it down
+      // here: the page asks CRASH for that)
+      if (P.aboard[p] !== SHIP_STATE.FLYING || !Number.isInteger(a) || a <= 0) return false;
+      P.wear[p] = Math.min(sh.most - 1, P.wear[p] + Math.min(a, sh.strikeMost));
+      told(world, ch, p);
+      return true;
+    }
+    case SHIP_DO.LAND:
+    case SHIP_DO.CRASH: {
       if (P.aboard[p] !== SHIP_STATE.FLYING) return false;
       if (![a, b, c, d].every((v) => Number.isInteger(v) && Math.abs(v) < 0x1000000)) return false;
       if (!canLand(world, a, b, c, d)) return bad(NOTE.CANNOT_LAND);
-      P.wear[p] = wearNow(world, p, tick);
+      P.wear[p] = op === SHIP_DO.CRASH ? sh.most : wearNow(world, p, tick);
       P.aboard[p] = SHIP_STATE.ABOARD;
       P.flewAt[p] = 0;
       const before = chunkKeyAt(world.content, 0, P.sx[p], P.sy[p]);
@@ -241,6 +252,29 @@ export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
     default:
       return false;
   }
+}
+
+// The open ground nearest (x, y) where a ship may stand, between r0 and r1 units out: the
+// ship's own facing (fx, fy) tried first, then the four ways. [x, y, fx, fy], or null.
+const HEADS = [[1024, 0], [0, 1024], [-1024, 0], [0, -1024]];
+export function clearSpotNear(world, x, y, r0, r1, fx = 0, fy = 0) {
+  const own = fx || fy ? [norm(fx, fy)] : [];
+  for (let r = r0; r <= r1; r += UNIT) {
+    const n = Math.max(1, Math.min(96, Math.round((r / UNIT) * 3)));
+    for (let k = 0; k < n; k++) {
+      const t = (k / n) * Math.PI * 2;
+      const px = x + Math.round(Math.cos(t) * r), py = y + Math.round(Math.sin(t) * r);
+      for (const [hx, hy] of [...own, ...HEADS]) if (canLand(world, px, py, hx, hy)) return [px, py, hx, hy];
+    }
+  }
+  return null;
+}
+
+// Where a ship brought down at (x, y), facing (fx, fy), comes to rest: the nearest open ground,
+// however far (the pad if nothing nearer).
+export function crashSite(world, x, y, fx, fy) {
+  const map = world.content.map, pad = world.content.ships.pad;
+  return clearSpotNear(world, x, y, 0, Math.min(map.w + map.h, 320) * UNIT, fx, fy) || [pad.x, pad.y, pad.f[0], pad.f[1]];
 }
 
 // Joining while aboard a ship that was flying when the world was saved: it came down where
@@ -282,16 +316,7 @@ export function spawnShip(world, ch, p, design, level, tick) {
   const bad = (code) => { tell(ch, p, [S.NOTE, code]); return false; };
   if (!sh || !sh.designs[design]) return false;
   if (P.aboard[p]) return bad(NOTE.NOT_HERE);
-  // rings outward from the player; for each spot, the four headings, the ramp's foot facing them
-  const HEADS = [[1024, 0], [0, 1024], [-1024, 0], [0, -1024]];
-  let at = null;
-  for (let r = 6 * UNIT; r <= 40 * UNIT && !at; r += UNIT) {
-    for (let k = 0; k < 24 && !at; k++) {
-      const a = (k / 24) * Math.PI * 2;
-      const x = P.x[p] + Math.round(Math.cos(a) * r), y = P.y[p] + Math.round(Math.sin(a) * r);
-      for (const [fx, fy] of HEADS) if (canLand(world, x, y, fx, fy)) { at = [x, y, fx, fy]; break; }
-    }
-  }
+  const at = clearSpotNear(world, P.x[p], P.y[p], 6 * UNIT, 40 * UNIT);
   if (!at) return bad(NOTE.CANNOT_LAND);
   const before = P.ship[p] ? chunkKeyAt(world.content, 0, P.sx[p], P.sy[p]) : null;
   P.shipOwn[p] |= 1 << design;

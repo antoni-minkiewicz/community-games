@@ -3,6 +3,7 @@ import { Builder, mat } from '../build.js';
 import { shipMaterial } from '../materials.js';
 import { damp, clamp, smoothstep, TAU, mixHex } from './math.js';
 import { Hull, DOOR } from './hull.js';
+import { formParts } from './forms/index.js';
 
 // A ship's outside, from Low Pass (ship/ship.js, MIT OR Apache-2.0): Seeker technology as the
 // Codex describes it, dark and minimal, grown over like a vine. The Seed is a long black hull,
@@ -137,7 +138,7 @@ function mothWing(b, sd, cx, cy, cz, rx, rz, dih, look) {
 }
 
 // The wings, by kind, and where their lights are.
-function finGeometry(H, look) {
+function finGeometry(H, look, withCore = true) {
   const b = new Builder();
   const nav = [];
   const Z = (z) => H.zOf(z);
@@ -193,9 +194,11 @@ function finGeometry(H, look) {
     }
     nav.push([Rr, 1.45, zr - 1.4], [-Rr, 1.45, zr - 1.4], [0, 1.45 + Rr, zr - 1.4]);
   }
-  // the tail housing around the core
-  b.torus(1.05, 0.32, 6, 14, mat(0, 1.55, H.coreZ + 0.15), 0x0f0e16);
-  b.cyl(1.25, 1.25, 0.6, 14, mat(0, 1.55, H.coreZ + 0.4, Math.PI / 2, 0, 0), look.belly, 0, true);
+  // the tail housing around the core (unless the form puts its own stone there)
+  if (withCore) {
+    b.torus(1.05, 0.32, 6, 14, mat(0, 1.55, H.coreZ + 0.15), 0x0f0e16);
+    b.cyl(1.25, 1.25, 0.6, 14, mat(0, 1.55, H.coreZ + 0.4, Math.PI / 2, 0, 0), look.belly, 0, true);
+  }
   // the scanner eye at the nose, under the chin
   const chin = H.hullPoint(H.zOf(11.2), -Math.PI / 2);
   b.sphere(0.42, 8, 6, mat(0, chin[1] + 0.25, chin[2]), 0x0f0e16);
@@ -222,9 +225,10 @@ function finGeometry(H, look) {
   return { geo: b.build(), nav, lens: [0, chin[1] + 0.23, chin[2] + 0.35] };
 }
 
-function coreGeometry(H, look) {
+function coreGeometry(H, look, withCore = true) {
   const b = new Builder();
-  b.ico(0.82, 1, mat(0, 1.55, H.coreZ), lift(look.core, 0.6), 3.0);
+  if (withCore) b.ico(0.82, 1, mat(0, 1.55, H.coreZ), lift(look.core, 0.6), 3.0);
+  else b.box(0.01, 0.01, 0.01, mat(0, 1.55, H.coreZ), 0, 0);
   return b.build();
 }
 
@@ -286,13 +290,21 @@ function landingGeometry(H, look, low) {
 // every part of a design's outside, for the ship and for its portrait in the SHOP
 export function exteriorParts(design) {
   const H = new Hull(design.hull), look = design.look;
-  const fins = finGeometry(H, look);
-  return { H, hull: hullGeometry(H, look), ribs: ribGeometry(H, look), fins: fins.geo, core: coreGeometry(H, look), nav: navGeometry(fins.nav), lens: lensGeometry(fins.lens, look) };
+  const form = formParts(design, H);
+  const fins = finGeometry(H, look, form.core);
+  return {
+    H, hull: hullGeometry(H, look), ribs: ribGeometry(H, look), fins: fins.geo, core: coreGeometry(H, look, form.core),
+    nav: navGeometry([...fins.nav, ...form.nav]), lens: lensGeometry(fins.lens, look), form: form.still, floats: form.floats,
+  };
 }
 
 
 const CLEARANCE = 9; // over the treetops ahead
 const CLIMB = 0.45; // the steepest it climbs (a ridge ahead is seen this far off)
+const LOW = 6; // how far under its usual height the pilot may take it (3 m over the trees)
+const HIGH = 70; // and how far over
+const KEEL = 1.5; // the hull's underside, under its middle: lower and it is in the trees
+const SINK = 2.5; // m/s: a hull worn out in the air cannot hold its height
 
 export class Ship {
   constructor(scene, design) {
@@ -318,12 +330,22 @@ export class Ship {
     if (this.design === design) return;
     this.design = design;
     for (const m of this._parts || []) { m.parent.remove(m); m.geometry.dispose(); }
+    for (const f of this.floats || []) this.exterior.remove(f.g);
     for (const g of this._landing || []) { this.exterior.remove(g); g.traverse((o) => o.geometry && o.geometry.dispose()); }
     const P = exteriorParts(design);
     this.H = P.H;
     this.span = P.fins.boundingBox.max.x;
     const mesh = (g, m, parent = this.exterior) => { const x = new THREE.Mesh(g, m); parent.add(x); return x; };
     this._parts = [mesh(P.hull, this.hullMat), mesh(P.ribs, this.sideMat), mesh(P.fins, this.sideMat), mesh(P.nav, this.navMat), mesh(P.lens, this.coreMat), mesh(P.core, this.coreMat)];
+    if (P.form) this._parts.push(mesh(P.form, this.sideMat));
+    // the form's floating parts: each in its own group, placed at its rest and moved in sync()
+    this.floats = P.floats.map((f, i) => {
+      const g = new THREE.Group();
+      g.position.set(f.at[0], f.at[1], f.at[2]);
+      this.exterior.add(g);
+      this._parts.push(mesh(f.geo, this.sideMat, g));
+      return { g, at: f.at, bob: f.bob ?? 0.15, rate: f.rate ?? 0.25, spin: f.spin ?? 0, axis: f.axis || 'y', phase: f.phase ?? i * 1.7 };
+    });
     const Lg = landingGeometry(this.H, design.look, -P.hull.boundingBox.min.y);
     this.rest = Lg.rest;
     this.legs = Lg.legs.map(({ geo, at }) => { const g = new THREE.Group(); g.position.set(at[0], at[1], at[2]); g.add(new THREE.Mesh(geo, this.gearMat)); return g; });
@@ -366,11 +388,15 @@ export class Ship {
   forward() { return [Math.sin(this.heading), Math.cos(this.heading)]; }
 
   // The height it keeps: over the canopy ahead (canopy(x, z) in meters), climbing a ridge
-  // early, plus the height the pilot asked for.
+  // early, plus the height the pilot asked for. Taken under its usual height the ship looks
+  // less far ahead (at the lowest, a quarter as far): the pilot flies it by eye down there,
+  // and a ridge or the forest's edge comes up fast.
   target(canopy) {
     const [fx, fz] = this.forward();
+    const reach = this.lift >= 0 ? 1 : 0.25 + 0.75 * Math.max(0, 1 + this.lift / LOW);
     let top = -Infinity;
-    for (const d of [0, 20, 40, 70, 110, 160, 220]) {
+    for (const step of [0, 20, 40, 70, 110, 160, 220]) {
+      const d = step * reach;
       const w = 1 - d / 300, c = canopy(this.x + fx * d, this.z + fz * d);
       top = Math.max(top, c - (1 - w) * 14, c - d * CLIMB);
     }
@@ -378,13 +404,21 @@ export class Ship {
   }
 
   // Fly for dt seconds. steer -1 (left) to 1 (right); boosting: W held; climb: -1, 0, 1.
-  // fly: { speed, boost, turn } (upgrades counted); canopy(x, z): the treetops, in meters.
+  // fly: { speed, boost, turn, high, failing } (upgrades counted; high: how far over its usual
+  // height it may climb, HIGH if not given; failing: the hull is worn out);
+  // canopy(x, z): the treetops, in meters. Returns how deep it went into the trees (meters,
+  // 0 if it did not touch them); it is put back on top of them.
   fly(dt, steer, boosting, climb, fly, canopy) {
     this._t += dt;
     this.boost = damp(this.boost, boosting ? 1 : 0, boosting ? 1.4 : 0.9, dt);
     const want = fly.speed * (1 + fly.boost * this.boost);
     this.speed = damp(this.speed, want, 1.2, dt);
-    this.lift = clamp(this.lift + climb * dt * 9, 0, 70);
+    // a failing hull sinks whatever the pilot asks; holding Space only slows it
+    if (fly.failing) this.lift -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * 9;
+    const high = fly.high ?? HIGH;
+    if (!fly.failing) this.lift = clamp(this.lift + climb * dt * 9, -LOW, Math.max(high, this.lift));
+    // over a low ceiling (a ship flown higher before it), it eases down to it
+    if (this.lift > high) this.lift = Math.max(high, this.lift - dt * 9);
     // heading grows toward +x, which is to the left when facing +z: steering right turns it down
     this.yawRate = damp(this.yawRate, -clamp(steer, -1, 1) * fly.turn, 2.0, dt);
     this.heading += this.yawRate * dt;
@@ -398,10 +432,12 @@ export class Ship {
     this.vy += (err * k * k - 2 * k * this.vy) * dt;
     this.vy = clamp(this.vy, -9, Math.max(12, this.speed * 0.6));
     this.y += this.vy * dt;
-    // never into the trees under it
-    const floor = canopy(this.x, this.z) + 3;
-    if (this.y < floor) { this.y = floor; this.vy = Math.max(this.vy, 0); }
+    // into the trees under it? Then back on top of them, bounced up
+    const floor = canopy(this.x, this.z) + KEEL;
+    let depth = 0;
+    if (this.y < floor) { depth = floor - this.y; this.y = floor; this.vy = Math.max(this.vy, 0) + Math.min(6, depth * 2); }
     this.pitch = damp(this.pitch, clamp(-this.vy / Math.max(6, this.speed), -0.25, 0.3), 1.6, dt);
+    return depth;
   }
 
   // Place the model; time in seconds.
@@ -415,6 +451,11 @@ export class Ship {
     this.coreMat.uniforms.uPulse.value = pulse;
     this.coreMat.uniforms.uEmisBoost.value = 1 + this.boost * 1.6;
     this.navMat.uniforms.uPulse.value = (beat % 2) < 0.25 ? 1.0 : 0.15;
+    // the floating parts drift on nothing, and the turning ones turn
+    for (const f of this.floats) {
+      f.g.position.y = f.at[1] + Math.sin(time * f.rate * TAU + f.phase) * f.bob;
+      if (f.spin) f.g.rotation[f.axis] = time * f.spin;
+    }
   }
 
   // a point in ship space, into the world (meters)

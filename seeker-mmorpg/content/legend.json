@@ -85,7 +85,11 @@
     "l": { "tile": "tundra", "blocked": true, "node": "locker", "round": 90 },
     "v": { "tile": "stone", "blocked": true, "prop": "vat", "round": 90 },
     "o": { "tile": "tundra", "blocked": true, "prop": "cairn", "round": 60 },
-    "u": { "tile": "water", "blocked": true, "prop": "boat" }
+    "u": { "tile": "water", "blocked": true, "prop": "boat" },
+    "q": { "tile": "deck", "blocked": true, "node": "tins", "round": 90 },
+    "A": { "tile": "deck", "blocked": true, "prop": "locker", "node": "page", "round": 90 },
+    "X": { "tile": "deck", "blocked": true, "prop": "crate", "node": "ledger" },
+    "y": { "tile": "deck", "blocked": true, "prop": "shelf", "node": "husk", "round": 90 }
   },
   "props": {
     "pine": { "h": 30, "w": 6, "shape": "conifer", "color": "moss2" },
@@ -114,6 +118,8 @@
     "nets": { "h": 1.6, "w": 1.5, "shape": "thing", "color": "moss3" },
     "gun": { "h": 2, "w": 1.5, "shape": "thing", "color": "stone0" },
     "bench": { "h": 0.5, "w": 2, "shape": "thing", "color": "moss4" },
-    "vat": { "h": 1.2, "w": 1.4, "shape": "thing", "color": "stone2" }
+    "vat": { "h": 1.2, "w": 1.4, "shape": "thing", "color": "stone2" },
+    "locker": { "h": 1.9, "w": 0.9, "shape": "thing", "color": "stone1" },
+    "shelf": { "h": 1.1, "w": 1.2, "shape": "thing", "color": "moss4" }
   }
 }

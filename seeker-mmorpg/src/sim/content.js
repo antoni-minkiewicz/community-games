@@ -4,6 +4,8 @@
 import { parseMap, walkable } from './map.js';
 import { hashString } from './table.js';
 import { WEAR, WEAR_PLACES } from './kinds.js';
+import { buildLandMap } from './land/landmap.js';
+import { CHUNK_VERSION } from './land/chunk.js';
 
 const KINDS = ['made', 'grown', 'kept', 'named'];
 
@@ -23,10 +25,13 @@ export function compileContent(raw) {
       if (!itemId[l.item]) throw new Error(`node "${id}" gives "${l.item}", which is not in items.json`);
       return [itemId[l.item], l.w | 0 || 1];
     });
+    // a thing to read (a page, a ledger): the page shows its words, and the rules give nothing
+    if (n.read) { nodeKinds.push({ id, read: true, item: 0, loot: [], lootTotal: 0, skill: 0, level: 0, uses: 0, respawn: 0, every: 0, xp: 0, chance: 0, chancePerLevel: 0, rareItem: 0, rareIn: 0 }); continue; }
     if (!loot.length && !itemId[n.item]) throw new Error(`node "${id}" gives "${n.item}", which is not in items.json`);
     if (skillId[n.skill] === undefined) throw new Error(`node "${id}" asks for the skill "${n.skill}", which is not in skills.json`);
     nodeKinds.push({
       id,
+      read: false,
       item: loot.length ? 0 : itemId[n.item], // one item, or a pick from the loot list
       loot,
       lootTotal: loot.reduce((a, l) => a + l[1], 0),
@@ -42,12 +47,18 @@ export function compileContent(raw) {
       rareIn: n.rare ? n.rare.in | 0 : 0,
     });
   }
-  const map = parseMap(raw.map, raw.legend, nodeKindId);
-  const { npcKinds, npcKindId, spawns } = compileNpcs(raw, itemId);
-  const { quests, questId } = compileQuests(raw, itemId, skillId, npcKindId);
+  // the map: the land's strip, made a chunk at a time, when there is a land; else a map file
+  // (a test map)
+  const land = raw.land;
+  const map = land ? buildLandMap(land, raw.legend, nodeKindId, land.plan.strip) : parseMap(raw.map, raw.legend, nodeKindId);
+  if (!land && raw.marks) map.marks = compileMarks(raw.marks, map); // a test map's own marks, if it has them
+  const { npcKinds, npcKindId, spawns } = compileNpcs(raw, itemId, map);
   const { classes, classId, abilityMax } = compileClasses(raw, itemId);
+  const { quests, questId } = compileQuests(raw, itemId, skillId, npcKindId, map, classes, classId);
+  // The opening's spots and trials stand at marks of the land; a map without them (a test
+  // map) has no opening.
   const opening = compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map);
-  const ships = compileShips(raw, itemId);
+  const ships = compileShips(raw, itemId, map);
   for (const k of npcKinds) if (k) k.gives = quests.map((q, i) => (q.giver === npcKindId[k.id] ? i : -1)).filter((i) => i >= 0);
   const { flags, flagId, exchanges } = compileDialogue(raw, { itemId, skillId, npcKindId, npcKinds, questId, quests });
   const r = raw.rules;
@@ -84,7 +95,7 @@ export function compileContent(raw) {
       kit,
       chunk: r.chunk | 0,
       sayLength: r.sayLength | 0,
-      start: r.start,
+      start: startOf(r.start, map), // a mark of the land
       hp: r.hp | 0,
       hpPerLevel: r.hpPerLevel | 0,
       regen: r.regen | 0,
@@ -94,7 +105,9 @@ export function compileContent(raw) {
       classHealth: r.classHealth | 0 || 120,
     },
     levels: levelTable(),
-    hash: hashString(0x811c9dc5, JSON.stringify(raw)),
+    // which land the map was cut from, and where: a save made on another starts again at the start
+    landId: land ? `${land.version}.${CHUNK_VERSION} ${map.ox},${map.oy}` : '',
+    hash: hashString(0x811c9dc5, JSON.stringify({ ...raw, land: land ? land.version : undefined })),
   };
 }
 
@@ -133,9 +146,61 @@ function compileItems(raw, skillId) {
   return { items, itemId };
 }
 
-// The people and creatures. A kind says what it is; a spawn says where one of them lives.
-// A spawn's id (its kind, and a number after the first) is what the save remembers it by.
-function compileNpcs(raw, itemId) {
+// A test map's marks (test/maps/<name>.marks.json): { name: [x, y] }, each on open ground,
+// so content names places the same way there as on the land.
+function compileMarks(marks, map) {
+  const out = {};
+  for (const [name, at] of Object.entries(marks)) {
+    if (name.startsWith('_')) continue;
+    const [x, y] = at;
+    if (!walkable(map, x, y)) throw new Error(`the mark "${name}" (${x}, ${y}) is not open ground`);
+    out[name] = [x, y];
+  }
+  return out;
+}
+
+// Where a mark is on this map: [x, y], or null for one the map cannot have (a mark of the land
+// outside the window, or any mark on a map with none). A name no map knows is an error.
+function markAt(raw, map, name, what) {
+  if (map.marks?.[name]) return map.marks[name];
+  if (raw.land ? !raw.land.marks[name] : map.marks) throw new Error(`${what} names the mark "${name}", which is not in the ${raw.land ? 'land' : 'map'}`);
+  return null;
+}
+
+// Several spawns at one mark stand a little apart: the n-th takes the n-th open tile around it
+// (in the same area), nearest first, the same every time.
+const AROUND = [[0, 0]];
+for (let r = 1; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r) AROUND.push([dx, dy]);
+AROUND.sort((a, b) => a[0] * a[0] + a[1] * a[1] - b[0] * b[0] - b[1] * b[1]);
+function spread(map, [x, y], taken) {
+  const area = map.areaAt(x, y);
+  for (const [dx, dy] of AROUND) {
+    const tx = x + dx, ty = y + dy;
+    if (!walkable(map, tx, ty) || map.areaAt(tx, ty) !== area || taken.has(ty * map.w + tx)) continue;
+    taken.add(ty * map.w + tx);
+    return [tx, ty];
+  }
+  return [x, y];
+}
+
+// rules.start: a tile [x, y], or the name of a mark. A map with no marks (a test map) starts
+// on the open tile nearest its middle.
+function startOf(start, map) {
+  if (Array.isArray(start)) return start;
+  if (map.marks?.[start]) return map.marks[start];
+  if (map.marks) throw new Error(`rules.start names the mark "${start}", which is not in the map`);
+  const cx = map.w >> 1, cy = map.h >> 1;
+  for (let r = 0; r < Math.max(map.w, map.h); r++) for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+    if (walkable(map, x, y)) return [x, y];
+  }
+  return [cx, cy];
+}
+
+// The people and creatures. A kind says what it is; a spawn says where one of them lives:
+// [kind, x, y], or [kind, "mark"] to stand at a mark. A spawn's id (its kind, and a number
+// after the first) is what the save remembers it by. On a land window the creatures come from
+// the window's homes, each with its own id (kind@x,y in land tiles).
+function compileNpcs(raw, itemId, map) {
   const npcKinds = [null];
   const npcKindId = {};
   const strings = raw.strings?.npcs || {};
@@ -150,6 +215,14 @@ function compileNpcs(raw, itemId) {
       defence: k.defence | 0,
       accuracy: k.accuracy | 0,
       aggro: k.aggro | 0, // tiles: it comes for anyone this close
+      boss: !!k.boss,
+      // a heavy blow: every so many blows it winds up for some beats instead, then strikes for
+      // times its hit (in hundredths) at whoever is still in reach in front of it
+      heavy: k.heavy ? { every: k.heavy.every | 0 || 4, windup: k.heavy.windup | 0 || 2, times: Math.round((k.heavy.times || 2) * 100) } : null,
+      group: Math.round((k.group || 0) * 100), // hundredths more of the heavy blow per other player near
+      front: k.front | 0, // hundredths of a blow it takes from in front (0: no hard front)
+      dive: !!k.dive, // at half health it goes under and comes up elsewhere near home, once a life
+      wakesWith: k.wakesWith || '', // a kind it rises with: when one of those starts a fight near, so does this
       leash: k.leash | 0, // tiles from home it will chase
       respawn: k.respawn | 0,
       xp: k.xp | 0,
@@ -169,42 +242,108 @@ function compileNpcs(raw, itemId) {
       tree: null, // their conversation, from dialogue.json
     });
   }
+  for (const k of npcKinds) if (k?.wakesWith) {
+    if (!npcKindId[k.wakesWith]) throw new Error(`npc "${k.id}" wakes with "${k.wakesWith}", which is not an npc kind`);
+    k.wakesWith = npcKindId[k.wakesWith];
+  } else if (k) k.wakesWith = 0;
   const spawns = [];
   const seen = {};
-  for (const [kind, x, y] of raw.npcs?.spawns || []) {
+  const taken = new Set(); // tiles a spawn at a mark already stands on
+  // The people stand at marks; on the land the creatures come from its homes.
+  for (let [kind, x, y] of raw.npcs?.spawns || []) {
     if (!npcKindId[kind]) throw new Error(`a spawn names "${kind}", which is not an npc kind`);
     if (npcKinds[npcKindId[kind]].trial) throw new Error(`a spawn names "${kind}", which only lives in a trial (opening.json)`);
+    if (typeof x === 'string') {
+      // a mark elsewhere in the land lives outside the window; a map without marks has none
+      const at = markAt(raw, map, x, 'a spawn');
+      if (!at) continue;
+      [x, y] = spread(map, at, taken);
+    }
     seen[kind] = (seen[kind] || 0) + 1;
     spawns.push({ id: seen[kind] === 1 ? kind : `${kind}-${seen[kind]}`, kind: npcKindId[kind], x: x | 0, y: y | 0 });
   }
+  // the land's creatures: one at each home of a kind npcs.json has
+  for (const o of map.homes || []) if (npcKindId[o.kind]) spawns.push({ id: o.id, kind: npcKindId[o.kind], x: o.x, y: o.y });
   return { npcKinds, npcKindId, spawns };
 }
 
 // Quests: a giver, what must be done first, steps, a reward. A step is one of
 //   { talk: npc }   { kill: npc kind, count }   { bring: item, count, to: npc }
-//   { go: "spot" } (your spirit's spot)   { trial: true }   { grow: true } (a piece at the vat)
-export const STEP = { TALK: 1, KILL: 2, BRING: 3, GO: 4, TRIAL: 5, GROW: 6 };
-function compileQuests(raw, itemId, skillId, npcKindId) {
+//   { have: item, count } (carry that many: done when they are in the pack)
+//   { go: "spot" } (your spirit's spot)   { go: "wreck.door" } (a mark: within rules.near tiles
+//   of it, or the step's own "near")   { trial: true }   { grow: true } (a piece at the vat)
+//   { away: mark, far: tiles } (as far as that from the mark, or farther)
+//   { use: ability, at: mark, near, face: mark, away: mark, far, hold: beats } (use one of the
+//     class's abilities: where at and near say, facing the mark face names within FACE_DEG,
+//     as far from away as far says; each of those only if given. With hold, then stay within
+//     near of at for that many beats; walking off means using it again)
+// Any step may also have: "gives" and "takes", { item: n } handed over and taken back as it is
+// done (a step that takes is not done without them); and "keep": { use: ability, every: beats }
+// (use it at least that often while on the step, from its start, or what the step before gave
+// is lost and that step must be done again: the stone goes cold).
+// A reward: { xp: { skill: n }, items: { item: n }, classXp: n, sets: flag or [flags] }. The
+// flags are those of the conversations (dialogue.json), so people can remember it. What the
+// giver hands over as you take the quest on: "onAccept": { items: { item: n } }.
+// "giver": "spirit" is your spirit: such a quest is for one class ("class"), from a class level
+// ("level"), and begins by itself when you come within the opening's near of its mark ("where").
+export const STEP = { TALK: 1, KILL: 2, BRING: 3, GO: 4, TRIAL: 5, GROW: 6, HAVE: 7, USE: 8, AWAY: 9 };
+export const SPIRIT = -1; // the giver of a quest your spirit gives
+export const FACE_DEG = 20;
+function compileQuests(raw, itemId, skillId, npcKindId, map, classes, classId) {
   const quests = [];
   const questId = {};
   const entries = Object.entries(raw.quests || {});
   entries.forEach(([id], i) => { questId[id] = i; });
   for (const [id, q] of entries) {
-    const npc = (name) => { if (!npcKindId[name]) throw new Error(`quest "${id}" names "${name}", which is not an npc kind`); return npcKindId[name]; };
-    const item = (name) => { if (!itemId[name]) throw new Error(`quest "${id}" names "${name}", which is not an item`); return itemId[name]; };
-    quests.push({
-      id,
-      giver: npc(q.giver),
-      needs: q.needs ? questId[q.needs] ?? (() => { throw new Error(`quest "${id}" needs "${q.needs}", which is not a quest`); })() : -1,
-      auto: !!q.auto, // begun by itself for a new Story character; while it runs, nobody offers another
-      steps: q.steps.map((s) => (s.talk ? { type: STEP.TALK, npc: npc(s.talk), count: 1 }
-        : s.kill ? { type: STEP.KILL, npc: npc(s.kill), count: s.count | 0 || 1 }
-          : s.go ? { type: STEP.GO, npc: -1, count: 1 }
+    const what = `quest "${id}"`;
+    const npc = (name) => { if (!npcKindId[name]) throw new Error(`${what} names "${name}", which is not an npc kind`); return npcKindId[name]; };
+    const item = (name) => { if (!itemId[name]) throw new Error(`${what} names "${name}", which is not an item`); return itemId[name]; };
+    const mark = (name) => markAt(raw, map, name, what);
+    const tiles = (n, or) => ((n ?? or) | 0 || or) * 256;
+    const spirit = q.giver === 'spirit';
+    const cls = q.class === undefined ? -1 : classId[q.class];
+    if (cls === undefined || (cls >= 0 && !classes[cls].answers)) throw new Error(`${what} is for "${q.class}", which is not a class that answers`);
+    if (spirit && cls < 0) throw new Error(`${what} is given by a spirit, so it names its class`);
+    const ability = (name) => {
+      const a = cls < 0 ? -1 : classes[cls].abilities.findIndex((x) => x.id === name);
+      if (a < 0) throw new Error(`${what} asks for "${name}", which is not an ability of ${q.class || 'its class (it names none)'}`);
+      return a;
+    };
+    const items = (o) => Object.entries(o || {}).map(([i, v]) => [item(i), v | 0 || 1]);
+    const one = (s) => (s.talk ? { type: STEP.TALK, npc: npc(s.talk), count: 1 }
+      : s.kill ? { type: STEP.KILL, npc: npc(s.kill), count: s.count | 0 || 1 }
+        : s.go === 'spot' ? { type: STEP.GO, npc: -1, count: 1 }
+          : s.go ? { type: STEP.GO, npc: -1, count: 1, mark: s.go, at: mark(s.go), near: tiles(s.near, raw.rules.near || 3) }
             : s.trial ? { type: STEP.TRIAL, npc: -1, count: 1 }
               : s.grow ? { type: STEP.GROW, npc: -1, count: 1 }
-                : { type: STEP.BRING, item: item(s.bring), count: s.count | 0 || 1, npc: npc(s.to) })),
+                : s.have ? { type: STEP.HAVE, npc: -1, item: item(s.have), count: s.count | 0 || 1 }
+                  : s.use ? {
+                    type: STEP.USE, npc: -1, count: 1, ability: ability(s.use),
+                    mark: s.at, at: s.at ? mark(s.at) : null, near: tiles(s.near, raw.rules.near || 3),
+                    face: s.face ? mark(s.face) : null, faceMark: s.face,
+                    away: s.away ? mark(s.away) : null, far: tiles(s.far, 0), hold: s.hold | 0,
+                  }
+                    : s.away ? { type: STEP.AWAY, npc: -1, count: 1, mark: s.away, at: mark(s.away), far: tiles(s.far, 1) }
+                      : { type: STEP.BRING, item: item(s.bring), count: s.count | 0 || 1, npc: npc(s.to) });
+    const steps = q.steps.map((s) => Object.assign(one(s), {
+      gives: items(s.gives), takes: items(s.takes),
+      keep: s.keep ? { ability: ability(s.keep.use), every: s.keep.every | 0 || 1 } : null,
+    }));
+    if (steps[0]?.keep) throw new Error(`${what} keeps something up on its first step, with no step before it to go back to`);
+    quests.push({
+      id,
+      giver: spirit ? SPIRIT : npc(q.giver),
+      needs: q.needs ? questId[q.needs] ?? (() => { throw new Error(`${what} needs "${q.needs}", which is not a quest`); })() : -1,
+      auto: !!q.auto, // begun by itself for a new Story character; while it runs, nobody offers another
+      cls: cls + 1, // 0 for any class
+      level: q.level | 0, // the class level it waits for
+      where: spirit ? mark(q.where) : null, // where your spirit gives it (null: not on this map)
+      steps,
       xp: Object.entries(q.reward?.xp || {}).map(([s, v]) => [skillId[s], v | 0]),
       items: Object.entries(q.reward?.items || {}).map(([i, v]) => [item(i), v | 0]),
+      classXp: q.reward?.classXp | 0,
+      acceptItems: Object.entries(q.onAccept?.items || {}).map(([i, v]) => [item(i), v | 0]),
+      sets: [].concat(q.reward?.sets || []), // flag names; compileDialogue makes them flags
     });
   }
   return { quests, questId };
@@ -247,13 +386,20 @@ function compileClasses(raw, itemId) {
 // asleep until their wave (systems/trial.js); their names say whose trial and which wave.
 function compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map) {
   const o = raw.opening;
-  if (!o) return null;
+  if (!o || !raw.land) return null; // a test map has no opening, even one with marks
+  // every place it names is a mark of the land, or [x, y]
+  const places = [o.arrive, ...Object.values(o.spots || {}).map((sp) => sp.at)];
+  if (places.some((a) => typeof a === 'string' && !map.marks?.[a])) {
+    if (!map.marks) return null;
+    throw new Error(`opening.json names the mark "${places.find((a) => typeof a === 'string' && !map.marks[a])}", which is not in the map`);
+  }
+  const where = (a) => (typeof a === 'string' ? map.marks[a] : a);
   const mid = (t) => t * 256 + 128;
   const spots = classes.map(() => null);
   for (const [id, sp] of Object.entries(o.spots || {})) {
     const c = classId[id];
     if (c === undefined || !classes[c].answers) throw new Error(`opening.json has a spot for "${id}", which is not a class that answers`);
-    const [sx, sy] = sp.at;
+    const [sx, sy] = where(sp.at);
     if (!walkable(map, sx, sy)) throw new Error(`the ${id} spot (${sx}, ${sy}) is not open ground`);
     const waves = sp.waves.map((w, wi) => {
       const first = spawns.length;
@@ -269,7 +415,7 @@ function compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map) {
     });
     spots[c] = { x: mid(sx), y: mid(sy), waves };
   }
-  const [ax, ay] = o.arrive;
+  const [ax, ay] = where(o.arrive);
   if (!walkable(map, ax, ay)) throw new Error(`opening.json arrives at (${ax}, ${ay}), which is not open ground`);
   return {
     arrive: [mid(ax), mid(ay)],
@@ -282,6 +428,14 @@ function compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map) {
     bondItems: Object.entries(o.bonded?.items || {}).map(([i, n]) => { if (!itemId[i]) throw new Error(`the opening gives "${i}", which is not an item`); return [itemId[i], n | 0]; }),
     spots,
   };
+}
+
+// Where a new ship stands: the mark it names, or [x, y]; a map without marks (a test map)
+// puts it on the start.
+function padOf(pad, map, dirs) {
+  const at = typeof pad.at === 'string' ? map.marks?.[pad.at] || (map.marks ? null : startOf(null, map)) : pad.at || [pad.x, pad.y];
+  if (!at) throw new Error(`ships.json's pad names the mark "${pad.at}", which is not in the map`);
+  return { x: at[0] * 256 + 128, y: at[1] * 256 + 128, f: dirs[pad.heading] || dirs.east };
 }
 
 // Class experience: from level L to L + 1 costs 50 L (L + 1). The total for level n is
@@ -297,7 +451,7 @@ export function classLevelOf(xp) {
 // fast a hull wears in flight and what mends it, where a new ship stands. Costs are lists
 // of [item, count]. How each design flies is for the page (the rules never fly it).
 export const UPGRADES = ['engine', 'wings', 'hull'];
-function compileShips(raw, itemId) {
+function compileShips(raw, itemId, map) {
   const S = raw.ships;
   if (!S) return null;
   const cost = (where, c) => Object.entries(c || {}).map(([i, n]) => {
@@ -310,12 +464,13 @@ function compileShips(raw, itemId) {
     designs,
     designId: Object.fromEntries(designs.map((d, i) => [d.id, i])),
     upgrades: UPGRADES.map((t) => (S.upgrades[t] || []).map((c, l) => cost(`the ${t} upgrade ${l + 1}`, c))),
-    pad: { x: S.pad.x * 256 + 128, y: S.pad.y * 256 + 128, f: dirs[S.pad.heading] || dirs.east },
+    pad: padOf(S.pad, map, dirs),
     benchReach: S.benchReach | 0,
     shipReach: S.shipReach | 0,
     most: S.wear.most | 0,
     perMinute: S.wear.perMinute | 0,
     hullEases: S.wear.hullEases | 0,
+    strikeMost: (S.wear.strikeMost ?? 300) | 0,
     repair: cost('mending', { sealant: S.repair.sealant, plate: S.repair.plate }),
     mends: S.repair.mends | 0,
   };
@@ -416,6 +571,8 @@ function compileDialogue(raw, { itemId, skillId, npcKindId, npcKinds, questId, q
     if (ks.some((k) => k !== ks[0] && k !== b)) throw new Error(`exchange "${id}" is for two people only`);
     return { id, a: ks[0], b, lines: ks.map((k) => (k === ks[0] ? 0 : 1)) };
   });
+  // flags a quest's reward sets are flags like any other, after those the people name
+  for (const q of quests) q.sets = q.sets.map((f) => { try { return flag(f); } catch { throw new Error(`quest "${q.id}" sets ${JSON.stringify(f)}: a flag must be a name`); } });
   return { flags, flagId, exchanges };
 }
 

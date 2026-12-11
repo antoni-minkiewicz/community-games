@@ -125,13 +125,13 @@ thornback (attacks first within 5 tiles).
 | `start.olun` | Olun | Keeper | keeper (exists) | Stands | As now |
 | `start.ise` | Ise | Warden | warden (exists) | Wanders 2 | As now |
 | `start.maro` | Maro | Surveyor | surveyor (exists) | Wanders 3 | As now. Points at the mountains and the pass |
-| `start.fen` | Fen | Hand | hand (exists) | Wanders 6 | As now |
+| `start.fen` | Fen | Storeman | hand (exists) | Wanders 6 | As now |
 | `start.tam` | Tam | Hand | hand (exists) | Wanders 5 | As now |
 | `ferry.quay` | Oda | Ferry keeper | new: oilskin, a coil of rope | Stands | The boat does not sail. Follow the river to Kiln |
 | `ferry.nets` | Hale | Net mender | new: old, seated | Stands | Who left Ferry and why. Keep to the cairns in the fog |
 | `fogroad.hut` | Sorrel | Cairn keeper | new: a pole and a lamp | Wanders 8 | Step off the line of cairns and you are on your own |
 | `hull.camp` | Dov | Salvager | new: hull plate on the back | Wanders 4 | The pieces get larger towards the sea. Something still has power in there |
-| `kiln.furnace` | Bren | Stoker | new: leather apron, soot | Stands | Why one furnace is kept lit |
+| `kiln.furnace` | Bren | Furnace keeper | new: leather apron, soot | Stands | Why one furnace is kept lit |
 | `kiln.yard` | Marl | Potter | new: clay to the elbows | Wanders 3 | Trades. The road to the pass, and what is on it |
 | `kiln.stone` | Ine | Cantor | new: plain robe, bare head | Stands | The spirit in the furnace. How to behave near one |
 | `hut.door` | Ketil | Herder | new: heavy coat, a staff | Wanders 5 | The fog has a top. Go up in daylight |

@@ -5,7 +5,7 @@ Status: built out on 2026-12-11 as part of classes milestone 1. No code yet. The
 every number here is at level 1 and has not been played.
 
 **Spirit:** the Tide spirit, on the shore of the warm sea.
-**Magic / tech:** 5 / 3.
+**Attunement / instrument:** 5 / 3.
 **In a fight:** keeps people alive, and decides where the enemy is allowed to stand.
 
 | | |
@@ -13,8 +13,26 @@ every number here is at level 1 and has not been played.
 | Health | 110 |
 | Bond | 100, comes back 5 a beat |
 | Heat | cools 3 a beat |
-| Slots | S S T at level 1, then S at 4, T at 8, S at 14, T at 22, S at 30 |
+| Slots | S S T at level 1, then S at 4, T at 8, S at 10, T at 16, S at 24 |
 | Outside fights | Reads water: depth, and what is under it |
+
+## In the lore
+
+Added in the revision of 2026-12-11. Detail in [../classes-lore.md](../classes-lore.md).
+
+- **The calling.** A cantor speaks for a spirit, and begins: *it says*. The Tide called
+  someone who would say it gently.
+- **Its house on you.** The bead on the sash. It holds a little of the warm sea, and the
+  Tide is in it. The bell is how you ask it to listen.
+- **Attunement and the instrument.** 5 / 3. Most of what a Cantor does is attunement in
+  its plainest form: sensing what someone needs and saying it.
+- **Against Theorem.** Speaking for a spirit is the opposite of recording it. "It says" is
+  a report no archive can file, because it is only true while someone is saying it. A
+  Cantor's Codex is thin and they do not mind.
+- **The two paths.** Riptide is the path of more: the Tide taking hold of what it reaches.
+  Stillwater is the path of less: you keep people whole and ask nothing of the fight.
+- **Who else carries it.** Ine, at Kiln, who walked inland with the Tide still in her and
+  speaks for a furnace now.
 
 ## The trial
 
@@ -41,25 +59,25 @@ heal is the whole decision.
 | 4 | Ebb | S | 8 Bond | 1 | 3 | 12 | Takes one condition off an ally |
 | 6 | Haul | S | 12 Bond | 1 | 5 | 12 | Drags an enemy up to 6 paces toward you. 6 damage, and Soaks |
 | 8 | Rebreather | T | +30 Heat | 1 | 15 | 12 | For 8 beats one ally ignores fog and gas and takes 15% less |
-| 14 | Spring Tide | S | 30 Bond | 1 | 10 | self | Everyone within 8 paces of you heals 8 a beat for 5 beats |
-| 22 | Sounding Line | T | +20 Heat | 1 | 10 | 14 | A weighted line dropped on a spot. Shows what is hidden within 4 paces and Marks it |
-| 30 | Wash Ashore | S | 40 Bond | 3 | 40 | 12 | Puts a fallen ally back on their feet with 30% of their health |
-| 38 | Slack Water | S | 30 Bond | 1 | 20 | 12 | For 6 beats, everything an enemy does within 6 paces of a spot takes one beat more |
-| 46 | Desalter | T | +40 Heat | 1 | 20 | 8 | A grown device that works for 4 beats. Each beat, every Soaked enemy within 6 paces is dried, and each one dried heals your party for 10 |
-| 50 | **The Tide Itself** | S | 60 Bond | 2 | once | 30 | The spirit sends one wave, 12 paces wide, across the field. Allies it passes heal 80. Enemies take 30, are pushed back 8 paces and are Soaked |
+| 10 | Spring Tide | S | 30 Bond | 1 | 10 | self | Everyone within 8 paces of you heals 8 a beat for 5 beats |
+| 16 | Sounding Line | T | +20 Heat | 1 | 10 | 14 | A weighted line dropped on a spot. Shows what is hidden within 4 paces and Marks it |
+| 24 | Wash Ashore | S | 40 Bond | 3 | 40 | 12 | Puts a fallen ally back on their feet with 30% of their health |
+| 32 | Slack Water | S | 30 Bond | 1 | 20 | 12 | For 6 beats, everything an enemy does within 6 paces of a spot takes one beat more |
+| 40 | Desalter | T | +40 Heat | 1 | 20 | 8 | A grown device that works for 4 beats. Each beat, every Soaked enemy within 6 paces is dried, and each one dried heals your party for 10 |
+| 48 | **The Tide Itself** | S | 60 Bond | 2 | once | 30 | The spirit sends one wave, 12 paces wide, across the field. Allies it passes heal 80. Enemies take 30, are pushed back 8 paces and are Soaked |
 
 The Cantor's two things at level 1 are the same as everyone's: the plain attack and one
 spirit ability. Changed from the second pass: Tidepull is now **Haul**.
 
-## Tree: Stillwater (healing)
+## Tree: Stillwater (healing). The path of less
 
 | Tier | Level | Ability | | Cost | Takes | Wait | Reach | What it does |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 10 | **Tide Pool** | S | 20 Bond | 1 | 10 | 10 | A pool within 3 paces of a spot, for 8 beats. Allies standing in it heal 6 a beat |
-| 2 | 18 | **Buoy** | S | 18 Bond | 1 | 6 | 12 | A shield of 35 on one ally for 8 beats. When it breaks it heals them for 12 |
-| 3 | 26 | **Linked Current** | S | 20 Bond | 1 | 20 | 12 | Ties two allies for 12 beats. Healing one heals the other by half |
-| 4 | 34 | **Still the Surface** | S | 25 Bond | 0 | 20 | 12 | Within 3 beats, the next hit on one ally that would take more than a fifth of their health does nothing |
-| 5 | 42 | **Hundred-Year Tide** | S | 50 Bond | 2 | 60 | self | Everyone in the party within 15 paces heals 7 a beat for 12 beats. Each beat also takes one condition off each of them |
+| 1 | 12 | **Tide Pool** | S | 20 Bond | 1 | 10 | 10 | A pool within 3 paces of a spot, for 8 beats. Allies standing in it heal 6 a beat |
+| 2 | 20 | **Buoy** | S | 18 Bond | 1 | 6 | 12 | A shield of 35 on one ally for 8 beats. When it breaks it heals them for 12 |
+| 3 | 28 | **Linked Current** | S | 20 Bond | 1 | 20 | 12 | Ties two allies for 12 beats. Healing one heals the other by half |
+| 4 | 36 | **Still the Surface** | S | 25 Bond | 0 | 20 | 12 | Within 3 beats, the next hit on one ally that would take more than a fifth of their health does nothing |
+| 5 | 44 | **Hundred-Year Tide** | S | 50 Bond | 2 | 60 | self | Everyone in the party within 15 paces heals 7 a beat for 12 beats. Each beat also takes one condition off each of them |
 
 | Tier | Passive | Ranks | Each rank |
 | --- | --- | --- | --- |
@@ -74,15 +92,15 @@ spirit ability. Changed from the second pass: Tidepull is now **Haul**.
 | 5 | Easy Flow | 3 | Heals cost 5 / 10 / 15% less Bond |
 | 5 | In Time | 2 | Once every 20 / 12 beats, a heal on an ally under a quarter of their health takes no beat |
 
-## Tree: Riptide (holding and moving enemies)
+## Tree: Riptide (holding and moving enemies). The path of more
 
 | Tier | Level | Ability | | Cost | Takes | Wait | Reach | What it does |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 10 | **Riptide** | S | 18 Bond | 1 | 5 | 10 | A line of fast water, 10 paces long, from you. Enemies on it take 16 and are dragged to its far end |
-| 2 | 18 | **Whirlpool** | S | 25 Bond | 1 | 12 | 12 | For 4 beats, enemies within 4 paces of a spot are drawn to its middle, take 4 a beat, and are Rooted once they are there |
-| 3 | 26 | **Depth Charge** | T | +30 Heat | 1 | 6 | 10 | A grown charge that sinks, then bursts a beat later. 28 to everything within 3 paces, or 50 if it is Soaked |
-| 4 | 34 | **Undertow** | S | 20 Bond | 1 | 10 | 12 | On one enemy for 8 beats. In each beat that it moves, it takes 10 and is pulled back 2 paces |
-| 5 | 42 | **Breakwater** | S | 45 Bond | 1 | 45 | 12 | A wall of water 14 paces long, for 6 beats. Enemies cannot cross. Those that touch it take 20, are thrown back 4 paces and are Staggered |
+| 1 | 12 | **Riptide** | S | 18 Bond | 1 | 5 | 10 | A line of fast water, 10 paces long, from you. Enemies on it take 16 and are dragged to its far end |
+| 2 | 20 | **Whirlpool** | S | 25 Bond | 1 | 12 | 12 | For 4 beats, enemies within 4 paces of a spot are drawn to its middle, take 4 a beat, and are Rooted once they are there |
+| 3 | 28 | **Depth Charge** | T | +30 Heat | 1 | 6 | 10 | A grown charge that sinks, then bursts a beat later. 28 to everything within 3 paces, or 50 if it is Soaked |
+| 4 | 36 | **Undertow** | S | 20 Bond | 1 | 10 | 12 | On one enemy for 8 beats. In each beat that it moves, it takes 10 and is pulled back 2 paces |
+| 5 | 44 | **Breakwater** | S | 45 Bond | 1 | 45 | 12 | A wall of water 14 paces long, for 6 beats. Enemies cannot cross. Those that touch it take 20, are thrown back 4 paces and are Staggered |
 
 | Tier | Passive | Ranks | Each rank |
 | --- | --- | --- | --- |
@@ -99,23 +117,23 @@ spirit ability. Changed from the second pass: Tidepull is now **Haul**.
 
 ## How it plays
 
-**Levels 1 to 9.** Alone, Splash is slow: 8 a beat means ten beats for the measure, so the
+**Levels 1 to 11.** Alone, Splash is slow: 8 a beat means ten beats for the measure, so the
 early levels are the slowest of the four classes and the safest. Set the Salt Lamp, stand
 in its light, Splash, and Mend when under half. Haul at 6 is for pulling one creature away
 from two. In a party, from the first level, the Cantor is wanted.
 
-**Alone at level 10.** Riptide is the tree for it. Riptide for 16, then Splash on a Soaked
+**Alone at level 12.** Riptide is the tree for it. Riptide for 16, then Splash on a Soaked
 enemy with Salt in the Wound, with the lamp underfoot. A Cantor who takes Stillwater first
 levels in parties, and should be told so at the spirit's spot.
 
-**A bar at level 30**, with one tree taken to its third tier:
+**A bar at level 28**, with one tree taken to its third tier:
 
 | Leaning | Spirit slots | Tech slots |
 | --- | --- | --- |
 | Stillwater | Mend, Ebb, Spring Tide, Tide Pool, Buoy | Salt Lamp, Rebreather, Sounding Line |
 | Riptide | Mend, Haul, Riptide, Whirlpool, Spring Tide | Salt Lamp, Depth Charge, Sounding Line |
 
-Wash Ashore arrives at 30 with no free slot for it. Something has to come off the bar, and
+Wash Ashore arrives at 24 with no free slot for it. Something has to come off the bar, and
 that is meant.
 
 **In a party.** Everything Soaked takes more from a Stoker's steam, once there is a Stoker.
@@ -124,7 +142,7 @@ and Haul brings a runner back to the Warden.
 
 ## Open for this class
 
-- The slowest class alone before level 10. If that drives people away, Splash does 10 and
+- The slowest class alone before level 12. If that drives people away, Splash does 10 and
   the rest stays.
 - Slack Water is the strongest thing in the file against one large creature. It may need
   to do nothing to those.

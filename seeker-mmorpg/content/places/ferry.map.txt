@@ -1,8 +1,9 @@
 # Ferry: a quay at the river mouth. The quay is the main street; the houses
 # along it are shut. A small square opens off it at the north-west corner and
 # the road leaves from the north-east one. The boat is drawn up at the end of
-# the quay and does not sail.
-@anchor 10 36
+# the quay and does not sail. The anchor is east of the quay, where the road comes in, so
+# the channel west of the quay lies on the river as lines.json draws it.
+@anchor 22 36
 @mark ferry.fire 28 21
 @mark ferry.nets 11 28
 @mark ferry.quay 10 36

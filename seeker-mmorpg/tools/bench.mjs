@@ -37,7 +37,7 @@ const large = bench(2000, 800);
 console.log(`2 players:     median ${fmt(small.median)} ms, p99 ${fmt(small.p99)} ms   (budget 0.05 ms)`);
 console.log(`2 000 bots:    median ${fmt(large.median)} ms, p99 ${fmt(large.p99)} ms   (budget 5 ms at p99)`);
 console.log(`traffic, 2:    ${small.bytesPerPlayerPerSecond.toFixed(0)} bytes a second per player`);
-console.log(`traffic, 2000: ${large.bytesPerPlayerPerSecond.toFixed(0)} bytes a second per player, all 2 000 in one 96 x 96 area (everyone sees everyone)`);
+console.log(`traffic, 2000: ${large.bytesPerPlayerPerSecond.toFixed(0)} bytes a second per player, all 2 000 starting together on the ${content.map.w} x ${content.map.h} map`);
 const ok = small.median < 0.05 && large.p99 < 5;
 console.log(ok ? 'tick budgets met' : 'A TICK BUDGET IS BROKEN');
 process.exitCode = ok ? 0 : 1;

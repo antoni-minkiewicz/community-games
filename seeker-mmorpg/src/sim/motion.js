@@ -44,12 +44,10 @@ export function dist(ax, ay, bx, by) {
 
 // Does a circle of radius R at (x, y) overlap anything solid? Outside the map is solid.
 export function hits(map, x, y, R) {
-  const W = map.w, H = map.h;
   const x0 = (x - R) >> SHIFT, x1 = (x + R) >> SHIFT, y0 = (y - R) >> SHIFT, y1 = (y + R) >> SHIFT;
   for (let ty = y0; ty <= y1; ty++) {
     for (let tx = x0; tx <= x1; tx++) {
-      let kind = 1, cr = 0;
-      if (tx >= 0 && ty >= 0 && tx < W && ty < H) { kind = map.solid[ty * W + tx]; cr = map.round[ty * W + tx]; }
+      const kind = map.solidAt(tx, ty);
       if (!kind) continue;
       const left = tx * UNIT, top = ty * UNIT;
       if (kind === 1) {
@@ -57,7 +55,7 @@ export function hits(map, x, y, R) {
         const dy = y - (y < top ? top : y > top + UNIT ? top + UNIT : y);
         if (dx * dx + dy * dy < R * R) return true;
       } else {
-        const dx = x - (left + UNIT / 2), dy = y - (top + UNIT / 2), rr = R + cr;
+        const dx = x - (left + UNIT / 2), dy = y - (top + UNIT / 2), rr = R + map.roundAt(tx, ty);
         if (dx * dx + dy * dy < rr * rr) return true;
       }
     }
@@ -67,13 +65,11 @@ export function hits(map, x, y, R) {
 
 // Push the mover out of whatever it overlaps. Returns true if it was pushed.
 function push(map, m, R) {
-  const W = map.w, H = map.h;
   const x0 = (m.x - R) >> SHIFT, x1 = (m.x + R) >> SHIFT, y0 = (m.y - R) >> SHIFT, y1 = (m.y + R) >> SHIFT;
   let pushed = false;
   for (let ty = y0; ty <= y1; ty++) {
     for (let tx = x0; tx <= x1; tx++) {
-      let kind = 1, cr = 0;
-      if (tx >= 0 && ty >= 0 && tx < W && ty < H) { kind = map.solid[ty * W + tx]; cr = map.round[ty * W + tx]; }
+      const kind = map.solidAt(tx, ty);
       if (!kind) continue;
       const left = tx * UNIT, top = ty * UNIT;
       if (kind === 1) {
@@ -95,7 +91,7 @@ function push(map, m, R) {
         }
         pushed = true;
       } else {
-        const cx = left + UNIT / 2, cy = top + UNIT / 2, rr = R + cr;
+        const cx = left + UNIT / 2, cy = top + UNIT / 2, rr = R + map.roundAt(tx, ty);
         const dx = m.x - cx, dy = m.y - cy, d2 = dx * dx + dy * dy;
         if (d2 >= rr * rr) continue;
         if (d2 === 0) m.x = cx + rr;

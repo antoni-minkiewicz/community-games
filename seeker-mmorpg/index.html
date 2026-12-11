@@ -12,6 +12,7 @@
 <body>
 <canvas id="world"></canvas>
 <div id="labels"></div>
+<div id="veil"></div>
 <div id="fps" hidden></div>
 <div id="modeLine" hidden></div>
 
@@ -29,7 +30,10 @@
 </div>
 
 <div id="side">
-  <div class="plate map"><canvas id="mini"></canvas></div>
+  <div class="plate map" id="miniBox">
+    <canvas id="mini"></canvas>
+    <div id="miniFoot"><button id="miniOpen" class="btn ghost"><span id="miniKey" class="kc">M</span><span id="miniWord"></span></button><span class="mz"><button id="miniOut" class="btn ghost">-</button><button id="miniIn" class="btn ghost">+</button></span></div>
+  </div>
   <button id="menuBtn" class="btn ghost"></button>
   <input id="file" type="file" accept=".txt,text/plain" hidden>
 </div>
@@ -55,7 +59,7 @@
   <p id="dialogText"></p>
   <p id="dialogGoal" hidden></p>
   <ol id="dialogAnswers"></ol>
-  <button id="dialogClose" class="btn"></button>
+  <div id="dialogFoot"><button id="dialogBack" class="btn ghost" hidden></button><button id="dialogClose" class="btn ghost"></button></div>
 </div>
 
 <div id="char" class="plate" hidden>
@@ -69,15 +73,39 @@
   <div id="charSkills"></div>
 </div>
 
+<div id="spirit" class="plate" hidden>
+  <div class="phead"><h2 id="spiritTitle"></h2><button class="pclose" id="spiritClose"></button></div>
+  <div id="spiritBody"></div>
+</div>
+
+<div id="atlas" hidden>
+  <div class="plate" id="atlasPlate">
+    <div class="phead"><h2 id="atlasTitle"></h2><b id="atlasPlace"></b><span class="grow"></span><button id="atlasHere" class="btn ghost"></button><button id="atlasClose" class="btn ghost"></button></div>
+    <div id="atlasBody">
+      <div id="atlasWrap"><canvas id="atlasMap"></canvas><div id="atlasTags"></div></div>
+      <div id="atlasSide">
+        <h2 id="atlasQuestsTitle"></h2>
+        <div id="atlasQuests"></div>
+        <div id="atlasLegend"></div>
+        <div id="atlasKeys"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="tip" hidden></div>
 <img id="dragIcon" alt="" hidden>
 
 <div id="bar" hidden>
   <div id="meters"><div class="meter bond"><i id="bondBar"></i><span id="bondText"></span></div><div class="meter heat"><i id="heatBar"></i><span id="heatText"></span></div><div class="meter shield" id="shieldBox" hidden><span id="shieldText"></span></div></div>
   <div id="barSlots"></div>
+  <div id="xp"><span id="xpLvl"></span><div id="xpTrack"><i id="xpFill"></i><div id="xpNotch"></div></div><span id="xpGain"></span></div>
 </div>
 
+<div id="levelUp" hidden><b id="luLevel"></b><span id="luName"></span><div id="luLines"></div></div>
+
 <div id="mid">
+  <p id="caption"></p>
   <div id="note"></div>
   <button id="hint" hidden></button>
   <p id="help"></p>

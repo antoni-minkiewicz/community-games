@@ -1,0 +1,77 @@
+{
+  "version": 2,
+  "seed": 1207,
+  "size": 16384,
+  "cell": 16,
+  "tileMetres": 1.5,
+  "sea": 0,
+  "strip": { "x": 7168, "y": 8192, "w": 2000, "h": 6000 },
+  "regions": [
+    { "id": 1, "name": "the warm shore", "x": 7168, "y": 12192, "w": 2000, "h": 2000 },
+    { "id": 2, "name": "the hot ground", "x": 7168, "y": 10192, "w": 2000, "h": 2000 },
+    { "id": 3, "name": "the climb", "x": 7168, "y": 8192, "w": 2000, "h": 2000 }
+  ],
+  "window": { "x": 7936, "y": 13504, "w": 512, "h": 512 },
+  "sketch": {
+    "size": 128,
+    "about": "one character per 128 tiles; each character is a height in metres before the water cuts",
+    "levels": {
+      "~": -400, "=": -150, "-": -40, "_": 3,
+      "a": 25, "b": 60, "c": 110, "d": 170, "e": 240, "f": 320, "g": 400, "h": 520, "i": 680, "j": 860,
+      "k": 1060, "l": 1280, "m": 1520, "n": 1780, "o": 2050, "p": 2350, "q": 2700, "r": 2850, "s": 3100,
+      "I": { "h": 30, "ice": true }, "F": { "h": -20, "ice": true }
+    }
+  },
+  "shape": {
+    "blur": 8,
+    "noise": { "scale": 70, "sea": 20, "low": 30, "fine": 14, "fineScale": 10, "rise": 0.18, "ridgeFrom": 500, "ridge": 0.25, "ridgeScale": 40 },
+    "valleys": [
+      { "name": "the river", "pts": [[8700, 8700], [8430, 10250], [8260, 11300], [8030, 12300], [7860, 13250], [7790, 13620], [7690, 13920], [7660, 14100]],
+        "depth": [260, 45], "w": 260 }
+    ],
+    "terraces": { "from": 550, "full": 950, "step": 400, "bench": 0.35, "most": 0.92, "riser": 1.0, "wander": 0.6, "scale": 40, "fade": 1.5 },
+    "flats": [
+      { "name": "kiln", "x": 8120, "y": 10480, "r": 360, "h": 380 },
+      { "name": "watch", "x": 8170, "y": 8380, "r": 220, "h": 1760 },
+      { "name": "settlement", "x": 8350, "y": 13840, "r": 180, "h": 4 },
+      { "name": "the east head", "x": 8620, "y": 14060, "r": 170, "h": 9 },
+      { "name": "the bay", "x": 8190, "y": 14020, "r": 260, "ry": 170, "h": -14 }
+    ]
+  },
+  "erosion": { "steps": 40, "k": 0.02, "m": 0.5, "talus": 22, "wander": [0.6, 60, 300], "creep": [0.2, 60, 300] },
+  "climate": {
+    "rainBase": 0.0015, "rainLift": 0.0025, "dryAir": 0.08,
+    "fogTop": 1000, "fogReach": 3000, "fogWest": 4000,
+    "deep": -60, "shore": 4, "treeLine": 1000, "snow": 1450, "snowDry": 2100, "snowNorthFrom": 8192, "snowNorth": 0.02, "rock": 2.0,
+    "hot": 0.68, "warmSnow": 0.4, "marshWet": 0.62, "pineFog": 0.45, "saltBelow": 220
+  },
+  "faults": [
+    { "name": "the long fault", "pts": [[8400, 14400], [8250, 13700], [8150, 12000], [8100, 10500], [8350, 9500], [8650, 8600], [9300, 7400]], "w": 260, "heat": 0.6 },
+    { "name": "the west fault", "pts": [[3000, 13600], [3800, 11800], [4300, 10600], [4800, 9000]], "w": 300, "heat": 0.55 }
+  ],
+  "vents": [
+    { "name": "the vents by the bay", "x": 8260, "y": 13780, "r": 45, "heat": 0.95 },
+    { "name": "the hot ground at Kiln", "x": 8150, "y": 10520, "r": 340, "heat": 1.0 },
+    { "name": "a warm patch", "x": 8560, "y": 8820, "r": 140, "heat": 0.85 },
+    { "name": "a warm patch", "x": 7760, "y": 8640, "r": 110, "heat": 0.8 },
+    { "name": "a warm patch", "x": 8420, "y": 8330, "r": 90, "heat": 0.8 },
+    { "name": "the old works", "x": 4300, "y": 10600, "r": 500, "heat": 0.9 }
+  ],
+  "rivers": { "min": 900, "widthPer": 0.08, "maxW": 40, "main": "the river", "mainAt": "ferry" },
+  "scar": {
+    "from": [9400, 9300], "to": "wreck", "w": 40, "depth": 5, "burn": 150, "edge": 220, "narrowAt": [13700, 12300],
+    "hulls": [{ "y": 10900, "len": 40 }, { "y": 11300, "len": 65 }, { "y": 11760, "len": 100, "stamped": "hullfield" }]
+  },
+  "roadCost": {
+    "margin": 48, "floor": 1, "up": 60, "down": 20, "steep": 0.6, "steepTimes": 4, "join": 0.4, "follow": 0.35,
+    "shutWidth": 6,
+    "ground": { "marsh": 3, "fog pines": 0.6, "open pines": 0.3, "scree": 1.5, "rock": 4, "snow": 1.5, "burn": 0.3,
+                "burn edge": 0.4, "hot ground": 1.5, "river": 4, "tree line": 0.3, "heather": 0.2 }
+  },
+  "roads": [
+    { "name": "the shore road", "rank": 3, "w": 3, "via": ["ferry", "settlement", "wreck"] },
+    { "name": "the fog road", "rank": 2, "w": 4, "via": ["settlement", "ford", "fogroad", "village", "kiln"] },
+    { "name": "the pass road", "rank": 3, "w": 3, "via": ["kiln", "lasthut", "fogtop", "watch"] },
+    { "name": "the scar path", "rank": 5, "w": 2, "via": ["wreck", "hullfield"], "follow": "scar" }
+  ]
+}

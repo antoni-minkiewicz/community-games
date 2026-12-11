@@ -10,6 +10,12 @@ import { maxHp } from '../src/sim/systems/fight.js';
 import { countItem } from '../src/sim/systems/pack.js';
 
 const spawnOf = (id) => content.spawns.findIndex((s) => s.id === id);
+// The k-th nearest creature of a kind to the start (the land's creatures are named by their home).
+const creature = (kind, k = 0) => {
+  const [sx, sy] = content.rules.start;
+  return content.spawns.map((s, i) => [i, s]).filter(([, s]) => content.npcKinds[s.kind].id === kind && !s.trial)
+    .sort((a, b) => Math.hypot(a[1].x - sx, a[1].y - sy) - Math.hypot(b[1].x - sx, b[1].y - sy))[k][0];
+};
 const ab = (cls, id) => content.classes[content.classId[cls]].abilities.findIndex((a) => a.id === id);
 const opening = content.questId.opening;
 const Q = content.quests.length;
@@ -47,12 +53,19 @@ function tested(cls, level, seed = 7) {
   return { world, p };
 }
 
-// Walk player p onto their spirit's spot (set down beside it, then one step).
+// Walk player p onto their spirit's spot (set down on a free side of it, then one step in).
 function toSpot(world, p) {
   const spot = content.opening.spots[world.players.cols.cls[p] - 1];
-  putAt(world, p, spot.x + 300, spot.y);
+  const [dx, dy] = [[1, 0], [0, 1], [-1, 0], [0, -1]].find(([a, b]) => !hits(content.map, spot.x + a * 300, spot.y + b * 300, content.rules.radius));
+  putAt(world, p, spot.x + dx * 300, spot.y + dy * 300);
   const P = world.players.cols, t0 = world.tick;
-  return run(world, 6, (t) => (t === t0 ? [[p, C.GO, 0, P.x[p], P.y[p], 0, -1024, 0]] : t === t0 + 1 ? [[p, C.GO, 0, P.x[p], P.y[p], 0, 0, 0]] : []));
+  return run(world, 6, (t) => (t === t0 ? [[p, C.GO, 0, P.x[p], P.y[p], 0, -dx * 1024, -dy * 1024]] : t === t0 + 1 ? [[p, C.GO, 0, P.x[p], P.y[p], 0, 0, 0]] : []));
+}
+// The vat, in tiles: the camp's, near the start.
+function vatAt() {
+  const map = content.map, [sx, sy] = content.rules.start;
+  for (let y = sy - 40; y <= sy + 40; y++) for (let x = sx - 40; x <= sx + 40; x++) if (map.propNames[map.propAt(x, y)] === 'vat') return [x, y];
+  throw new Error('no vat near the start');
 }
 
 // Fight out the trial: strike whatever of it is awake and nearest, until it is won.
@@ -146,9 +159,7 @@ test('the opening: Olun, the walk, the trial, the vat, and Ise, who then has the
   chs = run(world, 1, () => [[p, C.CAST, plate, -1]]);
   assert.ok(told(chs, p, S.NOTE).some((m) => m[1] === NOTE.NO_PIECE));
   // at the vat
-  const map = content.map;
-  let vx = 0, vy = 0;
-  for (let i = 0; i < map.w * map.h; i++) if (map.propNames[map.prop[i]] === 'vat') { vx = i % map.w; vy = (i / map.w) | 0; }
+  const [vx, vy] = vatAt();
   putAt(world, p, (vx - 1) * UNIT + 128, vy * UNIT + 128);
   chs = run(world, 1, () => [[p, C.GROW]]);
   assert.ok(told(chs, p, S.NOTE).some((m) => m[1] === NOTE.GREW));
@@ -192,8 +203,11 @@ test('walking away puts the trial to sleep; coming back begins it again', () => 
   const spot = content.opening.spots[P.cls[p] - 1];
   assert.ok(spot.waves[0].first < spot.waves[0].last);
   assert.notEqual(N.state[spot.waves[0].first], NPC.DEAD, 'awake');
-  putAt(world, p, spot.x + 20 * UNIT, spot.y + 2 * UNIT);
-  run(world, 6, (t) => (t === world.tick ? [[p, C.GO, 0, P.x[p], P.y[p], 0, 1024, 0]] : []));
+  // set down on open ground about 20 tiles off, and take a step further
+  let far = null;
+  for (let r = 0; r < 12 && !far; r++) for (const [dx, dy] of [[20 + r, 0], [-20 - r, 0], [0, 20 + r], [0, -20 - r]]) if (!far && !hits(content.map, spot.x + dx * UNIT, spot.y + dy * UNIT, content.rules.radius)) far = [dx, dy];
+  putAt(world, p, spot.x + far[0] * UNIT, spot.y + far[1] * UNIT);
+  run(world, 6, (t) => (t === world.tick ? [[p, C.GO, 0, P.x[p], P.y[p], 0, Math.sign(far[0]) * 1024, Math.sign(far[1]) * 1024]] : []));
   assert.equal(P.trial[p], 0);
   for (let n = spot.waves[0].first; n < spot.waves[0].last; n++) assert.equal(N.state[n], NPC.DEAD, 'asleep again');
   toSpot(world, p);
@@ -239,7 +253,7 @@ test('Bond is spent and comes back by the beat; Heat is made and cools; a wait i
 test('Heat at 100 locks tech until it is back to 50', () => {
   const { world, p } = tested('lancer', 2);
   const P = world.players.cols;
-  const m = spawnOf('marten-3');
+  const m = creature('marten', 2);
   putAt(world, p, ...besideNpc(world, m, 900));
   P.heat[p] = 95; P.heatAt[p] = world.tick;
   const lance = ab('lancer', 'lance');
@@ -260,7 +274,7 @@ test('abilities do what they say: Plate shields, Hammer Arm staggers, Anchor roo
   let P = world.players.cols, N = world.npcs.cols;
   run(world, 1, () => [[p, C.CAST, ab('warden', 'plate'), -1]]);
   assert.ok(P.shield[p] > 0 && P.shieldUntil[p] > world.tick, 'a shield');
-  const m = spawnOf('marten-2');
+  const m = creature('marten', 1);
   putAt(world, p, ...besideNpc(world, m));
   run(world, 1, () => [[p, C.ATTACK, NPC_BASE + m]]);
   run(world, 5, () => []);
@@ -279,7 +293,7 @@ test('abilities do what they say: Plate shields, Hammer Arm staggers, Anchor roo
   // Augur: Omen wears a thornback down over the beats
   ({ world, p } = tested('augur', 1));
   P = world.players.cols; N = world.npcs.cols;
-  const t = spawnOf('thornback-3');
+  const t = creature('thornback', 2);
   putAt(world, p, ...besideNpc(world, t, 2000));
   run(world, 1, () => [[p, C.CAST, ab('augur', 'omen'), NPC_BASE + t]]);
   const hurt0 = N.hurt[t];
@@ -289,7 +303,7 @@ test('abilities do what they say: Plate shields, Hammer Arm staggers, Anchor roo
   // Lancer: after Reckon the next shot lands
   ({ world, p } = tested('lancer', 2));
   P = world.players.cols; N = world.npcs.cols;
-  const d = spawnOf('thornback-2');
+  const d = creature('thornback', 1);
   putAt(world, p, ...besideNpc(world, d, 1500));
   run(world, 1, () => [[p, C.CAST, ab('lancer', 'reckon'), -1]]);
   assert.ok(P.sureUntil[p] > world.tick);

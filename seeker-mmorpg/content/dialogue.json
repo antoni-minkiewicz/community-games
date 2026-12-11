@@ -6,6 +6,7 @@
         "fire": {
           "lines": [
             { "id": "first", "if": { "not": "met-olun" }, "do": { "set": "met-olun" } },
+            { "id": "ship", "if": [{ "flag": "came-seeking" }, { "quest": "counting-crates", "is": "done" }, { "not": "olun-ship" }], "do": { "set": "olun-ship" } },
             { "id": "seeking", "if": { "flag": "came-seeking" } },
             { "id": "lost", "if": { "flag": "came-lost" } },
             { "id": "again" }
@@ -16,6 +17,9 @@
             { "id": "spirits", "to": "spirits", "if": { "quest": "old-pelts", "step": 3 } },
             { "id": "spirits-again", "to": "spirits", "if": { "quest": "old-pelts", "is": "done" } },
             { "id": "seeking", "to": "seeking", "if": [{ "flag": "came-seeking" }, { "not": "olun-seeking" }] },
+            { "id": "boat", "to": "boat", "if": { "quest": "first-watch", "is": "begun" } },
+            { "id": "wreck", "to": "wreck", "if": [{ "quest": "first-watch", "is": "begun" }, { "quest": "counting-crates", "is": "none" }] },
+            { "id": "spoke", "to": "spoke", "if": { "flag": "wreck-woke" } },
             { "id": "bye" }
           ]
         },
@@ -31,6 +35,25 @@
           "options": [{ "id": "back", "to": "fire" }]
         },
         "camp": {
+          "lines": [{ "id": "say" }],
+          "options": [
+            { "id": "fall", "to": "fall" },
+            { "id": "back", "to": "fire" }
+          ]
+        },
+        "fall": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "fire" }]
+        },
+        "boat": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "fire" }]
+        },
+        "wreck": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "fire" }]
+        },
+        "spoke": {
           "lines": [{ "id": "say" }],
           "options": [{ "id": "back", "to": "fire" }]
         },
@@ -69,6 +92,9 @@
             { "id": "why", "to": "why", "if": [{ "quest": "first-watch", "is": "done" }, { "not": "came-seeking" }, { "not": "came-work" }, { "not": "came-lost" }] },
             { "id": "treeline", "to": "treeline" },
             { "id": "posts", "to": "posts" },
+            { "id": "ship", "to": "ship" },
+            { "id": "wreck", "to": "wreck" },
+            { "id": "lean", "to": "lean", "if": { "flag": "hammer-back" } },
             { "id": "bye" }
           ]
         },
@@ -106,6 +132,25 @@
         "posts": {
           "lines": [{ "id": "say" }],
           "options": [{ "id": "back", "to": "watch" }]
+        },
+        "ship": {
+          "lines": [{ "id": "say" }],
+          "options": [
+            { "id": "not", "to": "not" },
+            { "id": "back", "to": "watch" }
+          ]
+        },
+        "not": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "watch" }]
+        },
+        "wreck": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "watch" }]
+        },
+        "lean": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "watch" }]
         }
       }
     },
@@ -119,8 +164,13 @@
             { "id": "again" }
           ],
           "options": [
+            { "id": "found", "to": "found", "if": [{ "flag": "met-maro" }, { "not": "maro-answered" }], "do": { "set": "maro-answered" } },
+            { "id": "nobody", "to": "nobody", "if": [{ "flag": "met-maro" }, { "not": "maro-answered" }], "do": { "set": "maro-answered" } },
             { "id": "visor", "to": "visor" },
             { "id": "codex", "to": "codex" },
+            { "id": "wreck", "to": "wreck" },
+            { "id": "road", "to": "road" },
+            { "id": "grown", "to": "grown", "if": { "quest": "thorns", "is": "done" } },
             { "id": "believe", "to": "believe", "if": { "quest": "old-pelts", "is": "done" } },
             { "id": "bye" }
           ]
@@ -137,6 +187,40 @@
           "options": [{ "id": "back", "to": "notes" }]
         },
         "codex": {
+          "lines": [{ "id": "say" }],
+          "options": [
+            { "id": "whose", "to": "whose" },
+            { "id": "back", "to": "notes" }
+          ]
+        },
+        "whose": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "notes" }]
+        },
+        "found": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "notes" }]
+        },
+        "nobody": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "notes" }]
+        },
+        "wreck": {
+          "lines": [{ "id": "say" }],
+          "options": [
+            { "id": "glass", "to": "glass" },
+            { "id": "back", "to": "notes" }
+          ]
+        },
+        "glass": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "notes" }]
+        },
+        "road": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "notes" }]
+        },
+        "grown": {
           "lines": [{ "id": "say" }],
           "options": [{ "id": "back", "to": "notes" }]
         },
@@ -157,6 +241,9 @@
           "options": [
             { "id": "hammer", "to": "hammer", "if": [{ "flag": "tam-hammer" }, { "not": "hammer-found" }], "do": { "set": "hammer-found", "give": { "hammer": 1 } } },
             { "id": "inside", "to": "inside" },
+            { "id": "took", "to": "took" },
+            { "id": "coffee", "to": "coffee" },
+            { "id": "tam", "to": "tam" },
             { "id": "bye" }
           ]
         },
@@ -167,11 +254,36 @@
         "inside": {
           "lines": [{ "id": "say" }],
           "options": [
+            { "id": "whose", "to": "whose" },
             { "id": "ships", "to": "ships" },
+            { "id": "wait", "to": "wait" },
             { "id": "back", "to": "crates" }
           ]
         },
+        "whose": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "inside" }]
+        },
         "ships": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "inside" }]
+        },
+        "wait": {
+          "lines": [
+            { "id": "after", "if": { "quest": "counting-crates", "is": "done" } },
+            { "id": "before" }
+          ],
+          "options": [{ "id": "back", "to": "crates" }]
+        },
+        "took": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "crates" }]
+        },
+        "coffee": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "crates" }]
+        },
+        "tam": {
           "lines": [{ "id": "say" }],
           "options": [{ "id": "back", "to": "crates" }]
         }
@@ -191,6 +303,8 @@
             { "id": "lost", "to": "lost", "if": { "not": "tam-hammer" }, "do": { "set": "tam-hammer" } },
             { "id": "give", "to": "given", "if": [{ "has": "hammer" }, { "not": "hammer-back" }], "do": { "take": { "hammer": 1 }, "set": "hammer-back", "give": { "berries": 4 } } },
             { "id": "hares", "to": "hares" },
+            { "id": "ships", "to": "ships" },
+            { "id": "wreck", "to": "wreck" },
             { "id": "bye" }
           ]
         },
@@ -204,7 +318,78 @@
         },
         "hares": {
           "lines": [{ "id": "say" }],
+          "options": [
+            { "id": "messages", "to": "messages" },
+            { "id": "back", "to": "posts" }
+          ]
+        },
+        "messages": {
+          "lines": [{ "id": "say" }],
           "options": [{ "id": "back", "to": "posts" }]
+        },
+        "ships": {
+          "lines": [{ "id": "say" }],
+          "options": [
+            { "id": "close", "to": "close" },
+            { "id": "back", "to": "posts" }
+          ]
+        },
+        "close": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "posts" }]
+        },
+        "wreck": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "posts" }]
+        }
+      }
+    },
+    "light": {
+      "hub": "light",
+      "nodes": {
+        "light": {
+          "lines": [
+            { "id": "quiet", "if": { "flag": "light-thanked" } },
+            { "id": "close", "if": { "flag": "light-told" }, "do": { "set": "light-thanked" } },
+            { "id": "came" }
+          ],
+          "options": [
+            { "id": "heard", "to": "water", "if": [{ "not": "light-told" }, { "quest": "counting-crates", "is": "begun" }] },
+            { "id": "step", "to": "thanks", "if": [{ "flag": "light-thanked" }, { "not": "light-stepped" }], "do": { "set": "light-stepped" } },
+            { "id": "bye" }
+          ]
+        },
+        "water": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "heard", "to": "ships" }]
+        },
+        "ships": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "more", "to": "another" }]
+        },
+        "another": {
+          "lines": [{ "id": "say", "do": { "set": "light-told" } }],
+          "options": [{ "id": "bye" }]
+        },
+        "thanks": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "bye" }]
+        }
+      }
+    },
+    "oda": {
+      "hub": "quay",
+      "nodes": {
+        "quay": {
+          "lines": [{ "id": "again" }],
+          "options": [
+            { "id": "turn", "to": "turn", "if": { "quest": "last-boat", "is": "done" } },
+            { "id": "bye" }
+          ]
+        },
+        "turn": {
+          "lines": [{ "id": "say" }],
+          "options": [{ "id": "back", "to": "quay" }]
         }
       }
     }
@@ -215,6 +400,8 @@
     "fog": ["ise", "olun", "ise", "olun"],
     "reading": ["maro", "olun", "maro"],
     "today": ["ise", "tam", "ise"],
-    "count": ["maro", "fen", "maro", "fen"]
+    "count": ["maro", "fen", "maro", "fen"],
+    "tired": ["tam", "fen", "tam"],
+    "looking": ["maro", "olun"]
   }
 }

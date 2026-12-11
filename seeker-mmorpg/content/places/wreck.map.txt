@@ -1,48 +1,51 @@
 # The wreck: the last hull piece, where the scar ends in the bay. Its south
 # end lies broken in the water. One door, on the west side. Inside, from north
 # to south: the sickbay with three tables, the middle with the heart behind a
-# panel, and the gun deck looking out to sea.
+# panel, and the gun deck looking out to sea. Salvage lies about it on the ash and the sand:
+# debris, heaps, cable, drums.
 @anchor 12 17
 @mark spirit.sickbay 18 10
 @mark wreck.door 12 17
 @mark wreck.heart 23 19
 @mark spirit.gundeck 18 31
+@mark wreck.store 20 32
+@mark wreck.bow 16 1
 ---
 _________a_aaaaaaaaaaaaaa_aa________
-___________aaaaaaaaaaaaaaaa_________
-_________a__aaaaaaaaaaaaaaaa________
+___________aadaaaaaaaaaaaaa_________
+_________a__aaaaaaaaaaaaaaHa________
 __________a_aaaaCCCCCaaaa_aa________
 ____________aaaCtttttCaaa_aa________
 ___________aaaCtttttttCaaaa_________
 ___________aCtttttttttttC___________
-__________aaCtttttttttttCa__________
+__________aaCtttttttttttCaW_________
 _________aa_CttcttcttcttC_a_________
 ____________CtttttttttttCa__________
 ____________CtttttttttttCa__________
 ___________aCtttttttttttCa__________
 __________a_CCCCCCtCCCCCCaa_________
-__________aaCtttttttttttCaa_________
+__________aaCtttttttttttCaD_________
 ____________CtttttttttttCa__________
 __________a_CtttttttttttC___________
 ___________aCtttttttttttCaa_________
-____::::::::ttttttttttttCaa_________
+____d:::::::ttttttttttttCaa_________
 ::::________CttttttttttCCa__________
 __________a_CtttttttttttC___________
 ____________CtttttttttttC___________
-___________aCtttttttttttCaa_________
-_____:____::CtttttttttttCa________::
+___________aCtttttttttttCad_________
+_____:____::CtttttttttttCa____H___::
 :_::::::_:::CtttttttttttC:a::_::__::
 ::::::::::::CCCtCCCCCCCCC:::::::::::
-::::::::::::CtttttttttttC:::::::::::
+::::::::::::CAtttttttttXC:::::::::::
 :::;:::::;;:CtttttttttttC;:;::::::::
 ;;:;;:;;;;;:CtttttttttttC;:;::;:;:;;
+;;;;;;;;;;;;CtqttttttttyC;;;;;;;;;;;
 ;;;;;;;;;;;;CtttttttttttC;;;;;;;;;;;
-;;;;;;;;;;;;CtttttttttttC;;;;;;;;;;;
-;~~~~~;~;~;~CtttttttttttC~;;~;;;;~~;
+;~~~~~;~;~;~CtttttttttqtC~;;~;;;;~~;
 ~~~~~~~~~~~~CtttttttttttC~~~~~~~~~~~
 ~~~~~~~~~~~~CtttttttttttC~~~~~~~~~~~
 ~~~~~~~~~~~~CtttttZtttttC~~~~~~~~~~~
-~~~~~~~~~~~~CtttttttttttC~~~~~~~~~~~
+~~~~~~~~~~~~CtttqtttttttC~~~~~~~~~~~
 ~~~~~~~~~~~~~Cttttttttt~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~CtttttttC~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~C~~~~~C~~~~~~~~~~~~~~

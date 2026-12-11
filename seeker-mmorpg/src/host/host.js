@@ -17,6 +17,8 @@ const MAX_FREE = 4;
 
 import { addItem } from '../sim/systems/pack.js';
 import { giveShips, spawnShip, setWear, devGo } from '../sim/systems/ship.js';
+import { addClassXp, classLevel } from '../sim/systems/class.js';
+import { classXpFor } from '../sim/content.js';
 
 export function createHost({ world, now = () => 0, tickMs = 250, recorder = null }) {
   const sessions = new Set();
@@ -104,6 +106,12 @@ export function createHost({ world, now = () => 0, tickMs = 250, recorder = null
       const ok = devGo(world, pending, p, x | 0, y | 0, world.tick);
       host.dirty = true;
       return ok;
+    },
+    // the Dev page: just enough class experience for the next level (bonded only)
+    levelUp(p) {
+      const need = classXpFor(classLevel(world, p) + 1) - world.players.cols.cxp[p];
+      addClassXp(world, pending, p, need);
+      host.dirty = true;
     },
     setWear(p, part) {
       const ok = setWear(world, pending, p, part);

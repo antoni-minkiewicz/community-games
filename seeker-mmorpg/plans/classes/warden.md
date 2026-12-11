@@ -5,7 +5,7 @@ Status: built out on 2026-12-11 as part of classes milestone 1. No code yet. The
 every number here is at level 1 and has not been played.
 
 **Spirit:** the Stone spirit, in the rocks above the settlement.
-**Magic / tech:** 3 / 5.
+**Attunement / instrument:** 3 / 5.
 **In a fight:** stands in front. Nothing gets past, or nothing survives the hit.
 
 | | |
@@ -13,10 +13,28 @@ every number here is at level 1 and has not been played.
 | Health | 160 |
 | Bond | 100, comes back 3 a beat. Brace gives more |
 | Heat | cools 5 a beat |
-| Slots | S T T at level 1, then S at 4, T at 8, S at 14, T at 22, T at 30 |
+| Slots | S T T at level 1, then S at 4, T at 8, S at 10, T at 16, T at 24 |
 | Outside fights | Carries more |
 
 **A heavy hit**, in this file, is Hammer Arm, Ram, Faultline, Quarry Charge or Rockfall.
+
+## In the lore
+
+Added in the revision of 2026-12-11. Detail in [../classes-lore.md](../classes-lore.md).
+
+- **The calling.** The Stone forgets nothing. It wants someone who will stand between the
+  shore and whatever comes to read it.
+- **Its house on you.** The stone in the chest. It is a piece of the Stone's own rock, and
+  the Stone is in it the way it is in the mountain. The slabs on the shoulders are only rock.
+- **Attunement and the instrument.** 3 / 5. A Warden attunes to one thing, the ground
+  they are standing on, and lets grown plate do the rest.
+- **Against Theorem.** A Warden guards the land from readers. The Survey is a reader, and
+  so is the glass on your own face. The Stone has not said what it expects you to do about
+  that.
+- **The two paths.** Breaker is the path of more: the Stone reaching further through you.
+  Bastion is the path of less: you are a place where things stop.
+- **Who else carries it.** Ise, at the camp. She does not say so. The ring of posts is the
+  Stone's, and she speaks to a Warden a little more shortly than to anyone else.
 
 ## The trial
 
@@ -42,25 +60,25 @@ more than what you press, and the beat to Brace on is the beat the blow lands.
 | 4 | Grind | S | 10 Bond | 1 | 6 | self | A low grinding of stone. Creatures within 6 paces turn on you for 4 beats |
 | 6 | Hammer Arm | T | +18 Heat | 1 | 3 | Close | A grown striker. 26 damage, and Staggers |
 | 8 | Anchor | T | +10 Heat | 0 | 6 | self | Spikes into the ground for up to 8 beats. You cannot be moved or knocked down, and cannot walk. Lifting it takes no beat |
-| 14 | Stone Skin | S | 25 Bond | 1 | 20 | self | 30 armour that crumbles by 3 each beat, so 10 beats |
-| 22 | Ram | T | +25 Heat | 1 | 8 | 8 | Run 8 paces in a straight line. Everything in the way takes 18 and is pushed to the end of it |
-| 30 | Faultline | S | 25 Bond | 1 | 8 | 10 | The ground cracks in a line 10 paces long. 30 damage, and Staggered |
-| 38 | Bulwark Frame | T | +35 Heat | 1 | 20 | 4 | A grown wall section, 4 paces wide, with 120 health, for 12 beats. Allies behind it cannot be hit from range across it |
-| 46 | Bedrock | S | 30 Bond | 1 | 30 | self | For 8 beats allies within 6 paces take 30% less. That part comes to you, after your armour |
-| 50 | **The Mountain Stands** | S | 60 Bond | 1 | once | self | The spirit stands in you for 6 beats. Your health cannot fall below one and every enemy within 10 paces must attack you. At the end, half of what you took goes out to everything within 8 paces |
+| 10 | Stone Skin | S | 25 Bond | 1 | 20 | self | 30 armour that crumbles by 3 each beat, so 10 beats |
+| 16 | Ram | T | +25 Heat | 1 | 8 | 8 | Run 8 paces in a straight line. Everything in the way takes 18 and is pushed to the end of it |
+| 24 | Faultline | S | 25 Bond | 1 | 8 | 10 | The ground cracks in a line 10 paces long. 30 damage, and Staggered |
+| 32 | Bulwark Frame | T | +35 Heat | 1 | 20 | 4 | A grown wall section, 4 paces wide, with 120 health, for 12 beats. Allies behind it cannot be hit from range across it |
+| 40 | Bedrock | S | 30 Bond | 1 | 30 | self | For 8 beats allies within 6 paces take 30% less. That part comes to you, after your armour |
+| 48 | **The Mountain Stands** | S | 60 Bond | 1 | once | self | The spirit stands in you for 6 beats. Your health cannot fall below one and every enemy within 10 paces must attack you. At the end, half of what you took goes out to everything within 8 paces |
 
 Changed from the second pass: **Strike** is new, because the Warden had no ordinary attack
 before Hammer Arm at level 6. Brace costs no Bond. It is how a Warden gets Bond.
 
-## Tree: Bastion (holding a line)
+## Tree: Bastion (holding a line). The path of less
 
 | Tier | Level | Ability | | Cost | Takes | Wait | Reach | What it does |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 10 | **Interpose** | S | 10 Bond | 0 | 4 | 6 | Step in front of an ally. The next hit meant for them within 2 beats hits you |
-| 2 | 18 | **Spiked Plates** | T | +20 Heat | 1 | 12 | self | For 5 beats, whoever hits you up close takes 8 |
-| 3 | 26 | **Hold the Line** | S | 30 Bond | 1 | 30 | self | For 6 beats you and the allies within 3 paces on either side form a line. Enemies cannot pass between you, and all of you take 20% less |
-| 4 | 34 | **Reforge** | T | none | 1 | 30 | self | Your Heat is gone, and Plate is ready and whole |
-| 5 | 42 | **Keystone** | S | 50 Bond | 1 | 60 | self | For 4 beats all damage to your party within 15 paces comes to you, halved |
+| 1 | 12 | **Interpose** | S | 10 Bond | 0 | 4 | 6 | Step in front of an ally. The next hit meant for them within 2 beats hits you |
+| 2 | 20 | **Spiked Plates** | T | +20 Heat | 1 | 12 | self | For 5 beats, whoever hits you up close takes 8 |
+| 3 | 28 | **Hold the Line** | S | 30 Bond | 1 | 30 | self | For 6 beats you and the allies within 3 paces on either side form a line. Enemies cannot pass between you, and all of you take 20% less |
+| 4 | 36 | **Reforge** | T | none | 1 | 30 | self | Your Heat is gone, and Plate is ready and whole |
+| 5 | 44 | **Keystone** | S | 50 Bond | 1 | 60 | self | For 4 beats all damage to your party within 15 paces comes to you, halved |
 
 | Tier | Passive | Ranks | Each rank |
 | --- | --- | --- | --- |
@@ -75,15 +93,15 @@ before Hammer Arm at level 6. Brace costs no Bond. It is how a Warden gets Bond.
 | 5 | Old Stone | 3 | Stone Skin lasts 12 / 14 / 16 beats |
 | 5 | Unmoved | 2 | Once in a fight, a hit that would fell you leaves you on one health / and nothing hurts you until your next beat |
 
-## Tree: Breaker (slow, heavy hits up close)
+## Tree: Breaker (slow, heavy hits up close). The path of more
 
 | Tier | Level | Ability | | Cost | Takes | Wait | Reach | What it does |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 10 | **Wind Up** | S | 10 Bond | 1 | 4 | self | Your next Hammer Arm within 3 beats hits twice as hard, and hits everything within 3 paces in front of you |
-| 2 | 18 | **Sunder** | T | +22 Heat | 1 | 8 | Close | 16 damage. Breaks armour: the target takes 15% more from everyone for 6 beats |
-| 3 | 26 | **Quarry Charge** | T | +30 Heat | 1 | 8 | 6 | A grown charge set on an enemy or the ground. Two beats later: 55 to everything within 3 paces |
-| 4 | 34 | **Aftershock** | S | 30 Bond | 0 | 30 | self | Your next three heavy hits within 10 beats each land again a beat later at half strength |
-| 5 | 42 | **Rockfall** | S | 45 Bond | 2 | 30 | 8 | A slab comes down within 4 paces of a spot. 90 damage, everything Staggered, and rubble for 8 beats that slows whoever walks on it by 30% |
+| 1 | 12 | **Wind Up** | S | 10 Bond | 1 | 4 | self | Your next Hammer Arm within 3 beats hits twice as hard, and hits everything within 3 paces in front of you |
+| 2 | 20 | **Sunder** | T | +22 Heat | 1 | 8 | Close | 16 damage. Breaks armour: the target takes 15% more from everyone for 6 beats |
+| 3 | 28 | **Quarry Charge** | T | +30 Heat | 1 | 8 | 6 | A grown charge set on an enemy or the ground. Two beats later: 55 to everything within 3 paces |
+| 4 | 36 | **Aftershock** | S | 30 Bond | 0 | 30 | self | Your next three heavy hits within 10 beats each land again a beat later at half strength |
+| 5 | 44 | **Rockfall** | S | 45 Bond | 2 | 30 | 8 | A slab comes down within 4 paces of a spot. 90 damage, everything Staggered, and rubble for 8 beats that slows whoever walks on it by 30% |
 
 | Tier | Passive | Ranks | Each rank |
 | --- | --- | --- | --- |
@@ -100,16 +118,16 @@ before Hammer Arm at level 6. Brace costs no Bond. It is how a Warden gets Bond.
 
 ## How it plays
 
-**Levels 1 to 9.** Strike, and Brace when the blow comes. Brace is free, cuts the hit by
+**Levels 1 to 11.** Strike, and Brace when the blow comes. Brace is free, cuts the hit by
 more than half and pays 5 Bond for it, so a Warden who reads the creature ends a fight with
 more Bond than they began with. Plate at 2 covers the beats between Braces. Grind at 4 means
 nothing in a fight alone and everything in a party. Hammer Arm at 6 is the first real
 damage: Hammer Arm, Strike, Strike and again fells the measure in five beats and loses almost nothing.
 
-**Alone at level 10.** Breaker. Wind Up, then Hammer Arm for 52 in an arc, then Strike.
+**Alone at level 12.** Breaker. Wind Up, then Hammer Arm for 52 in an arc, then Strike.
 Bastion alone is safe and very slow, and is the tree a party asks for.
 
-**A bar at level 30**, with one tree taken to its third tier:
+**A bar at level 28**, with one tree taken to its third tier:
 
 | Leaning | Spirit slots | Tech slots |
 | --- | --- | --- |

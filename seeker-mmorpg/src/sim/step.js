@@ -20,7 +20,7 @@ import { moveSlots, dropSlot, take, pickUp, removeGround, groundMessage, equip, 
 import { say, jump } from './systems/talk.js';
 import { attack, beginFight, swing, dueHeal, eat, hpMessage } from './systems/fight.js';
 import { dueNpc, describeNpc } from './systems/npc.js';
-import { questMessage } from './systems/quest.js';
+import { questMessage, questMoved } from './systems/quest.js';
 import { talk, choose } from './systems/dialogue.js';
 import { shipIntent, shipMessage, hangarMessage, settleShip } from './systems/ship.js';
 import { cast, dueBeat, rooted, classMessage, metersMessage, makeLevel, nextPiece } from './systems/class.js';
@@ -88,6 +88,7 @@ function duePlayer(world, ch, p, T) {
   if (moving(P, p)) {
     if (stepMover(world, ch, p, T)) arrive(world, ch, p, T);
     openingMoved(world, ch, p, T);
+    questMoved(world, ch, p, T);
   } else if (P.act[p] === ACT.GATHER) {
     attempt(world, ch, p, T);
   } else if (P.act[p] === ACT.FIGHT) {
@@ -138,7 +139,7 @@ function handle(world, ch, p, it, T) {
     case C.USE: {
       const [, , place, x, y, level] = it;
       if (![place, x, y, level].every(okInt) || place !== P.place[p] || level !== P.level[p] || !inMap(map, x, y)) return bad(ch, p);
-      const n = map.nodeAt[y * map.w + x];
+      const n = map.nodeIdAt(x, y);
       if (n < 0) return bad(ch, p);
       stopAct(world, ch, p);
       useNode(world, ch, p, n, T);
@@ -238,6 +239,7 @@ export function enterWorld(world, ch, key, name, opts = {}) {
   }
   P.trial[p] = 0; // a trial left half done begins again from its start
   openingMoved(world, ch, p, world.tick);
+  questMoved(world, ch, p, world.tick);
   return p;
 }
 

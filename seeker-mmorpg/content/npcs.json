@@ -22,26 +22,34 @@
     "drifter": { "look": "thornback", "trial": true, "speed": 40, "hp": 6, "hit": 1, "defence": 10, "accuracy": 20000, "leash": 40, "xp": 15 },
     "runner": { "look": "thornback", "trial": true, "speed": 150, "hp": 8, "hit": 3, "defence": 8, "accuracy": 28000, "leash": 40, "xp": 25 },
     "shade": { "look": "shade", "trial": true, "speed": 30, "hp": 1, "false": 2, "leash": 40 },
-    "wraith": { "look": "shade", "trial": true, "thread": true, "speed": 40, "hp": 5, "hit": 2, "defence": 2, "accuracy": 26000, "leash": 40, "xp": 20 }
+    "wraith": { "look": "shade", "trial": true, "thread": true, "speed": 40, "hp": 5, "hit": 2, "defence": 2, "accuracy": 26000, "leash": 40, "xp": 20 },
+    "light": { "look": "shade", "talk": true },
+    "oda": { "look": "keeper", "talk": true },
+    "crab": {
+      "look": "thornback", "wander": 2, "speed": 90,
+      "hp": 10, "hit": 1, "defence": 4, "accuracy": 28000, "leash": 6, "respawn": 200, "xp": 50, "wakesWith": "lodger",
+      "drops": [{ "item": "substrate", "chance": 13000 }]
+    },
+    "lodger": {
+      "look": "thornback", "speed": 70,
+      "hp": 40, "hit": 3, "defence": 6, "accuracy": 34000, "every": 2, "aggro": 3, "leash": 6, "respawn": 600, "xp": 300,
+      "boss": true, "heavy": { "every": 4, "windup": 2, "times": 2.5 }, "group": 0.5, "front": 50, "dive": true,
+      "drops": [{ "item": "hatch-lid", "chance": 65536 }]
+    }
   },
+  "_spawns": "The people stand at marks of the land (content/land/world/marks.json). The creatures are not listed: one lives at each home the land's ranges.json gives a kind named here (content/land/world/strip.json).",
   "spawns": [
-    ["olun", 29, 45],
-    ["ise", 33, 44],
-    ["maro", 46, 41],
-    ["fen", 24, 41],
-    ["tam", 35, 52],
-    ["hare", 8, 42],
-    ["hare", 12, 35],
-    ["hare", 70, 86],
-    ["hare", 80, 12],
-    ["marten", 30, 22],
-    ["marten", 36, 26],
-    ["marten", 26, 28],
-    ["marten", 42, 18],
-    ["marten", 33, 31],
-    ["thornback", 40, 82],
-    ["thornback", 47, 85],
-    ["thornback", 35, 87],
-    ["thornback", 84, 9]
+    ["olun", "start.olun"],
+    ["ise", "start.ise"],
+    ["maro", "start.maro"],
+    ["fen", "start.fen"],
+    ["tam", "start.tam"],
+    ["crab", "wreck.store"],
+    ["crab", "wreck.store"],
+    ["crab", "wreck.store"],
+    ["crab", "wreck.store"],
+    ["lodger", "wreck.store"],
+    ["light", "wreck.heart"],
+    ["oda", "ferry.quay"]
   ]
 }

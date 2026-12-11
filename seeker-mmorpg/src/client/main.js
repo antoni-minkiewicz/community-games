@@ -4,10 +4,12 @@
 
 import { loadContent } from '../load-content.js';
 import { C, S, ACT, NPC, NPC_BASE, DIALOG, PROTOCOL, WEAR, WEAR_PLACES, NOTE, TRIAL_IS, BARK, SHIP_STATE } from '../protocol.js';
-import { STEP, AB, classLevelOf, classXpFor } from '../sim/content.js';
+import { STEP, AB, SPIRIT, classLevelOf, classXpFor } from '../sim/content.js';
 import { UNIT, SHIFT, dist } from '../sim/motion.js';
 import { connect } from './link.js';
 import { createScene } from './gfx/scene.js';
+import { createFx } from './gfx/fx.js';
+import { loadHeights } from './gfx/horizon.js';
 import { createInput } from './input.js';
 import { createPanels } from './panels.js';
 import { createMe } from './me.js';
@@ -16,8 +18,14 @@ import { createMenu, loadSettings } from './menu.js';
 import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
 import { createFleet } from './fleet.js';
-import { createTasks, HOLLOW } from './tasks.js';
+import { createTasks, hollowOf } from './tasks.js';
+import { createNarration } from './narration.js';
+import { createTrail, nearestArea } from './trail.js';
+import { createAtlas } from './atlas.js';
+import { KIND, abilityFacts } from './abilities.js';
 import { dress, portrait } from './gfx/gear/index.js';
+import { testMapName, withTestMap } from '../test-map.js';
+import { inflateBrowser } from '../sim/land/png.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -43,13 +51,28 @@ function oneTab(strings, lost) {
 }
 
 async function boot() {
-  const read = async (f) => {
+  const get = async (f) => {
     const r = await fetch(new URL('../../content/' + f, import.meta.url));
     if (!r.ok) throw new Error('could not load ' + f);
-    return r.text();
+    return r;
   };
-  const [content, classes, looks] = await Promise.all([loadContent(read), read('classes.json').then((t) => JSON.parse(t).classes), read('looks.json').then(JSON.parse)]);
+  const read = withTestMap(async (f) => (await get(f)).text(), new URL('../../', import.meta.url), testMapName(location.search));
+  // the land's strip (src/sim/land/), made here a chunk at a time as the worker makes it; a
+  // test map in its place has no land
+  const readBytes = !testMapName(location.search) ? async (f) => new Uint8Array(await (await get(f)).arrayBuffer()) : null;
+  const t0 = performance.now();
+  const [content, classes, looks] = await Promise.all([loadContent(read, readBytes, inflateBrowser), read('classes.json').then((t) => JSON.parse(t).classes), read('looks.json').then(JSON.parse)]);
+  console.info(`content and map in ${Math.round(performance.now() - t0)} ms`);
   const strings = content.raw.strings, ui = strings.ui, map = content.map;
+  const HOLLOW = hollowOf(map);
+  // The vat, from the map: where it stands, in tiles (its middle). It is by the camp.
+  const vatAt = (() => {
+    const name = content.opening?.vat, [sx, sy] = content.rules.start;
+    for (let r = 0; name && r <= 60; r++) for (let y = sy - r; y <= sy + r; y++) for (let x = sx - r; x <= sx + r; x++) {
+      if (Math.max(Math.abs(x - sx), Math.abs(y - sy)) === r && map.propNames[map.propAt(x, y)] === name) return [x + 0.5, y + 0.5];
+    }
+    return null;
+  })();
   document.title = strings.game;
   // The Dev page's places to go to, in tiles: the camp, each spirit's cairn, the creatures,
   // and the hollow that only a ship reaches. The rules set you down on open ground nearest.
@@ -58,24 +81,35 @@ async function boot() {
     const out = [['The fire', ...content.rules.start]];
     const at = (id) => content.spawns.find((s) => s.id === id);
     for (const [id, name] of [['ise', 'Warden Ise'], ['maro', 'Surveyor Maro'], ['tam', 'Tam'], ['fen', 'Fen']]) if (at(id)) out.push([name, at(id).x, at(id).y]);
-    const vat = map.propNames.indexOf('vat');
-    const v = vat > 0 ? map.prop.indexOf(vat) : -1;
-    if (v >= 0) out.push(['The vat', v % map.w, Math.floor(v / map.w)]);
+    if (vatAt) out.push(['The vat', Math.floor(vatAt[0]), Math.floor(vatAt[1])]);
     if (content.ships?.pad) out.push(['The landing pad', tile(content.ships.pad.x), tile(content.ships.pad.y)]);
-    if (content.raw.opening?.arrive) out.push(['The boat', ...content.raw.opening.arrive]);
+    if (content.opening?.arrive) out.push(['The boat', ...content.opening.arrive.map(tile)]);
     content.opening?.spots.forEach((sp, c) => { if (sp) out.push([`${classes[c]?.name || 'A'} cairn`, tile(sp.x), tile(sp.y)]); });
-    if (at('marten')) out.push(['The martens', at('marten').x, at('marten').y]);
-    if (at('thornback')) out.push(['The south valley (thornbacks)', at('thornback').x, at('thornback').y]);
-    out.push(['The hollow (ship only)', ...HOLLOW.at]);
+    // the nearest of each kind of creature (the land's are named by their home)
+    const [sx, sy] = content.rules.start;
+    const nearest = (kind) => content.spawns.filter((s) => !s.trial && s.kind === content.npcKindId[kind])
+      .reduce((b, s) => (!b || Math.hypot(s.x - sx, s.y - sy) < Math.hypot(b.x - sx, b.y - sy) ? s : b), null);
+    for (const [kind, name] of [['marten', 'The martens'], ['thornback', 'The burn (thornbacks)']]) { const s = nearest(kind); if (s) out.push([name, s.x, s.y]); }
+    if (HOLLOW) out.push(['The hollow (ship only)', ...HOLLOW.at]);
+    // the strip's places, by their marks
+    for (const [m, name] of [['wreck.door', 'The wreck\'s door'], ['ferry.quay', 'Ferry\'s quay (Oda)'], ['ford.cairn', 'The ford'], ['village.well', 'The empty village'], ['hull.camp', 'The hull field'], ['kiln.gate', 'Kiln'], ['hut.door', 'The last hut'], ['fogroad.hut', 'The fog road'], ['fogtop.cairn', 'The fog top'], ['watch.gate', 'The Watch']]) {
+      if (map.marks?.[m]) out.push([name, ...map.marks[m]]);
+    }
     return out;
   };
 
   let link = null, dead = false;
   const lost = () => { dead = true; link?.close(); panels?.trouble(ui.lost, true); };
-  let panels = null;
-  await oneTab(strings, lost);
+  let panels = null, atlas = null;
+  if (!testMapName(location.search)) await oneTab(strings, lost); // a test map keeps no save
 
   const scene = createScene($('world'), content);
+  // The land past the fog, when the map is a window of a land: its origin comes with the map
+  // (map.ox, map.oy), or from a test map's legend (src/test-map.js).
+  const land = map.ox !== undefined ? { height: 'content/land/world/small/height.png', ox: map.ox, oy: map.oy } : content.raw.legend.land;
+  if (land) loadHeights(new URL('../../' + land.height, import.meta.url))
+    .then((h) => scene.horizon({ ...h, cellTiles: 16384 / h.size, originX: land.ox, originY: land.oy }))
+    .catch((e) => console.warn('no horizon:', e.message));
   const input = createInput($('world'), $('stick'));
   // Low Pass's music and wind: started by the first key or touch, as browsers ask.
   const audio = new Audio();
@@ -103,6 +137,7 @@ async function boot() {
     onEat: (slot) => send([C.EAT, 0, slot]),
     portrait: drawSitter,
     onCast: (i) => castSlot(i),
+    onTrack: (q) => track(q),
   });
   for (const [id, key] of [['packTitle', 'backpack'], ['packToggle', 'backpack'], ['drop', 'drop'], ['troubleClose', 'close'], ['jump', 'jump']]) $(id).textContent = ui[key];
   $('say').placeholder = ui.talk;
@@ -113,10 +148,14 @@ async function boot() {
 
   // ---------------------------------------------------------------- the menu and its settings
   const settings = loadSettings();
+  let helperWas; // the quest helper (arrow, beam, quest marks on the maps), to say when it changes
   const applySettings = (st) => {
-    scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov });
+    scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov, giants: st.giants });
     $('world').style.filter = st.bright === 1 ? '' : `brightness(${st.bright})`;
     document.body.classList.toggle('nohud', !st.hudOn);
+    document.body.classList.toggle('pixeltext', st.text === 'pixel');
+    if (panels && helperWas !== undefined && helperWas !== st.helper) panels.note(st.helper ? (ui.helperOn || 'Quest helper on') : (ui.helperOff || 'Quest helper off: G turns it back on'));
+    helperWas = st.helper;
     $('fps').hidden = !st.fps;
     input.look = st.look;
     Object.assign(audio.vol, { master: st.master, music: st.music, sfx: st.sfx, ambience: st.ambience });
@@ -127,11 +166,13 @@ async function boot() {
   const tasks = createTasks({
     onTick: (name, n, of) => { panels.note(`${ui.ticked || 'Done'}: ${name} · ${n} of ${of}`); audio.play('recorded'); },
   });
+  // Lines with no speaker, once per character (narration.js).
+  const narration = createNarration({ say: (text) => panels.narrate(text) });
   const menu = createMenu({
     tasks,
-    s: settings, apply: applySettings, audio, input, touch, escape: () => fleet?.escape(),
+    s: settings, apply: applySettings, audio, input, touch, escape: () => (atlas?.close() ? true : panels?.spiritOpen ? (panels.toggleSpirit(false), true) : fleet?.escape() || panels.escapeDialog()),
     atTitle: () => !!front?.on,
-    save: { export: () => link.control({ t: 'export' }) },
+    save: { export: () => link.control({ t: 'export' }), now: () => link.control({ t: 'save', reply: true }) },
     toTitle: () => { $('trouble').hidden = true; link.control({ t: 'menu' }); },
     dev: {
       ships: Object.keys(content.raw.ships.designs).map((id) => strings.ships?.[id]?.name || id),
@@ -140,6 +181,7 @@ async function boot() {
       wear: (part) => link.control({ t: 'dev', what: 'wear', part }),
       places: devPlaces(),
       go: (x, y) => link.control({ t: 'dev', what: 'go', x, y }),
+      level: () => link.control({ t: 'dev', what: 'level' }),
     },
   });
   if (touch) $('menuBtn').textContent = ui.menu;
@@ -150,6 +192,17 @@ async function boot() {
   let you = -1, tickMs = 250, me = null, myFig = null, myFace = 0, myAct = null, waitRelease = false;
   const view = createView(content);
   const figs = new Map(); // who -> figure
+  const figOf = (who) => (who === you ? myFig : figs.get(who));
+  // A blow by who at target, for the body: on yourself a call, from afar a cast or a shot,
+  // up close a swing. reach (paces), when known, settles it; else how far apart they stand.
+  const blow = (who, target, reach) => {
+    const f = figOf(who);
+    if (!f) return;
+    const at = (w) => (w === you ? me && [me.m.x / UNIT, me.m.y / UNIT] : view.ents.has(w) && [view.ents.get(w).rx, view.ents.get(w).ry]);
+    const a = at(who), b = at(target);
+    const far = reach !== undefined ? reach > 2 : a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) > 2;
+    scene.strike(f, performance.now(), target === who || reach === 0 ? 'call' : far ? 'cast' : 'swing');
+  };
   const labels = new Map(); // who -> element
   const things = new Map(); // id on the ground -> { mesh, x, y, item }
   const nodeUntil = new Map(); // node -> the tick it is ready again
@@ -162,6 +215,7 @@ async function boot() {
   let joined = false, talkedAt = -1e9, dialogWho = -1;
   // your class, as the host tells it (systems/class.js): the spirit, bonded yet, experience;
   // Bond and Heat as stored with their ticks; each ability's ready tick; the trial
+  let mostHp = 0, levelHp = 0; // most health as last told; what it was when a level was just gained
   const klass = { cls: 0, bonded: 0, cxp: 0, bond: 100, bondAt: 0, heat: 0, heatAt: 0, lock: 0, shield: 0, rootUntil: 0, planted: 0, waits: new Map(), trial: false, wave: 0, seen: false };
   const beat = content.rules.beat;
   const myClass = () => (klass.cls ? content.classes[klass.cls - 1] : null);
@@ -183,10 +237,33 @@ async function boot() {
       if (!klass.trial || !spot) return [];
       return c.abilities.map((_, a) => a).filter((a) => spot.waves.some((w, i) => w.gives === a && klass.wave >= i + 1));
     }
-    const L = myLevel(), open = [0, 0, 0], out = [];
+    return barAt(c, myLevel());
+  }
+  // the bar a bonded character of class c has at level L
+  function barAt(c, L) {
+    const open = [0, 0, 0], out = [];
     for (const [l, k] of c.slots) if (l <= L) open[k]++;
     c.abilities.forEach((ab, a) => { if (ab.level <= L && open[ab.kind] > 0) { open[ab.kind]--; out.push(a); } });
     return out;
+  }
+  // What going from level `from` to `to` gives: abilities new on the bar, slots opened.
+  function gained(from, to) {
+    const c = myClass(), t = myClassText();
+    if (!c?.answers || !t) return { abilities: [], slots: [] };
+    const had = new Set(barAt(c, from)), now = barAt(c, to);
+    return {
+      abilities: now.filter((a) => !had.has(a)).map((a) => ({ a, key: now.indexOf(a) + 1, name: classAbilityText(a)?.name || c.abilities[a].id, kind: c.abilities[a].kind })),
+      slots: (t.slots || []).filter(([l]) => l > from && l <= to).map(([, k]) => k),
+    };
+  }
+  const slotWords = (k) => (ui.slotOpened || 'A {kind} slot opens').replace('{kind}', (KIND[k] || k).toLowerCase());
+  // The next level that brings something, and what: { level, words } or null
+  function nextUnlock(L) {
+    for (let n = L + 1; n <= 50; n++) {
+      const g = gained(n - 1, n);
+      if (g.abilities.length || g.slots.length) return { level: n, words: [...g.abilities.map((x) => x.name), ...g.slots.map((k) => `${KIND[k] || k} ${ui.slotWord || 'slot'}`)] };
+    }
+    return null;
   }
   const active = () => !!myClass()?.answers && (klass.bonded || klass.trial);
   const bondNow = (t) => Math.min(100, klass.bond + Math.floor((t - klass.bondAt) / beat) * (myClass()?.bondBack || 0));
@@ -203,10 +280,42 @@ async function boot() {
     const c = myClassText();
     const L = myLevel(), a = classXpFor(L), b = classXpFor(L + 1);
     panels.setClass(c?.name || '', L, (klass.cxp - a) / (b - a), !!klass.bonded);
+    panels.setXpBar(c ? { name: c.name, level: L, xp: klass.cxp - a, need: b - a, bonded: !!klass.bonded, next: klass.bonded ? nextUnlock(L) : null } : null);
     const ab = myClass();
-    panels.setBar(myBar().map((i) => ({ a: i, name: ab.abilities[i] && (classAbilityText(i)?.name || ab.abilities[i].id), kind: ab.abilities[i].kind, about: classAbilityText(i)?.about || '' })));
+    const bar = myBar();
+    panels.setBar(bar.map((i) => {
+      const t = classAbilityText(i);
+      return { a: i, name: ab.abilities[i] && (t?.name || ab.abilities[i].id), kind: ab.abilities[i].kind, about: t?.about || '', kindWord: t ? KIND[t.kind] : '', facts: t ? abilityFacts(t, factWords) : [] };
+    }));
+    panels.setSpirit(spiritModel(bar));
+  }
+  // The spirit panel (P): your class, how far along, and every ability of levels 1 to 9.
+  const factWords = { beat, pieceName: (id) => (strings.items?.[id]?.name || id).toLowerCase() };
+  function spiritModel(bar = myBar()) {
+    const t = myClassText(), c = myClass();
+    if (!t) return null;
+    const L = myLevel(), a = classXpFor(L), b = classXpFor(L + 1);
+    const open = { S: 0, T: 0 };
+    for (const [l, k] of t.slots || []) if (l <= L && klass.bonded) open[k]++;
+    const next = klass.bonded ? (t.slots || []).find(([l]) => l > L) || null : null;
+    return {
+      name: t.name, spirit: t.spirit, line: t.line, level: L, bonded: !!klass.bonded, xp: klass.cxp - a, need: b - a,
+      bondBack: t.bondBack || 0, cool: t.cool || 0, open, next, trees: t.trees,
+      // every ability as the class's words list it, the plain attack too (the rules keep that apart)
+      abilities: (c?.answers ? t.abilities : []).map((w) => {
+        const i = c.abilities.findIndex((x) => x.id === w.id), ab = c.abilities[i];
+        const learned = w.kind === 'plain' || (klass.bonded ? w.level <= L : bar.includes(i));
+        return { name: w.name, kind: w.kind, level: w.level, about: w.about || '', facts: abilityFacts(w, factWords), key: i >= 0 ? bar.indexOf(i) + 1 : 0, learned, noPiece: !!ab && ab.kind === AB.TECH && !panels.countItem(ab.piece) };
+      }),
+    };
   }
   const classAbilityText = (i) => myClassText()?.abilities?.find((x) => x.id === myClass()?.abilities[i]?.id);
+  // what abilities and blows look like (gfx/fx.js); only your own class is known here
+  const fx = createFx(scene.three, {
+    groundY: scene.groundY, M: scene.M, ent: (w) => view.ents.get(w), tall: (w) => figs.get(w)?.tall ?? 2, you: () => you,
+    beatMs: () => beat * tickMs, plain: (w) => (w === you && active() ? myClassText()?.abilities?.find((x) => x.kind === 'plain') : null),
+    shield: () => klass.shield, rooted: () => rootedNow(hostNow()), planted: () => klass.planted === 1,
+  });
 
   // ---------------------------------------------------------------- ships (fleet.js)
   let helpTimer = 0;
@@ -246,30 +355,63 @@ async function boot() {
     }
     return '';
   }
+  // A task your spirit has for you now (systems/quest.js spiritReady, as the page knows it):
+  // its quest, or -1. A column of light stands over its place.
+  function spiritOffer() {
+    if (!klass.cls || !klass.bonded || content.quests.some((x, q) => x.auto && stageOf(q) >= 1 && !questDone(q))) return -1;
+    return content.quests.findIndex((x, q) => x.giver === SPIRIT && x.where && x.cls === klass.cls && stageOf(q) === 0
+      && myLevel() >= x.level && (x.needs < 0 || questDone(x.needs)));
+  }
   function goalOf(q) {
     const st = stageOf(q), quest = content.quests[q];
     if (st < 1 || st > quest.steps.length) return '';
     const step = quest.steps[st - 1];
     let goal = fill(questStrings(q).steps[st - 1]?.goal || '');
     if (step.type === STEP.KILL) goal += ` (${quests.get(q)[1]}/${step.count})`;
+    else if (step.type === STEP.USE && step.hold && quests.get(q)[1]) goal += ` (${ui.holding})`;
     else if (step.type === STEP.BRING) goal += ` (${Math.min(step.count, panels.countItem(step.item))}/${step.count})`;
     return goal;
   }
-  // Where the opening sends you next, in tiles: the person to talk to, your spirit's spot, the vat.
-  function goalSpot() {
-    const q = content.questId.opening;
-    if (q === undefined) return null;
-    const st = stageOf(q), quest = content.quests[q];
-    if (st < 1 || st > quest.steps.length) return null;
-    const step = quest.steps[st - 1];
-    if (step.type === STEP.TALK) {
-      for (const e of view.ents.values()) if (e.npc?.kind === step.npc && !e.downAt) return [e.rx, e.ry];
-      const sp = content.spawns.find((x) => x.kind === step.npc);
-      return sp ? [sp.x + 0.5, sp.y + 0.5] : null;
-    }
-    if (step.type === STEP.GO || step.type === STEP.TRIAL) { const sp = content.opening?.spots[klass.cls - 1]; return sp ? [sp.x / UNIT, sp.y / UNIT] : null; }
-    if (step.type === STEP.GROW) return vatAt;
-    return null;
+  // ---------------------------------------------------------------- the quest trail and the maps
+  // Where each quest leads (trail.js), which one is followed (a click on it in the list or on
+  // the map; -1 is your own mark on the map; null, the first), and the maps (atlas.js).
+  const trail = createTrail(content);
+  let tracked = null, mark = null;
+  const trailWords = {
+    npc: (kind) => strings.npcs?.[content.npcKinds[kind].id]?.name || '',
+    item: (i) => itemName(i),
+    node: (kind) => strings.nodes[content.nodeKinds[kind].id]?.name || '',
+    get spot() { return fill('{Spirit}'); },
+    vat: ui.vat || 'The vat',
+    mark: (q) => goalOf(q), // a place to go to: the step's own words
+  };
+  const activeQuests = () => content.quests.map((_, q) => q).filter((q) => stageOf(q) >= 1 && !questDone(q)).sort((a, b) => content.quests[b].auto - content.quests[a].auto);
+  const followed = () => {
+    if (tracked === -1 && mark) return -1;
+    const list = activeQuests();
+    return list.includes(tracked) ? tracked : list[0] ?? (mark ? -1 : null);
+  };
+  function track(q) { tracked = q; refreshQuests(); }
+  atlas = createAtlas({
+    content, heightAt: scene.groundY,
+    words: {
+      map: ui.map, place: strings.place, touch, close: ui.close, here: ui.mapHere, mark: ui.yourMark, markHelp: ui.markHelp,
+      noQuests: ui.noQuests, quests: ui.quests, keys: touch ? ui.mapKeysTouch : ui.mapKeys, legend: ui.mapLegend,
+      node: (kind) => trailWords.node(kind),
+    },
+    onTrack: track,
+    onMark: (p) => { mark = p; tracked = p ? -1 : tracked === -1 ? null : tracked; refreshQuests(); },
+  });
+  function trailModel() {
+    const ents = [...view.ents.values()];
+    const ctx = {
+      ents, words: trailWords, have: (i) => panels.countItem(i), vat: vatAt, me: me ? [me.m.x / UNIT, me.m.y / UNIT] : null,
+      spot: (() => { const sp = klass.cls && content.opening?.spots[klass.cls - 1]; return sp ? [sp.x / UNIT, sp.y / UNIT] : null; })(),
+    };
+    const quests = activeQuests().map((q) => ({ q, name: questStrings(q).name, goal: goalOf(q), target: trail.where(q, stageOf(q), ctx) }));
+    const offers = [];
+    content.npcKinds.forEach((k, kind) => { if (k?.talk && questMark(kind) === '!') offers.push(kind); });
+    return { ents, quests, givers: trail.givers(ents, offers) };
   }
   function refreshQuests() {
     const list = [];
@@ -278,9 +420,10 @@ async function boot() {
       const st = stageOf(q);
       if (st < 1) continue;
       if (questDone(q)) { if (now - (questDoneAt.get(q) ?? -1e9) < 10000) list.push({ name: questStrings(q).name, goal: ui.questDone, done: true }); continue; }
-      list.push({ name: questStrings(q).name, goal: goalOf(q) });
+      list.push({ q, name: questStrings(q).name, goal: goalOf(q), on: q === followed() });
       if (content.quests[q].auto) list.unshift(list.pop()); // the opening first
     }
+    if (mark) list.push({ q: -1, name: ui.yourMark, goal: '', on: followed() === -1 });
     panels.setQuests(list);
   }
   function rewardText(q) {
@@ -296,13 +439,84 @@ async function boot() {
     if (st > content.quests[q].steps.length && (!before || before[0] <= content.quests[q].steps.length)) questDoneAt.set(q, now);
     if (st > content.quests[q].steps.length) tasks.tick(content.quests[q].auto ? 'opening' : 'quest', !joined);
     const quiet = !joined || now - talkedAt < 1500; // the dialogue says it already
-    if (!quiet && before && st > before[0]) {
+    if (joined && before && st > before[0]) questNarration(q, before[0], st);
+    if (content.quests[q].giver === SPIRIT) { if (joined) spiritSays(q, before ? before[0] : 0, st); }
+    else if (!quiet && before && st > before[0]) {
       if (questDone(q)) { panels.note(`${ui.questDone}: ${questStrings(q).name}`); audio.play('recorded'); }
-      else { panels.note(`${ui.stepDone}: ${questStrings(q).steps[before[0] - 1]?.goal || ''}`); audio.play('gate', { i: st }); }
+      else {
+        const done = questStrings(q).steps[before[0] - 1];
+        panels.note(`${ui.stepDone}: ${done?.goal || ''}`); audio.play('gate', { i: st });
+        // a step ended by walking or fighting has its words told here, as no conversation tells them
+        if (done?.done && content.quests[q].steps[before[0] - 1]?.type !== STEP.TALK) panels.said(questStrings(q).name, done.done);
+      }
     }
     refreshQuests();
   }
+  // Your spirit's words as its task goes from stage `from` to `to` (no conversation says them):
+  // what it asks as it begins, what it lets slip after a step, its last word; and, going back
+  // a step (the stone gone cold), what was lost.
+  function spiritSays(q, from, to) {
+    const qs = questStrings(q), who = fill('{Spirit}'), n = content.quests[q].steps.length;
+    if (to < from) {
+      const lost = qs.steps[from - 1]?.lost;
+      if (lost) panels.said(who, fill(lost));
+      panels.note(qs.steps[to - 1]?.goal || '');
+      audio.play('lost');
+      return;
+    }
+    if (to === from) return;
+    if (from === 0) {
+      panels.note(`${ui.newQuest}: ${qs.name} · ${qs.steps[0]?.goal || ''}`);
+      audio.play('open');
+      if (qs.offer) panels.said(who, fill(qs.offer));
+    }
+    for (let s = Math.max(1, from); s < to; s++) if (qs.steps[s - 1]?.done) panels.said(who, fill(qs.steps[s - 1].done));
+    if (to > n) {
+      if (qs.done) panels.said(who, fill(qs.done));
+      panels.note(`${ui.questDone}: ${qs.name}. ${rewardText(q)}`.replace(/\. $/, '.'));
+      audio.play('recorded');
+    } else if (from > 0) {
+      panels.note(`${ui.stepDone}: ${qs.steps[from - 1]?.goal || ''}`);
+      audio.play('gate', { i: to });
+    }
+  }
+  // Lines said where you stand, the first time (narration.js): a creature with a "first" line
+  // up close, a shrub while the opening runs, the boat gone, the first steps out of the camp.
+  const fireAt = content.map.marks?.['start.fire'] || content.rules.start;
+  function narrate(px, pz) {
+    if (!joined || klass.trial) return;
+    const N = strings.narration || {};
+    for (const e of view.ents.values()) {
+      if (!e.npc || e.downAt) continue;
+      const id = content.npcKinds[e.npc.kind].id, first = strings.npcs?.[id]?.first;
+      if (first && !narration.has(`first/${id}`) && Math.hypot(e.rx - px, e.ry - pz) <= 4) narration.once(`first/${id}`, first);
+    }
+    const opening = content.quests.findIndex((q) => q.auto);
+    if (opening >= 0 && stageOf(opening) === 1 && content.opening && N.boat) {
+      const [ax, ay] = content.opening.arrive;
+      if (Math.hypot(ax / UNIT - px, ay / UNIT - pz) > 3) narration.once('boat', N.boat);
+    }
+    if (opening >= 0 && stageOf(opening) >= 1 && !questDone(opening) && N.shrub && !narration.has('shrub')) {
+      const tx = Math.floor(px), ty = Math.floor(pz);
+      for (let b = ty - 2; b <= ty + 2; b++) for (let a = tx - 2; a <= tx + 2; a++) {
+        const n = a >= 0 && b >= 0 && a < map.w && b < map.h ? map.nodeAt[b * map.w + a] : -1;
+        if (n >= 0 && content.nodeKinds[map.nodes.kind[n]].id === 'shrub') narration.once('shrub', N.shrub);
+      }
+    }
+    const boat = content.questId['last-boat'];
+    if (boat !== undefined && stageOf(boat) >= 1 && N.leave && Math.hypot(fireAt[0] + 0.5 - px, fireAt[1] + 0.5 - pz) > 16) narration.once('leave', N.leave);
+  }
+  // A step just done that has a line of its own after it (strings.narration.steps:
+  // "quest/step": the line, steps counted from 1).
+  function questNarration(q, from, to) {
+    const lines = strings.narration?.steps || {};
+    for (let s = from; s < to; s++) {
+      const id = `${content.quests[q].id}/${s}`;
+      if (lines[id]) narration.once(id, lines[id], 1800);
+    }
+  }
   // What a person says, from the code the host sent, and the answers you may give.
+  const asked = new Set(); // 'person/node/answer' chosen this visit, to dim when offered again
   function speak(m) {
     const [, who, what, q, s, line, node, ...opts] = m;
     if (what === DIALOG.END) { panels.closeDialog(); dialogWho = -1; return; }
@@ -357,7 +571,11 @@ async function boot() {
         const o = nd.options[i];
         if (!o) continue;
         const said = ds[nd.id]?.ask?.[o.id] ?? ui.answers?.[o.id] ?? o.id;
-        answers.push({ text: said, pick: pick(i, said) });
+        // going back and leaving sit apart from the topics; a topic asked before is dimmed
+        const kind = o.id === 'back' ? 'back' : o.id === 'bye' ? 'bye' : 'topic';
+        const seen = `${k.id}/${nd.id}/${o.id}`;
+        const go = pick(i, said);
+        answers.push({ text: said, kind, asked: kind === 'topic' && asked.has(seen), pick: kind === 'topic' ? () => { asked.add(seen); go(); } : go });
       }
     }
     panels.dialog(e.name, text, goal, answers);
@@ -416,9 +634,9 @@ async function boot() {
     switch (m[0]) {
       case S.WELCOME:
         if (m[1] !== PROTOCOL) { panels.trouble('This page and the game it reached are different versions. Reload the page.', true); return; }
-        tickMs = m[4]; you = m[5];
+        tickMs = m[4]; you = m[5]; asked.clear();
         me = createMe(content, tickMs, send, fleet.blocked);
-        myFig = scene.figure(true, playing?.look);
+        myFig = scene.figure(true, playing?.look, playing?.cls);
         wearOn(m[5], myFig);
         fleet.setYou(you);
         clock(m[3]);
@@ -443,6 +661,8 @@ async function boot() {
         const id = content.npcKinds[kind].id;
         const e = view.enter(who, x, y, fx, fy, strings.npcs?.[id]?.name || id, { kind, hp, state });
         if (state !== NPC.FIGHT) e.foe = null;
+        // a creature that rises to fight has a line for the first time it does (the Lodger)
+        if (joined && state === NPC.FIGHT && strings.npcs?.[id]?.wakes) narration.once(`wakes/${id}`, strings.npcs[id].wakes);
         break;
       }
       case S.HIT: {
@@ -452,7 +672,11 @@ async function boot() {
         const a = view.ents.get(from);
         if (a?.npc) { a.foe = to; a.npc.state = NPC.FIGHT; }
         const mineToo = from === you || to === you;
+        // bodies: the attacker strikes (not when it is its own doing), the one struck flinches
+        if (from !== to) blow(from, to);
+        if (dmg) { const f = figOf(to); if (f) scene.hurt(f, performance.now()); }
         pop(to, dmg, to === you);
+        fx.hit(from, to, dmg);
         if (dmg) audio.play('hit', { gain: mineToo ? 1 : 0.4, low: to === you });
         else if (mineToo) audio.play('miss');
         break;
@@ -462,7 +686,11 @@ async function boot() {
         if (myAct?.act === ACT.FIGHT && myAct.target === m[1]) myAct = null;
         break;
       }
-      case S.HP: panels.setHp(m[1], m[2]); break;
+      case S.HP:
+        if (levelHp && m[2] > levelHp) panels.levelLine({ text: `${ui.levelHealth || 'Health'} ${levelHp} → ${m[2]}`, kind: 'hp' });
+        levelHp = 0; mostHp = m[2];
+        panels.setHp(m[1], m[2]);
+        break;
       case S.QUEST: setQuest(m[1], m[2], m[3]); break;
       case S.DIALOG: speak(m); break;
       case S.BARK: {
@@ -492,7 +720,16 @@ async function boot() {
         break;
       }
       case S.GROUND_GONE: removeThing(m[1]); break;
-      case S.PACK: panels.setPack(m[1], m[2], m[3]); refreshQuests(); if (m[2] && content.items[m[2]].id === 'hammer') tasks.tick('hammer', !joined); break;
+      case S.PACK: {
+        panels.setPack(m[1], m[2], m[3]); refreshQuests();
+        if (m[2] && content.items[m[2]].id === 'hammer') tasks.tick('hammer', !joined);
+        // the first of what a node gives, from a node with a line for it (the inspectors' tins)
+        if (joined && m[2] && myAct?.act === ACT.GATHER) {
+          const kind = content.nodeKinds[map.nodes.kind[myAct.target]];
+          if (kind?.item === m[2] && strings.nodes[kind.id]?.first) narration.once(`node/${kind.id}`, strings.nodes[kind.id].first);
+        }
+        break;
+      }
       case S.XP: if (xpSeen.has(m[1]) && m[2] > xpSeen.get(m[1])) audio.play('gate', { i: m[2] });
         xpSeen.set(m[1], m[2]); panels.setXp(m[1], m[2]); break;
       case S.WORN: {
@@ -520,14 +757,23 @@ async function boot() {
       case S.HANGAR: fleet.onHangar(m); if (m[8] === SHIP_STATE.FLYING) tasks.tick('fly', !joined); break;
       case S.CLASS: {
         const [, cls, bonded, cxp] = m;
-        const before = klass.seen ? myLevel() : -1, wasBonded = klass.bonded;
+        const before = klass.seen ? myLevel() : -1, wasBonded = klass.bonded, xpBefore = klass.cxp, seenBefore = klass.seen;
         Object.assign(klass, { cls, bonded, cxp, seen: true });
         const L = myLevel(), name = myClassText()?.name || '';
+        if (bonded && wasBonded && seenBefore && joined && cxp > xpBefore) panels.xpGain(cxp - xpBefore);
         if (bonded && !wasBonded && joined) { panels.note(`${name} ${L}`); audio.play('recorded'); }
         else if (before > 0 && L > before && bonded) {
-          const c = myClass(), fresh = c.abilities.map((ab, i) => (ab.level > before && ab.level <= L ? classAbilityText(i)?.name : null)).filter(Boolean);
-          panels.note(`${name} ${L}${fresh.length ? ' · ' + ui.learned + ': ' + fresh.join(', ') : ''}`);
-          audio.play('gate', { i: L });
+          // going up: the card, the light, its own sound, and the new ability glowing on the bar
+          const g = gained(before, L);
+          const lines = [
+            ...g.abilities.map((x) => ({ text: `${ui.learned}: ${x.name}`, key: x.key, kind: x.kind === AB.TECH ? 'tech' : 'spirit' })),
+            ...g.slots.map((k) => ({ text: slotWords(k), kind: 'slot' })),
+          ];
+          panels.levelUp({ level: L, name: myClassText()?.spirit ? `${name} · ${myClassText().spirit}` : name, lines });
+          levelHp = mostHp;
+          fx.rise(you);
+          audio.play('level');
+          panels.freshen(g.abilities.map((x) => x.a));
         }
         if (bonded && L >= 5) tasks.tick('level', !joined);
         showClass();
@@ -546,16 +792,36 @@ async function boot() {
         showClass();
         break;
       }
+      case S.WINDUP: {
+        // a creature raises a heavy blow: a word over it, a ring under it until the blow lands
+        const [, who, target, at] = m;
+        const e = view.ents.get(who);
+        if (!e) break;
+        const text = npcStrings(e).windup || `${e.name} gathers itself for a heavy blow.`;
+        e.said = text; e.saidAt = performance.now();
+        if (target === you) panels.said(e.name, text);
+        fx.windup(who, Math.max(300, (at - hostNow()) * tickMs));
+        break;
+      }
+      case S.DIVE: {
+        // it went under and came up elsewhere: the page has its new place from the NPC message
+        const e = view.ents.get(m[1]);
+        const text = e && npcStrings(e).dive;
+        if (text) { e.said = text; e.saidAt = performance.now(); panels.narrate(text); }
+        break;
+      }
       case S.USED: {
         const [, who, a, target] = m;
         if (who === you) popText(target >= NPC_BASE ? target : you, classAbilityText(a)?.name || '');
+        blow(who, target, who === you ? myClass()?.abilities[a]?.reach : undefined);
+        fx.used(who, who === you ? classAbilityText(a) : null, target);
         break;
       }
       default:
     }
   }
 
-  link = connect({ lag: Number(params.get('lag')) || 0 });
+  link = connect({ lag: Number(params.get('lag')) || 0, map: testMapName(location.search) });
   // Questions to the worker answered in turn: the roster, a character made, back at the menu.
   const waiting = [];
   const ask = (msg) => new Promise((ok) => { waiting.push(ok); link.control(msg); });
@@ -564,6 +830,7 @@ async function boot() {
     if (d.t === 'playing') {
       playing = d.entry;
       tasks.start(playing.mode === 'fly' ? null : playing.id);
+      narration.start(playing.mode === 'fly' ? null : playing.id);
       front.hide();
       input.pause(false);
       audio.mood.title = 0;
@@ -574,6 +841,10 @@ async function boot() {
       const q = new URLSearchParams(location.search);
       for (const k of ['story', 'test', 'class', 'level', 'fly']) q.delete(k);
       location.replace(location.pathname + (q.size ? '?' + q : ''));
+    }
+    else if (d.t === 'saved') {
+      menu.saved(d);
+      if (d.ok) panels.note(ui.saved || 'Saved');
     }
     else if (d.t === 'export') {
       const a = document.createElement('a');
@@ -593,7 +864,7 @@ async function boot() {
   front = createFront({
     scene, audio, touch, ask,
     start: [content.rules.start[0] + 2.2, content.rules.start[1] + 1.4], // beside the fire, not in it
-    data: { classes, looks, ships: content.raw.ships, shipWords: strings.ships, pad: content.ships.pad },
+    data: { classes, looks, ships: content.raw.ships, shipWords: strings.ships, itemWords: strings.items, pad: content.ships.pad },
     hooks: {
       play: (c) => link.control({ t: 'play', id: c.id }),
       fly: (design, level) => { fleet.flyWhenAboard(); link.control({ t: 'fly', design, level }); },
@@ -637,8 +908,7 @@ async function boot() {
     for (const t of fleet.targets(x, y)) { const d = dist(x, y, t.x, t.y) - reach; if (d < bd) { bd = d; best = { fleet: t, x: t.x, y: t.y }; } }
     const tx = x >> SHIFT, ty = y >> SHIFT;
     for (let b = ty - 2; b <= ty + 2; b++) for (let a = tx - 2; a <= tx + 2; a++) {
-      if (a < 0 || b < 0 || a >= map.w || b >= map.h) continue;
-      const n = map.nodeAt[b * map.w + a];
+      const n = map.nodeIdAt(a, b);
       if (n < 0 || nodeUntil.has(n)) continue;
       const d = dist(x, y, mid(a), mid(b));
       if (d <= reach && d < bd) { bd = d; best = { node: n, x: mid(a), y: mid(b) }; }
@@ -652,17 +922,19 @@ async function boot() {
     if (t.vat) { send([C.GROW, 0]); return; }
     me.stop(performance.now());
     if (t.npc !== undefined) { waitRelease = input.held(); send([C.ATTACK, 0, t.npc]); return; }
+    // a thing to read: its words, here; the rules have nothing to give for it
+    if (t.node !== undefined && content.nodeKinds[map.nodes.kind[t.node]].read) {
+      const w = nodeWords(t.node);
+      panels.dialog(w.name || '', fill((w.read || []).join('\n\n')), '');
+      dialogWho = -1;
+      return;
+    }
     waitRelease = input.held();
     if (t.node !== undefined) send([C.USE, 0, 0, map.nodes.x[t.node], map.nodes.y[t.node], 0]);
     else send([C.TAKE, 0, t.thing]);
   }
   input.onUse = () => { if (me?.known && fleet.use()) return; use(nearest()); };
-  // The vat, from the map: where it stands, in tiles (its middle).
-  const vatAt = (() => {
-    const name = content.opening?.vat;
-    for (let i = 0; name && i < map.w * map.h; i++) if (map.propNames[map.prop[i]] === name) return [(i % map.w) + 0.5, Math.floor(i / map.w) + 0.5];
-    return null;
-  })();
+
   // An ability from the bar (its slot, from 0): on what you fight, or the nearest creature it
   // reaches, or on yourself.
   function castSlot(i) {
@@ -701,11 +973,13 @@ async function boot() {
   const ROLL_KEYS = { KeyT: 'chat', KeyJ: 'quests', KeyK: 'skills' };
   input.onKey = (code) => {
     if (fleet.key(code)) return;
-    if (code === 'Escape') panels.closeDialog();
+    if (code === 'Backspace' && panels.dialogOpen) panels.escapeDialog();
     else if (/^(Digit|Numpad)[1-9]$/.test(code) && panels.answer(Number(code.slice(-1)))) return;
     else if (/^Digit[1-8]$/.test(code)) castSlot(Number(code.slice(5)) - 1);
     else if (code === 'KeyB' || code === 'KeyI') panels.togglePack();
     else if (code === 'KeyC') panels.toggleChar();
+    else if (code === 'KeyM') atlas.toggle();
+    else if (code === 'KeyP') { panels.setSpirit(spiritModel()); panels.toggleSpirit(); }
     else if (ROLL_KEYS[code]) panels.roll(ROLL_KEYS[code]);
   };
   // A click on a shrub or a thing on the ground: use it if it is within reach.
@@ -783,7 +1057,7 @@ async function boot() {
     if (wx || wy) { myAct = null; if (!helped) { helped = true; setTimeout(() => $('help').classList.add('gone'), 4000); } }
     const bx = me.m.x, by = me.m.y;
     me.update(dt, wx, wy, now);
-    if (!aboard && tasks.on && !tasks.done('hollow')) {
+    if (HOLLOW && !aboard && tasks.on && !tasks.done('hollow')) {
       const tx = Math.floor(me.m.x / UNIT), ty = Math.floor(me.m.y / UNIT);
       if (tx >= HOLLOW.x0 && tx <= HOLLOW.x1 && ty >= HOLLOW.y0 && ty <= HOLLOW.y1) tasks.tick('hollow');
     }
@@ -794,7 +1068,7 @@ async function boot() {
     else if (me.moving) myFace = Math.atan2(me.m.hx, me.m.hy);
     const first = aboard ? true : scene.aim(px, pz, input.yaw, input.pitch, input.dist, dt, scene.hopHeight(myFig, now));
     myFig.g.visible = !first;
-    scene.pose(myFig, px, pz, myFace, Math.hypot(me.m.x - bx, me.m.y - by) / UNIT, myAct !== null, now, dt);
+    scene.pose(myFig, px, pz, myFace, Math.hypot(me.m.x - bx, me.m.y - by) / UNIT, myAct?.act === ACT.FIGHT ? 'fight' : myAct ? 'gather' : false, now, dt);
     if (myFig.stepped) audio.foley.step({ gain: 0.7 });
     if (myFig.landed) audio.foley.step({ gain: 1 });
     if (!aboard) label(you, mine, px, pz, now); else labels.get(you) && (labels.get(you).hidden = true);
@@ -814,7 +1088,7 @@ async function boot() {
       if (foe) f.face = Math.atan2(foe[0] - e.rx, foe[1] - e.ry);
       else if (e.act === ACT.GATHER) f.face = Math.atan2(map.nodes.x[e.target] + 0.5 - e.rx, map.nodes.y[e.target] + 0.5 - e.ry);
       else if (sp > 0.002) f.face = Math.atan2(e.vx, e.vy);
-      const acting = e.npc ? !!foe && sp < 0.004 : !!e.act;
+      const acting = e.npc ? !!foe && 'fight' : e.act === ACT.FIGHT ? 'fight' : e.act ? 'gather' : false;
       scene.pose(f, e.rx, e.ry, f.face, sp, acting, now, dt);
       if (e.downAt) scene.fall(f, (now - e.downAt) / 1000);
       // aboard their ship: not on the land
@@ -827,17 +1101,20 @@ async function boot() {
       if (!e || Math.hypot(e.rx - px, e.ry - pz) * UNIT > content.rules.talkReach * 1.6) { panels.closeDialog(); dialogWho = -1; }
     }
     if (frames % 120 === 0) refreshQuests();
+    if (panels.spiritOpen && frames % 30 === 0) panels.setSpirit(spiritModel()); // the pack changes what can be used
     for (const [who, f] of figs) if (!view.ents.has(who)) { scene.drop(f); figs.delete(who); labels.get(who)?.remove(); labels.delete(who); }
 
     const t = hostNow();
     for (const [n, until] of nodeUntil) { const ready = t >= until; scene.setNode(n, ready); if (ready) nodeUntil.delete(n); }
 
+    if (!aboard && frames % 15 === 0) narrate(px, pz);
     const target = myAct === null && !aboard ? nearest() : null;
     if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.fleet ? 0.5 : target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
     const hintFor = (t) => (t.fleet ? t.fleet.label : t.vat ? ui.grow : t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${nodeWords(t.node).verb || ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
     if (aboard) { const h = fleet.hint(); panels.hint(h, h && !touch ? 'E' : ''); }
     else panels.hint(myAct ? (myAct.act === ACT.FIGHT ? ui.fighting : nodeWords(myAct.target).doing || ui.picking) : target ? hintFor(target) : '', !myAct && target && !touch ? 'E' : '');
 
+    fx.update(dt, px, pz);
     const meshes = [];
     for (const g of things.values()) meshes.push(g.mesh);
     scene.render(now, meshes);
@@ -852,14 +1129,32 @@ async function boot() {
         panels.barState(i, wait, off);
       });
     }
-    const goal = goalSpot();
-    scene.beacon(goal && !klass.trial ? goal[0] : null, goal ? goal[1] : 0);
-    if (frames++ % 6 === 0) panels.drawMini(px, pz, input.yaw, view.ents.values(), goal);
+    // the quest trail: the maps, the beam over where the followed quest leads, its arrow
+    if (frames++ % 3 === 0 || atlas.isOpen) {
+      const tm = trailModel(), f = followed();
+      // with the quest helper off, the quests are still listed but lead nowhere; your own mark still does
+      const help = settings.helper;
+      const quests = help ? tm.quests : tm.quests.map((q) => ({ ...q, target: null }));
+      atlas.update({ x: px, y: pz, yaw: input.yaw, ents: tm.ents, quests, tracked: f ?? -2, givers: help ? tm.givers : [], mark });
+      const goal = f === -1 ? { x: mark[0], y: mark[1], name: ui.yourMark } : quests.find((q) => q.q === f)?.target;
+      scene.beacon(goal && !goal.areas && !klass.trial ? goal.x : null, goal ? goal.y : 0);
+      const so = spiritOffer(), sw = so >= 0 ? content.quests[so].where : null;
+      scene.spiritLight(sw ? sw[0] + 0.5 : null, sw ? sw[1] + 0.5 : 0);
+      if (!goal || klass.trial) panels.setWay(null, '');
+      else {
+        const near = goal.areas ? nearestArea(goal.areas, px, pz) : null;
+        const gx = near ? near.area.x : goal.x, gy = near ? near.area.y : goal.y;
+        const d = near ? near.d : Math.hypot(gx - px, gy - pz);
+        // on the screen, 0 is straight ahead (where the camera looks)
+        const angle = Math.atan2(gx - px, -(gy - pz)) + input.yaw;
+        panels.setWay(d < 1.5 ? null : angle, (d < 1.5 ? ui.here : Math.round(d * 1.5) + ' m') + (f === -1 ? '' : ` · ${goal.name}`));
+      }
+    }
   }
   requestAnimationFrame(frame);
   await front.show(params);
 
-  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, fleet, front, ask, tasks, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
+  if (params.has('debug')) window.game = { content, view, scene, fx, input, audio, menu, settings, fleet, front, ask, tasks, atlas, trail, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
 }
 
 boot().catch((e) => {

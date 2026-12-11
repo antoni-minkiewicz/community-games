@@ -1,5 +1,5 @@
 {
-  "about": "The eight spirits (plans/classes.md). Only the ones with answers: true can be chosen. For those: health, how fast Bond comes back and Heat cools (a beat each), when bar slots open, and the abilities of levels 1 to 9, with the design's numbers (plans/classes/*.md). Health, damage, healing and shields are written at level 1 in the design's measure and grow 8% a level; rules.measure says how many of them make one of the world's. reach is in paces (tiles), 0 for yourself. wait is in beats. A tech (T) ability needs its grown piece in the pack. The trees (level 10 on) are not built yet.",
+  "about": "The eight spirits (plans/classes.md). calling and marks are drafts from the lore overview (plans/classes-lore.md): why the spirit calls a Seeker, and what its Seekers carry (gfx/marks.js). Only the ones with answers: true can be chosen. For those: health, how fast Bond comes back and Heat cools (a beat each), when bar slots open, and the abilities of levels 1 to 9, with the design's numbers (plans/classes/*.md). Health, damage, healing and shields are written at level 1 in the design's measure and grow 8% a level; rules.measure says how many of them make one of the world's. reach is in paces (tiles), 0 for yourself. wait is in beats. A tech (T) ability needs its grown piece in the pack. The trees (level 12 on, of 48) are not built yet. magic and tech are the code names for what the plans now call attunement and the instrument.",
   "classes": [
     {
       "id": "warden",
@@ -7,6 +7,8 @@
       "spirit": "The Stone spirit",
       "where": "in the rocks above the settlement",
       "line": "Stands in front. Nothing gets past, or nothing survives the hit.",
+      "calling": "The Stone forgets nothing. It wants someone who will stand between the shore and whatever comes to read it.",
+      "marks": "Carries slabs of the Stone's rock on the shoulders, and a stone in the chest that holds its light.",
       "magic": 3,
       "tech": 5,
       "trees": [
@@ -94,9 +96,9 @@
         [1, "T"],
         [4, "S"],
         [8, "T"],
-        [14, "S"],
-        [22, "T"],
-        [30, "T"]
+        [10, "S"],
+        [16, "T"],
+        [24, "T"]
       ]
     },
     {
@@ -105,6 +107,8 @@
       "spirit": "The Tide spirit",
       "where": "on the shore of the warm sea",
       "line": "Keeps people alive, and decides where the enemy is allowed to stand.",
+      "calling": "A cantor speaks for a spirit, and begins: it says. The Tide called someone who would say it gently.",
+      "marks": "Carries a hand bell on a cord, and a sash with one bead of sea light.",
       "magic": 5,
       "tech": 3,
       "trees": [
@@ -195,9 +199,9 @@
         [1, "T"],
         [4, "S"],
         [8, "T"],
-        [14, "S"],
-        [22, "T"],
-        [30, "S"]
+        [10, "S"],
+        [16, "T"],
+        [24, "S"]
       ]
     },
     {
@@ -206,6 +210,8 @@
       "spirit": "The spirit in the wreck's last gun",
       "where": "in the reckoner that still takes ranges",
       "line": "A long gun, a long way back. The spirit does the sums.",
+      "calling": "The last gun of the fallen ship lived through the glass that read the rest of it. It counts, and it says we.",
+      "marks": "Carries the gun's long barrel across the back, its reckoner at the shoulder, and a second lens for ranges.",
       "magic": 1,
       "tech": 7,
       "trees": [
@@ -293,9 +299,9 @@
         [1, "T"],
         [4, "T"],
         [8, "T"],
-        [14, "T"],
-        [22, "T"],
-        [30, "T"]
+        [10, "T"],
+        [16, "T"],
+        [24, "T"]
       ]
     },
     {
@@ -304,6 +310,8 @@
       "spirit": "The Fog spirit",
       "where": "at the fog line where the settlement ends",
       "line": "Stands back and says what will happen. Then it happens.",
+      "calling": "The Fog keeps things from being looked at. It called someone who knows how to look beside a thing.",
+      "marks": "Carries a string of smoke-grey glass down the front, and a pale veil hung from the cowl.",
       "magic": 7,
       "tech": 1,
       "trees": [
@@ -387,9 +395,9 @@
         [1, "T"],
         [4, "S"],
         [8, "S"],
-        [14, "S"],
-        [22, "S"],
-        [30, "S"]
+        [10, "S"],
+        [16, "S"],
+        [24, "S"]
       ]
     },
     {
@@ -398,6 +406,8 @@
       "spirit": "The Pine spirit",
       "where": "in the fog pines",
       "line": "",
+      "calling": "The Pine shelters the motes under its boughs. It has not chosen anyone yet.",
+      "marks": "Carries a short bow and a quiver on the back.",
       "magic": 6,
       "tech": 2,
       "trees": [
@@ -413,6 +423,8 @@
       "spirit": "The Wind spirit",
       "where": "on the headland",
       "line": "",
+      "calling": "The Wind keeps the headland where the crew's markers stand. It has not chosen anyone yet.",
+      "marks": "Carries a slim blade at the hip, and thin wraps across the chest.",
       "magic": 4,
       "tech": 4,
       "trees": [
@@ -428,6 +440,8 @@
       "spirit": "The Vent spirit",
       "where": "at the steam vents",
       "line": "",
+      "calling": "The Vent is Olun's, and keeps its own counsel. It has not chosen anyone yet.",
+      "marks": "Carries a pressure tank on the back, with a pipe over each shoulder.",
       "magic": 2,
       "tech": 6,
       "trees": [
@@ -443,6 +457,8 @@
       "spirit": "The spirit in the sickbay",
       "where": "in the wreck's sickbay",
       "line": "",
+      "calling": "The sickbay's old machine still counts pulses that stopped thirty years ago. It has not chosen anyone yet.",
+      "marks": "Carries an instrument roll on the chest, a satchel, and a loupe over one eye.",
       "magic": 2,
       "tech": 6,
       "trees": [

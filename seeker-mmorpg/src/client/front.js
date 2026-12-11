@@ -12,6 +12,9 @@ import { Ship } from './gfx/ship/ship.js';
 import { shipById } from './gfx/ship/designs.js';
 import { UNIT } from '../sim/motion.js';
 import { GUIDE } from './guide.js';
+import { SPIRIT_LIGHT } from './gfx/marks.js';
+import { css } from './gfx/palette.js';
+import { KIND, abilityFacts, fightsFrom } from './abilities.js';
 import { MAX_CHARS, NAME_MAX, nameProblem, cleanName, rollTest, parseRoll, newSeed, defaultLook, storyChars } from '../roster.js';
 
 const el = (tag, cls, parent, text) => {
@@ -44,6 +47,10 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
   const designs = Object.keys(data.ships.designs);
   const most = Math.max(...Object.values(data.ships.upgrades).map((t) => t.length)); // the top of an upgrade track
   const clsOf = (id) => classes.find((c) => c.id === id);
+  const most8 = Math.max(...classes.map((c) => c.health || 0)); // the hardiest, for the health bar
+  // the spirit in a word: "The Stone spirit" is Stone, "The spirit in the sickbay" is Sickbay
+  const shortSpirit = (c) => { const w = (/^The (\w+) spirit$/.exec(c.spirit)?.[1] || c.spirit.split(' ').pop()); return w[0].toUpperCase() + w.slice(1); };
+  const pieceName = (id) => (data.itemWords?.[id]?.name || id).toLowerCase();
   const root = el('div', 'front', document.body);
   const left = el('div', 'fleft', root);
   const right = el('div', 'fright', root);
@@ -54,12 +61,13 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
 
   // ---------------------------------------------------------------- the figure in the middle
   let fig = null, figKey = '';
-  function stand(look) {
-    const key = look ? JSON.stringify(look) : '';
+  // look: as content/looks.json; cls: the class whose marks it carries, or null.
+  function stand(look, cls = null) {
+    const key = look ? JSON.stringify(look) + cls : '';
     if (key === figKey) return;
     if (fig) { scene.drop(fig); fig = null; }
     figKey = key;
-    if (look) fig = scene.figure(true, look);
+    if (look) fig = scene.figure(true, look, cls);
   }
 
   // ---------------------------------------------------------------- the ship on the pad (Fly)
@@ -78,10 +86,13 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
   }
 
   // ---------------------------------------------------------------- state of each screen
-  const made = { step: 0, cls: null, look: defaultLook(), name: '', only: null }; // making a character
+  const made = { step: 0, cls: null, look: defaultLook(), past: null, name: '', only: null }; // making a character
+  const LAST = 3; // the steps: Spirit, Look, Past, Name
+  const pastOf = (id) => looks.pasts?.find((x) => x[0] === id);
   const test = { seed: newSeed(), pins: {}, card: null, typing: '' };
   const flight = { design: 0, level: 0 }; // Fly: the ship last chosen, and its upgrades
   let doomed = null, doomText = ''; // the character being deleted, and what has been typed
+  let peek = 0, peekFor = null; // choosing a spirit: the ability looked at, and whose
 
   function reroll(seed = newSeed(Date.now(), test.seed)) {
     test.seed = seed;
@@ -118,13 +129,23 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       case 'delete': return [];
       case 'guide': return GUIDE.map((g) => ({ label: g.title, guide: g, act: () => {} }));
       case 'create':
-        if (made.step === 0) return classes.map((c) => ({ label: c.name, dim: !c.answers, cls: c, act: () => { if (c.answers) { made.cls = c.id; next(); } } }));
+        if (made.step === 0) return classes.map((c) => ({
+          label: c.name, detail: c.answers ? shortSpirit(c) : 'silent', dim: !c.answers, cls: c,
+          act: () => { if (c.answers) { made.cls = c.id; next(); } },
+          // left and right look through its abilities
+          change: (d) => { const n = c.abilities?.length || 0; if (n) peek = (peek + d + n) % n; },
+        }));
         if (made.step === 1) return [
           choice('Height', looks.heights, 'height'),
           choice('Build', looks.builds, 'build'),
           choice('Cloak', looks.cloaks, 'cloak'),
+          choice('Wrap', looks.wraps, 'wrap'),
           { label: 'Roll all', act: () => { rollLook(); draw(); } },
         ];
+        if (made.step === 2) return looks.pasts.map(([id, name]) => ({
+          label: name, past: id, detail: made.past === id ? 'chosen' : '',
+          act: () => { made.past = id; next(); },
+        }));
         return [
           { label: 'Name', field: true },
           { label: 'Offer a name', act: () => { made.name = offerName(); draw(true); } },
@@ -163,7 +184,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     return { label, value: list[i][1], change: (d) => { made.look = { ...made.look, [key]: list[(i + d + list.length) % list.length][0] }; } };
   }
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  function rollLook() { made.look = { height: pick(looks.heights)[0], build: pick(looks.builds)[0], cloak: pick(looks.cloaks)[0] }; }
+  function rollLook() { made.look = { height: pick(looks.heights)[0], build: pick(looks.builds)[0], cloak: pick(looks.cloaks)[0], wrap: pick(looks.wraps)[0] }; }
   function offerName() {
     const free = looks.names.filter((n) => !nameProblem(n, roster));
     return free.length ? pick(free) : '';
@@ -189,7 +210,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (screen !== 'title') open('title');
   }
   function newChar() {
-    Object.assign(made, { step: 0, cls: null, look: defaultLook(), name: '', only: null });
+    Object.assign(made, { step: 0, cls: null, look: defaultLook(), past: null, name: '', only: null });
     open('create');
     sel = Math.max(0, classes.findIndex((c) => c.answers));
     draw(true);
@@ -197,13 +218,19 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
   function next() {
     if (made.step === 0 && !made.cls) { const c = classes[sel]; if (!c?.answers) return; made.cls = c.id; }
     if (made.only) { finishSpirit(); return; }
-    if (made.step < 2) { made.step++; sel = 0; if (made.step === 2 && !made.name) made.name = ''; draw(true); return; }
+    if (made.step === 2) { const r = rows()[sel]; if (r?.past) made.past = r.past; if (!made.past) return; }
+    if (made.step < LAST) {
+      made.step++;
+      sel = made.step === 2 ? Math.max(0, looks.pasts.findIndex((x) => x[0] === made.past)) : 0;
+      draw(true);
+      return;
+    }
     finish();
   }
   async function finish() {
     const problem = nameProblem(made.name, roster);
     if (problem) { note = problem; draw(); return; }
-    const a = await ask({ t: 'create', name: cleanName(made.name), cls: made.cls, look: made.look });
+    const a = await ask({ t: 'create', name: cleanName(made.name), cls: made.cls, look: made.look, past: made.past });
     if (a.t !== 'created') { note = a.why || 'That did not work.'; draw(); return; }
     await refresh();
     const c = roster.chars.find((e) => e.id === a.id);
@@ -252,6 +279,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (screen === 'fly' && list[sel]?.ship !== undefined) flight.design = list[sel].ship;
     left.replaceChildren(); right.replaceChildren(); foot.replaceChildren();
     root.dataset.screen = screen;
+    root.dataset.step = screen === 'create' ? made.step : '';
     root.classList.toggle('devmode', screen === 'guide');
     field = null;
 
@@ -265,7 +293,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       devLine.onclick = () => open('guide');
     }
     const plate = el('div', 'fplate plate', left);
-    const head = { title: null, list: 'Story', create: ['Spirit', 'Look', 'Name'][made.step], test: 'Test', fly: 'Fly', delete: 'Delete', guide: 'Guide' }[screen];
+    const head = { title: null, list: 'Story', create: ['Spirit', 'Look', 'Past', 'Name'][made.step], test: 'Test', fly: 'Fly', delete: 'Delete', guide: 'Guide' }[screen];
     if (head) {
       const h = el('div', 'fhead', plate);
       el('span', null, h, head);
@@ -273,10 +301,12 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       if (screen === 'guide') el('span', 'devtag', h, 'Dev');
       if (screen === 'create' && !made.only) {
         const steps = el('span', 'fsteps', h);
-        for (let i = 0; i < 3; i++) el('i', i <= made.step ? 'on' : '', steps);
+        for (let i = 0; i <= LAST; i++) el('i', i <= made.step ? 'on' : '', steps);
       }
     }
 
+    if (screen === 'create' && made.step === 0 && !made.only) el('p', 'fpre', plate, 'Theorem sends its Seekers out alone. Its Survey asked one thing of you: the post on the north shore has been silent a season. Something else asked first.');
+    if (screen === 'create' && made.step === 2) el('p', 'fpre', plate, 'Before the visor and the gold cloak, you were someone. What were you?');
     if (screen === 'delete') drawDelete(plate);
     const box = el('div', 'mrows', plate);
     list.forEach((r, i) => {
@@ -303,7 +333,9 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     drawButtons(list[sel]);
     // the character in the middle
     const chosen = screen === 'list' ? list[sel]?.char : screen === 'title' ? last() : null;
-    stand(screen === 'create' ? made.look : screen === 'test' ? test.card?.look : chosen?.look || null);
+    // making one: the spirit looked at, or the one chosen, shows in the marks they carry
+    const markOf = screen === 'create' ? (made.step === 0 ? list[sel]?.cls?.id : made.cls) : screen === 'test' ? test.card?.cls : chosen?.cls;
+    stand(screen === 'create' ? made.look : screen === 'test' ? test.card?.look : chosen?.look || null, markOf || null);
     // Fly: the chosen ship on the pad
     if (screen === 'fly') showShip(flight.design);
     else showShip(null);
@@ -344,31 +376,36 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (screen === 'create' && made.step === 0) {
       const c = r?.cls || clsOf(made.cls);
       if (!c) { p.remove(); return; }
-      el('div', 'fhead', p, c.name);
-      el('p', 'fspirit', p, `${c.spirit}, ${c.where}.`);
-      if (c.line) el('p', 'fline', p, c.line);
-      const mt = el('div', 'fmt', p);
-      el('span', 'muted', mt, 'Magic');
-      const bar = el('span', 'fbar', mt);
-      for (let i = 0; i < 8; i++) el('i', i < c.magic ? 'm' : i < c.magic + c.tech ? 't' : '', bar);
-      el('span', 'muted', mt, 'Tech');
-      for (const [name, what] of c.trees) { const t = el('div', 'ftree desc', p); el('span', null, t, name); el('span', 'muted', t, ' · ' + what); }
-      el('p', 'muted fout', p, `Outside fights: ${c.outside.toLowerCase()}.`);
-      if (!c.answers) el('p', 'fnote', p, 'This spirit does not answer yet.');
+      drawSpirit(p, c);
+      return;
+    }
+    if (screen === 'create' && made.step === LAST) {
+      // the whole character, as it will be made
+      const k = clsOf(made.cls), past = pastOf(made.past);
+      el('div', 'fhead', p, made.name.trim() || 'Unnamed');
+      const card = el('div', 'fstats', p);
+      const line = (name, v) => { el('span', 'muted', card, name); el('span', 'fsv', card, v); };
+      if (k) line('Spirit', `${k.spirit}, ${k.name}`);
+      if (past) line('Before', past[1]);
+      line('Look', ['heights', 'builds', 'cloaks', 'wraps'].map((g, i) => looks[g]?.find((x) => x[0] === made.look[['height', 'build', 'cloak', 'wrap'][i]])?.[1].toLowerCase()).filter((w) => w && w !== 'none').join(', '));
+      const problem = made.name.trim() ? nameProblem(made.name, roster) : '';
+      el('p', problem ? 'fnote' : 'muted fout', p, problem || 'Two to sixteen letters. Enter goes in, and the last boat brings you ashore.');
       return;
     }
     if (screen === 'create' && made.step === 2) {
-      const k = clsOf(made.cls);
-      el('div', 'fhead', p, made.name.trim() || 'Unnamed');
-      el('p', 'muted', p, k ? `${k.name} · ${k.spirit}` : '');
-      const problem = made.name.trim() ? nameProblem(made.name, roster) : '';
-      el('p', problem ? 'fnote' : 'muted', p, problem || `Two to sixteen letters. Enter goes in.`);
+      const x = pastOf(r?.past);
+      if (!x) { p.remove(); return; }
+      el('div', 'fhead', p, x[1]);
+      el('p', 'fline', p, x[2]);
+      el('p', 'muted fout', p, 'No numbers come with it. People here may ask, later, and you will have an answer.');
       return;
     }
     if (screen === 'create' && made.step === 1) {
       const k = clsOf(made.cls);
-      el('div', 'fhead', p, k ? k.name : 'Look');
-      el('p', 'muted', p, 'The cloak is the Seeker\'s gold, in every weather.');
+      const h = el('div', 'fhead', p, k ? k.name : 'Look');
+      if (k) h.prepend(lightChip(k.id));
+      if (k?.marks) el('p', 'fline', p, k.marks);
+      el('p', 'muted', p, 'The cloak is the Seeker\'s gold, in every weather. What you carry is your spirit\'s.');
       return;
     }
     if (screen === 'test' && test.card) {
@@ -390,6 +427,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       for (const [name, v] of [['Speed', d.speed * (1 + 0.12 * up('engine'))], ['Boost', d.boost * (1 + 0.1 * up('engine'))], ['Turn', d.turn * (1 + 0.15 * up('wings'))]]) {
         const t = el('div', 'ftree', p); el('span', null, t, name); el('span', 'val', t, v.toFixed(v < 5 ? 2 : 1));
       }
+      if (d.high != null) { const t = el('div', 'ftree', p); el('span', null, t, 'Ceiling'); el('span', 'val', t, `${9 + d.high} m`); }
       el('p', 'muted fout', p, 'A fresh world, nowhere saved, with every ship built. You start in the air. L lands, C turns the camera, Esc and Main menu come back here.');
       return;
     }
@@ -407,6 +445,73 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       return;
     }
     p.remove();
+  }
+
+  // A small square in the spirit's own cold light (gfx/marks.js).
+  function lightChip(id) {
+    const s = document.createElement('i');
+    s.className = 'flight';
+    s.style.background = css(SPIRIT_LIGHT[id] ?? 0xd6edf5);
+    return s;
+  }
+
+  // Choosing a spirit: who it is, how the class fights, and the abilities of its first nine
+  // levels, one of them opened up (left and right, or the pointer, choose which).
+  function drawSpirit(p, c) {
+    p.classList.add('fspiritplate');
+    if (peekFor !== c.id) { peekFor = c.id; peek = 0; }
+    const h = el('div', 'fhead', p);
+    el('span', null, h, c.name);
+    if (c.answers) el('span', 'fchip', h, fightsFrom(c));
+    h.prepend(lightChip(c.id));
+    el('p', 'fspirit', p, `${c.spirit}, ${c.where}.`);
+    if (c.calling) el('p', 'fcall', p, c.calling);
+    if (c.line) el('p', 'fline', p, c.line);
+    if (c.marks) el('p', 'muted fmarks', p, c.marks);
+
+    const stats = el('div', 'fstats', p);
+    const stat = (name) => { el('span', 'muted', stats, name); return el('span', 'fsv', stats); };
+    if (c.health) {
+      const v = stat('Health'), bar = el('span', 'fbar', v);
+      const k = Math.max(1, Math.round((c.health / most8) * 8));
+      for (let i = 0; i < 8; i++) el('i', i < k ? 'h' : '', bar);
+    }
+    const mt = stat('Attunement');
+    const bar = el('span', 'fbar', mt);
+    for (let i = 0; i < 8; i++) el('i', i < c.magic ? 'm' : i < c.magic + c.tech ? 't' : '', bar);
+    el('span', 'muted', mt, 'Instrument');
+    el('span', null, stat('Outside fights'), c.outside);
+
+    if (!c.answers) {
+      el('div', 'fsec', p, 'Later, from level 10');
+      for (const [name, what] of c.trees) { const t = el('div', 'ftree desc', p); el('span', null, t, name); el('span', 'muted', t, ' · ' + what); }
+      el('p', 'fnote', p, 'This spirit does not answer yet.');
+      return;
+    }
+
+    const sec = el('div', 'fsec', p);
+    el('span', null, sec, 'Levels 1 to 9');
+    if (!touch) { const k = el('span', 'muted', sec); el('span', 'kc', k, '‹ ›'); k.append('look'); }
+    const lad = el('div', 'flad', p);
+    c.abilities.forEach((a, i) => {
+      const row = el('div', 'frung' + (i === peek ? ' sel' : '') + ' k' + a.kind, lad);
+      el('span', 'flv', row, String(a.level));
+      el('span', 'fan', row, a.name);
+      el('span', 'fkind', row, KIND[a.kind]);
+      const look = () => { if (peek !== i) { peek = i; drawSide(rows()[sel]); } };
+      row.onpointerenter = (e) => { if (e.pointerType === 'mouse') look(); };
+      row.onclick = look;
+    });
+    const a = c.abilities[peek];
+    const box = el('div', 'fabout k' + a.kind, p);
+    const bh = el('div', 'fabh', box);
+    el('span', null, bh, a.name);
+    el('span', 'muted', bh, `${KIND[a.kind]} · level ${a.level}`);
+    el('p', null, box, a.about);
+    el('p', 'muted', box, abilityFacts(a, { pieceName }).join(' · '));
+
+    const later = el('p', 'muted fout', p, 'From level 10: ' + c.trees.map(([n, w]) => `${n}, ${w}`).join('; ') + '.');
+    later.title = 'Not open yet';
   }
 
   // Buttons along the bottom: what the chosen row allows, with its key.
@@ -431,8 +536,8 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       const ok = doomText.trim().toLowerCase() === doomed.name.toLowerCase();
       b('Delete for good', 'Enter', doDelete, !ok);
     } else if (screen === 'create') {
-      const last = made.only || made.step === 2;
-      const can = made.step === 0 ? !!(r?.cls?.answers || clsOf(made.cls)) : made.step === 2 ? !nameProblem(made.name, roster) : true;
+      const last = made.only || made.step === LAST;
+      const can = made.step === 0 ? !!(r?.cls?.answers || clsOf(made.cls)) : made.step === 2 ? !!(r?.past || made.past) : made.step === LAST ? !nameProblem(made.name, roster) : true;
       b(last ? 'Enter the world' : 'Next', 'Enter', next, !can);
     } else if (screen === 'fly') {
       b('Fly', 'Enter', () => goFly());
@@ -541,7 +646,9 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     } else scene.aim(focus[0], focus[1], yaw, pitch, dist, dt);
     if (model) { model.y = hover() + 0.6 * Math.sin(now / 1400); model.sync(now / 1000); }
     const [x, z] = start;
-    if (fig) scene.pose(fig, x, z, yaw, 0, false, now, dt);
+    // making one: the figure turns slowly one way and back, so what is on its back shows
+    const turn = screen === 'create' && made.step <= 1 ? Math.sin(now / 2600) * 2.2 : 0;
+    if (fig) scene.pose(fig, x, z, yaw + turn, 0, false, now, dt);
   }
 
   async function refresh() { const a = await ask({ t: 'list' }); if (a.roster) roster = a.roster; }

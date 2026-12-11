@@ -1,8 +1,9 @@
 {
-  "pad": { "x": 14, "y": 64, "heading": "east" },
+  "pad": { "at": "settle.pad", "heading": "east" },
   "benchReach": 900,
   "shipReach": 2560,
   "designs": {
+    "skiff": { "cost": { "plate": 3, "wire": 2 }, "speed": 8, "boost": 0.5, "turn": 0.7, "high": 3 },
     "seed": { "cost": { "plate": 6, "wire": 4, "cell": 1 }, "speed": 16, "boost": 1.4, "turn": 0.55 },
     "heron": { "cost": { "plate": 12, "wire": 6, "cell": 3, "pelt": 4 }, "speed": 20, "boost": 1.3, "turn": 0.42 },
     "moth": { "cost": { "plate": 10, "wire": 8, "cell": 3, "sealant": 4 }, "speed": 14, "boost": 1.5, "turn": 0.75 },
@@ -14,6 +15,6 @@
     "wings": [{ "plate": 3, "wire": 2 }, { "plate": 5, "wire": 3, "spine": 2 }, { "plate": 8, "wire": 5, "spine": 4 }],
     "hull": [{ "plate": 4, "sealant": 2 }, { "plate": 6, "sealant": 3, "pelt": 2 }, { "plate": 10, "sealant": 5, "pelt": 4 }]
   },
-  "wear": { "most": 1000, "perMinute": 125, "hullEases": 50 },
+  "wear": { "most": 1000, "perMinute": 125, "hullEases": 50, "strikeMost": 300 },
   "repair": { "sealant": 1, "plate": 1, "mends": 250 }
 }

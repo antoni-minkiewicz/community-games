@@ -198,7 +198,7 @@ varying vec3 vWorld;
 varying float vEmis;
 varying vec3 vN;
 varying float vSm;
-uniform float uLift;
+uniform float uLift, uFlash;
 void main() {
   vec3 v = normalize(uCamPos - vWorld);
   vec3 cr = cross(dFdx(vWorld), dFdy(vWorld));
@@ -213,13 +213,15 @@ void main() {
   }
   // drawn fully lit, as the Codex asks of the subject: the dusk never muddies the gold
   vec3 col = vColor * (lightAt(vWorld, n, v) * (1.0 - uLift) + uLift) + vColor * vEmis * 1.6;
+  // struck: a frame or two washed pale (each figure has its own material, so only it)
+  col = mix(col, vec3(0.95, 0.9, 0.86), uFlash);
   col = applyFog(col, vWorld);
   gl_FragColor = vec4(finalize(col), 1.0);
 }
 `;
 export function figureMaterial(lift = 0.35) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...U, uFlutter: { value: 0 }, uLift: { value: lift } },
+    uniforms: { ...U, uFlutter: { value: 0 }, uLift: { value: lift }, uFlash: { value: 0 } },
     vertexShader: FIGURE_VERT,
     fragmentShader: FIGURE_FRAG,
     vertexColors: true,

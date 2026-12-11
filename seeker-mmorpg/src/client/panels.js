@@ -1,6 +1,6 @@
 // The interface, as ordinary page elements: the backpack and its pockets (with the skill last
 // used at its head), the character (what is worn, the skills), what an item is on hovering
-// it, the talk, short notes from the host, the small map. Text stays sharp and buttons are
+// it, the talk, short notes from the host. (The maps are atlas.js.) Text stays sharp and buttons are
 // real buttons. The look is Low Pass's (style.css).
 //
 // Items: a click chooses one (its words and what can be done with it below the backpack), a
@@ -10,7 +10,8 @@
 
 import { levelOf } from '../sim/content.js';
 import { WEAR_PLACES } from '../sim/kinds.js';
-import { PAL, ICON, css } from './gfx/palette.js';
+import { ICON, css } from './gfx/palette.js';
+import { arrowIcon } from './atlas.js';
 import { iconOf } from './gfx/gear/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,7 +22,7 @@ const DOLL = { left: ['head', 'coat', 'back', 'hands'], right: ['belt', 'legs', 
 
 const ROLLED = 'seeker-mmorpg-rolled';
 
-export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequip, onEat, onCast, portrait }) {
+export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequip, onEat, onCast, onTrack, portrait }) {
   const strings = content.raw.strings, ui = strings.ui;
   const n = content.rules.slots, main = content.rules.packSlots;
   const pack = new Array(n).fill(null); // [item, amount]
@@ -310,6 +311,8 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
 
   // ---------------------------------------------------------------- the class and the bar
   // A row under health: the class, its level and the way to the next as ten steps.
+  $('clsRow').addEventListener('click', () => toggleSpirit());
+  $('clsRow').title = 'Your spirit (P)';
   function setClass(name, level, frac, bonded) {
     $('clsRow').hidden = !name;
     if (!name) return;
@@ -331,16 +334,192 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     $('barSlots').replaceChildren(...list.map((x, i) => {
       const b = document.createElement('button');
       b.className = 'ab ' + (x.kind === 2 ? 'tech' : 'spirit');
-      b.title = `${x.name}: ${x.about}`;
+      b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') abilityTip(x, i, e); });
+      b.addEventListener('pointermove', moveTip);
+      b.addEventListener('pointerleave', hideTip);
       const k = document.createElement('span'); k.className = 'kc'; k.textContent = String(i + 1);
       const n = document.createElement('b'); n.textContent = x.name;
       const w = document.createElement('u');
       b.append(k, n, w);
       b.addEventListener('click', () => onCast?.(i));
-      barButtons.push({ b, w, wait: -1, off: null });
+      if ((freshUntil.get(x.a) || 0) > performance.now()) b.classList.add('fresh');
+      barButtons.push({ b, w, a: x.a, wait: -1, off: null });
       return b;
     }));
   }
+  // Abilities just learned glow on the bar for a while, so the eye finds them. list: ability numbers
+  const freshUntil = new Map();
+  const FRESH_MS = 9000;
+  function freshen(list) {
+    const until = performance.now() + FRESH_MS;
+    for (const a of list) freshUntil.set(a, until);
+    for (const x of barButtons) if (list.includes(x.a)) x.b.classList.add('fresh');
+    setTimeout(() => { for (const x of barButtons) if ((freshUntil.get(x.a) || 0) <= performance.now()) x.b.classList.remove('fresh'); }, FRESH_MS + 50);
+  }
+
+  // ---------------------------------------------------------------- experience: the bar under the abilities
+  // m: { name, level, xp, need, bonded, next: { level, words: [..] } | null }. Ten notches,
+  // the level at the left; pointing at it gives the numbers and what the next level brings.
+  let xpModel = null, xpShown = '';
+  $('xpNotch').replaceChildren(...Array.from({ length: 9 }, () => document.createElement('i')));
+  function setXpBar(m) {
+    xpModel = m;
+    $('xp').hidden = !m?.bonded;
+    if (!m?.bonded) return;
+    const frac = Math.max(0, Math.min(1, m.xp / Math.max(1, m.need)));
+    const key = m.level + ':' + frac.toFixed(4);
+    if (key === xpShown) return;
+    const wrapped = xpShown && +xpShown.split(':')[0] < m.level;
+    xpShown = key;
+    $('xpLvl').textContent = String(m.level);
+    const fill = $('xpFill');
+    if (wrapped) { fill.classList.add('snap'); fill.style.width = '0%'; void fill.offsetWidth; fill.classList.remove('snap'); }
+    fill.style.width = (frac * 100).toFixed(2) + '%';
+  }
+  function xpTip(e) {
+    const m = xpModel;
+    if (!m?.bonded) return;
+    const pct = Math.floor((100 * m.xp) / Math.max(1, m.need));
+    const lines = [el('span', 'n', `${m.name} ${m.level}`), el('span', 's', `${m.xp} / ${m.need} ${ui.xp || 'experience'} (${pct}%)`)];
+    lines.push(m.next ? el('span', 'a', `${ui.xpNext || 'Next'}, ${(ui.levelUp || 'level').toLowerCase()} ${m.next.level}: ${m.next.words.join(', ')}`) : el('span', 'h', ui.xpNone || ''));
+    // the name is a block of its own already: no break after it
+    tip.replaceChildren(lines[0], ...lines.slice(1).flatMap((l) => [l, el('br')]).slice(0, -1));
+    tip.hidden = false;
+    moveTip(e);
+  }
+  $('xp').addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') xpTip(e); });
+  $('xp').addEventListener('pointermove', moveTip);
+  $('xp').addEventListener('pointerleave', hideTip);
+  $('xp').addEventListener('click', () => toggleSpirit());
+  // experience gained: a small number by the bar's end, and the fill brightens
+  let gainTimer = 0;
+  function xpGain(n) {
+    if (!(n > 0)) return;
+    const g = $('xpGain');
+    g.textContent = '+' + n;
+    g.classList.remove('on'); void g.offsetWidth; g.classList.add('on');
+    $('xpFill').classList.remove('lit'); void $('xpFill').offsetWidth; $('xpFill').classList.add('lit');
+    clearTimeout(gainTimer);
+    gainTimer = setTimeout(() => g.classList.remove('on'), 1600);
+  }
+
+  // ---------------------------------------------------------------- going up a level: the card in the middle
+  // { level, name, lines: [{ text, key, kind }] }; levelLine adds one while it shows (health
+  // comes in the news just after the level)
+  let luTimer = 0;
+  const LU_MS = 5600;
+  function luLine(x) {
+    const r = el('div', 'lu' + (x.kind ? ' lu-' + x.kind : ''));
+    if (x.key) { const c = el('span', 'kc', String(x.key)); r.append(c); }
+    r.append(x.text);
+    return r;
+  }
+  function levelUp(m) {
+    const e = $('levelUp');
+    $('luLevel').textContent = `${ui.levelUp || 'Level'} ${m.level}`;
+    $('luName').textContent = m.name || '';
+    $('luLines').replaceChildren(...(m.lines || []).map(luLine));
+    e.hidden = false;
+    e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+    clearTimeout(luTimer);
+    luTimer = setTimeout(() => { e.hidden = true; e.classList.remove('on'); }, LU_MS);
+  }
+  function levelLine(x) {
+    if ($('levelUp').hidden) return;
+    $('luLines').append(luLine(x));
+  }
+
+  // What an ability on the bar is, on hovering it: its name and kind, what it does, what it costs.
+  function abilityTip(x, i, e) {
+    const lines = [el('span', 'n', x.name)];
+    const k = el('span', 'k');
+    k.append(el('span', x.kind === 2 ? 'tk' : 'sk', x.kindWord || ''), el('span', '', `${ui.key || 'Key'} ${i + 1}`));
+    lines.push(k);
+    if (x.about) lines.push(el('span', 'a', x.about));
+    if (x.facts?.length) lines.push(el('span', 'h', x.facts.join(' · ')));
+    tip.replaceChildren(...lines.flatMap((l) => [l, el('br')]).slice(0, -1));
+    tip.hidden = false;
+    moveTip(e);
+  }
+
+  // ---------------------------------------------------------------- the spirit: your class, its levels and abilities (P)
+  // m: { name, spirit, level, bonded, xp, need, bondBack, cool, open: { S, T }, next: [level, kind] | null,
+  //      abilities: [{ name, kind ('plain' | 'S' | 'T'), level, about, facts, key, learned, noPiece }], trees, line }
+  let spiritKey = '', spiritPeek = -1, spiritModel = null;
+  const spiritOpen = () => !$('spirit').hidden;
+  $('spiritClose').textContent = '×';
+  $('spiritClose').title = (ui.close || 'Close') + ' (P)';
+  $('spiritClose').addEventListener('click', () => toggleSpirit(false));
+  function toggleSpirit(on = !spiritOpen()) {
+    $('spirit').hidden = !on;
+    if (on) { spiritKey = ''; drawSpirit(); }
+  }
+  function setSpirit(m) {
+    spiritModel = m;
+    if (spiritOpen()) drawSpirit();
+  }
+  const KIND_WORD = { plain: 'Attack', S: 'Spirit', T: 'Tech' };
+  function drawSpirit() {
+    const m = spiritModel, body = $('spiritBody');
+    const key = JSON.stringify(m) + '|' + spiritPeek;
+    if (key === spiritKey) return;
+    spiritKey = key;
+    $('spiritTitle').textContent = m ? m.name : (ui.spirit || 'Spirit');
+    body.replaceChildren();
+    if (!m) { body.append(el('p', 'muted', ui.noSpirit || 'No spirit has called you yet.')); return; }
+    const add = (tag, cls, text, to = body) => { const e = el(tag, cls, text); to.append(e); return e; };
+
+    // who, and how far along
+    const who = add('div', 'sphead');
+    add('span', 'splv', m.bonded ? `${ui.levelUp || 'Level'} ${m.level}` : ui.notBonded, who);
+    add('span', 'muted', m.spirit, who);
+    if (m.line) add('p', 'spline muted', m.line);
+    const track = add('div', 'sptrack');
+    const k = m.bonded ? Math.floor(Math.max(0, Math.min(1, m.xp / m.need)) * 20) : 0;
+    for (let i = 0; i < 20; i++) add('i', i < k ? 'on' : '', undefined, track);
+    add('p', 'muted', m.bonded ? `${m.xp} / ${m.need} to level ${m.level + 1}` : (ui.bondFirst || 'Stand the trial at its cairn to bond with it.'));
+
+    // what feeds the abilities, and the bar's slots
+    const facts = add('div', 'spfacts');
+    const fact = (cls, a, b) => { const f = add('div', 'spfact ' + cls, undefined, facts); add('b', '', a, f); add('span', 'muted', b, f); };
+    fact('bond', `${ui.bond} +${m.bondBack}`, 'a beat · spirit abilities spend it');
+    fact('heat', `${ui.heat} −${m.cool}`, 'a beat · tech abilities build it');
+    const slots = add('p', 'muted spslots');
+    slots.textContent = `On the bar: ${m.open.S} spirit, ${m.open.T} tech` + (m.next ? ` · another ${KIND_WORD[m.next[1]].toLowerCase()} slot at level ${m.next[0]}` : '');
+
+    // the ladder of abilities
+    const sec = add('div', 'spsec');
+    add('span', '', 'Abilities', sec);
+    add('span', 'muted', 'levels 1 to 9', sec);
+    const lad = add('div', 'splad');
+    if (spiritPeek < 0 || spiritPeek >= m.abilities.length) spiritPeek = Math.max(0, m.abilities.findIndex((a) => a.key));
+    m.abilities.forEach((a, i) => {
+      const row = add('div', 'sprung k' + a.kind + (a.learned ? '' : ' locked') + (i === spiritPeek ? ' sel' : ''), undefined, lad);
+      add('span', 'flv', String(a.level), row);
+      add('span', 'fan', a.name, row);
+      add('span', 'fkind', KIND_WORD[a.kind], row);
+      const st = add('span', 'spst', undefined, row);
+      if (a.kind === 'plain') st.textContent = 'always';
+      else if (!a.learned) st.textContent = `at level ${a.level}`;
+      else if (a.key) { const c = el('span', 'kc', String(a.key)); st.append(c); if (a.noPiece) st.append(el('span', 'bad', ' no piece')); }
+      else st.textContent = 'no slot free';
+      const look = () => { if (spiritPeek !== i) { spiritPeek = i; drawSpirit(); } };
+      row.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') look(); });
+      row.addEventListener('click', look);
+    });
+    const a = m.abilities[spiritPeek];
+    if (a) {
+      const box = add('div', 'spabout k' + a.kind);
+      const h = add('div', 'fabh', undefined, box);
+      add('span', '', a.name, h);
+      add('span', 'muted', `${KIND_WORD[a.kind]} · level ${a.level}`, h);
+      add('p', '', a.about, box);
+      add('p', 'muted', a.facts.join(' · '), box);
+      if (a.noPiece && a.learned) add('p', 'bad', ui.grow || 'Grow its piece at the vat.', box);
+    }
+    if (m.trees?.length) add('p', 'muted spout', 'From level 10: ' + m.trees.map(([n, w]) => `${n}, ${w}`).join('; ') + '.');
+  }
+
   // Each frame: how much of each slot's wait is left (0 to 1), and whether it can be used.
   function barState(i, wait, off) {
     const s = barButtons[i];
@@ -362,25 +541,51 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
   // ---------------------------------------------------------------- quests
   $('questsTitle').textContent = strings.ui.quests;
   // list: [{ name, goal, done }]
+  // list: [{ q, name, goal, done, on }]; the followed one (on) has the way under its goal,
+  // which setWay keeps pointing. A click on a quest follows it.
+  let wayArrow = null, wayText = null, wayKey = '';
   function setQuests(list) {
     const el = $('questList');
     el.textContent = '';
+    wayArrow = wayText = null; wayKey = '';
     for (const q of list) {
       const d = document.createElement('div');
-      if (q.done) d.className = 'done';
+      d.className = (q.done ? 'done' : '') + (q.on ? ' on' : '');
       const b = document.createElement('b'); b.textContent = q.name;
-      const sp = document.createElement('span'); sp.textContent = q.goal;
-      d.append(b, sp);
+      d.append(b);
+      if (q.goal) { const sp = document.createElement('span'); sp.textContent = q.goal; d.append(sp); }
+      if (q.q === -1) d.classList.add('mark');
+      if (q.on && !q.done) {
+        const w = document.createElement('div'); w.className = 'way'; w.hidden = true;
+        wayArrow = document.createElement('canvas'); wayText = document.createElement('i');
+        w.append(wayArrow, wayText); d.append(w);
+      }
+      if (q.q !== undefined && !q.done) d.onclick = () => onTrack?.(q.q);
       el.append(d);
     }
     $('quests').hidden = !list.length;
   }
+  // angle: radians on screen, 0 straight ahead; null: here, or nowhere to point
+  function setWay(angle, text) {
+    if (!wayArrow) return;
+    const step = angle === null ? -1 : Math.round(angle / (Math.PI / 8)) & 15;
+    const key = step + text;
+    if (key === wayKey) return;
+    wayKey = key;
+    wayArrow.parentElement.hidden = !text;
+    wayArrow.hidden = step < 0;
+    if (step >= 0) arrowIcon(wayArrow, step * Math.PI / 8);
+    wayText.textContent = text;
+  }
 
   // ---------------------------------------------------------------- talking with someone
-  // answers: [{ text, pick }]. With none, only goodbye.
-  let dialogOpen = false, picks = [];
-  $('dialogClose').textContent = strings.ui.goodbye;
-  $('dialogClose').addEventListener('click', () => closeDialog());
+  // answers: [{ text, pick, kind, asked }]. kind 'topic' (the default) is something to say or
+  // ask, numbered 1 to 9; 'back' returns to what was being talked about before, and 'bye' ends
+  // it: those two sit apart, under the topics, and Esc takes the first of them there is. One
+  // can always leave: with no 'bye' among the answers, Goodbye only closes the box. A topic
+  // already asked is dimmed (asked: true), so what is new stands out.
+  let dialogOpen = false, picks = [], backPick = null, byePick = null;
+  const kcap = (k) => { const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; return c; };
   function dialog(name, text, goal, answers = []) {
     $('dialogName').textContent = name;
     $('dialogText').textContent = text;
@@ -388,24 +593,37 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     $('dialogGoal').hidden = !goal;
     const list = $('dialogAnswers');
     list.textContent = '';
-    picks = answers.map((a) => a.pick);
-    answers.forEach((a, i) => {
+    const topics = answers.filter((a) => (a.kind || 'topic') === 'topic');
+    const back = answers.find((a) => a.kind === 'back'), bye = answers.find((a) => a.kind === 'bye');
+    picks = topics.map((a) => a.pick);
+    topics.forEach((a, i) => {
       const li = document.createElement('li');
       const b = document.createElement('button');
-      b.className = 'btn';
+      b.className = 'btn' + (a.asked ? ' asked' : '');
       const n = document.createElement('i'); n.textContent = i < 9 ? String(i + 1) : '';
-      b.append(n, a.text);
+      const t = document.createElement('span'); t.textContent = a.text;
+      b.append(n, t);
       b.addEventListener('click', () => a.pick());
       li.append(b);
       list.append(li);
     });
-    $('dialogClose').hidden = answers.length > 0;
+    backPick = back ? back.pick : null;
+    byePick = bye ? bye.pick : () => closeDialog();
+    const bb = $('dialogBack'), cb = $('dialogClose');
+    bb.hidden = !back;
+    if (back) { const t = document.createElement('span'); t.textContent = back.text; bb.replaceChildren(kcap('Esc'), t); }
+    const bt = document.createElement('span'); bt.textContent = bye?.text || strings.ui.goodbye;
+    cb.replaceChildren(...(back ? [] : [kcap('Esc')]), bt);
     $('dialog').hidden = false;
     dialogOpen = true;
   }
-  function closeDialog() { $('dialog').hidden = true; dialogOpen = false; picks = []; }
+  $('dialogBack').addEventListener('click', () => backPick?.());
+  $('dialogClose').addEventListener('click', () => byePick?.());
+  function closeDialog() { $('dialog').hidden = true; dialogOpen = false; picks = []; backPick = byePick = null; }
   // the answer with this number (from 1), if the dialogue is open and has one
   function answer(i) { if (dialogOpen && picks[i - 1]) { picks[i - 1](); return true; } return false; }
+  // Esc in a conversation: back to what was talked of before, or goodbye. False when none is open.
+  function escapeDialog() { if (!dialogOpen) return false; (backPick || byePick)(); return true; }
   $('packToggle').addEventListener('click', () => document.body.classList.toggle('pack-open'));
 
   // ---------------------------------------------------------------- notes and talk
@@ -416,6 +634,21 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     e.classList.add('on');
     clearTimeout(noteTimer);
     noteTimer = setTimeout(() => e.classList.remove('on'), 2600);
+  }
+  // Narration: a line with no speaker, low on the screen for a while, and in the talk log.
+  let captionTimer = 0;
+  function narrate(text) {
+    const c = $('caption');
+    c.textContent = text;
+    c.classList.add('on');
+    clearTimeout(captionTimer);
+    captionTimer = setTimeout(() => c.classList.remove('on'), 4000 + text.length * 45);
+    const p = document.createElement('p');
+    p.className = 'narr';
+    p.textContent = text;
+    log.append(p);
+    while (log.children.length > 30) log.firstChild.remove();
+    log.scrollTop = log.scrollHeight;
   }
   const log = $('log'), say = $('say');
   function said(name, text) {
@@ -433,42 +666,6 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     else if (e.key === 'Escape') { say.value = ''; say.blur(); }
   });
 
-  // ---------------------------------------------------------------- the small map
-  const mini = $('mini');
-  const map = content.map;
-  mini.width = map.w; mini.height = map.h;
-  const mg = mini.getContext('2d');
-  const base = mg.createImageData(map.w, map.h);
-  for (let i = 0; i < map.w * map.h; i++) {
-    const d = content.raw.legend.tiles[map.tileNames[map.tile[i]]];
-    let c = PAL[d.color] ?? 0x808080;
-    if (map.prop[i]) c = PAL.tundra3;
-    if (map.nodeAt[i] >= 0) c = content.nodeKinds[map.nodes.kind[map.nodeAt[i]]].id === 'debris' ? PAL.stone5 : PAL.berry;
-    base.data[i * 4] = c >> 16; base.data[i * 4 + 1] = (c >> 8) & 255; base.data[i * 4 + 2] = c & 255; base.data[i * 4 + 3] = 255;
-  }
-  // goal: [x, y] in tiles, where the opening sends you next (a gold mark), or null
-  function drawMini(x, y, yaw, others, goal = null) {
-    mg.putImageData(base, 0, 0);
-    if (goal) {
-      mg.fillStyle = '#b9a87b';
-      mg.fillRect(Math.floor(goal[0]) - 2, Math.floor(goal[1]) - 2, 5, 5);
-      mg.fillStyle = '#04060a';
-      mg.fillRect(Math.floor(goal[0]) - 1, Math.floor(goal[1]) - 1, 3, 3);
-      mg.fillStyle = '#b9a87b';
-      mg.fillRect(Math.floor(goal[0]), Math.floor(goal[1]), 1, 1);
-    }
-    for (const e of others) {
-      if (e.downAt) continue;
-      const k = e.npc ? content.npcKinds[e.npc.kind] : null;
-      mg.fillStyle = !k ? css(PAL.moss7) : k.talk ? '#d8c58f' : k.hit ? (k.aggro ? '#e0623a' : '#d9a07a') : '#c4ced4';
-      mg.fillRect(Math.floor(e.rx) - 1, Math.floor(e.ry) - 1, 2, 2);
-    }
-    mg.strokeStyle = '#fff'; mg.lineWidth = 1;
-    mg.beginPath(); mg.moveTo(x, y); mg.lineTo(x - Math.sin(yaw) * 5, y - Math.cos(yaw) * 5); mg.stroke();
-    mg.fillStyle = '#fff';
-    mg.fillRect(Math.floor(x) - 1, Math.floor(y) - 1, 3, 3);
-  }
-
   drawStats();
   return {
     setPack(slot, it, amt) {
@@ -485,7 +682,7 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     },
     togglePack, toggleChar,
     countItem(it) { let c = 0; for (const s of pack) if (s && s[0] === it) c += s[1]; return c; },
-    setXp, setHp, setQuests, dialog, closeDialog, answer, setClass, setBar, barState, setMeters, roll, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
+    setXp, setHp, setQuests, dialog, closeDialog, answer, escapeDialog, setClass, setBar, barState, setXpBar, xpGain, levelUp, levelLine, freshen, setMeters, roll, setSpirit, toggleSpirit, get spiritOpen() { return spiritOpen(); }, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, narrate, setWay,
     // the keys, each as a key cap beside its word: [[key, word], ...]
     keys(e, list) { e.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },

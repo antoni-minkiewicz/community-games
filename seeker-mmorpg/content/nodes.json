@@ -108,5 +108,19 @@
       { "item": "pouch-belt", "w": 3 },
       { "item": "cell", "w": 4 }
     ]
-  }
+  },
+  "tins": {
+    "skill": "salvage",
+    "level": 1,
+    "uses": 1,
+    "respawn": 1200,
+    "every": 4,
+    "xp": 40,
+    "chance": 40000,
+    "chancePerLevel": 900,
+    "item": "store-tins"
+  },
+  "page": { "read": true },
+  "ledger": { "read": true },
+  "husk": { "read": true }
 }

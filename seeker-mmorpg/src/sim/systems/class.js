@@ -17,11 +17,12 @@ import { dist, norm, hits, UNIT } from '../motion.js';
 import { roll } from '../rng.js';
 import { AB, classLevelOf } from '../content.js';
 import { addXp, hurtPlayer, maxHp, hpMessage, fightLevel, beginFight } from './fight.js';
-import { kindOf, npcAlive, npcHpLeft, killNpc, provoke, startFight, placeNpc } from './npc.js';
+import { kindOf, npcAlive, npcHpLeft, killNpc, provoke, startFight, placeNpc, throughFront, struck } from './npc.js';
 import { countItem } from './pack.js';
 import { forgetMotion, moveMessage, moving, motionOf, STANDING } from './move.js';
 import { stopAct } from './gather.js';
 import { trialGives, trialBeat, trialStruck } from './trial.js';
+import { questUsed, questBeat } from './quest.js';
 
 const WHAT_HIT = 60, WHAT_FULL = 61, WHAT_FRAC = 62;
 const BOND_MOST = 100, HEAT_MOST = 100, HEAT_UNLOCK = 50;
@@ -266,6 +267,7 @@ function resolve(world, ch, p, a, target, T) {
   if (ab.retreat) retreat(world, ch, p, ab.retreat, T);
   tell(ch, p, metersMessage(world, p, T));
   tell(ch, p, waitMessage(world, p, a));
+  questUsed(world, ch, p, a, T); // a quest may have asked for it (your spirit's first task)
 }
 
 // A blow from an ability on creature n: 95 in 100 land (all, after Reckon), 5 in 100 for full
@@ -289,7 +291,7 @@ function strikeWith(world, ch, p, n, design, T, k) {
 export function hurtNpc(world, ch, p, n, dmg, T) {
   const N = world.npcs.cols;
   const k = kindOf(world, n);
-  dmg = Math.min(npcHpLeft(world, n), dmg);
+  dmg = Math.min(npcHpLeft(world, n), throughFront(world, n, p, dmg));
   N.hurt[n] += dmg;
   const left = npcHpLeft(world, n);
   emit(ch, chunkOfNpc(world, n), [S.HIT, p, NPC_BASE + n, dmg, left]);
@@ -302,6 +304,7 @@ export function hurtNpc(world, ch, p, n, dmg, T) {
     return;
   }
   provoke(world, ch, n, p, T);
+  struck(world, ch, n, p, T);
 }
 
 // Creatures within r of a point.
@@ -445,6 +448,7 @@ export function dueBeat(world, ch, p, T) {
     again ||= P.poisonUntil[p] > T;
   }
   if (trialBeat(world, ch, p, T)) again = true;
+  if (questBeat(world, ch, p, T)) again = true;
   if (again) keepBeat(world, p, T);
 }
 

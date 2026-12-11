@@ -106,11 +106,15 @@ Classes: everyone bonds with one of eight spirits, and each class sits between t
 First ideas for the classes, their skill trees and levels 1 to 50 are in
 [plans/classes.md](plans/classes.md).
 
+Feel: what would make the moments land (going up a level, sounds, kills, day and night),
+ranked by what each gives for its cost, is in [plans/feel.md](plans/feel.md).
+
 Items: families of things, what drops and what is made, coin, storage. First ideas are in
 [plans/items.md](plans/items.md).
 
 The story of the first three hours, from the boat to the pass: its people, scenes and
-quests are a first draft in [plans/story-opening.md](plans/story-opening.md).
+quests are a first draft in [plans/story-opening.md](plans/story-opening.md). The full
+script, quest by quest, and the lore under it are in [plans/story/](plans/story/README.md).
 
 SEEKER NET: other games let a holder bring their seeker along by typing an address (read only,
 nothing signed). That could be a companion or a cosmetic here. It must never be power.
