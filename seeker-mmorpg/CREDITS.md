@@ -12,3 +12,8 @@
   `licenses/The-Seeker-CC-BY-4.0.txt`) and the Tektur typeface (SIL OFL 1.1, `licenses/Tektur-OFL-1.1.txt`).
 - **The Seeker** and **the Seeker Codex** (CC BY 4.0 art, MIT OR Apache-2.0 code): the palette and the
   rules of the art style (see `plans/art-style.md`).
+- **Land erosion** (`tools/land/erode.js`): our own code, written from two papers: J. Braun and
+  S. D. Willett (2013), "A very efficient O(n), implicit and parallel method to solve the stream power
+  equation governing fluvial incision and landscape evolution" (the method behind FastScape), and
+  R. Barnes, C. Lehman and D. Mulla (2014), "Priority-flood: an optimal depression-filling and
+  watershed-labeling algorithm for digital elevation models". No code was copied.

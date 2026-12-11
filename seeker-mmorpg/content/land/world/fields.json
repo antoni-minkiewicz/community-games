@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cell": 16,
+  "size": 1024,
+  "ground": [
+    "deep sea",
+    "sea",
+    "sand",
+    "tidal flat",
+    "marsh",
+    "moss",
+    "fog pines",
+    "open pines",
+    "burn",
+    "burn edge",
+    "hot ground",
+    "heather",
+    "tree line",
+    "scree",
+    "snow",
+    "rock",
+    "river",
+    "lake",
+    "ash",
+    "salt",
+    "ice"
+  ],
+  "regions": [
+    "",
+    "the warm shore",
+    "the hot ground",
+    "the climb"
+  ],
+  "sea": 0,
+  "scale": {
+    "height.png": "metres = value / 16 - 512, 16-bit",
+    "small/height.png": "metres = value / 16 - 512, 16-bit, one per 4 cells (64 tiles)",
+    "ground.png": "ground class id",
+    "region.png": "region id, 0 none",
+    "wet.png": "0 dry to 255 wet",
+    "heat.png": "0 cold to 255 hot ground",
+    "fog.png": "0 clear to 255 thickest"
+  },
+  "hullDir": "degrees, atan2(dy, dx) in tiles: 0 east, 90 south"
+}
