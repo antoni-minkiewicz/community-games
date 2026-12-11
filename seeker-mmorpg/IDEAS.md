@@ -102,7 +102,7 @@ Skill ideas that are ours rather than the genre's:
 - **Brewing**: coffee keeps you awake in Low Pass. Consumables that matter outside combat.
 - The visor as the interface: what you see of the world's numbers is what your visor can read.
 
-Classes: everyone bonds with one of four spirits, and each class sits between tech and magic.
+Classes: everyone bonds with one of eight spirits, and each class sits between tech and magic.
 First ideas for the classes, their skill trees and levels 1 to 50 are in
 [plans/classes.md](plans/classes.md).
 
