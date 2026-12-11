@@ -11,12 +11,14 @@ export function build(H, look, kit) {
   const PI = Math.PI;
   const zm = H.zOf(-0.5);
   const back = H.hullPoint(zm, PI / 2, 1)[1];
-  const hub = [0, back + 1.5, zm];
+  // (high over the pod: the pilot sits in its nose and sees under it, the blade turning
+  // overhead, not across the way ahead)
+  const hub = [0, back + 6.0, zm];
   const still = new Builder();
   const floats = [];
 
   // ---- the stalk and the stone on it: the seed itself ----
-  still.cyl(0.32, 0.7, 1.8, 7, mat(0, back + 0.5, zm), look.rib);
+  still.cyl(0.3, 0.7, 6.3, 7, mat(0, back + 2.75, zm), look.rib);
   still.torus(0.75, 0.12, 4, 14, mat(0, back + 0.05, zm, PI / 2, 0, 0), mixHex(look.rib, look.rim, 0.3));
   const stone = new Builder();
   kit.eclipse(stone, 1.15, [0, 0, 0], look.core, { face: [0, 0.6, -1] });

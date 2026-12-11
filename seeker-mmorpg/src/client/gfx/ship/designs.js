@@ -113,7 +113,7 @@ const LOW_PASS = [
 const SMALL_CABIN = { wall: 0x2a2c2e, wall2: 0x303234, dark: 0x1a1b1d, vine: 0x101112, plate: 0x2e3032, runner: 0x3a3430, edge: 0x5a5650, pale: 0xa8a49a, lamp: 0xf0d6a8, rooms: [], books: [] };
 const SMALL = [
   {
-    id: 'samara', name: 'SAMARA', price: 0, size: 0.26, under: true, perch: [1.6, 4.0], cockpit: { style: 'bubble', pitch: 0.12 },
+    id: 'samara', name: 'SAMARA', price: 0, size: 0.26, under: true, perch: [1.2, 6.2], cockpit: { style: 'bubble', pitch: 0.3 },
     line: 'A maple key. One long blade turns slowly over it. It falls more than it flies.',
     inside: 'One seat, in the nut of the seed.',
     hull: { bays: 0, nose: 0.62, tail: 0.55, pw: 2.0, sy: 1.05, sx: 0.9, facets: 9, turn: Math.PI / 9, crest: 0.1 },
@@ -124,7 +124,7 @@ const SMALL = [
     cabin: SMALL_CABIN,
   },
   {
-    id: 'censer', name: 'CENSER', price: 0, size: 0.24, under: true, perch: [1.6, 4.0], cockpit: { style: 'bubble', pitch: 0.14 },
+    id: 'censer', name: 'CENSER', price: 0, size: 0.24, under: true, perch: [0.5, 6.8], cockpit: { style: 'bubble', pitch: 0.3 },
     line: 'A thurible hung on three chains from its stone. Embers in its bands, smoke behind.',
     inside: 'One seat, warm as a held cup.',
     hull: { bays: 0, nose: 0.5, tail: 0.45, pw: 2.1, sy: 1.18, sx: 0.85, facets: 8, turn: Math.PI / 8, crest: 0.15 },
@@ -135,7 +135,7 @@ const SMALL = [
     cabin: SMALL_CABIN,
   },
   {
-    id: 'scarab', name: 'SCARAB', price: 0, size: 0.22, under: true, perch: [1.4, 6.0], cockpit: { style: 'bubble', pitch: 0.1 },
+    id: 'scarab', name: 'SCARAB', price: 0, size: 0.22, under: true, perch: [0.6, 8.9], cockpit: { style: 'bubble', pitch: 0.3 },
     line: 'A beetle that carries the sun. Hard cases split down its back, fast wings under them.',
     inside: 'One seat, under the stone.',
     hull: { bays: 0, nose: 0.8, tail: 0.7, pw: 2.3, sy: 0.95, facets: 12, turn: 0, keel: 0.1 },
@@ -146,7 +146,7 @@ const SMALL = [
     cabin: SMALL_CABIN,
   },
   {
-    id: 'skate', name: 'SKATE', price: 0, size: 0.24, under: true, perch: [1.6, 4.5], cockpit: { style: 'bubble', pitch: 0.08 },
+    id: 'skate', name: 'SKATE', price: 0, size: 0.24, under: true, perch: [1.2, 7.0], cockpit: { style: 'bubble', pitch: 0.3 },
     line: 'A ray. A wave runs back along its blades as it goes, low and flat over the ground.',
     inside: 'One seat, lying almost flat.',
     hull: { bays: 0, nose: 0.75, tail: 0.6, pw: 3.0, sy: 0.55, facets: 6, turn: 0 },
@@ -157,7 +157,7 @@ const SMALL = [
     cabin: SMALL_CABIN,
   },
   {
-    id: 'needle', name: 'NEEDLE', price: 0, size: 0.2, under: true, perch: [1.8, 2.0], cockpit: { style: 'bubble', pitch: 0.06 },
+    id: 'needle', name: 'NEEDLE', price: 0, size: 0.2, under: true, perch: [1.2, 11.0], cockpit: { style: 'bubble', pitch: 0.3 },
     line: 'A dart of dark steel, its stone threaded through its eye, a thread of light behind.',
     inside: 'One seat, the length of a person lying down.',
     hull: { bays: 0, nose: 1.7, tail: 1.2, pw: 2.2, sy: 0.62, sx: 0.55, facets: 6, turn: Math.PI / 6 },

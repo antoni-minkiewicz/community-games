@@ -42,7 +42,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   const ships = new Map(); // who -> { ship, design, x, y, fx, fy, state }
   const mine = { owned: 0, design: -1, wear: 0, ups: [0, 0, 0], flewAt: 0, aboard: 0, known: false };
   let you = -1, mode = 'foot', cam = 'eyes', interior = null, anim = null, warned = 0;
-  // the height assist (H): on, the ship keeps itself over the trees; off, it is flown by hand.
+  // the height assist (V; H hides the interface): on, the ship keeps itself over the trees; off, it is flown by hand.
   // Kept in this browser.
   const ASSIST_KEY = 'seeker-mmorpg-assist';
   let assist = true;
@@ -599,22 +599,25 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     s.sync(time);
     up.set(0, 1, 0).applyQuaternion(s.root.quaternion);
     shake = damp(shake, 0, 3, dt);
+    // how fast it is going, 0 to 1, for the camera's width (a boost counts the most)
+    const rush = flyingNow ? clamp(s.speed / 45, 0, 1) * 0.6 + s.boost * 0.4 : 0;
     const jolt = (v) => shake > 0.005 && v.set(v.x + (Math.random() - 0.5) * shake, v.y + (Math.random() - 0.5) * shake, v.z + (Math.random() - 0.5) * shake);
     if ((mode === 'seat' || anim) && cam === 'chase') {
       // (a small craft's camera close behind it and low, under the crowns with it)
       const k = s.scale / SHIP_SCALE;
       const [fx, fz] = s.forward(), back = 24 * Math.max(0.3, k) + Math.max(0, s.H.extra) * s.scale + s.boost * 8 * Math.max(0.3, k);
-      tmp.set(s.x - fx * back, s.y + (s.under ? 2.4 : 9), s.z - fz * back);
-      tmp2.set(s.x + fx * 60, s.y, s.z + fz * 60);
+      tmp.set(s.x - fx * back, s.y + (s.under ? 3.2 : 9), s.z - fz * back);
+      tmp2.set(s.x + fx * 60, s.y - (s.under ? 1.5 : 0), s.z + fz * 60);
       jolt(tmp);
-      scene.look(tmp, tmp2, 58);
+      scene.look(tmp, tmp2, 58 + rush * 8);
     } else {
       const eye = mode === 'cabin' ? tmp.set(fp.x, EYE, fp.z) : tmp.copy(s.perch || interior.seatEye);
       const cp = Math.cos(input.pitch), sp = Math.sin(input.pitch);
       tmp2.set(eye.x + Math.sin(input.yaw) * cp, eye.y - sp, eye.z + Math.cos(input.yaw) * cp);
       s.toWorld(eye); s.toWorld(tmp2);
       jolt(eye);
-      scene.look(eye, tmp2, 74, up);
+      // the view widens as it goes faster, and more on a boost: the land runs out past its edges
+      scene.look(eye, tmp2, 74 + (mode === 'seat' ? rush * 12 : 0), up);
     }
     if (interior && (now | 0) % 500 < dtMs) interior.drawScreen(name(mine.design), 1 - wearNow() / sh.most, mine.ups, flyingNow);
     return true;
@@ -633,7 +636,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     if (code === 'KeyC' && (mode === 'seat' || anim)) { cam = cam === 'chase' ? 'eyes' : 'chase'; return true; }
     if (code === 'KeyL' && mode === 'seat' && small() && mine.aboard === SHIP_STATE.ABOARD) { send([C.SHIP, 0, SHIP_DO.LEAVE]); return true; }
     if (code === 'KeyL' && mode === 'seat') { tryLand(); return true; }
-    if (code === 'KeyH' && mode === 'seat') {
+    if (code === 'KeyV' && mode === 'seat') {
       assist = !assist;
       try { globalThis.localStorage?.setItem(ASSIST_KEY, assist ? 'on' : 'off'); } catch { /* no storage */ }
       say(assist ? ui.assistOn : ui.assistOff);

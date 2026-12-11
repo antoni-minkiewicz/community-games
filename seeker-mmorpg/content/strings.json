@@ -501,8 +501,8 @@
     "keysPerchFlying": [["A D", "steer"], ["W S", "faster, slower"], ["Space Shift", "higher, lower"], ["L", "land"], ["C", "camera"], ["Drag", "look"]],
     "assistOn": "Height assist on. The ship keeps itself over the trees.",
     "assistOff": "Height assist off. The ship holds the height you give it: Space and Shift. Mind the trees.",
-    "assistBadgeOn": "Height assist on · H for manual",
-    "assistBadgeOff": "Manual height · Space Shift · H for assist",
+    "assistBadgeOn": "Height assist on · V for manual",
+    "assistBadgeOff": "Manual height · Space Shift · V for assist",
     "flightKeys": [["Space", "increase elevation"], ["Shift", "drop elevation"], ["W", "faster"], ["S", "slower, to a hover"]],
     "hovering": "hovering",
     "bigShips": "Big ships",
@@ -528,7 +528,7 @@
         "land"
       ],
       [
-        "H",
+        "V",
         "height assist"
       ],
       [
