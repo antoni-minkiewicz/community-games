@@ -104,7 +104,7 @@ think I am" (`test/client.test.js`).
 ### Input
 - WASD or the arrows move you, and W is away from the camera. Drag turns the camera, the
   wheel brings it closer, all the way in is first person.
-- E, Space, or a click on the thing uses what is within reach. A ring on the ground and a
+- E, or a click on the thing, uses what is within reach (Space jumps: a hop others see, which changes nothing). A ring on the ground and a
   line of text say what that would be.
 - Enter to talk, Escape to leave the box.
 

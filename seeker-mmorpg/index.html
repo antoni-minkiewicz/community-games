@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Seeker MMORPG</title>
+<link rel="preload" href="assets/fonts/SeekerPixel.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 <link rel="modulepreload" href="vendor/three.module.min.js">
@@ -12,27 +13,26 @@
 <canvas id="world"></canvas>
 <div id="labels"></div>
 
-<div id="skill" class="panel"><span id="skillName"></span><div class="bar"><i id="skillBar"></i></div></div>
-
 <div id="side">
-  <canvas id="mini" class="panel"></canvas>
+  <div class="plate map"><canvas id="mini"></canvas></div>
   <div id="menu">
-    <button id="export"></button>
-    <button id="import"></button>
+    <button id="export" class="btn ghost"></button>
+    <button id="import" class="btn ghost"></button>
     <input id="file" type="file" accept=".txt,text/plain" hidden>
   </div>
 </div>
 
 <div id="chat">
   <div id="log"></div>
-  <input id="say" maxlength="80" autocomplete="off" enterkeyhint="send">
+  <input id="say" class="field" maxlength="80" autocomplete="off" enterkeyhint="send">
 </div>
 
-<button id="packToggle" class="panel"></button>
-<div id="pack" class="panel">
-  <h2 id="packTitle"></h2>
+<button id="packToggle" class="btn"></button>
+<div id="pack" class="plate">
+  <div class="head"><h2 id="packTitle"></h2><span id="skillName"></span></div>
+  <div class="track" id="skillTrack"></div>
   <div id="slots"></div>
-  <div id="about" hidden><b id="aboutName"></b><p id="aboutText"></p><button id="drop"></button></div>
+  <div id="about" hidden><b id="aboutName"></b><p id="aboutText"></p><button id="drop" class="btn"></button></div>
 </div>
 
 <div id="mid">
@@ -42,9 +42,10 @@
 </div>
 
 <div id="stick"><i></i></div>
+<button id="jump" class="btn round"></button>
 
-<div id="other" class="over" hidden><div class="panel"><p id="otherText"></p><button id="takeOver"></button></div></div>
-<div id="trouble" class="over" hidden><div class="panel"><p id="troubleText"></p><button id="troubleClose"></button></div></div>
+<div id="other" class="over" hidden><div class="plate"><p id="otherText"></p><button id="takeOver" class="btn"></button></div></div>
+<div id="trouble" class="over" hidden><div class="plate"><p id="troubleText"></p><button id="troubleClose" class="btn"></button></div></div>
 
 <script type="module" src="src/client/main.js"></script>
 </body>

@@ -1,12 +1,12 @@
 // Keys, mouse and touch. WASD or the arrows to move (W is away from the camera), drag to turn
-// the camera, wheel or pinch to come closer, E to use. On a touch screen the lower left of
+// the camera, wheel or pinch to come closer, E to use, Space to jump. On a touch screen the lower left of
 // the screen is a stick and the rest turns the camera.
 
 const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 
 export function createInput(canvas, stick) {
   const keys = new Set();
-  const st = { yaw: 0.5, pitch: 0.42, dist: 7, onUse: null, onClick: null, onChat: null, onKey: null };
+  const st = { yaw: 0.5, pitch: 0.42, dist: 7, onUse: null, onJump: null, onClick: null, onChat: null, onKey: null };
   let sx = 0, sy = 0; // the stick, each -1 to 1
   const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
 
@@ -14,7 +14,8 @@ export function createInput(canvas, stick) {
     if (typing() || e.metaKey || e.ctrlKey || e.altKey) return;
     if (MOVE[e.code]) { keys.add(e.code); e.preventDefault(); return; }
     if (e.repeat) return;
-    if (e.code === 'KeyE' || e.code === 'Space') { e.preventDefault(); st.onUse?.(); }
+    if (e.code === 'KeyE') { e.preventDefault(); st.onUse?.(); }
+    else if (e.code === 'Space') { e.preventDefault(); st.onJump?.(); }
     else if (e.code === 'Enter') { e.preventDefault(); st.onChat?.(); }
     else st.onKey?.(e.code);
   });

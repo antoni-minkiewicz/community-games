@@ -8,4 +8,4 @@
 export { C, S, ACT, NOTE } from './sim/kinds.js';
 
 // Bump when a message changes shape. A client and host that differ refuse each other.
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;

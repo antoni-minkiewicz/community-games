@@ -47,11 +47,33 @@
     "talk": "Press Enter to talk",
     "export": "Export save",
     "import": "Import save",
-    "help": "WASD to move · drag to look · wheel to zoom · E to use",
+    "keys": [
+      [
+        "WASD",
+        "move"
+      ],
+      [
+        "Space",
+        "jump"
+      ],
+      [
+        "E",
+        "use"
+      ],
+      [
+        "Drag",
+        "look"
+      ],
+      [
+        "Wheel",
+        "zoom"
+      ]
+    ],
     "helpTouch": "Left thumb to move · drag to look · pinch to zoom",
     "otherTab": "The game is open in another tab.",
     "takeOver": "Play here instead",
     "lost": "The game was opened in another tab. This one has stopped.",
-    "close": "Close"
+    "close": "Close",
+    "jump": "Jump"
   }
 }
