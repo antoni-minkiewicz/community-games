@@ -67,6 +67,10 @@
       [
         "Wheel",
         "zoom"
+      ],
+      [
+        "Esc",
+        "menu"
       ]
     ],
     "helpTouch": "Left thumb to move · drag to look · pinch to zoom",
@@ -74,6 +78,7 @@
     "takeOver": "Play here instead",
     "lost": "The game was opened in another tab. This one has stopped.",
     "close": "Close",
-    "jump": "Jump"
+    "jump": "Jump",
+    "menu": "Menu"
   }
 }

@@ -58,7 +58,10 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #side { position: fixed; top: calc(var(--gap) + var(--st)); right: calc(var(--gap) + var(--sr)); display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 2); }
 .map { padding: calc(var(--u) * 2); }
 #mini { width: calc(var(--u) * 48); height: calc(var(--u) * 48); image-rendering: pixelated; display: block; filter: brightness(0.62) saturate(0.7); }
-#menu { display: flex; gap: calc(var(--u) * 2); }
+#menuBtn { padding: 0 calc(var(--u) * 2) 0 var(--u); }
+#menuBtn .kc { margin-right: calc(var(--u) * 2); }
+#menuBtn > span { display: inline-flex; align-items: center; }
+#fps { position: fixed; left: calc(var(--gap) + var(--sl)); top: calc(var(--gap) + var(--st)); color: var(--muted); pointer-events: none; z-index: 4; }
 
 /* ---------------------------------------------------------------- talk */
 #chat { position: fixed; left: calc(var(--gap) + var(--sl)); bottom: calc(var(--gap) + var(--sb)); width: min(calc(var(--u) * 110), 46vw); pointer-events: none; }
@@ -100,6 +103,26 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #stick i { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 12); height: calc(var(--u) * 12); margin: calc(var(--u) * -6); border-radius: 50%; background: rgba(240, 242, 232, 0.45); }
 #jump { display: none; }
 
+/* ---------------------------------------------------------------- the interface hidden (H): only the menu's button stays */
+body.nohud #labels, body.nohud .map, body.nohud #chat, body.nohud #pack, body.nohud #packToggle, body.nohud #mid, body.nohud #jump { display: none !important; }
+body.nohud #menuBtn { opacity: 0.4; }
+
+/* ---------------------------------------------------------------- the Esc menu (Low Pass's) */
+.menu { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; background: rgba(4, 6, 10, 0.5); opacity: 0; transition: opacity 0.2s steps(3); pointer-events: none; }
+.menu.on { opacity: 1; pointer-events: auto; }
+.menu .mpanel { --edge: #6b6258; width: min(94vw, calc(var(--u) * 170)); max-height: 92vh; overflow-y: auto; padding: calc(var(--u) * 6) calc(var(--u) * 8); touch-action: pan-y; }
+.menu .mhead { color: var(--gold); letter-spacing: var(--u); text-transform: uppercase; margin-bottom: calc(var(--u) * 3); }
+.menu .mtext { margin: 0 0 calc(var(--u) * 4); white-space: normal; }
+.menu .muted { color: var(--muted); }
+.menu .mrow { display: grid; grid-template-columns: calc(var(--u) * 8) 1fr auto; align-items: center; color: var(--muted); cursor: pointer; min-height: var(--lh); }
+.menu .mrow.sel { color: var(--gold); }
+.menu .dia { color: var(--gold); }
+.menu .mv { display: flex; gap: calc(var(--u) * 2); align-items: center; }
+.menu .mv .val { min-width: calc(var(--u) * 34); text-align: center; color: var(--text); }
+.menu .arr { color: inherit; padding: 0 calc(var(--u) * 2); }
+.menu .krow { display: grid; grid-template-columns: calc(var(--u) * 46) 1fr; gap: calc(var(--u) * 3); align-items: center; margin-bottom: var(--u); }
+.menu .krow .kc { justify-self: start; }
+
 /* ---------------------------------------------------------------- over everything */
 .over { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(4, 6, 10, 0.6); z-index: 5; }
 .over .plate { padding: calc(var(--u) * 6) calc(var(--u) * 8); max-width: calc(var(--u) * 130); text-align: center; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 5); }
@@ -111,6 +134,9 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
   #jump { display: block; position: fixed; right: calc(var(--gap) + var(--sr)); bottom: calc(var(--gap) + var(--sb) + var(--u) * 20); padding: calc(var(--u) * 3) calc(var(--u) * 6); }
   body.pack-open #jump { display: none; }
   #mini { width: calc(var(--u) * 32); height: calc(var(--u) * 32); }
+  #menuBtn { padding: calc(var(--u) * 2) calc(var(--u) * 5); }
+  .menu .mrow { padding: calc(var(--u) * 1.5) 0; }
+  .menu .arr { padding: var(--u) calc(var(--u) * 6); }
   #chat { bottom: auto; top: calc(var(--gap) + var(--st)); width: min(calc(var(--u) * 90), 56vw); }
   #say { display: none; }
   #hint { padding: calc(var(--u) * 3) calc(var(--u) * 7); }
