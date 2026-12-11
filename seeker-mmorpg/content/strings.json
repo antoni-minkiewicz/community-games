@@ -9,17 +9,147 @@
     "shard": {
       "name": "Rime shard",
       "about": "A sliver of clear ice that does not melt in the hand."
+    },
+    "pelt": {
+      "name": "Marten pelt",
+      "about": "Grey and close. It still smells of the pines."
+    },
+    "spine": {
+      "name": "Thornback spine",
+      "about": "Long, pale and hard as horn. It ends in a point you respect."
+    },
+    "token": {
+      "name": "Watch token",
+      "about": "Given to those who stood the first watch. The core in it is still faintly warm."
+    },
+    "ration-tin": {
+      "name": "Ration tin",
+      "about": "Packed before the crash. The label has gone. What is inside has not."
+    },
+    "crew-tag": {
+      "name": "Crew tag",
+      "about": "A stamped tag with a name and a number. Someone will want it back on the headland."
+    },
+    "flint-knife": {
+      "name": "Flint knife",
+      "about": "Knapped by hand and bound with cord. It is what everyone starts with."
+    },
+    "iron-bar": {
+      "name": "Iron bar",
+      "about": "A pry bar from the wreck, bent at one end. It opens things, and heads."
+    },
+    "wrench": {
+      "name": "Wrench",
+      "about": "Heavy, and older than anyone here. The jaw still turns."
+    },
+    "boat-hook": {
+      "name": "Boat hook",
+      "about": "A long pole with an iron hook. It keeps things at a distance."
+    },
+    "sabre": {
+      "name": "Sabre",
+      "about": "Cut from hull steel and ground to an edge. Light, and quick to answer."
+    },
+    "maul": {
+      "name": "Quarry maul",
+      "about": "A stone head on an ash haft. Slow to lift and hard to stop."
+    },
+    "hatch-lid": {
+      "name": "Hatch lid",
+      "about": "A round hatch from the wreck, with a handle welded to the back."
+    },
+    "hand-lamp": {
+      "name": "Hand lamp",
+      "about": "An old lamp that has not gone out. Creatures see it too."
+    },
+    "rain-hat": {
+      "name": "Rain hat",
+      "about": "Wide oilskin brim. The steam off the sea runs from it."
+    },
+    "goggles": {
+      "name": "Goggles",
+      "about": "From the ship's stores. The lenses still hold a little light."
+    },
+    "quarry-cap": {
+      "name": "Stone cap",
+      "about": "Plates of shell sewn close over felt. It has turned a few blows."
+    },
+    "felt-wrap": {
+      "name": "Felt wrap",
+      "about": "Grey felt wound across the chest and over a shoulder. Warm, and little else."
+    },
+    "oilskin-coat": {
+      "name": "Oilskin coat",
+      "about": "Long and dark and stiff with pitch. The fog does not get in."
+    },
+    "hull-plate": {
+      "name": "Hull plate",
+      "about": "Armour cut from the ship's own skin. Heavy, and it remembers falling."
+    },
+    "wool-gloves": {
+      "name": "Wool gloves",
+      "about": "Thick, and knitted by somebody patient."
+    },
+    "gauntlets": {
+      "name": "Gauntlets",
+      "about": "Leather, with steel over the back of the hand."
+    },
+    "hide-leggings": {
+      "name": "Hide leggings",
+      "about": "Hide wound about the legs and tied with cord."
+    },
+    "knee-pads": {
+      "name": "Knee pads",
+      "about": "Plates strapped over the knees, for kneeling on rock."
+    },
+    "soft-boots": {
+      "name": "Soft boots",
+      "about": "Felt-lined and wrapped. Quiet on the stones."
+    },
+    "hobnail-boots": {
+      "name": "Hobnail boots",
+      "about": "Thick soles studded with iron. You are heard coming."
+    },
+    "satchel": {
+      "name": "Satchel",
+      "about": "Canvas and hide, worn on the back. Six more places for things."
+    },
+    "frame-pack": {
+      "name": "Carrying frame",
+      "about": "A wooden frame for long walks and heavy finds. Ten more places for things."
+    },
+    "rope-belt": {
+      "name": "Rope belt",
+      "about": "Two cloth pouches on a knotted rope. Food and medicine only."
+    },
+    "pouch-belt": {
+      "name": "Pouch belt",
+      "about": "A leather belt with four pouches. Food and medicine only."
     }
   },
   "skills": {
     "forage": {
       "name": "Foraging"
+    },
+    "fight": {
+      "name": "Fighting"
+    },
+    "salvage": {
+      "name": "Salvage"
     }
   },
   "nodes": {
     "shrub": {
       "name": "Frost shrub",
-      "used": "Picked bare"
+      "used": "Picked bare",
+      "verb": "Pick",
+      "doing": "Picking…"
+    },
+    "debris": {
+      "name": "Wreck debris",
+      "used": "Searched",
+      "verb": "Search",
+      "doing": "Searching…"
     }
   },
   "props": {
@@ -34,7 +164,14 @@
     "2": "Your backpack is full.",
     "3": "There is nothing left to pick here.",
     "4": "That did not work.",
-    "5": "Your level is too low for that."
+    "5": "Your level is too low for that.",
+    "6": "You fall, and wake by the fire.",
+    "7": "You are not hurt.",
+    "8": "That is not something to eat.",
+    "9": "Too far away.",
+    "10": "That is not something to wear.",
+    "11": "Empty that pocket first.",
+    "12": "That will not go there."
   },
   "you": "You",
   "ui": {
@@ -61,6 +198,14 @@
         "use"
       ],
       [
+        "B",
+        "backpack"
+      ],
+      [
+        "C",
+        "character"
+      ],
+      [
         "Drag",
         "look"
       ],
@@ -79,6 +224,43 @@
     "lost": "The game was opened in another tab. This one has stopped.",
     "close": "Close",
     "jump": "Jump",
-    "menu": "Menu"
+    "menu": "Menu",
+    "equip": "Wear",
+    "hold": "Hold",
+    "takeOff": "Take off",
+    "eat": "Eat",
+    "character": "Character",
+    "armour": "Armour",
+    "attack": "Attack",
+    "twoHands": "Both hands",
+    "needs": "Needs",
+    "pocket": "Pocket",
+    "slotsOf": "places",
+    "holdsOnly": "holds only",
+    "heals": "Heals",
+    "back": "Back",
+    "belt": "Belt",
+    "empty": "Empty"
+  },
+  "wear": {
+    "head": "Head",
+    "coat": "Coat",
+    "hands": "Hands",
+    "legs": "Legs",
+    "feet": "Feet",
+    "back": "Back",
+    "belt": "Belt",
+    "main": "Main hand",
+    "off": "Other hand"
+  },
+  "kinds": {
+    "made": "Made",
+    "grown": "Grown",
+    "kept": "Kept",
+    "named": "Named"
+  },
+  "families": {
+    "food": "Food",
+    "medicine": "Medicine"
   }
 }

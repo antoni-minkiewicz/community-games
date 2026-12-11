@@ -79,7 +79,7 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 .track i { background: var(--empty); }
 .track i.on { background: var(--glow); }
 #slots { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--u); }
-.slot { aspect-ratio: 1; padding: 0 var(--u) 0 0; border: var(--u) solid transparent; background: var(--well) center / 66% no-repeat; image-rendering: pixelated; display: flex; align-items: flex-end; justify-content: flex-end; line-height: 1; cursor: default; clip-path: var(--cut1); }
+.slot { aspect-ratio: 1; padding: 0 var(--u) 0 0; border: var(--u) solid transparent; background: var(--well) center / 100% no-repeat; image-rendering: pixelated; display: flex; align-items: flex-end; justify-content: flex-end; line-height: 1; cursor: default; clip-path: var(--cut1); }
 .slot:not(.full) { background-color: var(--empty); }
 .slot.full { cursor: pointer; }
 .slot.full:hover { border-color: var(--line); }
@@ -88,6 +88,42 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #about b { font-weight: normal; }
 #about p { margin: var(--u) 0 calc(var(--u) * 3); color: var(--muted); }
 #packToggle { display: none; }
+body.pack-shut #pack { display: none; }
+#about .acts { display: flex; gap: calc(var(--u) * 2); }
+.slot.ghost { opacity: 0.35; }
+.slot.over { border-color: var(--glow2); }
+.slot.want { border-color: var(--muted); }
+/* the pockets a pack and a belt open, under the backpack's own slots */
+#pockets h3 { margin: calc(var(--u) * 3) 0 var(--u); font: inherit; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pockets h3 b { font-weight: normal; letter-spacing: var(--u); text-transform: uppercase; margin-right: calc(var(--u) * 3); }
+#pockets .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--u); }
+
+/* ---------------------------------------------------------------- the character: what is worn, and the skills */
+#char { z-index: 2; position: fixed; right: calc(var(--gap) + var(--sr) + var(--u) * 108); bottom: calc(var(--gap) + var(--sb)); padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 4); width: calc(var(--u) * 100); }
+#char .head { display: flex; flex-direction: column; margin-bottom: calc(var(--u) * 3); }
+#char h2 { margin: 0; font: inherit; letter-spacing: var(--u); text-transform: uppercase; color: var(--muted); }
+#charStats { color: var(--pos); }
+#doll { display: grid; grid-template-columns: calc(var(--u) * 15) 1fr calc(var(--u) * 15); gap: calc(var(--u) * 2); align-items: start; }
+#doll .col { display: flex; flex-direction: column; gap: var(--u); }
+#doll .row { grid-column: 1 / 4; display: flex; justify-content: center; gap: var(--u); }
+#doll .row .slot { width: calc(var(--u) * 15); }
+#portrait { width: 100%; aspect-ratio: 3 / 5; object-fit: contain; image-rendering: pixelated; background: radial-gradient(ellipse at 50% 70%, #1b2029 0%, var(--empty) 70%); clip-path: var(--cut1); }
+.slot.place:not(.full) { background-size: 60%; opacity: 0.85; }
+.slot.place:not(.full)::before { content: attr(data-place); color: var(--disabled); font-size: calc(var(--px) * 0.6); line-height: 1.1; position: absolute; inset: 0; display: grid; place-items: center; text-align: center; text-shadow: none; padding: var(--u); }
+.slot.place { position: relative; }
+#skills { margin-top: calc(var(--u) * 3); padding-top: calc(var(--u) * 2); border-top: var(--u) solid var(--line); display: grid; grid-template-columns: 1fr auto; column-gap: calc(var(--u) * 4); color: var(--muted); }
+#skills b { font-weight: normal; color: var(--text); text-align: right; }
+
+/* ---------------------------------------------------------------- what an item is, on hovering it */
+#tip { position: fixed; z-index: 6; pointer-events: none; max-width: calc(var(--u) * 96); background: var(--panel); border: var(--u) solid var(--line); clip-path: var(--cut1); padding: calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * 3); }
+#tip .n { display: block; }
+#tip .k { color: var(--muted); display: flex; justify-content: space-between; gap: calc(var(--u) * 6); }
+#tip .s { color: var(--pos); }
+#tip .bad { color: #d9673a; }
+#tip .a { color: var(--muted); margin-top: var(--u); white-space: normal; }
+#tip .h { color: var(--disabled); margin-top: var(--u); }
+.made { color: var(--text); } .grown { color: #8ca893; } .kept { color: var(--glow); } .named { color: var(--glow2); text-shadow: 0 0 calc(var(--u) * 2) var(--glow), var(--u) var(--u) 0 #000; }
+#dragIcon { position: fixed; z-index: 7; pointer-events: none; width: calc(var(--u) * 14); height: calc(var(--u) * 14); image-rendering: pixelated; transform: translate(-50%, -50%); }
 
 /* ---------------------------------------------------------------- what is said and what can be done */
 #mid { position: fixed; left: 50%; bottom: calc(var(--gap) + var(--sb)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 3); pointer-events: none; text-align: center; white-space: nowrap; }
@@ -104,7 +140,7 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #jump { display: none; }
 
 /* ---------------------------------------------------------------- the interface hidden (H): only the menu's button stays */
-body.nohud #labels, body.nohud .map, body.nohud #chat, body.nohud #pack, body.nohud #packToggle, body.nohud #mid, body.nohud #jump { display: none !important; }
+body.nohud #labels, body.nohud .map, body.nohud #chat, body.nohud #pack, body.nohud #char, body.nohud #tip, body.nohud #packToggle, body.nohud #mid, body.nohud #jump { display: none !important; }
 body.nohud #menuBtn { opacity: 0.4; }
 
 /* ---------------------------------------------------------------- the Esc menu (Low Pass's) */

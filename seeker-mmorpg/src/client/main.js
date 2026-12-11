@@ -3,7 +3,7 @@
 // own character, places the others, and draws.
 
 import { loadContent } from '../load-content.js';
-import { C, S, PROTOCOL } from '../protocol.js';
+import { C, S, PROTOCOL, WEAR, WEAR_PLACES } from '../protocol.js';
 import { UNIT, SHIFT, dist } from '../sim/motion.js';
 import { connect } from './link.js';
 import { createScene } from './gfx/scene.js';
@@ -13,6 +13,7 @@ import { createMe } from './me.js';
 import { createView } from './view.js';
 import { createMenu, loadSettings } from './menu.js';
 import { Audio } from './audio/audio.js';
+import { dress, portrait } from './gfx/gear/index.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -62,9 +63,22 @@ async function boot() {
   window.addEventListener('pointerdown', wake);
   let seq = 0;
   const send = (m) => { m[1] = ++seq; link.send(m); };
+  // the character as the character panel shows them, dressed in what they wear
+  let sitter = null;
+  const drawSitter = (worn) => {
+    sitter ??= scene.portraitFigure();
+    worn.forEach((it, w) => dress(sitter.rig, w, it ? content.items[it].id : ''));
+    sitter.pose(!!worn[WEAR.MAIN], !!worn[WEAR.OFF]);
+    return portrait(sitter.g, 120, 200);
+  };
   panels = createPanels(content, {
     onDrop: (slot) => send([C.DROP, 0, slot]),
     onSay: (text) => send([C.SAY, 0, text]),
+    onMove: (a, b) => send([C.MOVE, 0, a, b]),
+    onEquip: (slot) => { send([C.EQUIP, 0, slot]); audio.foley.step({ gain: 0.4 }); },
+    onUnequip: (place, to) => send([C.UNEQUIP, 0, place, to]),
+    onEat: (slot) => send([C.EAT, 0, slot]),
+    portrait: drawSitter,
   });
   for (const [id, key] of [['packTitle', 'backpack'], ['packToggle', 'backpack'], ['drop', 'drop'], ['troubleClose', 'close'], ['jump', 'jump']]) $(id).textContent = ui[key];
   $('say').placeholder = ui.talk;
@@ -100,6 +114,8 @@ async function boot() {
   const labels = new Map(); // who -> element
   const things = new Map(); // id on the ground -> { mesh, x, y, item }
   const nodeUntil = new Map(); // node -> the tick it is ready again
+  const wornBy = new Map(); // who -> what they wear, per place (item numbers)
+  const wearOn = (who, f) => { const w = wornBy.get(who); if (f && w) w.forEach((it, place) => scene.wear(f, place, it ? content.items[it].id : '')); };
   const mine = { said: '', saidAt: 0 };
   const xpSeen = new Map(); // skill -> total, to hear a gain
 
@@ -127,6 +143,7 @@ async function boot() {
         tickMs = m[4]; you = m[5];
         me = createMe(content, tickMs, send);
         myFig = scene.figure(true);
+        wearOn(m[5], myFig);
         clock(m[3]);
         break;
       case S.TICK: clock(m[1] + 1); break;
@@ -136,7 +153,7 @@ async function boot() {
         else view.enter(who, x, y, fx, fy, name);
         break;
       }
-      case S.LEAVE: if (m[1] !== you) view.leave(m[1]); break;
+      case S.LEAVE: if (m[1] !== you) { view.leave(m[1]); wornBy.delete(m[1]); } break;
       case S.MOVE: if (m[1] !== you) view.move(m[1], m[2], m[5], m[6], m[7], m[8], m[9], m[10], m[11]); break;
       case S.FIX: me.place(m[1], m[2], true); break;
       case S.ACT: {
@@ -155,6 +172,15 @@ async function boot() {
       case S.PACK: panels.setPack(m[1], m[2], m[3]); break;
       case S.XP: if (xpSeen.has(m[1]) && m[2] > xpSeen.get(m[1])) audio.play('gate', { i: m[2] });
         xpSeen.set(m[1], m[2]); panels.setXp(m[1], m[2]); break;
+      case S.WORN: {
+        const [, who, place, it] = m;
+        if (!wornBy.has(who)) wornBy.set(who, new Array(WEAR_PLACES.length).fill(0));
+        wornBy.get(who)[place] = it;
+        const f = who === you ? myFig : figs.get(who);
+        if (f) scene.wear(f, place, it ? content.items[it].id : '');
+        if (who === you) panels.setWorn(place, it);
+        break;
+      }
       case S.JUMPED: { const f = m[1] === you ? null : figs.get(m[1]); if (f) scene.hop(f, performance.now()); break; }
       case S.SAID: {
         const e = m[1] === you ? mine : view.ents.get(m[1]);
@@ -187,7 +213,8 @@ async function boot() {
 
   // ---------------------------------------------------------------- using things
   const mid = (t) => t * UNIT + UNIT / 2;
-  const nodeName = (n) => strings.nodes[content.nodeKinds[map.nodes.kind[n]].id]?.name || '';
+  const nodeWords = (n) => strings.nodes[content.nodeKinds[map.nodes.kind[n]].id] || {};
+  const nodeName = (n) => nodeWords(n).name || '';
   const itemName = (i) => strings.items[content.items[i].id]?.name || '';
 
   // The nearest thing within reach: a node with something on it, or something on the ground.
@@ -224,6 +251,10 @@ async function boot() {
   $('jump').onclick = jump;
   $('hint').onclick = () => use(nearest());
   input.onChat = () => panels.focusSay();
+  input.onKey = (code) => {
+    if (code === 'KeyB' || code === 'KeyI') panels.togglePack();
+    else if (code === 'KeyC') panels.toggleChar();
+  };
   // A click on a shrub or a thing on the ground: use it if it is within reach.
   input.onClick = (px, py) => {
     if (!me?.known) return;
@@ -296,7 +327,7 @@ async function boot() {
     view.update(hostNow() - 1, dt);
     for (const e of view.ents.values()) {
       let f = figs.get(e.who);
-      if (!f) { f = scene.figure(false); f.face = Math.atan2(e.m.fx, e.m.fy); f.turn = f.face; figs.set(e.who, f); }
+      if (!f) { f = scene.figure(false); f.face = Math.atan2(e.m.fx, e.m.fy); f.turn = f.face; figs.set(e.who, f); wearOn(e.who, f); }
       const sp = Math.hypot(e.vx, e.vy);
       if (e.act) f.face = Math.atan2(map.nodes.x[e.target] + 0.5 - e.rx, map.nodes.y[e.target] + 0.5 - e.ry);
       else if (sp > 0.002) f.face = Math.atan2(e.vx, e.vy);
@@ -310,7 +341,7 @@ async function boot() {
 
     const target = myAct === null ? nearest() : null;
     if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
-    panels.hint(myAct !== null ? ui.picking : target ? (target.node !== undefined ? `${ui.pick} ${nodeName(target.node)}` : `${ui.take} ${itemName(target.item)}`) : '', myAct === null && !touch ? 'E' : '');
+    panels.hint(myAct !== null ? (nodeWords(myAct).doing || ui.picking) : target ? (target.node !== undefined ? `${nodeWords(target.node).verb || ui.pick} ${nodeName(target.node)}` : `${ui.take} ${itemName(target.item)}`) : '', myAct === null && !touch ? 'E' : '');
 
     const meshes = [];
     for (const g of things.values()) meshes.push(g.mesh);
@@ -319,7 +350,7 @@ async function boot() {
   }
   requestAnimationFrame(frame);
 
-  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, get me() { return me; }, hostNow, things, nodeUntil, send };
+  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send };
 }
 
 boot().catch((e) => {

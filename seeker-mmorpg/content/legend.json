@@ -21,6 +21,7 @@
     "f": { "tile": "stone", "blocked": true, "prop": "fire", "round": 90 },
     "p": { "tile": "stone", "blocked": true, "prop": "post", "round": 40 },
     "c": { "tile": "stone", "blocked": true, "prop": "crate" },
-    "*": { "tile": "moss", "blocked": true, "node": "shrub", "round": 90 }
+    "*": { "tile": "moss", "blocked": true, "node": "shrub", "round": 90 },
+    "d": { "tile": "tundra", "blocked": true, "node": "debris", "round": 100 }
   }
 }
