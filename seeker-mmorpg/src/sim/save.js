@@ -11,12 +11,36 @@
 import { saveTable, loadTable } from './table.js';
 import { createWorld, rebuild, settle } from './world.js';
 
-export const FORMAT = 1;
+export const FORMAT = 2;
 
 // Each migration turns a parsed save of format n into one of format n + 1.
 // { world: [records], players: { key: [records] } }
 const MIGRATIONS = {
-  // 1: (s) => { ...; return s; },
+  // 1 -> 2: free movement. Positions were whole tiles and become 1/256 of a tile (the middle
+  // of the tile they were on). A walk in progress is dropped: the walker stands. Facing was
+  // one of eight directions and becomes a heading.
+  1: (s) => {
+    const DX = [-1, 1, 0, 0, -1, 1, -1, 1], DY = [0, 0, 1, -1, 1, 1, -1, -1];
+    const mid = (v) => (v | 0) * 256 + 128;
+    const each = (recs) => {
+      for (const r of recs) {
+        if (r.format) r.format = 2;
+        if (r.ground) { r.ground.x = mid(r.ground.x); r.ground.y = mid(r.ground.y); }
+        if (!r.player) continue;
+        const o = r.player, n = {};
+        for (const k of ['row', 'here', 'place', 'level', 'rides', 'xp', 'packItem', 'packAmt']) if (o[k] !== undefined) n[k] = o[k];
+        n.x = mid(o.x); n.y = mid(o.y);
+        const d = o.facing | 0, len = d >= 4 ? 724 : 1024;
+        if (DX[d]) n.fx = DX[d] * len;
+        if (DY[d]) n.fy = DY[d] * len;
+        if (o.act && !o.pathLen) for (const k of ['act', 'actTarget', 'actSince', 'nextAt']) if (o[k] !== undefined) n[k] = o[k];
+        r.player = n;
+      }
+    };
+    each(s.world);
+    for (const recs of Object.values(s.players)) each(recs);
+    return s;
+  },
 };
 
 export function stableStringify(v) {

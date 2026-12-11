@@ -3,18 +3,17 @@
 // derived and rebuilt on load.
 
 import { createTable, addRow, rows, hashTable, hashInt, copyTable } from './table.js';
-import { walkable } from './map.js';
 import { nearestInArea } from './path.js';
-
-export const PATH_MAX = 128;
-export const PATH_W = (PATH_MAX + 1) * 2; // numbers per player in the path field
+import { hits, UNIT, SHIFT, HEAD } from './motion.js';
 
 export function playerFields(content) {
   return [
     ['here'], // 1 while the character is in the world
-    ['place'], ['x'], ['y'], ['level'], ['rides'], ['facing'],
-    ['pathLen'], ['pathPos'], ['pathStart'], ['tpt'], ['path', PATH_W],
-    ['goal'], ['goalX'], ['goalY'],
+    ['place'], ['x'], ['y'], ['level'], ['rides'], // x and y in 1/256 of a tile
+    ['fx'], ['fy'], // which way they face, as a heading
+    ['hx'], ['hy'], // the heading they hold, 0 0 for none
+    ['wOn'], ['wx'], ['wy'], // a point to go to first
+    ['goal'], ['goalT'], // what to do on coming to rest, and to what
     ['act'], ['actTarget'], ['actSince'],
     ['nextAt'], // the tick something is next due for this player, 0 for nothing
     ['xp', Math.max(1, content.skills.length)],
@@ -44,14 +43,19 @@ export function createWorld(content, seed = 1) {
   return world;
 }
 
+// The chunk of a tile, and of a position in units.
 export function chunkKey(content, place, x, y) {
   const c = content.rules.chunk;
   return place * 65536 + ((y / c) | 0) * 256 + ((x / c) | 0);
 }
 
+export function chunkKeyAt(content, place, x, y) {
+  return chunkKey(content, place, x >> SHIFT, y >> SHIFT);
+}
+
 export function chunkOfPlayer(world, p) {
   const P = world.players.cols;
-  return chunkKey(world.content, P.place[p], P.x[p], P.y[p]);
+  return chunkKeyAt(world.content, P.place[p], P.x[p], P.y[p]);
 }
 
 export function schedule(world, tick, kind, id) {
@@ -97,23 +101,24 @@ export function addPlayer(world, key) {
     world.playerByKey.set(key, p);
     const [sx, sy] = world.content.rules.start;
     const P = world.players.cols;
-    P.x[p] = sx; P.y[p] = sy; P.facing[p] = 2;
+    P.x[p] = sx * UNIT + UNIT / 2; P.y[p] = sy * UNIT + UNIT / 2; P.fy[p] = HEAD;
   }
   return p;
 }
 
 // After a load: anyone standing where the map no longer lets them stand is moved to the
-// nearest free tile.
+// middle of the nearest free tile.
 export function settle(world) {
   const map = world.content.map;
   const P = world.players.cols;
   for (const p of rows(world.players)) {
-    if (walkable(map, P.x[p], P.y[p])) continue;
+    if (!hits(map, P.x[p], P.y[p], world.content.rules.radius)) continue;
     const [sx, sy] = world.content.rules.start;
     const label = map.label[sy * map.w + sx];
-    const near = nearestInArea(map, label, P.x[p], P.y[p], 48) || [sx, sy];
-    P.x[p] = near[0]; P.y[p] = near[1];
-    P.pathLen[p] = 0; P.pathPos[p] = 0; P.goal[p] = 0; P.act[p] = 0; P.nextAt[p] = 0;
+    const near = nearestInArea(map, label, P.x[p] >> SHIFT, P.y[p] >> SHIFT, 48) || [sx, sy];
+    P.x[p] = near[0] * UNIT + UNIT / 2; P.y[p] = near[1] * UNIT + UNIT / 2;
+    P.hx[p] = 0; P.hy[p] = 0; P.wOn[p] = 0; P.wx[p] = 0; P.wy[p] = 0;
+    P.goal[p] = 0; P.goalT[p] = 0; P.act[p] = 0; P.actTarget[p] = 0; P.actSince[p] = 0; P.nextAt[p] = 0;
   }
 }
 

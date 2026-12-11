@@ -1,14 +1,14 @@
-// Gathering: "use that node" walks you beside it and starts. An attempt every few ticks, a
+// Gathering: "use that node" starts if you stand within reach of it. Moving ends it. An attempt every few ticks, a
 // chance that grows with level, the node used up after a few successes and ready again at a
 // stored tick. Nothing ticks down: "ready at 48210" is the whole state of a used-up node.
 
 import { S, ACT, GOAL, NOTE } from '../kinds.js';
 import { emit, tell } from '../changes.js';
 import { schedule, DUE, chunkOfPlayer, chunkKey } from '../world.js';
-import { pathBeside, facingOf } from '../path.js';
+import { norm, UNIT } from '../motion.js';
 import { roll, rand } from '../rng.js';
 import { levelOf } from '../content.js';
-import { startPath, stopHere } from './walk.js';
+import { inReach, motionOf, moving, STANDING, STOPPING } from './move.js';
 import { addItem, packFull } from './pack.js';
 
 const WHAT_ROLL = 1, WHAT_RARE = 2;
@@ -22,25 +22,26 @@ export function useNode(world, ch, p, n, tick) {
   const map = world.content.map;
   const kind = world.content.nodeKinds[map.nodes.kind[n]];
   const lvl = levelOf(world.content.levels, P.xp[p * world.players.fields.find((f) => f[0] === 'xp')[1] + kind.skill]);
-  if (lvl < kind.level) { stopHere(world, ch, p); tell(ch, p, [S.NOTE, NOTE.LEVEL]); return; }
-  const nx = map.nodes.x[n], ny = map.nodes.y[n];
-  if (Math.max(Math.abs(P.x[p] - nx), Math.abs(P.y[p] - ny)) === 1) {
-    stopHere(world, ch, p);
-    begin(world, ch, p, n, tick);
-    return;
-  }
-  const path = pathBeside(map, P.x[p], P.y[p], nx, ny, world.content.rules.maxPath);
-  if (!path) { stopHere(world, ch, p); tell(ch, p, [S.NOTE, NOTE.CANNOT_REACH]); return; }
-  startPath(world, ch, p, path, tick);
-  P.goal[p] = GOAL.GATHER; P.goalX[p] = nx; P.goalY[p] = ny;
+  if (lvl < kind.level) { tell(ch, p, [S.NOTE, NOTE.LEVEL]); return; }
+  const how = motionOf(P, p);
+  // still walking the last steps to where they stopped: it waits until they are there
+  if (how === STOPPING) { P.goal[p] = GOAL.GATHER; P.goalT[p] = n; return; }
+  if (how !== STANDING || !nodeInReach(world, p, n)) { tell(ch, p, [S.NOTE, NOTE.CANNOT_REACH]); return; }
+  begin(world, ch, p, n, tick);
+}
+
+export function nodeInReach(world, p, n) {
+  const map = world.content.map;
+  return inReach(world, p, map.nodes.x[n] * UNIT + UNIT / 2, map.nodes.y[n] * UNIT + UNIT / 2);
 }
 
 export function begin(world, ch, p, n, tick) {
   const P = world.players.cols;
   const map = world.content.map;
   const kind = world.content.nodeKinds[map.nodes.kind[n]];
-  P.goal[p] = 0; P.goalX[p] = 0; P.goalY[p] = 0;
-  P.facing[p] = facingOf(map.nodes.x[n] - P.x[p], map.nodes.y[n] - P.y[p]);
+  P.goal[p] = 0; P.goalT[p] = 0;
+  const f = norm(map.nodes.x[n] * UNIT + UNIT / 2 - P.x[p], map.nodes.y[n] * UNIT + UNIT / 2 - P.y[p]);
+  if (f[0] || f[1]) { P.fx[p] = f[0]; P.fy[p] = f[1]; }
   if (!nodeReady(world, n, tick)) { tell(ch, p, [S.NOTE, NOTE.NOTHING_LEFT]); stopAct(world, ch, p); return; }
   if (packFull(world, p, kind.item)) { tell(ch, p, [S.NOTE, NOTE.PACK_FULL]); stopAct(world, ch, p); return; }
   P.act[p] = ACT.GATHER;
@@ -48,15 +49,15 @@ export function begin(world, ch, p, n, tick) {
   P.actSince[p] = tick;
   P.nextAt[p] = tick + kind.every;
   schedule(world, P.nextAt[p], DUE.PLAYER, p);
-  emit(ch, chunkOfPlayer(world, p), [S.ACT, p, ACT.GATHER, n, tick, kind.every, P.facing[p]]);
+  emit(ch, chunkOfPlayer(world, p), [S.ACT, p, ACT.GATHER, n, tick, kind.every]);
 }
 
 export function stopAct(world, ch, p) {
   const P = world.players.cols;
   const was = P.act[p];
   P.act[p] = 0; P.actTarget[p] = 0; P.actSince[p] = 0;
-  if (!P.pathLen[p]) P.nextAt[p] = 0;
-  if (was) emit(ch, chunkOfPlayer(world, p), [S.ACT, p, 0, 0, 0, 0, P.facing[p]]);
+  if (!moving(P, p)) P.nextAt[p] = 0;
+  if (was) emit(ch, chunkOfPlayer(world, p), [S.ACT, p, 0, 0, 0, 0]);
 }
 
 export function attempt(world, ch, p, tick) {

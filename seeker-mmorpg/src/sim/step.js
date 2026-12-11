@@ -5,18 +5,18 @@
 // 2. Run what is due this tick, and only that.
 // 3. Return the changes.
 //
-// intents: [[player, kind, ...args]]. One main intent per player (the last wins) plus a few
-// free ones (say, move, drop). The order players are handled in rotates with the tick.
+// intents: [[player, kind, ...args]]. Per player: the latest "go", one main intent (the last
+// wins) and a few free ones (say, move, drop). The order players are handled in rotates with the tick.
 
 import { C, S, GOAL, NOTE, ACT } from './kinds.js';
 import { newChanges, emit, tell } from './changes.js';
 import { rows } from './table.js';
 import { DUE, chunkOfPlayer, indexPlayer, unindexPlayer, addPlayer } from './world.js';
 import { inMap } from './map.js';
-import { pathTo } from './path.js';
-import { startPath, stepWalker, stopHere, pathMessage } from './systems/walk.js';
-import { useNode, begin, attempt, stopAct } from './systems/gather.js';
-import { moveSlots, dropSlot, pickUp, groundAt, removeGround, groundMessage } from './systems/pack.js';
+import { SHIFT } from './motion.js';
+import { go, stepMover, moving, forgetMotion, moveMessage } from './systems/move.js';
+import { useNode, nodeInReach, begin, attempt, stopAct } from './systems/gather.js';
+import { moveSlots, dropSlot, take, pickUp, removeGround, groundMessage } from './systems/pack.js';
 import { say } from './systems/talk.js';
 
 const FREE = new Set([C.SAY, C.MOVE, C.DROP]);
@@ -34,8 +34,9 @@ export function step(world, intents, ch = newChanges()) {
       const p = it[0];
       if (p < 0 || p >= world.players.count || !world.players.alive[p] || !P.here[p]) continue;
       let e = byPlayer.get(p);
-      if (!e) byPlayer.set(p, (e = { main: null, free: [] }));
+      if (!e) byPlayer.set(p, (e = { go: null, main: null, free: [] }));
       if (FREE.has(it[1])) { if (e.free.length < MAX_FREE) e.free.push(it); }
+      else if (it[1] === C.GO) e.go = it;
       else e.main = it;
     }
     const order = [...byPlayer.keys()].sort((a, b) => a - b);
@@ -44,6 +45,7 @@ export function step(world, intents, ch = newChanges()) {
       const p = order[(start + k) % order.length];
       const e = byPlayer.get(p);
       for (const it of e.free) handle(world, ch, p, it, T);
+      if (e.go) handle(world, ch, p, e.go, T);
       if (e.main) handle(world, ch, p, e.main, T);
     }
   }
@@ -73,8 +75,8 @@ export function step(world, intents, ch = newChanges()) {
 function duePlayer(world, ch, p, T) {
   const P = world.players.cols;
   if (!world.players.alive[p] || P.nextAt[p] !== T || !P.here[p]) return;
-  if (P.pathLen[p]) {
-    if (stepWalker(world, ch, p, T)) arrive(world, ch, p, T);
+  if (moving(P, p)) {
+    if (stepMover(world, ch, p, T)) arrive(world, ch, p, T);
   } else if (P.act[p] === ACT.GATHER) {
     attempt(world, ch, p, T);
   }
@@ -88,13 +90,13 @@ function dueGround(world, ch, g, T) {
 function arrive(world, ch, p, T) {
   const P = world.players.cols;
   const goal = P.goal[p];
-  const gx = P.goalX[p], gy = P.goalY[p];
-  P.goal[p] = 0; P.goalX[p] = 0; P.goalY[p] = 0;
+  const t = P.goalT[p];
+  P.goal[p] = 0; P.goalT[p] = 0;
   if (goal === GOAL.GATHER) {
-    const n = world.content.map.nodeAt[gy * world.content.map.w + gx];
-    if (n >= 0 && Math.max(Math.abs(P.x[p] - gx), Math.abs(P.y[p] - gy)) === 1) begin(world, ch, p, n, T);
+    if (nodeInReach(world, p, t)) begin(world, ch, p, t, T);
+    else tell(ch, p, [S.NOTE, NOTE.CANNOT_REACH]);
   } else if (goal === GOAL.PICKUP) {
-    if (P.x[p] === gx && P.y[p] === gy) pickUp(world, ch, p);
+    pickUp(world, ch, p, t);
   }
 }
 
@@ -107,31 +109,24 @@ function handle(world, ch, p, it, T) {
   const map = world.content.map;
   const kind = it[1];
   switch (kind) {
-    case C.WALK:
+    case C.GO: {
+      const [, , place, x, y, level, hx, hy] = it;
+      if (![place, x, y, level, hx, hy].every(okInt) || place !== P.place[p] || level !== P.level[p]
+        || Math.abs(hx) > 4096 || Math.abs(hy) > 4096) return bad(ch, p);
+      go(world, ch, p, x, y, hx, hy, T);
+      return;
+    }
     case C.USE: {
       const [, , place, x, y, level] = it;
       if (![place, x, y, level].every(okInt) || place !== P.place[p] || level !== P.level[p] || !inMap(map, x, y)) return bad(ch, p);
-      if (kind === C.USE) {
-        const n = map.nodeAt[y * map.w + x];
-        if (n >= 0) { stopAct(world, ch, p); return useNode(world, ch, p, n, T); }
-        const g = groundAt(world, place, x, y, level);
-        if (g >= 0) {
-          stopAct(world, ch, p);
-          if (P.x[p] === x && P.y[p] === y) { stopHere(world, ch, p); pickUp(world, ch, p); return; }
-          const path = pathTo(map, P.x[p], P.y[p], x, y, world.content.rules.maxPath);
-          if (!path || path[path.length - 2] !== x || path[path.length - 1] !== y) {
-            stopHere(world, ch, p); tell(ch, p, [S.NOTE, NOTE.CANNOT_REACH]); return;
-          }
-          startPath(world, ch, p, path, T);
-          P.goal[p] = GOAL.PICKUP; P.goalX[p] = x; P.goalY[p] = y;
-          return;
-        }
-      }
+      const n = map.nodeAt[y * map.w + x];
+      if (n < 0) return bad(ch, p);
       stopAct(world, ch, p);
-      const path = pathTo(map, P.x[p], P.y[p], x, y, world.content.rules.maxPath);
-      if (!path) { stopHere(world, ch, p); tell(ch, p, [S.NOTE, NOTE.CANNOT_REACH]); return; }
-      P.goal[p] = 0; P.goalX[p] = 0; P.goalY[p] = 0;
-      if (!startPath(world, ch, p, path, T)) stopHere(world, ch, p);
+      useNode(world, ch, p, n, T);
+      return;
+    }
+    case C.TAKE: {
+      take(world, ch, p, it[2]);
       return;
     }
     case C.MOVE: {
@@ -171,7 +166,7 @@ export function leaveWorld(world, ch, p) {
   const P = world.players.cols;
   if (!P.here[p]) return;
   stopAct(world, ch, p);
-  stopHere(world, ch, p);
+  forgetMotion(world, p);
   P.nextAt[p] = 0;
   const key = chunkOfPlayer(world, p);
   unindexPlayer(world, p, key);
@@ -179,17 +174,26 @@ export function leaveWorld(world, ch, p) {
   emit(ch, key, [S.LEAVE, p]);
 }
 
+// Coming back to a character that was saved in the middle of a run: they stand.
+export function standStill(world, ch, p) {
+  const P = world.players.cols;
+  if (!moving(P, p)) return;
+  forgetMotion(world, p);
+  if (!P.act[p]) P.nextAt[p] = 0;
+  emit(ch, chunkOfPlayer(world, p), moveMessage(world, p, world.tick));
+}
+
 // ---------------------------------------------------------------- snapshots
 // A snapshot is just events: the same messages as if you had watched it all arrive.
 
 export function describePlayer(world, p) {
   const P = world.players.cols;
-  const out = [[S.ENTER, p, P.place[p], P.x[p], P.y[p], P.level[p], P.rides[p], P.facing[p], world.names[p] || world.keys[p]]];
-  if (P.pathLen[p]) out.push(pathMessage(world, p));
+  const out = [[S.ENTER, p, P.place[p], P.x[p], P.y[p], P.level[p], P.rides[p], P.fx[p], P.fy[p], world.names[p] || world.keys[p]]];
+  if (moving(P, p)) out.push(moveMessage(world, p, world.tick));
   if (P.act[p]) {
     const n = P.actTarget[p];
     const kind = world.content.nodeKinds[world.content.map.nodes.kind[n]];
-    out.push([S.ACT, p, P.act[p], n, P.actSince[p], kind.every, P.facing[p]]);
+    out.push([S.ACT, p, P.act[p], n, P.actSince[p], kind.every]);
   }
   return out;
 }
@@ -202,7 +206,7 @@ export function describeChunk(world, key) {
   const place = Math.floor(key / 65536), cy = (key >> 8) & 255, cx = key & 255;
   const G = world.ground.cols;
   for (const g of rows(world.ground)) {
-    if (G.place[g] === place && ((G.x[g] / c) | 0) === cx && ((G.y[g] / c) | 0) === cy) out.push(groundMessage(world, g));
+    if (G.place[g] === place && (((G.x[g] >> SHIFT) / c) | 0) === cx && (((G.y[g] >> SHIFT) / c) | 0) === cy) out.push(groundMessage(world, g));
   }
   for (const n of nodesInChunk(world, key)) {
     if (world.nodeReady[n] > world.tick) out.push([S.NODE, n, world.nodeReady[n]]);

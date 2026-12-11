@@ -1,39 +1,62 @@
-// A player made of code: walks, gathers, picks up, drops, talks, and sometimes sends nonsense.
-// Its choices come from its own small seeded generator, so a run of bots is repeatable.
+// A player made of code: runs about, gathers, picks up, drops, talks, and sometimes sends
+// nonsense. Its choices come from its own small seeded generator, so a run of bots is
+// repeatable. It reads its own position from the world it is asked about, as a player's page
+// knows where its character is.
+//
+//   const bot = makeBot(content, seed);
+//   const message = bot(world, p);     // the next thing player p sends
 
 import { C } from '../src/protocol.js';
+import { UNIT } from '../src/sim/motion.js';
 
-// where: optional () => [x, y]. With it the bot clicks near itself, as a player clicks on what
-// is on the screen; without it, anywhere on the map (the worst case for paths).
-export function makeBot(content, seed, { nonsense = 0.05, where = null, reach = 14 } = {}) {
+export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
   let s = (seed * 2654435761) >>> 0 || 1;
   const r = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   const map = content.map;
   const N = map.nodes.x.length;
+  const mid = (t) => t * UNIT + UNIT / 2;
   let seq = 0;
-  return function next() {
+  let target = -1; // the node it is making for
+  let stopped = false;
+  return function next(world, p) {
     seq++;
+    const P = world.players.cols;
+    const x = P.x[p], y = P.y[p];
+    if (target >= 0) {
+      const tx = mid(map.nodes.x[target]), ty = mid(map.nodes.y[target]);
+      const near = Math.hypot(tx - x, ty - y) <= content.rules.reach - 40;
+      if (near && stopped) { const n = target; target = -1; stopped = false; return [C.USE, seq, 0, map.nodes.x[n], map.nodes.y[n], 0]; }
+      if (near) { stopped = true; return [C.GO, seq, 0, x, y, 0, 0, 0]; }
+      if (r() < 0.9) return [C.GO, seq, 0, x, y, 0, Math.round(tx - x), Math.round(ty - y)];
+      target = -1; // gave up on it
+    }
     const u = r();
     if (u < nonsense) {
-      const junk = [[C.WALK, seq, 3, 1, 1, 0], [C.USE, seq, 0, -5, 9999, 0], [C.DROP, seq, 99], [C.MOVE, seq, -1, 3], [42, seq], [C.WALK, seq, 0, 1.5, 2, 0], [C.SAY, seq, { evil: 1 }]];
+      const junk = [[C.GO, seq, 3, x, y, 0, 1, 1], [C.GO, seq, 0, x + 99999, y, 0, 1, 0], [C.GO, seq, 0, 1.5, 2, 0, 0, 0], [C.GO, seq, 0, x, y, 0, 1e9, 1],
+        [C.USE, seq, 0, -5, 9999, 0], [C.DROP, seq, 99], [C.MOVE, seq, -1, 3], [42, seq], [C.TAKE, seq, 12345], [C.TAKE, seq, 'x'], [C.SAY, seq, { evil: 1 }]];
       return junk[(r() * junk.length) | 0];
     }
-    if (u < 0.45) {
+    if (u < 0.4) { // make for the nearest of three nodes
       let n = (r() * N) | 0;
-      if (where) { // the nearest of three
-        const [x, y] = where();
-        const d = (k) => Math.abs(map.nodes.x[k] - x) + Math.abs(map.nodes.y[k] - y);
-        for (let i = 0; i < 2; i++) { const k = (r() * N) | 0; if (d(k) < d(n)) n = k; }
+      const d = (k) => Math.abs(mid(map.nodes.x[k]) - x) + Math.abs(mid(map.nodes.y[k]) - y);
+      for (let i = 0; i < 2; i++) { const k = (r() * N) | 0; if (d(k) < d(n)) n = k; }
+      target = n; stopped = false;
+      return [C.GO, seq, 0, x, y, 0, Math.round(mid(map.nodes.x[n]) - x), Math.round(mid(map.nodes.y[n]) - y)];
+    }
+    if (u < 0.7) return [C.GO, seq, 0, x, y, 0, ((r() * 2 - 1) * 1000) | 0, ((r() * 2 - 1) * 1000) | 0];
+    if (u < 0.78) return [C.GO, seq, 0, x, y, 0, 0, 0];
+    if (u < 0.86) return [C.DROP, seq, (r() * 28) | 0];
+    if (u < 0.9) return [C.MOVE, seq, (r() * 28) | 0, (r() * 28) | 0];
+    if (u < 0.97) { // take the nearest thing lying about
+      const G = world.ground.cols;
+      let best = -1, bd = Infinity;
+      for (let g = 0; g < world.ground.count; g++) {
+        if (!world.ground.alive[g]) continue;
+        const dd = Math.abs(G.x[g] - x) + Math.abs(G.y[g] - y);
+        if (dd < bd) { bd = dd; best = g; }
       }
-      return [C.USE, seq, 0, map.nodes.x[n], map.nodes.y[n], 0];
+      return [C.TAKE, seq, best];
     }
-    if (u < 0.8) {
-      if (where) { const [x, y] = where(); return [C.WALK, seq, 0, x + (((r() * 2 - 1) * reach) | 0), y + (((r() * 2 - 1) * reach) | 0), 0]; }
-      return [C.WALK, seq, 0, (r() * map.w) | 0, (r() * map.h) | 0, 0];
-    }
-    if (u < 0.88) return [C.DROP, seq, (r() * 28) | 0];
-    if (u < 0.93) return [C.MOVE, seq, (r() * 28) | 0, (r() * 28) | 0];
-    if (u < 0.97) return [C.USE, seq, 0, (r() * map.w) | 0, (r() * map.h) | 0, 0];
     return [C.SAY, seq, 'hello ' + ((r() * 100) | 0)];
   };
 }

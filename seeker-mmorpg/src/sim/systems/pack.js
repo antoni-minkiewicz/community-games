@@ -4,7 +4,9 @@
 import { S, NOTE } from '../kinds.js';
 import { emit, tell } from '../changes.js';
 import { addRow, removeRow, rows } from '../table.js';
-import { schedule, DUE, chunkKey } from '../world.js';
+import { schedule, DUE, chunkKeyAt } from '../world.js';
+import { inReach, motionOf, STANDING, STOPPING } from './move.js';
+import { GOAL } from '../kinds.js';
 
 export function addItem(world, ch, p, item, amt) {
   const P = world.players.cols;
@@ -61,7 +63,7 @@ export function dropSlot(world, ch, p, slot, tick) {
   schedule(world, G.goneAt[g], DUE.GROUND, g);
   P.packItem[i] = 0; P.packAmt[i] = 0;
   tell(ch, p, [S.PACK, slot, 0, 0]);
-  emit(ch, chunkKey(world.content, G.place[g], G.x[g], G.y[g]), groundMessage(world, g));
+  emit(ch, chunkKeyAt(world.content, G.place[g], G.x[g], G.y[g]), groundMessage(world, g));
   return true;
 }
 
@@ -70,23 +72,26 @@ export function groundMessage(world, g) {
   return [S.GROUND, g, G.place[g], G.x[g], G.y[g], G.level[g], G.item[g], G.amt[g]];
 }
 
-// The newest thing lying on a tile, or -1.
-export function groundAt(world, place, x, y, level) {
-  const G = world.ground.cols;
-  let best = -1;
-  for (const g of rows(world.ground)) {
-    if (G.place[g] === place && G.x[g] === x && G.y[g] === y && G.level[g] === level) {
-      if (best < 0 || G.goneAt[g] > G.goneAt[best] || (G.goneAt[g] === G.goneAt[best] && g > best)) best = g;
-    }
-  }
-  return best;
+function onGround(world, p, g) {
+  const P = world.players.cols, G = world.ground.cols;
+  return Number.isInteger(g) && g >= 0 && g < world.ground.count && world.ground.alive[g]
+    && G.place[g] === P.place[p] && G.level[g] === P.level[p];
 }
 
-export function pickUp(world, ch, p) {
+// "Take that": at once if they stand within reach, on arriving if they are still walking the
+// last steps to where they stopped.
+export function take(world, ch, p, g) {
   const P = world.players.cols;
-  const g = groundAt(world, P.place[p], P.x[p], P.y[p], P.level[p]);
-  if (g < 0) return false;
+  if (!onGround(world, p, g)) { tell(ch, p, [S.NOTE, NOTE.CANNOT_REACH]); return false; }
+  const how = motionOf(P, p);
+  if (how === STOPPING) { P.goal[p] = GOAL.PICKUP; P.goalT[p] = g; return false; }
+  if (how !== STANDING) { tell(ch, p, [S.NOTE, NOTE.CANNOT_REACH]); return false; }
+  return pickUp(world, ch, p, g);
+}
+
+export function pickUp(world, ch, p, g) {
   const G = world.ground.cols;
+  if (!onGround(world, p, g) || !inReach(world, p, G.x[g], G.y[g])) { tell(ch, p, [S.NOTE, NOTE.CANNOT_REACH]); return false; }
   if (!addItem(world, ch, p, G.item[g], G.amt[g])) { tell(ch, p, [S.NOTE, NOTE.PACK_FULL]); return false; }
   removeGround(world, ch, g);
   return true;
@@ -94,6 +99,6 @@ export function pickUp(world, ch, p) {
 
 export function removeGround(world, ch, g) {
   const G = world.ground.cols;
-  emit(ch, chunkKey(world.content, G.place[g], G.x[g], G.y[g]), [S.GROUND_GONE, g]);
+  emit(ch, chunkKeyAt(world.content, G.place[g], G.x[g], G.y[g]), [S.GROUND_GONE, g]);
   removeRow(world.ground, g);
 }

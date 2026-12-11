@@ -6,11 +6,11 @@
 //   const host = createHost({ world });
 //   const s = host.join('solo', 'Wanderer');
 //   s.onNews((text) => ...);     // one JSON batch per tick, [[TICK, n, ack], ...]
-//   s.send([C.WALK, 1, 0, 10, 12, 0]);
+//   s.send([C.GO, 1, 0, 8000, 12100, 0, 1024, 0]);
 //   host.tick();
 
 import { PROTOCOL } from '../protocol.js';
-import { C, S, step, newChanges, enterWorld, leaveWorld, describeChunk, describeSelf, toSave, packSave } from '../sim/index.js';
+import { C, S, step, newChanges, enterWorld, leaveWorld, standStill, describeChunk, describeSelf, toSave, packSave } from '../sim/index.js';
 import { viewOf, distribute } from './areas.js';
 
 const MAX_FREE = 4;
@@ -30,9 +30,10 @@ export function createHost({ world, now = () => 0, tickMs = 250, recorder = null
       for (const s of sessions) if (s.key === key) host.leave(s); // one connection per character
       recorder?.event(world.tick, 'join', key, name);
       const p = enterWorld(world, pending, key, name);
+      standStill(world, pending, p); // a character saved in the middle of a run starts standing
       host.dirty = true;
       const s = {
-        key, p, chunks: new Set(), ack: 0, ackSent: 0, main: null, free: [], fn: null, early: [],
+        key, p, chunks: new Set(), ack: 0, ackSent: 0, go: null, main: null, free: [], fn: null, early: [],
         out(text) { if (s.fn) s.fn(text); else s.early.push(text); },
         onNews(fn) { s.fn = fn; for (const t of s.early.splice(0)) fn(t); },
         send(msg) { receive(s, msg); },
@@ -60,8 +61,9 @@ export function createHost({ world, now = () => 0, tickMs = 250, recorder = null
       const intents = [];
       for (const s of sessions) {
         for (const it of s.free) intents.push(it);
+        if (s.go) intents.push(s.go);
         if (s.main) intents.push(s.main);
-        s.free = []; s.main = null;
+        s.free = []; s.go = null; s.main = null;
         s.ack = s.seqIn ?? s.ack;
       }
       recorder?.intents(T, intents);
@@ -93,6 +95,7 @@ export function createHost({ world, now = () => 0, tickMs = 250, recorder = null
     s.seqIn = seq;
     const intent = [s.p, kind, ...msg.slice(2)];
     if (kind === C.SAY || kind === C.MOVE || kind === C.DROP) { if (s.free.length < MAX_FREE) s.free.push(intent); }
+    else if (kind === C.GO) s.go = intent;
     else s.main = intent;
   }
 

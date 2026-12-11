@@ -3,9 +3,9 @@
 //
 // Every message is a short list starting with its kind. Text appears only in chat and names.
 // From a client: [kind, seq, ...]. From the host: a batch per tick, [[TICK, n, ack], ...].
-// Positions are written place, x, y, level.
+// Positions are written place, x, y, level, with x and y in 1/256 of a tile.
 
 export { C, S, ACT, NOTE } from './sim/kinds.js';
 
 // Bump when a message changes shape. A client and host that differ refuse each other.
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;

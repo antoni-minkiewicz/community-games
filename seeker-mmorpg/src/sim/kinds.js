@@ -2,16 +2,19 @@
 // that nothing under src/sim/ imports from outside it.
 
 // From a client. Each message is [kind, seq, ...numbers]; "say" carries text.
-export const C = { HELLO: 1, WALK: 2, USE: 3, MOVE: 4, DROP: 5, SAY: 6, PING: 7 };
+// GO: place, x, y, level, heading x, heading y ("I am here, heading this way"; 0, 0 to stand)
+// USE: place, tile x, tile y, level (the node on that tile)   TAKE: the id of a thing on the ground
+// MOVE: slot, slot   DROP: slot   SAY: text
+export const C = { HELLO: 1, GO: 2, USE: 3, MOVE: 4, DROP: 5, SAY: 6, PING: 7, TAKE: 8 };
 
 // From the host. Each message is [kind, ...numbers].
 export const S = {
   WELCOME: 100, // protocol, rules hash, tick, tick ms, you
   TICK: 101, // tick, last seq of yours handled
-  ENTER: 102, // who, place, x, y, level, rides on, facing, name
+  ENTER: 102, // who, place, x, y, level, rides on, facing x, facing y, name
   LEAVE: 103, // who
-  PATH: 104, // who, start tick, ticks per tile, place, level, x0, y0, x1, y1, ...
-  STOP: 105, // who, place, x, y, level, facing
+  MOVE: 104, // who, tick, place, level, x, y, heading x, heading y, has a point, point x, point y
+  FIX: 105, // x, y (to you only: the host has you here, standing)
   ACT: 106, // who, act, target, since, every (act 0: doing nothing)
   NODE: 107, // node, ready at tick
   GROUND: 108, // id, place, x, y, level, item, amount

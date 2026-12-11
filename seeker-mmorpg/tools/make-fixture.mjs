@@ -15,7 +15,7 @@ const bots = ps.map((p, i) => makeBot(content, 100 + i));
 const intents = [];
 while (world.tick <= ticks) {
   const its = [];
-  ps.forEach((p, i) => { if ((world.tick + i * 3) % 9 === 0) its.push(toIntent(p, bots[i]())); });
+  ps.forEach((p, i) => { if ((world.tick + i * 3) % 9 === 0) its.push(toIntent(p, bots[i](world, p))); });
   if (its.length) intents.push([world.tick, its]);
   step(world, its);
 }

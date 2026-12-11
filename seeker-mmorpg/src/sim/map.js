@@ -1,6 +1,9 @@
 // A map is a grid of characters with a legend. Loaded, it is flat arrays: the kind of each
 // tile, whether it blocks, which node stands on it, and the label of the connected area each
 // walkable tile belongs to. "Can I get there at all" is then a comparison of two labels.
+//
+// For movers a blocked tile is solid: a square, or with "round" in the legend a circle of
+// that radius (in 1/256 of a tile) in the middle of the tile, so a tree is walked around.
 
 export function parseMap(text, legend, nodeKindId = {}) {
   const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.length > 0);
@@ -13,6 +16,8 @@ export function parseMap(text, legend, nodeKindId = {}) {
   const tile = new Uint8Array(n);
   const blocked = new Uint8Array(n);
   const prop = new Uint8Array(n);
+  const solid = new Uint8Array(n); // 0 open, 1 a square, 2 a circle
+  const round = new Uint16Array(n); // the circle's radius
   const nodeAt = new Int32Array(n).fill(-1);
   const nodes = { x: [], y: [], kind: [] };
   for (let y = 0; y < h; y++) {
@@ -25,6 +30,7 @@ export function parseMap(text, legend, nodeKindId = {}) {
       const i = y * w + x;
       tile[i] = tileId[def.tile];
       blocked[i] = def.blocked ? 1 : 0;
+      if (def.blocked) { solid[i] = def.round ? 2 : 1; round[i] = def.round | 0; }
       if (def.prop) {
         let p = propNames.indexOf(def.prop);
         if (p < 0) { p = propNames.length; propNames.push(def.prop); }
@@ -38,7 +44,7 @@ export function parseMap(text, legend, nodeKindId = {}) {
       }
     }
   }
-  const map = { w, h, tile, blocked, prop, nodeAt, nodes, tileNames, propNames, chars: lines, label: null };
+  const map = { w, h, tile, blocked, solid, round, prop, nodeAt, nodes, tileNames, propNames, chars: lines, label: null };
   map.label = labelAreas(map);
   return map;
 }

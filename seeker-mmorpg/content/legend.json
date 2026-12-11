@@ -16,11 +16,11 @@
     "b": { "tile": "plank" },
     "~": { "tile": "water", "blocked": true },
     "#": { "tile": "cliff", "blocked": true },
-    "T": { "tile": "moss", "blocked": true, "prop": "pine" },
-    "r": { "tile": "tundra", "blocked": true, "prop": "boulder" },
-    "f": { "tile": "stone", "blocked": true, "prop": "fire" },
-    "p": { "tile": "stone", "blocked": true, "prop": "post" },
+    "T": { "tile": "moss", "blocked": true, "prop": "pine", "round": 70 },
+    "r": { "tile": "tundra", "blocked": true, "prop": "boulder", "round": 110 },
+    "f": { "tile": "stone", "blocked": true, "prop": "fire", "round": 90 },
+    "p": { "tile": "stone", "blocked": true, "prop": "post", "round": 40 },
     "c": { "tile": "stone", "blocked": true, "prop": "crate" },
-    "*": { "tile": "moss", "blocked": true, "node": "shrub" }
+    "*": { "tile": "moss", "blocked": true, "node": "shrub", "round": 90 }
   }
 }

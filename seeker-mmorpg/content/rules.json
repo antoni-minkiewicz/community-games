@@ -1,9 +1,11 @@
 {
-  "ticksPerTile": 2,
+  "speed": 192,
+  "radius": 77,
+  "reach": 384,
+  "moveSlack": 768,
   "groundTicks": 1200,
   "packSlots": 28,
   "chunk": 32,
-  "maxPath": 128,
   "sayLength": 80,
   "start": [31, 47]
 }

@@ -4,6 +4,7 @@
 import { S } from '../sim/kinds.js';
 import { chunkOfPlayer, describeChunk, describePlayer } from '../sim/index.js';
 import { rows } from '../sim/table.js';
+import { SHIFT } from '../sim/motion.js';
 
 export function viewOf(world, p) {
   const key = chunkOfPlayer(world, p);
@@ -30,7 +31,7 @@ export function forgetChunk(world, key, self) {
   const place = Math.floor(key / 65536), cy = (key >> 8) & 255, cx = key & 255;
   const G = world.ground.cols;
   for (const g of rows(world.ground)) {
-    if (G.place[g] === place && ((G.x[g] / c) | 0) === cx && ((G.y[g] / c) | 0) === cy) out.push([S.GROUND_GONE, g]);
+    if (G.place[g] === place && (((G.x[g] >> SHIFT) / c) | 0) === cx && (((G.y[g] >> SHIFT) / c) | 0) === cy) out.push([S.GROUND_GONE, g]);
   }
   return out;
 }
