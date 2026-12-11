@@ -346,3 +346,19 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
   .front .arr { padding: var(--u) calc(var(--u) * 5); }
   .front .ffoot .btn { padding: calc(var(--u) * 2) calc(var(--u) * 4); }
 }
+
+/* ---------------------------------------------------------------- the Guide: for whoever tests this build, marked as a dev thing */
+:root { --dev: #e39a3b; --dev-dark: #1a1206; }
+.devtag { display: inline-block; margin-left: calc(var(--u) * 3); padding: 0 calc(var(--u) * 2); background: repeating-linear-gradient(-45deg, var(--dev) 0 calc(var(--u) * 2), #c97f22 calc(var(--u) * 2) calc(var(--u) * 4)); color: var(--dev-dark); text-shadow: none; letter-spacing: calc(var(--u) * 0.5); text-transform: uppercase; font-size: 0.8em; line-height: 1.4; vertical-align: middle; clip-path: var(--cut1); }
+.mrow.dev { color: var(--dev) !important; box-shadow: inset var(--u) 0 0 var(--dev); }
+.mrow.dev.sel { background: rgba(227, 154, 59, 0.12); }
+.mrow.dev .dia, .mrow.dev .mdet { color: var(--dev) !important; }
+.front.devmode .plate, .menu .mpanel.devmode { --edge: var(--dev); }
+.front.devmode .fhead, .menu .mpanel.devmode .mhead { color: var(--dev); }
+.front .fdevline { display: flex; align-items: center; gap: calc(var(--u) * 3); margin-top: calc(var(--u) * 4); padding: var(--u) calc(var(--u) * 3) var(--u) 0; color: var(--dev); background: rgba(4, 6, 10, 0.6); border-left: var(--u) solid var(--dev); pointer-events: auto; cursor: pointer; text-align: left; }
+.front .fdevline .devtag { margin-left: calc(var(--u) * 2); }
+.front .fguide { max-height: 76vh; overflow-y: auto; }
+.gitem { display: flex; flex-direction: column; padding: calc(var(--u) * 2) 0; border-bottom: var(--u) solid rgba(41, 48, 62, 0.6); white-space: normal; }
+.gitem:last-child { border-bottom: none; }
+.gitem b { font-weight: normal; color: var(--text); }
+.menu .mrow .muted { justify-self: end; }

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { Ship } from './gfx/ship/ship.js';
 import { shipById } from './gfx/ship/designs.js';
 import { UNIT } from '../sim/motion.js';
+import { GUIDE } from './guide.js';
 import { MAX_CHARS, NAME_MAX, nameProblem, cleanName, rollTest, parseRoll, newSeed, defaultLook, storyChars } from '../roster.js';
 
 const el = (tag, cls, parent, text) => {
@@ -100,6 +101,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       case 'title': {
         const l = last();
         return [
+          { label: 'Guide', detail: 'read this first', dev: true, act: () => open('guide') },
           ...(l ? [{ label: 'Continue', detail: `${l.name} · ${describe(l)}`, act: () => go(l) }] : []),
           { label: 'Story', act: () => open('list') },
           { label: 'Test', act: () => open('test') },
@@ -114,6 +116,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
         return r;
       }
       case 'delete': return [];
+      case 'guide': return GUIDE.map((g) => ({ label: g.title, guide: g, act: () => {} }));
       case 'create':
         if (made.step === 0) return classes.map((c) => ({ label: c.name, dim: !c.answers, cls: c, act: () => { if (c.answers) { made.cls = c.id; next(); } } }));
         if (made.step === 1) return [
@@ -249,19 +252,25 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (screen === 'fly' && list[sel]?.ship !== undefined) flight.design = list[sel].ship;
     left.replaceChildren(); right.replaceChildren(); foot.replaceChildren();
     root.dataset.screen = screen;
+    root.classList.toggle('devmode', screen === 'guide');
     field = null;
 
     if (screen === 'title') {
       const t = el('div', 'ftitle', left);
       el('div', 'tname', t, 'SEEKER');
       el('div', 'tsub', t, 'a settlement on the warm sea');
+      const devLine = el('button', 'fdevline', t);
+      el('span', 'devtag', devLine, 'Dev');
+      el('span', null, devLine, 'A test build. Open the Guide to see what is in.');
+      devLine.onclick = () => open('guide');
     }
     const plate = el('div', 'fplate plate', left);
-    const head = { title: null, list: 'Story', create: ['Spirit', 'Look', 'Name'][made.step], test: 'Test', fly: 'Fly', delete: 'Delete' }[screen];
+    const head = { title: null, list: 'Story', create: ['Spirit', 'Look', 'Name'][made.step], test: 'Test', fly: 'Fly', delete: 'Delete', guide: 'Guide' }[screen];
     if (head) {
       const h = el('div', 'fhead', plate);
       el('span', null, h, head);
       if (screen === 'list') el('span', 'muted', h, `${storyChars(roster).length} / ${MAX_CHARS}`);
+      if (screen === 'guide') el('span', 'devtag', h, 'Dev');
       if (screen === 'create' && !made.only) {
         const steps = el('span', 'fsteps', h);
         for (let i = 0; i < 3; i++) el('i', i <= made.step ? 'on' : '', steps);
@@ -271,10 +280,11 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (screen === 'delete') drawDelete(plate);
     const box = el('div', 'mrows', plate);
     list.forEach((r, i) => {
-      const row = el('div', 'mrow' + (i === sel ? ' sel' : '') + (r.dim ? ' dim' : ''), box);
+      const row = el('div', 'mrow' + (i === sel ? ' sel' : '') + (r.dim ? ' dim' : '') + (r.dev ? ' dev' : ''), box);
       el('span', 'dia', row, i === sel ? '◆' : '');
       if (r.field) { drawField(row, i, i === sel, refocus); return; }
-      el('span', 'ml', row, r.label);
+      const ml = el('span', 'ml', row, r.label);
+      if (r.dev) el('span', 'devtag', ml, 'Dev');
       if (r.value !== undefined) {
         const v = el('span', 'mv', row);
         const a = el('button', 'arr', v, '‹');
@@ -381,6 +391,12 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
         const t = el('div', 'ftree', p); el('span', null, t, name); el('span', 'val', t, v.toFixed(v < 5 ? 2 : 1));
       }
       el('p', 'muted fout', p, 'A fresh world, nowhere saved, with every ship built. You start in the air. L lands, C turns the camera, Esc and Main menu come back here.');
+      return;
+    }
+    if (screen === 'guide' && r?.guide) {
+      p.classList.add('fguide');
+      const h = el('div', 'fhead', p); el('span', null, h, r.guide.title); el('span', 'devtag', h, 'Dev');
+      for (const [name, what] of r.guide.items) { const t = el('div', 'gitem', p); el('b', null, t, name); el('span', 'muted', t, what); }
       return;
     }
     if (screen === 'list' && r?.char) {

@@ -4,6 +4,10 @@ Status: stage 0 is built, and stage 1 can be played (`npm run serve`, then open 
 Stage 2 is a plan. The design behind it is in [ARCHITECTURE.md](ARCHITECTURE.md), the
 game ideas are in [IDEAS.md](IDEAS.md).
 
+For whoever tries a build: the title's **Guide** (and Guide in the Esc menu) says what is
+in, what is worth a look and what is still being made. It is in `src/client/guide.js`; keep it
+in step with this file.
+
 Two things get built now, side by side. Everything else waits in "Future plans" at the bottom.
 
 This file is the outline. The detail is in [plans/](plans/): the
