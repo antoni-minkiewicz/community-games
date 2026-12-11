@@ -31,7 +31,21 @@ export async function loadLand(read, readBytes, inflate) {
   const stampText = await Promise.all(stampNames.map((n) => read(`places/${n}.map.txt`)));
   const stamps = Object.fromEntries(stampNames.map((n, i) => [n, parseStamp(stampText[i], n)]));
   const f = Object.fromEntries(FIELDS.map((n, i) => [n, pngs[i].data]));
-  return prepareLand({ plan, fields, lines, sites, growth, ranges, stamps, ...f });
+  const land = prepareLand({ plan, fields, lines, sites, growth, ranges, stamps, ...f });
+  // the strip's index (landmap.js), when it has been made
+  land.index = await read('land/world/strip.json').then(JSON.parse, () => null);
+  return land;
+}
+
+// A short digest of everything a chunk is made from, so an index made from another land is
+// known to be stale.
+function digest(raw) {
+  let h = 0x811c9dc5;
+  const mix = (v) => { h = Math.imul(h ^ v, 0x01000193) >>> 0; };
+  const text = JSON.stringify([raw.plan, raw.fields, raw.lines, raw.sites, raw.growth, raw.ranges, Object.values(raw.stamps).map((s) => [s.rows, s.marks, s.anchor])]);
+  for (let i = 0; i < text.length; i++) mix(text.charCodeAt(i));
+  for (const f of FIELDS) { const a = raw[f]; for (let i = 0; i < a.length; i += 5) mix(a[i]); }
+  return h.toString(16);
 }
 
 // Everything worked out once. Exported so a tool can hand in files it read itself.
@@ -83,6 +97,7 @@ export function prepareLand(raw) {
   }
   land.cairns = fogCairns(land);
   land.version = `${plan.seed}.${plan.version}`;
+  land.digest = digest(raw);
   return land;
 }
 

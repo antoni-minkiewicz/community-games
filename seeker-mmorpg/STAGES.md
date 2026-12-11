@@ -97,9 +97,8 @@ and `exchanges`. The rules are in `src/sim/systems/dialogue.js`.
 **Counting crates** (walk to the wreck's door and its store, fell the Lodger, a boss that winds
 up a heavy claw you can step out of or Brace, speak to the light at the wreck's heart) and
 Olun's **The last boat** (walk to the quay, meet Oda). Quest steps can now name a map mark
-(`{ "go": "wreck.door" }`), and the same names stand in the old start map
-(`content/maps/start.marks.json`) and in the land's place stamps, so the quests carry over when
-the land becomes the map. Rewards can give class experience and set flags. The quest helper
+(`{ "go": "wreck.door" }`): the land's place stamps hold them, and the old camp, now a test map,
+has its own (`test/maps/camp.marks.json`). Rewards can give class experience and set flags. The quest helper
 (arrow, beam, quest marks on the maps) turns off and on with G or in Interface settings.
 **The wreck's store (stage-1, 2026-12-11).** Three heaps of the inspectors' tins to salvage
 (a `{ "have": item }` step: done when the pack holds them), then the light, then the tins to

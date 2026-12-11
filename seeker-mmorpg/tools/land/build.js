@@ -7,8 +7,8 @@ import { deflateSync } from 'node:zlib';
 import { join } from 'node:path';
 import { encodePng } from '../../src/sim/land/png.js';
 import { blur, distanceTo, toLine, clamp, smooth } from './grid.js';
-import { shapeGround, box } from './shape.js';
-import { route, gather, erode } from './erode.js';
+import { shapeGround, box, terrace } from './shape.js';
+import { route, gather, erode, wandering } from './erode.js';
 import { weather, heatField, fogField } from './climate.js';
 import { classify, slopeField } from './ground.js';
 import { traceRivers, rasterLine, settle, scarLine, findRoad, smoothRoad } from './lines.js';
@@ -29,12 +29,14 @@ export function buildLand(root, log = () => {}) {
   const { N, h } = land;
   log('ground shaped');
   const first = weather(h, N, plan);
-  erode(h, N, first.rain, plan.erosion, sea, log);
+  const wander = wandering(N, plan.seed, plan.erosion.wander, land.base);
+  erode(h, N, first.rain, plan.erosion, sea, log, wander, land.base);
+  if (plan.shape.terraces) terrace(h, land.base, N, plan.seed, plan.shape.terraces, T * plan.tileMetres);
   log('ground worn');
 
   // 2. the water as it runs now
   const { rain, air } = weather(h, N, plan);
-  const r = route(h, N, sea);
+  const r = route(h, N, sea, wander);
   const q = gather(r, rain, N);
   const rivers = traceRivers(r, q, h, N, plan);
   land.river = new Uint8Array(N * N);
@@ -99,8 +101,14 @@ export function buildLand(root, log = () => {}) {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) crossing.add((cy + dy) * N + cx + dx);
     }
     let pts = [];
+    // a place whose stamp has its own way in from one side (a pin's "door", in tiles from
+    // the site) is met there, and the stamp's own road leads on inside
+    const at = (name) => {
+      const s = site[name], door = pins.find((p) => p.name === name)?.door;
+      return door ? { ...s, x: s.x + door[0], y: s.y + door[1] } : s;
+    };
     for (let k = 1; k < road.via.length; k++) {
-      const a = site[road.via[k - 1]], b = site[road.via[k]];
+      const a = at(road.via[k - 1]), b = at(road.via[k]);
       const cells = findRoad({ ...land, river: land.shut }, plan, a, b, { walked, crossing, follow: road.follow ? follow : null });
       if (!cells) { problems.push(`no road from ${a.name} to ${b.name}`); continue; }
       for (const c of cells) walked[c] = 1;

@@ -6,12 +6,15 @@
 // idea behind FastScape), with hollows filled by priority-flood plus epsilon (Barnes,
 // Lehman and Mulla 2014). Both written here from the papers, in our own few lines.
 
-import { Heap, DX, DY, DL } from './grid.js';
+import { Heap, DX, DY, DL, hash, smooth } from './grid.js';
 
 // Route water over the land. Sea cells (below `sea`) and the edge of the land are where it
 // leaves. Returns the cells from the outlets upwards (`order`, `count` of them), each
 // cell's receiver (-1 where water leaves), and the surface with hollows filled.
-export function route(h, N, sea) {
+// `wander` (from wandering()) leans each cell's choice of receiver a little, the same way
+// every time, so water on a long even slope drifts sideways and joins up instead of running
+// down in straight rows side by side.
+export function route(h, N, sea, wander = null) {
   const filled = Float64Array.from(h);
   const rec = new Int32Array(N * N).fill(-1);
   const done = new Uint8Array(N * N);
@@ -46,7 +49,8 @@ export function route(h, N, sea) {
       const nx = x + DX[d], ny = y + DY[d];
       if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
       const j = ny * N + nx;
-      const s = (filled[i] - Math.max(filled[j], h[j] < sea ? sea : filled[j])) / DL[d];
+      let s = (filled[i] - Math.max(filled[j], h[j] < sea ? sea : filled[j])) / DL[d];
+      if (wander && s > 0) s *= wander[i * 8 + d];
       if (s > best) { best = s; to = j; }
     }
     rec[i] = to;
@@ -61,10 +65,41 @@ export function gather(r, rain, N) {
   return q;
 }
 
-export function erode(h, N, rain, opt, sea, log = () => {}) {
+// Per cell and direction, a weight from 1 to 1 + `amount`, from the seed: [amount, low, high]
+// leans only on ground the sketch puts over `low` metres, fully over `high`, so the low land
+// by the sea drains as it always did.
+export function wandering(N, seed, opt, base) {
+  if (!opt) return null;
+  const [amount, low, high] = opt;
+  const w = new Float32Array(N * N * 8);
+  for (let i = 0; i < N * N; i++) {
+    const a = amount * smooth(low, high, base[i]);
+    for (let d = 0; d < 8; d++) w[i * 8 + d] = 1 + a * hash(seed + 601, i, d);
+  }
+  return w;
+}
+
+// `creep` [rate, low, high]: soil creeps downhill each step, so the ground between streams
+// rounds off and one stream takes the water of its neighbours, instead of every cell
+// cutting its own gully. Only over `low` metres of the sketch, fully over `high`.
+export function erode(h, N, rain, opt, sea, log = () => {}, wander = null, base = null) {
   const { steps, k, m, talus, uplift } = opt;
+  let creep = null;
+  if (opt.creep && base) {
+    const [rate, low, high] = opt.creep;
+    creep = new Float32Array(N * N);
+    for (let i = 0; i < N * N; i++) creep[i] = rate * smooth(low, high, base[i]);
+  }
+  const lap = creep ? new Float64Array(N * N) : null;
   for (let s = 0; s < steps; s++) {
-    const r = route(h, N, sea);
+    if (creep) {
+      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+        const i = y * N + x;
+        lap[i] = creep[i] > 0 && h[i] >= sea ? creep[i] * (h[i - 1] + h[i + 1] + h[i - N] + h[i + N] - 4 * h[i]) : 0;
+      }
+      for (let i = 0; i < N * N; i++) if (lap[i]) h[i] = Math.max(h[i] + lap[i], sea);
+    }
+    const r = route(h, N, sea, wander);
     for (let i = 0; i < N * N; i++) if (h[i] >= sea) h[i] = r.filled[i]; // hollows fill with silt
     const q = gather(r, rain, N);
     for (let t = 0; t < r.count; t++) {

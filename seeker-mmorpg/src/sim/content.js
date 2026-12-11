@@ -4,7 +4,7 @@
 import { parseMap, walkable } from './map.js';
 import { hashString } from './table.js';
 import { WEAR, WEAR_PLACES } from './kinds.js';
-import { buildWindow } from './land/window.js';
+import { buildLandMap } from './land/landmap.js';
 import { CHUNK_VERSION } from './land/chunk.js';
 
 const KINDS = ['made', 'grown', 'kept', 'named'];
@@ -47,18 +47,18 @@ export function compileContent(raw) {
       rareIn: n.rare ? n.rare.in | 0 : 0,
     });
   }
-  // the map: a window of the land when there is one, else a map file (the old start, a test map)
+  // the map: the land's strip, made a chunk at a time, when there is a land; else a map file
+  // (a test map)
   const land = raw.land;
-  const map = land ? buildWindow(land, raw.legend, nodeKindId, land.plan.window, Object.keys(raw.npcs?.kinds || {}))
-    : parseMap(raw.map, raw.legend, nodeKindId);
-  if (!land && raw.marks) map.marks = compileMarks(raw.marks, map);
+  const map = land ? buildLandMap(land, raw.legend, nodeKindId, land.plan.strip) : parseMap(raw.map, raw.legend, nodeKindId);
+  if (!land && raw.marks) map.marks = compileMarks(raw.marks, map); // a test map's own marks, if it has them
   const { npcKinds, npcKindId, spawns } = compileNpcs(raw, itemId, map);
   const { quests, questId } = compileQuests(raw, itemId, skillId, npcKindId, map);
   const { classes, classId, abilityMax } = compileClasses(raw, itemId);
-  // The opening's spots and trials are laid out on maps/start.map.txt; on the land they wait
-  // until they are placed at its marks.
-  const opening = land ? null : compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map);
-  const ships = compileShips(raw, itemId);
+  // The opening's spots and trials stand at marks of the land; a map without them (a test
+  // map) has no opening.
+  const opening = compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map);
+  const ships = compileShips(raw, itemId, map);
   for (const k of npcKinds) if (k) k.gives = quests.map((q, i) => (q.giver === npcKindId[k.id] ? i : -1)).filter((i) => i >= 0);
   const { flags, flagId, exchanges } = compileDialogue(raw, { itemId, skillId, npcKindId, npcKinds, questId, quests });
   const r = raw.rules;
@@ -95,7 +95,7 @@ export function compileContent(raw) {
       kit,
       chunk: r.chunk | 0,
       sayLength: r.sayLength | 0,
-      start: startOf(land ? r.landStart || r.start : r.start, map), // the land starts at a mark
+      start: startOf(r.start, map), // a mark of the land
       hp: r.hp | 0,
       hpPerLevel: r.hpPerLevel | 0,
       regen: r.regen | 0,
@@ -106,7 +106,7 @@ export function compileContent(raw) {
     },
     levels: levelTable(),
     // which land the map was cut from, and where: a save made on another starts again at the start
-    landId: land ? `${land.version}.${CHUNK_VERSION} ${land.plan.window.x},${land.plan.window.y}` : '',
+    landId: land ? `${land.version}.${CHUNK_VERSION} ${map.ox},${map.oy}` : '',
     hash: hashString(0x811c9dc5, JSON.stringify({ ...raw, land: land ? land.version : undefined })),
   };
 }
@@ -146,7 +146,7 @@ function compileItems(raw, skillId) {
   return { items, itemId };
 }
 
-// The old start map's marks (maps/start.marks.json): { name: [x, y] }, each on open ground,
+// A test map's marks (test/maps/<name>.marks.json): { name: [x, y] }, each on open ground,
 // so content names places the same way there as on the land.
 function compileMarks(marks, map) {
   const out = {};
@@ -173,10 +173,10 @@ const AROUND = [[0, 0]];
 for (let r = 1; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r) AROUND.push([dx, dy]);
 AROUND.sort((a, b) => a[0] * a[0] + a[1] * a[1] - b[0] * b[0] - b[1] * b[1]);
 function spread(map, [x, y], taken) {
-  const area = map.label[y * map.w + x];
+  const area = map.areaAt(x, y);
   for (const [dx, dy] of AROUND) {
     const tx = x + dx, ty = y + dy;
-    if (!walkable(map, tx, ty) || map.label[ty * map.w + tx] !== area || taken.has(ty * map.w + tx)) continue;
+    if (!walkable(map, tx, ty) || map.areaAt(tx, ty) !== area || taken.has(ty * map.w + tx)) continue;
     taken.add(ty * map.w + tx);
     return [tx, ty];
   }
@@ -249,8 +249,8 @@ function compileNpcs(raw, itemId, map) {
   const spawns = [];
   const seen = {};
   const taken = new Set(); // tiles a spawn at a mark already stands on
-  // On the land the people stand at marks (landSpawns) and the creatures come from its homes.
-  for (let [kind, x, y] of (raw.land ? raw.npcs?.landSpawns : raw.npcs?.spawns) || []) {
+  // The people stand at marks; on the land the creatures come from its homes.
+  for (let [kind, x, y] of raw.npcs?.spawns || []) {
     if (!npcKindId[kind]) throw new Error(`a spawn names "${kind}", which is not an npc kind`);
     if (npcKinds[npcKindId[kind]].trial) throw new Error(`a spawn names "${kind}", which only lives in a trial (opening.json)`);
     if (typeof x === 'string') {
@@ -262,10 +262,8 @@ function compileNpcs(raw, itemId, map) {
     seen[kind] = (seen[kind] || 0) + 1;
     spawns.push({ id: seen[kind] === 1 ? kind : `${kind}-${seen[kind]}`, kind: npcKindId[kind], x: x | 0, y: y | 0 });
   }
-  // homes the start cannot be walked to from (across a river, say) wait for a later window
-  const start = map.homes?.length ? startOf(raw.rules.start, map) : null;
-  const area = start && map.label[start[1] * map.w + start[0]];
-  for (const o of map.homes || []) if (map.label[o.y * map.w + o.x] === area) spawns.push({ id: o.id, kind: npcKindId[o.kind], x: o.x, y: o.y });
+  // the land's creatures: one at each home of a kind npcs.json has
+  for (const o of map.homes || []) if (npcKindId[o.kind]) spawns.push({ id: o.id, kind: npcKindId[o.kind], x: o.x, y: o.y });
   return { npcKinds, npcKindId, spawns };
 }
 
@@ -347,12 +345,19 @@ function compileClasses(raw, itemId) {
 function compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map) {
   const o = raw.opening;
   if (!o) return null;
+  // every place it names is a mark of the land, or [x, y]
+  const places = [o.arrive, ...Object.values(o.spots || {}).map((sp) => sp.at)];
+  if (places.some((a) => typeof a === 'string' && !map.marks?.[a])) {
+    if (!raw.land) return null; // a test map without the opening's marks
+    throw new Error(`opening.json names the mark "${places.find((a) => typeof a === 'string' && !map.marks[a])}", which is not in the map`);
+  }
+  const where = (a) => (typeof a === 'string' ? map.marks[a] : a);
   const mid = (t) => t * 256 + 128;
   const spots = classes.map(() => null);
   for (const [id, sp] of Object.entries(o.spots || {})) {
     const c = classId[id];
     if (c === undefined || !classes[c].answers) throw new Error(`opening.json has a spot for "${id}", which is not a class that answers`);
-    const [sx, sy] = sp.at;
+    const [sx, sy] = where(sp.at);
     if (!walkable(map, sx, sy)) throw new Error(`the ${id} spot (${sx}, ${sy}) is not open ground`);
     const waves = sp.waves.map((w, wi) => {
       const first = spawns.length;
@@ -368,7 +373,7 @@ function compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map) {
     });
     spots[c] = { x: mid(sx), y: mid(sy), waves };
   }
-  const [ax, ay] = o.arrive;
+  const [ax, ay] = where(o.arrive);
   if (!walkable(map, ax, ay)) throw new Error(`opening.json arrives at (${ax}, ${ay}), which is not open ground`);
   return {
     arrive: [mid(ax), mid(ay)],
@@ -381,6 +386,14 @@ function compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map) {
     bondItems: Object.entries(o.bonded?.items || {}).map(([i, n]) => { if (!itemId[i]) throw new Error(`the opening gives "${i}", which is not an item`); return [itemId[i], n | 0]; }),
     spots,
   };
+}
+
+// Where a new ship stands: the mark it names, or [x, y]; a map without marks (a test map)
+// puts it on the start.
+function padOf(pad, map, dirs) {
+  const at = typeof pad.at === 'string' ? map.marks?.[pad.at] || (map.marks ? null : startOf(null, map)) : pad.at || [pad.x, pad.y];
+  if (!at) throw new Error(`ships.json's pad names the mark "${pad.at}", which is not in the map`);
+  return { x: at[0] * 256 + 128, y: at[1] * 256 + 128, f: dirs[pad.heading] || dirs.east };
 }
 
 // Class experience: from level L to L + 1 costs 50 L (L + 1). The total for level n is
@@ -396,7 +409,7 @@ export function classLevelOf(xp) {
 // fast a hull wears in flight and what mends it, where a new ship stands. Costs are lists
 // of [item, count]. How each design flies is for the page (the rules never fly it).
 export const UPGRADES = ['engine', 'wings', 'hull'];
-function compileShips(raw, itemId) {
+function compileShips(raw, itemId, map) {
   const S = raw.ships;
   if (!S) return null;
   const cost = (where, c) => Object.entries(c || {}).map(([i, n]) => {
@@ -409,7 +422,7 @@ function compileShips(raw, itemId) {
     designs,
     designId: Object.fromEntries(designs.map((d, i) => [d.id, i])),
     upgrades: UPGRADES.map((t) => (S.upgrades[t] || []).map((c, l) => cost(`the ${t} upgrade ${l + 1}`, c))),
-    pad: { x: S.pad.x * 256 + 128, y: S.pad.y * 256 + 128, f: dirs[S.pad.heading] || dirs.east },
+    pad: padOf(S.pad, map, dirs),
     benchReach: S.benchReach | 0,
     shipReach: S.shipReach | 0,
     most: S.wear.most | 0,

@@ -25,13 +25,13 @@ export function classify(land, plan) {
     else if (scarDist[i] * T < edge && e < snowAt && !(seaDist[i] <= 1)) k = 'burn edge';
     else if (heat[i] > c.hot) k = 'hot ground';
     else if (seaDist[i] <= 2.5 && e < c.shore) k = n2 > 0.15 && sl < 0.02 ? 'tidal flat' : 'sand';
-    else if (e > snowAt) k = heat[i] > c.warmSnow ? 'rock' : sl > 1.1 ? 'rock' : 'snow';
-    else if (sl > 0.95) k = 'rock';
+    else if (e > snowAt) k = heat[i] > c.warmSnow ? 'rock' : sl > c.rock ? 'rock' : 'snow';
+    else if (sl > c.rock) k = 'rock'; // bare crags; the chunk makes its own cliffs where it is steep
     else if (dry) {
       if (e < c.saltBelow && sl < 0.03) k = 'salt';
       else if (sl > 0.45) k = 'scree';
       else if (n2 + 0.3 * n1 > -0.05 && e < 1100) k = 'ash';
-      else k = e > 1300 ? 'rock' : 'heather';
+      else k = e > 1300 ? 'scree' : 'heather';
     }
     else if (sl > 0.6 && e > c.treeLine - 200) k = 'scree';
     else if (e > c.treeLine + 140 + 60 * n1) k = sl > 0.38 ? 'scree' : 'heather';

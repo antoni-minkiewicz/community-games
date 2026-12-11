@@ -25,7 +25,7 @@ import { loadContent } from './load-content.js';
 import { createWorld, fromSave, unpackSave, toSave, packSave } from './sim/index.js';
 import { createHost } from './host/host.js';
 import * as R from './roster.js';
-import { testMapName, withTestMap, useLand } from './test-map.js';
+import { testMapName, withTestMap } from './test-map.js';
 import { inflateBrowser } from './sim/land/png.js';
 
 const KEY = 'solo';
@@ -39,7 +39,7 @@ const fetchContent = async (f) => {
   return r;
 };
 const read = withTestMap(async (f) => (await fetchContent(f)).text(), new URL('../', import.meta.url), TEST);
-const readBytes = useLand(self.location.search) ? async (f) => new Uint8Array(await (await fetchContent(f)).arrayBuffer()) : null;
+const readBytes = !TEST ? async (f) => new Uint8Array(await (await fetchContent(f)).arrayBuffer()) : null;
 
 function db() {
   return new Promise((ok, no) => {

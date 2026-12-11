@@ -21,10 +21,12 @@ const SINK = -300; // where the land under the near world goes
 const M = 1.5;
 
 const VERT = /* glsl */ `
+uniform vec3 uHole; // x, z: the camera, in metres; z: the radius the near land is drawn in
 varying vec3 vColor;
 varying vec3 vWorld;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
+  if (uHole.z > 0.0 && distance(w.xz, uHole.xy) < uHole.z) w.y = ${SINK.toFixed(1)};
   vWorld = w.xyz;
   vColor = color;
   gl_Position = projectionMatrix * viewMatrix * w;
@@ -71,19 +73,18 @@ function landColor(h, slope) {
 
 // heights: Float32Array of size * size, meters, sea level 0, row by row from the north-west,
 // one per cellTiles land tiles (the value of the cell's middle). originX, originY: the land
-// tile where the playable map's (0, 0) is. hole: [x0, z0, x1, z1] in map tiles, the near land
-// that the scene draws itself (the map and its padding); the horizon sinks under it.
-// Returns a THREE.Group for the far pass, with setGiants(on).
-export function createHorizon({ heights, size, cellTiles = 64, originX = 0, originY = 0, giants = GIANTS, hole = null }) {
+// tile where the playable map's (0, 0) is. hole: metres round the camera where the scene draws
+// the near land itself (gfx/terrain.js); the horizon sinks under it, and follow(camera
+// position) moves it. Returns a THREE.Group for the far pass, with setGiants(on) and follow.
+export function createHorizon({ heights, size, cellTiles = 64, originX = 0, originY = 0, giants = GIANTS, hole = 0 }) {
   const group = new THREE.Group();
   const toX = (tile) => (tile - originX) * M, toZ = (tile) => (tile - originY) * M;
-  const inHole = (tx, ty) => hole && tx - originX > hole[0] && ty - originY > hole[1] && tx - originX < hole[2] && ty - originY < hole[3];
   const pos = new Float32Array(size * size * 3), col = new Float32Array(size * size * 3), c = new THREE.Color();
   const at = (i, j) => heights[Math.max(0, Math.min(size - 1, j)) * size + Math.max(0, Math.min(size - 1, i))];
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const k = j * size + i, tx = i * cellTiles + cellTiles / 2, ty = j * cellTiles + cellTiles / 2;
     const h = heights[k], slope = Math.hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / (4 * cellTiles * M);
-    pos[k * 3] = toX(tx); pos[k * 3 + 1] = inHole(tx, ty) ? SINK : h; pos[k * 3 + 2] = toZ(ty);
+    pos[k * 3] = toX(tx); pos[k * 3 + 1] = h; pos[k * 3 + 2] = toZ(ty);
     c.setHex(landColor(h, slope)).toArray(col, k * 3);
   }
   const index = [];
@@ -97,19 +98,17 @@ export function createHorizon({ heights, size, cellTiles = 64, originX = 0, orig
   g.setIndex(index);
   g.computeBoundingSphere();
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...U, uGiants: { value: giants ? 1 : 0 }, uGiantH: { value: GIANT_H }, uGiantNear: { value: GIANT_NEAR }, uGiantFar: { value: GIANT_FAR }, uGiantTone: { value: new THREE.Color(GIANT_TONE) }, uSkyMid: { value: new THREE.Color(SKY_MID) } },
+    uniforms: { ...U, uHole: { value: new THREE.Vector3(0, 0, hole) }, uGiants: { value: giants ? 1 : 0 }, uGiantH: { value: GIANT_H }, uGiantNear: { value: GIANT_NEAR }, uGiantFar: { value: GIANT_FAR }, uGiantTone: { value: new THREE.Color(GIANT_TONE) }, uSkyMid: { value: new THREE.Color(SKY_MID) } },
     vertexShader: VERT, fragmentShader: FRAG, vertexColors: true,
   });
   const land = new THREE.Mesh(g, mat);
   land.frustumCulled = false;
   group.add(land);
 
-  // The sea, at 0 m, from 8 km past the land's edges to the hole's edges (four pieces round it).
+  // The sea, at 0 m, out to 8 km past the land's edges (the near land is drawn over it).
   const far = 8000, L = toX(0) - far, R = toX(size * cellTiles) + far, T = toZ(0) - far, B = toZ(size * cellTiles) + far;
-  const hx0 = hole ? hole[0] * M : 0, hz0 = hole ? hole[1] * M : 0, hx1 = hole ? hole[2] * M : 0, hz1 = hole ? hole[3] * M : 0;
-  const rects = hole ? [[L, T, R, hz0], [L, hz1, R, B], [L, hz0, hx0, hz1], [hx1, hz0, R, hz1]] : [[L, T, R, B]];
   const sp = [], sc = [], sea = new THREE.Color(0x3e545b);
-  for (const [x0, z0, x1, z1] of rects) {
+  for (const [x0, z0, x1, z1] of [[L, T, R, B]]) {
     sp.push(x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0);
     for (let i = 0; i < 6; i++) sc.push(sea.r, sea.g, sea.b);
   }
@@ -121,6 +120,7 @@ export function createHorizon({ heights, size, cellTiles = 64, originX = 0, orig
   group.add(seaMesh);
 
   group.setGiants = (on) => { mat.uniforms.uGiants.value = on ? 1 : 0; };
+  group.follow = (cam) => { mat.uniforms.uHole.value.x = cam.x; mat.uniforms.uHole.value.y = cam.z; };
   return group;
 }
 

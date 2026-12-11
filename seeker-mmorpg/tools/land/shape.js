@@ -75,6 +75,32 @@ export function shapeGround(plan, sketchText) {
   return { N, h, base, ice };
 }
 
+// Hard beds in the mountains. Where the ground is steeper than `bench` (metres up per metre
+// across, over a few cells), the height in each `step` metres is gathered into one riser,
+// so a long steep slope becomes benches no steeper than `bench`, which can be walked,
+// broken by bands of cliff along the contours. The beds dip and wander (`wander` steps, by
+// noise `scale` cells across), and where `fade` noise is low a band thins to a ramp, so
+// there are ways up. Only on ground the sketch puts over `from` metres, fully from `full`.
+// At any one cell the new height rises with the old, so hardly a hollow is made, and the
+// water's routing fills what is.
+export function terrace(h, base, N, seed, o, cellMetres) {
+  const sm = blur(h, N, o.reach || 3);
+  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+    const i = y * N + x, a = smooth(o.from, o.full, base[i]);
+    if (a <= 0) continue;
+    const grade = Math.hypot(sm[i + 1] - sm[i - 1], sm[i + N] - sm[i - N]) / (2 * cellMetres);
+    if (grade <= o.bench) continue;
+    const fade = clamp(0.5 + o.fade * fbm(seed + 702, x, y, o.scale * 0.6, 3), 0, 1);
+    const c = Math.min(o.most, 1 - o.bench / grade) * a * fade; // the share of each step in its riser
+    if (c <= 0) continue;
+    const w = clamp((o.riser * cellMetres * grade) / o.step, 0.04, 0.5); // the riser, as a share of the step
+    const phase = o.wander * fbm(seed + 701, x, y, o.scale, 3);
+    const u = h[i] / o.step + phase, n = Math.floor(u), t = u - n;
+    const g = (1 - c) * t + c * smooth(0.5 - w / 2, 0.5 + w / 2, t);
+    h[i] = (n + g - phase) * o.step;
+  }
+}
+
 // Calls fn(x, y) for every cell within `m` cells of a set of points' bounding box.
 export function box(pts, m, N, fn) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;

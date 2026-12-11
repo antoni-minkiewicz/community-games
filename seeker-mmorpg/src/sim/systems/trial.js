@@ -193,8 +193,7 @@ export function grow(world, ch, p, T) {
   const tx = P.x[p] >> 8, ty = P.y[p] >> 8;
   let at = false;
   for (let b = ty - 3; b <= ty + 3 && !at; b++) for (let a = tx - 3; a <= tx + 3; a++) {
-    if (a < 0 || b < 0 || a >= map.w || b >= map.h) continue;
-    if (map.propNames[map.prop[b * map.w + a]] === o.vat && dist(P.x[p], P.y[p], a * UNIT + 128, b * UNIT + 128) <= o.vatReach) { at = true; break; }
+    if (map.propNames[map.propAt(a, b)] === o.vat && dist(P.x[p], P.y[p], a * UNIT + 128, b * UNIT + 128) <= o.vatReach) { at = true; break; }
   }
   if (!at) { tell(ch, p, [S.NOTE, NOTE.TOO_FAR]); return true; }
   if (!P.bonded[p]) { tell(ch, p, [S.NOTE, NOTE.NOT_BONDED]); return true; }

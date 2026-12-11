@@ -1,0 +1,10 @@
+{
+  "_about": "Named marks on the old camp (test/maps/camp.map.txt), [x, y] in tiles, so content can name a place (a quest's go step, a spawn) the same way on this map and on the land, whose marks come from the place stamps (content/places/*.map.txt). The camp has no wreck drawn: its marks lie on the bay's south shore, past the Cantor's spot. ferry.quay stands for Ferry where the snow path leaves the map to the south.",
+  "start.fire": [30, 47],
+  "start.landing": [61, 46],
+  "settle.pad": [14, 64],
+  "wreck.door": [71, 70],
+  "wreck.store": [68, 72],
+  "wreck.heart": [67, 74],
+  "ferry.quay": [27, 92]
+}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { startContent } from './helpers.js';
+import { campContent } from './helpers.js';
 import { createTable, addRow, removeRow, saveTable, loadTable, hashTable, copyTable } from '../src/sim/table.js';
 import { rand } from '../src/sim/rng.js';
 import { parseMap, printMap } from '../src/sim/map.js';
@@ -23,8 +23,8 @@ test('dice have no memory', () => {
 });
 
 test('the map prints back to the same characters', () => {
-  const text = readFileSync(new URL('../content/maps/start.map.txt', import.meta.url), 'utf8');
-  assert.equal(printMap(startContent.map, startContent.raw.legend), text.trimEnd());
+  const text = readFileSync(new URL('./maps/camp.map.txt', import.meta.url), 'utf8');
+  assert.equal(printMap(campContent.map, campContent.raw.legend), text.trimEnd());
 });
 
 // The slow, obviously correct search: breadth first on objects and text keys.
@@ -72,10 +72,10 @@ test('paths match the slow search on 1 000 random maps', () => {
 });
 
 test('a click on water snaps to the nearest reachable tile', () => {
-  const map = startContent.map; // the old map's lake
-  const [sx, sy] = startContent.rules.start;
-  const lake = map.chars.findIndex((l) => l.includes('~~~~~~~~~~'));
-  const tx = map.chars[lake].indexOf('~~~~~~~~~~') + 5;
+  const map = campContent.map; // the old map's lake
+  const [sx, sy] = campContent.rules.start;
+  const lake = map.lines.findIndex((l) => l.includes('~~~~~~~~~~'));
+  const tx = map.lines[lake].indexOf('~~~~~~~~~~') + 5;
   const p = pathTo(map, sx, sy, tx, lake);
   assert.ok(p, 'a path to the shore');
   const ex = p[p.length - 2], ey = p[p.length - 1];

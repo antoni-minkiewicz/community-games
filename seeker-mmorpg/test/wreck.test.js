@@ -4,7 +4,7 @@
 // dive at half health and the crabs that wake with it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { content, landContent } from './helpers.js';
+import { campContent as content, landContent } from './helpers.js';
 import { STEP } from '../src/sim/content.js';
 import { createWorld, step, enterWorld, newChanges, toSave, fromSave, packSave, unpackSave, hashWorld, C, S, NPC, NPC_BASE, UNIT } from '../src/sim/index.js';
 import { rebuild } from '../src/sim/world.js';

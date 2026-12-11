@@ -1,0 +1,27 @@
+# The hollow: a clearing in the pines north of the settlement, ringed by trees too close to
+# walk between. Nobody comes here on foot; a ship can set down in it. Someone left a sealed
+# locker at its north side, and salvage.
+# hollow.middle is where a ship sets down (facing east the keel fits); hollow.nw and
+# hollow.se are the clearing's corners.
+@anchor 14 8
+@mark hollow.middle 14 8
+@mark hollow.nw 4 4
+@mark hollow.se 24 12
+---
+_____________________________
+_TTTTTTTTTTTTTTTTTTTTTTTTTTT_
+_TTTTTTTTTTTTTTTTTTTTTTTTTTT_
+_TTTTTTTTTTTTTTTTTTTTTTTTTTT_
+_TTT,.,,....,.l....,,....TTT_
+_TTT,d...,,....,.....,,H.TTT_
+_TTT..,.,....,.,..,.....,TTT_
+_TTT,.,,,.,,,..,...,.,,,,TTT_
+_TTT,....,.,.,,.,...,,,,.TTT_
+_TTT,.,..,,,,..,,,,.,,,,,TTT_
+_TTT,,.,,...,..,.,.,,,..,TTT_
+_TTT,*,.,.,,,,,,......,d.TTT_
+_TTT,..,,..,.,..,.,..,,,.TTT_
+_TTTTTTTTTTTTTTTTTTTTTTTTTTT_
+_TTTTTTTTTTTTTTTTTTTTTTTTTTT_
+_TTTTTTTTTTTTTTTTTTTTTTTTTTT_
+_____________________________

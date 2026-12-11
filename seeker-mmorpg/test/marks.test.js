@@ -1,9 +1,9 @@
-// Marks on the old start map, quests that send you to one, what a quest's reward may set, and
+// Marks on the old camp (test/maps/camp.map.txt, with camp.marks.json), quests that send you to one, what a quest's reward may set, and
 // a creature's heavy blow (the wreck of part 1: plans/story/part-1-the-camp.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { content, landContent } from './helpers.js';
-import { rawContentFromDisk } from '../src/node-content.js';
+import { campContent as content, landContent } from './helpers.js';
+import { mapRawContentFromDisk } from '../src/node-content.js';
 import { compileContent, STEP } from '../src/sim/content.js';
 import { createWorld, step, enterWorld, newChanges, hashWorld, toSave, fromSave, packSave, unpackSave, C, S, NPC_BASE } from '../src/sim/index.js';
 import { rebuild } from '../src/sim/world.js';
@@ -12,7 +12,7 @@ import { walkable } from '../src/sim/map.js';
 import { startFight } from '../src/sim/systems/npc.js';
 import { createTrail } from '../src/client/trail.js';
 
-const raw = await rawContentFromDisk();
+const raw = await mapRawContentFromDisk('camp');
 const MARKS = ['start.fire', 'start.landing', 'wreck.door', 'wreck.store', 'wreck.heart', 'ferry.quay'];
 
 // The game's content with a few things of the tests' own: a brute with a heavy blow and three
@@ -66,14 +66,14 @@ function walker(seed = 5) {
   return { world, p };
 }
 
-test('the old start map has the marks the land has, on open ground the camp can walk to', () => {
+test('the old camp has the marks the land has, on open ground the camp can walk to', () => {
   const map = content.map;
   const [sx, sy] = content.rules.start;
   for (const m of MARKS) {
     const at = map.marks[m];
     assert.ok(at, `no mark "${m}" on the old start map`);
     assert.ok(walkable(map, at[0], at[1]), `${m} is on open ground`);
-    assert.equal(map.label[at[1] * map.w + at[0]], map.label[sy * map.w + sx], `${m} can be walked to from the camp`);
+    assert.equal(map.areaAt(at[0], at[1]), map.areaAt(sx, sy), `${m} can be walked to from the camp`);
     assert.ok(landContent.map.marks[m] || landContent.raw.land.marks[m], `the land has "${m}" too`);
   }
   assert.ok(landContent.map.marks['wreck.store'], 'the store is inside the land\'s window');
