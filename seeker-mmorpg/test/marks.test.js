@@ -104,7 +104,7 @@ test('a go step to a mark is done on walking near it, for any quest', () => {
   const { world, p } = walker();
   const P = world.players.cols;
   const [dx, dy] = tc.map.marks['wreck.door'];
-  assert.deepEqual(tc.quests[walk].steps[0], { type: STEP.GO, npc: -1, count: 1, mark: 'wreck.door', at: [dx, dy], near: 3 * UNIT });
+  assert.deepEqual(tc.quests[walk].steps[0], { type: STEP.GO, npc: -1, count: 1, mark: 'wreck.door', at: [dx, dy], near: 3 * UNIT, gives: [], takes: [], keep: null });
   putAt(world, p, mid(dx - 5), mid(dy));
   run(world, 10);
   assert.equal(stage(world, p), 1, 'standing far off does nothing');

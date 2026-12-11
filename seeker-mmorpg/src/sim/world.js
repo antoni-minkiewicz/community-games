@@ -25,6 +25,7 @@ export function playerFields(content) {
     ['healAt'], // the tick the next point of health comes back, 0 for none due
     ['quest', Math.max(1, content.quests.length)], // per quest: 0 not begun, s + 1 on step s, steps + 1 done
     ['questN', Math.max(1, content.quests.length)], // per quest: how far into a step that counts
+    ['questAt'], // the tick the step being held or kept up last began or was kept (systems/quest.js)
     // the ship (systems/ship.js): 0 for none, else the design flown + 1; the designs built,
     // a bit each; where it stands and which way it faces; how worn its hull is; its upgrades;
     // where its owner is (SHIP_STATE: 2 aboard, 3 flying); the tick it took off

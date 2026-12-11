@@ -4,7 +4,7 @@
 
 import { loadContent } from '../load-content.js';
 import { C, S, ACT, NPC, NPC_BASE, DIALOG, PROTOCOL, WEAR, WEAR_PLACES, NOTE, TRIAL_IS, BARK, SHIP_STATE } from '../protocol.js';
-import { STEP, AB, classLevelOf, classXpFor } from '../sim/content.js';
+import { STEP, AB, SPIRIT, classLevelOf, classXpFor } from '../sim/content.js';
 import { UNIT, SHIFT, dist } from '../sim/motion.js';
 import { connect } from './link.js';
 import { createScene } from './gfx/scene.js';
@@ -329,12 +329,20 @@ async function boot() {
     }
     return '';
   }
+  // A task your spirit has for you now (systems/quest.js spiritReady, as the page knows it):
+  // its quest, or -1. A column of light stands over its place.
+  function spiritOffer() {
+    if (!klass.cls || !klass.bonded || content.quests.some((x, q) => x.auto && stageOf(q) >= 1 && !questDone(q))) return -1;
+    return content.quests.findIndex((x, q) => x.giver === SPIRIT && x.where && x.cls === klass.cls && stageOf(q) === 0
+      && myLevel() >= x.level && (x.needs < 0 || questDone(x.needs)));
+  }
   function goalOf(q) {
     const st = stageOf(q), quest = content.quests[q];
     if (st < 1 || st > quest.steps.length) return '';
     const step = quest.steps[st - 1];
     let goal = fill(questStrings(q).steps[st - 1]?.goal || '');
     if (step.type === STEP.KILL) goal += ` (${quests.get(q)[1]}/${step.count})`;
+    else if (step.type === STEP.USE && step.hold && quests.get(q)[1]) goal += ` (${ui.holding})`;
     else if (step.type === STEP.BRING) goal += ` (${Math.min(step.count, panels.countItem(step.item))}/${step.count})`;
     return goal;
   }
@@ -371,7 +379,7 @@ async function boot() {
   function trailModel() {
     const ents = [...view.ents.values()];
     const ctx = {
-      ents, words: trailWords, have: (i) => panels.countItem(i), vat: vatAt,
+      ents, words: trailWords, have: (i) => panels.countItem(i), vat: vatAt, me: me ? [me.m.x / UNIT, me.m.y / UNIT] : null,
       spot: (() => { const sp = klass.cls && content.opening?.spots[klass.cls - 1]; return sp ? [sp.x / UNIT, sp.y / UNIT] : null; })(),
     };
     const quests = activeQuests().map((q) => ({ q, name: questStrings(q).name, goal: goalOf(q), target: trail.where(q, stageOf(q), ctx) }));
@@ -406,7 +414,8 @@ async function boot() {
     if (st > content.quests[q].steps.length) tasks.tick(content.quests[q].auto ? 'opening' : 'quest', !joined);
     const quiet = !joined || now - talkedAt < 1500; // the dialogue says it already
     if (joined && before && st > before[0]) questNarration(q, before[0], st);
-    if (!quiet && before && st > before[0]) {
+    if (content.quests[q].giver === SPIRIT) { if (joined) spiritSays(q, before ? before[0] : 0, st); }
+    else if (!quiet && before && st > before[0]) {
       if (questDone(q)) { panels.note(`${ui.questDone}: ${questStrings(q).name}`); audio.play('recorded'); }
       else {
         const done = questStrings(q).steps[before[0] - 1];
@@ -416,6 +425,34 @@ async function boot() {
       }
     }
     refreshQuests();
+  }
+  // Your spirit's words as its task goes from stage `from` to `to` (no conversation says them):
+  // what it asks as it begins, what it lets slip after a step, its last word; and, going back
+  // a step (the stone gone cold), what was lost.
+  function spiritSays(q, from, to) {
+    const qs = questStrings(q), who = fill('{Spirit}'), n = content.quests[q].steps.length;
+    if (to < from) {
+      const lost = qs.steps[from - 1]?.lost;
+      if (lost) panels.said(who, fill(lost));
+      panels.note(qs.steps[to - 1]?.goal || '');
+      audio.play('lost');
+      return;
+    }
+    if (to === from) return;
+    if (from === 0) {
+      panels.note(`${ui.newQuest}: ${qs.name} · ${qs.steps[0]?.goal || ''}`);
+      audio.play('open');
+      if (qs.offer) panels.said(who, fill(qs.offer));
+    }
+    for (let s = Math.max(1, from); s < to; s++) if (qs.steps[s - 1]?.done) panels.said(who, fill(qs.steps[s - 1].done));
+    if (to > n) {
+      if (qs.done) panels.said(who, fill(qs.done));
+      panels.note(`${ui.questDone}: ${qs.name}. ${rewardText(q)}`.replace(/\. $/, '.'));
+      audio.play('recorded');
+    } else if (from > 0) {
+      panels.note(`${ui.stepDone}: ${qs.steps[from - 1]?.goal || ''}`);
+      audio.play('gate', { i: to });
+    }
   }
   // Lines said where you stand, the first time (narration.js): a creature with a "first" line
   // up close, a shrub while the opening runs, the boat gone, the first steps out of the camp.
@@ -1062,6 +1099,8 @@ async function boot() {
       atlas.update({ x: px, y: pz, yaw: input.yaw, ents: tm.ents, quests, tracked: f ?? -2, givers: help ? tm.givers : [], mark });
       const goal = f === -1 ? { x: mark[0], y: mark[1], name: ui.yourMark } : quests.find((q) => q.q === f)?.target;
       scene.beacon(goal && !goal.areas && !klass.trial ? goal.x : null, goal ? goal.y : 0);
+      const so = spiritOffer(), sw = so >= 0 ? content.quests[so].where : null;
+      scene.spiritLight(sw ? sw[0] + 0.5 : null, sw ? sw[1] + 0.5 : 0);
       if (!goal || klass.trial) panels.setWay(null, '');
       else {
         const near = goal.areas ? nearestArea(goal.areas, px, pz) : null;

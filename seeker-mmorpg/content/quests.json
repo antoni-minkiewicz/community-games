@@ -61,5 +61,56 @@
     ],
     "onAccept": { "items": { "rain-hat": 1 } },
     "reward": { "classXp": 300 }
+  },
+  "three-posts": {
+    "giver": "spirit",
+    "class": "warden",
+    "level": 5,
+    "needs": "opening",
+    "where": "spirit.rocks",
+    "steps": [
+      { "use": "brace", "at": "ring.post1", "near": 1, "hold": 8 },
+      { "use": "brace", "at": "ring.post2", "near": 1, "hold": 8 },
+      { "use": "brace", "at": "ring.post3", "near": 1, "hold": 8 }
+    ],
+    "reward": { "items": { "substrate": 3 }, "classXp": 400, "sets": "first-task" }
+  },
+  "a-warm-stone": {
+    "giver": "spirit",
+    "class": "cantor",
+    "level": 5,
+    "needs": "opening",
+    "where": "spirit.shore",
+    "steps": [
+      { "go": "tide.pool", "near": 1, "gives": { "warm-stone": 1 } },
+      { "go": "camp.travellers", "near": 1, "keep": { "use": "mend", "every": 4 }, "takes": { "warm-stone": 1 } }
+    ],
+    "reward": { "items": { "substrate": 3 }, "classXp": 400, "sets": "first-task" }
+  },
+  "three-ranges": {
+    "giver": "spirit",
+    "class": "lancer",
+    "level": 5,
+    "needs": "opening",
+    "where": "spirit.gundeck",
+    "steps": [
+      { "use": "reckon", "at": "spirit.gundeck", "near": 3, "face": "ferry.quay" },
+      { "use": "reckon", "at": "spirit.gundeck", "near": 3, "face": "fogroad.cairn" },
+      { "use": "reckon", "at": "spirit.gundeck", "near": 3, "face": "wreck.bow" }
+    ],
+    "reward": { "items": { "substrate": 3 }, "classXp": 400, "sets": "first-task" }
+  },
+  "the-camp-gone": {
+    "giver": "spirit",
+    "class": "augur",
+    "level": 5,
+    "needs": "opening",
+    "where": "spirit.fogline",
+    "steps": [
+      { "away": "start.fire", "far": 42 },
+      { "use": "withdraw", "away": "start.fire", "far": 36 },
+      { "go": "start.fire", "near": 4 }
+    ],
+    "reward": { "items": { "substrate": 3 }, "classXp": 400, "sets": "first-task" }
   }
 }

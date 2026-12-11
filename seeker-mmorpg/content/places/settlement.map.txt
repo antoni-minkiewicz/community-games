@@ -21,6 +21,11 @@
 @mark spirit.fogline 38 2
 @mark spirit.pines 58 6
 @mark spirit.rocks 14 6
+@mark ring.post1 14 4
+@mark ring.post2 11 10
+@mark ring.post3 17 10
+@mark tide.pool 47 35
+@mark camp.travellers 23 17
 @mark settle.pad 38 8
 ---
 ____________________________--_______._..__________,,,TTT,TT,,T,TTT,_T,_

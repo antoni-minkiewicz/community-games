@@ -109,8 +109,19 @@ from in front (`front`), it goes under at half health and comes up elsewhere in 
 it on (`onAccept`): Olun's rain hat. One-time lines with no speaker (the boat gone, the first
 shrub, marten and crab, the water lifting, berries on the fire, leaving the camp) are the
 page's, kept per character in the browser (`src/client/narration.js`, `strings.narration`).
-Not yet: Quest 7 (each spirit's first task), the Lodger's health growing with a group, the
-visor and the Codex, Olun's coal, and the lines that depend on your class or chosen past.
+**Your spirit's first task (stage-1, 2026-12-11).** Quest 7, one per spirit, from class level 5,
+given by the spirit itself: a column of light stands over its place, and coming to it begins the
+task (`"giver": "spirit"`, `"class"`, `"level"`, `"where"`). The Stone: Brace in each of three
+gaps of the ring and stand there eight beats (`{ "use": "brace", "at", "hold": 8 }`). The Tide:
+a warm stone from the tide pool to where the three travellers slept, with Mend at least every
+four beats or it goes cold and you fetch another (`gives`, `takes`, `"keep": { "use", "every" }`).
+The gun: from the gun deck, Reckon facing Ferry's quay, the fog road's first cairn and the
+wreck's bow (`"face"`). The Fog: walk out from the fire until the camp is gone, Withdraw there,
+and come back (`{ "away": mark, "far" }`). The spirit's words come between the steps; the
+reward is experience and three substrate, and the flag `first-task`.
+Not yet: Tam setting the posts back (he stays at the camp, and the fallen posts are not drawn),
+the fog thickening as the camp goes, the Lodger's health growing with a group, the visor and
+the Codex, Olun's coal, and the lines that depend on your class or chosen past.
 
 ## Stage 2: two players over Tailscale
 

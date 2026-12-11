@@ -42,6 +42,10 @@
       "name": "The inspectors' tins",
       "about": "Tins from the inspectors' store in the wreck, for Fen's count. The labels have gone."
     },
+    "warm-stone": {
+      "name": "A warm stone",
+      "about": "From the tide pool. Warm the way a hand is warm, and cooling."
+    },
     "ration-tin": {
       "name": "Ration tin",
       "about": "Packed before the crash. The label has gone. What is inside has not."
@@ -389,6 +393,7 @@
     "questDone": "Quest complete",
     "ticked": "Done",
     "stepDone": "Done",
+    "holding": "standing",
     "reward": "Reward",
     "goodbye": "Goodbye",
     "board": "Board",
@@ -916,6 +921,85 @@
       "accept": "And if it will not?",
       "accepted": "Then follow the river. Somebody should see what is up there, and it will not be me. I have a fire. Here. It was mine when I had somewhere to go.",
       "declined": "Then sit. The fire does not mind."
+    },
+    "three-posts": {
+      "name": "Three posts",
+      "offer": "Three of the ring are down. Stand where each one stood until it is stood again.",
+      "steps": [
+        {
+          "goal": "Hold the north gap in the ring: Brace, and stand",
+          "nudge": "The first post stood on the north side of the ring.",
+          "done": "You do not ask why. Good."
+        },
+        {
+          "goal": "Hold the east gap: Brace, and stand",
+          "nudge": "The second post stood on the east side."
+        },
+        {
+          "goal": "Hold the west gap: Brace, and stand",
+          "nudge": "The third post stood on the west side."
+        }
+      ],
+      "done": "The ring was mine before it was hers. It still is."
+    },
+    "a-warm-stone": {
+      "name": "A warm stone",
+      "offer": "They slept by the fire, the three. Take a stone from my pool and put it where they lay.",
+      "steps": [
+        {
+          "goal": "Take a warm stone from the tide pool",
+          "nudge": "So that it is there."
+        },
+        {
+          "goal": "Carry the stone to where the three slept, by the fire. Mend keeps it warm",
+          "nudge": "The stone cools. Mend your hands, and it keeps warm.",
+          "lost": "It has gone cold. Take another."
+        }
+      ],
+      "done": "They will not come back. Leave it anyway."
+    },
+    "three-ranges": {
+      "name": "Three ranges",
+      "offer": "Three marks. Take the range of each. Do not fire.",
+      "steps": [
+        {
+          "goal": "From the gun deck, face Ferry's quay and Reckon",
+          "nudge": "Ferry is up the shore, at the river mouth.",
+          "done": "Nine hundred and six. There is one person on it. She is looking at the water."
+        },
+        {
+          "goal": "Face the fog road's first cairn and Reckon",
+          "nudge": "The fog road goes north, inland.",
+          "done": "Two thousand and forty. The lamp is lit."
+        },
+        {
+          "goal": "Face the wreck's bow and Reckon",
+          "nudge": "The bow is the far end of this hull.",
+          "done": "Sixty-one. That is us."
+        }
+      ],
+      "done": "Three targets I will never fire on. Learn where they are."
+    },
+    "the-camp-gone": {
+      "name": "Until the camp is gone",
+      "offer": "Walk in until you cannot see the fire. Then stop.",
+      "steps": [
+        {
+          "goal": "Walk into the fog until the camp is gone",
+          "nudge": "North, past the fog line.",
+          "done": "Now there is nothing looking at you. Not even me. How is it?"
+        },
+        {
+          "goal": "Withdraw",
+          "nudge": "Let the fog take you.",
+          "done": "Come back by the sound."
+        },
+        {
+          "goal": "Come back to the fire by its sound",
+          "nudge": "Listen for the fire."
+        }
+      ],
+      "done": "I closed the sea. Do not ask me why yet."
     }
   },
   "ships": {
@@ -971,7 +1055,8 @@
     "shrub": "Frost shrubs. The berries are sour and they keep. Press E.",
     "leave": "Behind you someone puts wood on the fire. You do not need to look to know who.",
     "steps": {
-      "first-watch/1": "The fire leans toward them, and then they are gone. Olun watches you watch it."
+      "first-watch/1": "The fire leans toward them, and then they are gone. Olun watches you watch it.",
+      "a-warm-stone/2": "There is no thanks from anyone. Olun looks at the stone, and at you, and says nothing."
     }
   },
   "trials": {

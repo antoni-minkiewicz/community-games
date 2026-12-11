@@ -67,6 +67,14 @@ export function createScene(canvas, content) {
     beam.visible = x !== null;
     if (x !== null) beam.position.set(x * M, groundY(x, z), z * M);
   }
+  // A wider, fainter column over your spirit's place while it has a task for you (Quest 7).
+  const calling = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 24, 8, 1, true).translate(0, 12, 0), glowMaterial(0xe6f2f5, { transparent: true, opacity: 0.16, depthWrite: false, fog: 0.1 }));
+  calling.visible = false;
+  scene.add(calling);
+  function spiritLight(x, z) {
+    calling.visible = x !== null;
+    if (x !== null) calling.position.set(x * M, groundY(x, z), z * M);
+  }
 
   // ------------------------------------------------------------ figures (1.6 m)
   // Low Pass's Seeker (gfx/seeker.js): yours in the muted gold, the only yellowish thing
@@ -405,5 +413,5 @@ export function createScene(canvas, content) {
     back.scene.add(horizonMesh);
   }
   const isCritter = (look) => !!CRITTERS[look];
-  return { terrain, groundY, setNode, mark, beacon, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, horizon, three: scene, camera, M };
+  return { terrain, groundY, setNode, mark, beacon, spiritLight, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, horizon, three: scene, camera, M };
 }

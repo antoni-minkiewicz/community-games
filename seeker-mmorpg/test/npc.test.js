@@ -5,6 +5,7 @@ import { createWorld, step, enterWorld, newChanges, hashWorld, toSave, fromSave,
 import { rebuild, npcHome } from '../src/sim/world.js';
 import { hits, dist, UNIT } from '../src/sim/motion.js';
 import { walkable } from '../src/sim/map.js';
+import { SPIRIT } from '../src/sim/content.js';
 import { createHost } from '../src/host/host.js';
 
 const spawnOf = (id, c = content) => c.spawns.findIndex((s) => s.id === id);
@@ -57,7 +58,7 @@ test('every spawn stands on open ground, and the people stand near the camp', ()
     const sp = content.spawns[spawnOf(id)];
     assert.ok(Math.hypot(sp.x - sx, sp.y - sy) < 40, `${id} stands near the camp`);
   }
-  for (const q of content.quests) assert.ok(content.npcKinds[q.giver].talk, `${q.id}'s giver can be talked to`);
+  for (const q of content.quests) assert.ok(q.giver === SPIRIT || content.npcKinds[q.giver].talk, `${q.id}'s giver can be talked to`);
 });
 
 test('people and creatures wander near home, never into anything, and a watcher can follow them', () => {

@@ -1,10 +1,21 @@
 {
-  "_about": "Named marks on the old camp (test/maps/camp.map.txt), [x, y] in tiles, so content can name a place (a quest's go step, a spawn) the same way on this map and on the land, whose marks come from the place stamps (content/places/*.map.txt). The camp has no wreck drawn: its marks lie on the bay's south shore, past the Cantor's spot. ferry.quay stands for Ferry where the snow path leaves the map to the south.",
+  "_about": "Named marks on the old camp (test/maps/camp.map.txt), [x, y] in tiles, so content can name a place (a quest's go step, a spawn) the same way on this map and on the land, whose marks come from the place stamps (content/places/*.map.txt). The camp has no wreck drawn: its marks lie on the bay's south shore, past the Cantor's spot. ferry.quay stands for Ferry where the snow path leaves the map to the south. The spirits' places stand at the old opening's spots, and the first tasks' marks (the ring's posts, the tide pool, the travellers' camp, the fog road's first cairn, the wreck's bow) near them.",
   "start.fire": [30, 47],
   "start.landing": [61, 46],
   "settle.pad": [14, 64],
   "wreck.door": [71, 70],
   "wreck.store": [68, 72],
   "wreck.heart": [67, 74],
-  "ferry.quay": [27, 92]
+  "ferry.quay": [27, 92],
+  "spirit.rocks": [13, 34],
+  "spirit.shore": [61, 66],
+  "spirit.gundeck": [9, 69],
+  "spirit.fogline": [40, 12],
+  "ring.post1": [13, 30],
+  "ring.post2": [17, 37],
+  "ring.post3": [9, 36],
+  "tide.pool": [58, 68],
+  "camp.travellers": [33, 49],
+  "wreck.bow": [70, 70],
+  "fogroad.cairn": [44, 3]
 }

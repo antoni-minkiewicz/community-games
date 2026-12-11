@@ -129,6 +129,7 @@
   },
   "ration-tin": {"stack": true, "family": "food", "kind": "kept", "heal": 6},
   "store-tins": {"stack": true, "family": "raw", "kind": "kept"},
+  "warm-stone": {"family": "raw", "kind": "kept"},
   "crew-tag": {"stack": true, "family": "kept", "kind": "kept"},
   "flint-knife": {"family": "held", "kind": "made", "wear": "main", "hit": 1},
   "iron-bar": {"family": "held", "kind": "made", "wear": "main", "hit": 2},
