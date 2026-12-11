@@ -1,15 +1,18 @@
 import * as THREE from 'three';
-import { Builder, mat, roughen } from '../build.js';
+import { Builder, mat, mul, roughen } from '../build.js';
 import { shipMaterial, glowMaterial } from '../materials.js';
 import { TAU, rng, mixHex } from './math.js';
 import { DOOR } from './hull.js';
 
-const worldMaterial = (o = {}) => shipMaterial({ lift: 0.5, fog: 0, side: o.side });
+// dim inside: the lamps, the screens and the land through the glass are the bright things
+const LIFT = 0.26;
+const worldMaterial = (o = {}) => shipMaterial({ lift: LIFT, fog: 0, side: o.side });
 
 // From Low Pass (ship/interior.js, MIT OR Apache-2.0). Changed here: the cabin is pale and
 // lit from within (designs.js, and the material's lift), it takes no fog, the windows are
 // large (hull.js), and the console sits low under the windshield, so from the seat the land
-// shows all round. The Codex computer is the ship's bench: its hull and its upgrades.
+// shows all round. Later: the cabins are dim again, and each ship has its own cockpit
+// (designs.js), most of them with glass underfoot, so the land shows under the pilot too. The Codex computer is the ship's bench: its hull and its upgrades.
 //
 // The cabin: long and calm, a shell ribbed like the outside, warm lamps, the forest
 // sliding past the windows. At the front the controls under the windshield; amidships
@@ -29,7 +32,6 @@ const LEAF = [0x49573d, 0x3f5a3a, 0x5b6e3e, 0x35503c, 0x6a7a45];
 export const MACHINE = new THREE.Vector3(2.42, 0.92, 0.8);   // on the counter, facing -x
 export const CUP_REST = new THREE.Vector3(-0.34, 0, 0.4);    // the cup beside it (machine space)
 export const TERMINAL = new THREE.Vector3(-2.5, 1.5, 0.8);   // on the right wall, facing +x
-export const SEAT = new THREE.Vector3(0, 0, 6.3);
 
 // half width of the floor at z (where the inner shell meets y = 0, on its left side)
 function floorHalf(H, z) {
@@ -77,16 +79,35 @@ function shell(H, C) {
 }
 
 function floor(b, H, C, core) {
-  // (it ends at the console: forward of it the nose is glass underfoot)
-  const z0 = H.aft(-7.7), z1 = H.zOf(8.2);
-  for (let z = z0, i = 0; z < z1; z += 0.8, i++) {
-    const h0 = floorHalf(H, z), h1 = floorHalf(H, z + 0.8);
+  // (it ends at the console, or where the glass begins: forward of it the nose is glass
+  // underfoot)
+  const z0 = H.aft(-7.7), z1 = Math.min(H.zOf(8.2), H.glass);
+  for (let z = z0, i = 0; z < z1 - 0.01; z += 0.8, i++) {
+    const ze = Math.min(z + 0.8, z1);
+    const h0 = floorHalf(H, z), h1 = floorHalf(H, ze);
     if (Math.min(h0, h1) <= 0.1) continue;
-    b.quad([-h0, 0, z], [h0, 0, z], [h1, 0, z + 0.8], [-h1, 0, z + 0.8], i % 2 ? C.plate : C.wall2);
+    b.quad([-h0, 0, z], [h0, 0, z], [h1, 0, ze], [-h1, 0, ze], i % 2 ? C.plate : C.wall2);
     // the runner down the middle, with guide lights at its edges
-    b.box(0.9, 0.02, 0.76, mat(0, 0.01, z + 0.4), C.runner);
-    if (i % 2) for (const s of [-1, 1]) b.box(0.05, 0.03, 0.12, mat(s * 0.5, 0.015, z + 0.4), core, 1.4);
+    b.box(0.9, 0.02, ze - z - 0.04, mat(0, 0.01, (z + ze) / 2), C.runner);
+    if (i % 2) for (const s of [-1, 1]) b.box(0.05, 0.03, 0.12, mat(s * 0.5, 0.015, (z + ze) / 2), core, 1.4);
   }
+  if (z1 < H.zOf(8.2)) {
+    // the floor's edge where the glass begins: a pale lip, lit along it
+    const h = floorHalf(H, z1);
+    b.box(2 * h, 0.05, 0.08, mat(0, 0.02, z1), C.edge);
+    b.box(2 * h - 0.6, 0.02, 0.025, mat(0, 0.05, z1 + 0.02), core, 1.2);
+    // the glass floor's mullions: across it, and down its middle
+    let zl = z1;
+    for (let z = z1 + 0.7; z < glassEnd(H); z += 0.7) { const hh = floorHalf(H, z); if (hh > 0.2) { b.box(2 * hh, 0.03, 0.04, mat(0, 0.0, z), C.dark); zl = z; } }
+    if (zl > z1) b.box(0.05, 0.03, zl - z1, mat(0, 0.0, (z1 + zl) / 2), C.dark);
+  }
+}
+
+// how far forward the glass floor reaches (where it is too narrow to stand on)
+function glassEnd(H) {
+  let z = Math.min(H.glass, H.zOf(8.2));
+  while (z < H.zMax && floorHalf(H, z + 0.1) > 0.25) z += 0.1;
+  return z;
 }
 
 // ribs inside: dark arches over the cabin, a vine along the ceiling, a light strip
@@ -124,30 +145,126 @@ function door(b, H, C, core) {
   b.box(0.12, 0.06, 0.6, mat(top[0] + 0.15, DOOR.top + 0.12, zm), core, 1.6);
 }
 
-function cockpit(b, C, core) {
-  // the pilot's seat: a shell on a pedestal
-  const s = SEAT;
-  b.cyl(0.18, 0.24, 0.45, 8, mat(s.x, 0.22, s.z), C.dark);
-  b.box(0.62, 0.12, 0.6, mat(s.x, 0.5, s.z), C.wall2);
-  b.box(0.62, 0.8, 0.12, mat(s.x, 0.95, s.z - 0.3, -0.22, 0, 0), C.wall2);
-  b.box(0.36, 0.22, 0.1, mat(s.x, 1.45, s.z - 0.42, -0.22, 0, 0), C.dark);
-  for (const x of [-0.36, 0.36]) b.box(0.08, 0.06, 0.5, mat(s.x + x, 0.72, s.z), C.edge);
-  // the console: an arc under the windshield, screens lit low
-  for (let i = -3; i <= 3; i++) {
-    const a = i * 0.24;
-    const r = 1.75;
-    const x = Math.sin(a) * r, z = 6.6 + Math.cos(a) * r * 0.7;
-    b.box(0.5, 0.48, 0.5, mat(x, 0.24, z, 0, a, 0), C.dark);
-    b.box(0.52, 0.06, 0.62, mat(x, 0.5, z - 0.04, -0.35, a, 0), C.wall2);
-    if (i !== 0) {
-      b.box(0.36, 0.03, 0.26, mat(x, 0.54, z - 0.08, -0.35, a, 0), 0x12151d);
-      for (let l = 0; l < 3; l++) b.box(0.22 - l * 0.05, 0.035, 0.018, mat(x, 0.55, z - 0.14 + l * 0.05, -0.35, a, 0), i % 2 ? mixHex(core, 0x7bacbc, 0.4) : 0x627594, 0.55);
-    }
-  }
-  // a small cluster of controls in front of the seat
-  b.box(0.3, 0.04, 0.2, mat(0, 0.56, 7.95, -0.35, 0, 0), 0x12151d);
-  b.box(0.05, 0.045, 0.05, mat(0.08, 0.58, 7.95, -0.35, 0, 0), core, 0.9);
+// ------------------------------------------------------------------ the cockpits
+// Four (designs.js). Each builds its seat and controls, says what can be walked into
+// (out.boxes) and, if it closes the nose off, how far forward one may walk (out.front).
+
+// the pilot's seat: a shell on a pedestal (recline tips the back further)
+function seat(b, C, z, recline = 0.22) {
+  b.cyl(0.18, 0.24, 0.45, 8, mat(0, 0.22, z), C.dark);
+  b.box(0.62, 0.12, 0.6, mat(0, 0.5, z), C.wall2);
+  const by = 0.95 - (recline - 0.22) * 0.3, bz = z - 0.3 - (recline - 0.22) * 0.5;
+  b.box(0.62, 0.8, 0.12, mat(0, by, bz, -recline, 0, 0), C.wall2);
+  b.box(0.36, 0.22, 0.1, mat(0, by + 0.5, bz - 0.12 - recline * 0.25, -recline, 0, 0), C.dark);
 }
+
+// armrests beside the seat
+function arms(b, C, z) {
+  for (const x of [-0.36, 0.36]) b.box(0.08, 0.06, 0.5, mat(x, 0.72, z), C.edge);
+}
+
+// a small screen in a dark bezel, a few lines lit on it, dim; m places it (face up: +y)
+function screen(b, m, w, d, core, k = 0) {
+  b.box(w + 0.04, 0.03, d + 0.04, mul(m, mat(0, -0.012, 0)), 0x0b0d12);
+  b.box(w, 0.012, d, mul(m, mat(0, 0.006, 0)), 0x080a0e);
+  for (let l = 0; l < 3; l++) {
+    const col = (l + k) % 2 ? mixHex(core, 0x7bacbc, 0.4) : 0x627594;
+    b.box(w * (0.7 - l * 0.15), 0.014, 0.012, mul(m, mat(0, 0.014, (l - 1) * d * 0.28)), col, 0.4);
+  }
+}
+
+const COCKPIT = {
+  // the Seed's: a low arc of consoles under the windshield
+  console(b, H, C, core, cp, out) {
+    seat(b, C, cp.seat);
+    arms(b, C, cp.seat);
+    for (let i = -3; i <= 3; i++) {
+      const a = i * 0.24, r = 1.8;
+      const x = Math.sin(a) * r, z = cp.seat + 0.35 + Math.cos(a) * r * 0.72;
+      b.box(0.5, 0.36, 0.5, mat(x, 0.18, z, 0, a, 0), C.dark);
+      b.box(0.52, 0.05, 0.6, mat(x, 0.38, z - 0.04, -0.3, a, 0), C.wall2);
+      if (i !== 0) screen(b, mat(x, 0.42, z - 0.08, -0.3, a, 0), 0.34, 0.24, core, i + 3);
+    }
+    b.box(0.3, 0.04, 0.2, mat(0, 0.44, cp.seat + 1.6, -0.3, 0, 0), 0x0b0d12);
+    b.box(0.05, 0.045, 0.05, mat(0.08, 0.46, cp.seat + 1.6, -0.3, 0, 0), core, 0.9);
+    out.front = cp.seat + 1.25;
+  },
+
+  // out in a glass nose: nothing ahead but the land; the controls on the armrests
+  bubble(b, H, C, core, cp, out) {
+    const z = cp.seat;
+    seat(b, C, z, cp.eye < 1.3 ? 0.42 : 0.3);
+    for (const sd of [-1, 1]) {
+      const x = sd * 0.4;
+      // the armrest, running on forward of the seat
+      b.box(0.1, 0.06, 0.8, mat(x, 0.7, z + 0.1), C.wall2);
+      b.box(0.12, 0.012, 0.8, mat(x, 0.735, z + 0.1), C.edge);
+      b.box(0.06, 0.18, 0.06, mat(x, 0.6, z - 0.2), C.dark);
+      // a stick at its end, its tip lit
+      b.cyl(0.018, 0.026, 0.14, 6, mat(x, 0.8, z + 0.3, 0.15, 0, 0), C.dark);
+      b.sphere(0.022, 6, 4, mat(x, 0.87, z + 0.31), sd > 0 ? core : 0x627594, 0.6);
+      // a palm of a screen beside it, turned in
+      b.box(0.03, 0.08, 0.03, mat(sd * 0.56, 0.73, z + 0.32), C.dark);
+      screen(b, mat(sd * 0.56, 0.78, z + 0.32, -0.5, -sd * 0.5, 0), 0.16, 0.12, core, sd > 0 ? 1 : 0);
+    }
+    // a bar for the feet, out on the glass
+    b.box(0.6, 0.04, 0.06, mat(0, 0.2, z + 0.85, 0.5, 0, 0), C.edge);
+    for (const sd of [-1, 1]) b.box(0.03, 0.2, 0.03, mat(sd * 0.28, 0.1, z + 0.85), C.dark);
+    out.boxes.push([-0.7, z - 0.4, 0.7, z + 0.55], [-0.35, z + 0.75, 0.35, z + 0.95]);
+  },
+
+  // the controls hang from a brow overhead, as the hood's edge does; two grips on cords
+  hood(b, H, C, core, cp, out) {
+    const z = cp.seat;
+    seat(b, C, z);
+    arms(b, C, z);
+    // the brow: an arch across the cabin ahead of the seat, at the hood's edge
+    const bz = z + 1.15, py = 2.05, pts = [];
+    for (let k = 0; k <= 24; k++) {
+      const a = 0.25 + (k / 24) * (Math.PI - 0.5);
+      const p = H.hullPoint(bz, a, INNER * 0.95);
+      pts.push(new THREE.Vector3(p[0], Math.min(p[1], py + 0.2), bz));
+    }
+    b.tube(pts, 0.1, 5, C.vine);
+    // the panel under it, its screens turned down to the pilot
+    const P = mat(0, py, bz - 0.1, -Math.PI + 0.5, 0, 0); // face down, tipped toward the seat
+    b.box(1.7, 0.08, 0.5, P, C.dark);
+    b.box(1.74, 0.03, 0.54, mul(P, mat(0, -0.05, 0)), C.edge);
+    for (let i = -2; i <= 2; i++) screen(b, mul(P, mat(i * 0.33, 0.05, 0)), 0.28, 0.2, core, i + 2);
+    // a lamp at each end of it, low and warm
+    for (const sd of [-1, 1]) b.sphere(0.05, 6, 4, mat(sd * 0.92, py - 0.04, bz - 0.1), C.lamp, 1.6);
+    // the grips: on short cords under the panel's ends, reached up to
+    for (const sd of [-1, 1]) {
+      const gx = sd * 0.78, gz = bz - 0.3, gy = py - 0.42;
+      b.tube([new THREE.Vector3(gx, py - 0.08, bz - 0.25), new THREE.Vector3(gx, gy + 0.08, gz)], 0.012, 4, C.vine);
+      b.cyl(0.03, 0.03, 0.16, 6, mat(gx, gy, gz, 0, 0, Math.PI / 2), C.wall2);
+      b.sphere(0.03, 6, 4, mat(gx, gy + 0.08, gz), sd > 0 ? core : 0x627594, 0.9);
+    }
+    out.boxes.push([-0.4, z - 0.4, 0.4, z + 0.45]);
+  },
+
+  // two wing consoles either side, turned in; a glass well between them ahead of the seat
+  bridge(b, H, C, core, cp, out) {
+    const z = cp.seat;
+    seat(b, C, z);
+    arms(b, C, z);
+    for (const sd of [-1, 1]) {
+      const yaw = -sd * 0.38;
+      for (let i = 0; i < 3; i++) {
+        const cz = z + 0.35 + i * 0.5, cx = sd * (1.05 + i * 0.12);
+        b.box(0.46, 0.5, 0.46, mat(cx, 0.25, cz, 0, yaw, 0), C.dark);
+        b.box(0.5, 0.05, 0.5, mat(cx, 0.52, cz, 0, yaw, 0.3 * sd), C.wall2);
+        screen(b, mat(cx - sd * 0.02, 0.56, cz, 0, yaw, 0.3 * sd), 0.34, 0.28, core, i + (sd > 0 ? 1 : 0));
+      }
+      // a low rail along each side of the well
+      const g = H.glass;
+      b.box(0.04, 0.04, 1.3, mat(sd * 0.68, 0.9, g + 0.4), C.edge);
+      for (const dz of [-0.25, 1.05]) b.box(0.035, 0.9, 0.035, mat(sd * 0.68, 0.45, g + dz), C.dark);
+      out.boxes.push([Math.min(sd * 0.72, sd * 1.65), z + 0.05, Math.max(sd * 0.72, sd * 1.65), z + 1.65]);
+    }
+    out.boxes.push([-0.4, z - 0.4, 0.4, z + 0.45]);
+  },
+};
 
 // a box against a wall: from the front (x0, signed) back to the wall at its foot
 function walled(b, H, x0, y0, y1, z0, z1, col, emissive = 0) {
@@ -389,6 +506,24 @@ function glass(H) {
   return m;
 }
 
+// the glass floor forward of the cabin's own, to stand on and look down through
+function glassFloor(H) {
+  if (!(H.glass < H.zOf(8.2))) return null;
+  const pos = [], z1 = glassEnd(H);
+  for (let z = H.glass; z < z1 - 0.01; z += 0.3) {
+    const ze = Math.min(z + 0.3, z1), h0 = floorHalf(H, z), h1 = floorHalf(H, ze);
+    pos.push(-h0, 0, z, h0, 0, z, h1, 0, ze, -h0, 0, z, h1, 0, ze, -h1, 0, ze);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(pos.map(() => 0.6), 3));
+  g.setAttribute('emissive', new THREE.Float32BufferAttribute(new Array(pos.length / 3).fill(1), 1));
+  const m = new THREE.Mesh(g, glowMaterial(0xb6d3de, { transparent: true, opacity: 0.08, fog: 0, depthWrite: false }));
+  m.material.side = THREE.DoubleSide;
+  m.renderOrder = 2;
+  return m;
+}
+
 // ------------------------------------------------------------------ the coffee machine
 // After the Moccamaster: a tall column at the back with the water tank on top, an arm
 // holding the filter cone out over the carafe, the carafe on a hot plate, one button.
@@ -483,7 +618,7 @@ export class Interior {
     this.ship = ship;
     this.group = new THREE.Group();
     ship.root.add(this.group);
-    this.mat = shipMaterial({ lift: 0.5, fog: 0, side: THREE.DoubleSide });
+    this.mat = shipMaterial({ lift: LIFT, fog: 0, side: THREE.DoubleSide });
     this.coreMat = shipMaterial({ lift: 0.6, fog: 0 });
     this.core = new THREE.Mesh(new THREE.BufferGeometry(), this.coreMat);
     this.group.add(this.core);
@@ -511,7 +646,6 @@ export class Interior {
     this.screen.rotation.set(0, Math.PI / 2, 0.1, 'ZYX');
     this.group.add(this.screen);
     this.group.visible = false;
-    this.consoleZ = 7.55;
     this.setDesign(ship.design);
   }
 
@@ -521,11 +655,12 @@ export class Interior {
     const H = this.ship.H, C = design.cabin, core = design.look.core;
     this.H = H;
     this.design = design;
-    for (const m of [this.mesh, this.glass]) if (m) { this.group.remove(m); m.geometry.dispose(); }
+    for (const m of [this.mesh, this.glass, this.glassFloor]) if (m) { this.group.remove(m); m.geometry.dispose(); }
+    this.glassFloor = null;
+    const cp = design.cockpit;
     const b = shell(H, C);
     floor(b, H, C, core);
     ribs(b, H, C, core);
-    cockpit(b, C, core);
     door(b, H, C, core);
     coffeeCounter(b, H, C);
     terminalDesk(b, H, C);
@@ -536,19 +671,27 @@ export class Interior {
         [2.0, -0.45, 3.2, 2.05],       // counter
         [-3.2, -0.25, -1.98, 1.85],    // desk
         [-1.82, 0.58, -1.38, 1.02],    // stool
-        [-0.38, 5.95, 0.38, 6.75],     // seat
         [1.65, Z(-5.0), 3.2, Z(-2.6)], // bunk
         [-3.2, Z(-5.2), -2.1, Z(-2.6)], // lockers
       ],
       spots: [],
+      front: glassEnd(H),
     };
+    COCKPIT[cp.style](b, H, C, core, cp, out);
     const R = rng(design.id.length * 977 + 13);
     C.rooms.forEach((kind, i) => ROOMS[kind](b, R, H, C, core, H.room[1] - (i + 1) * 3, H.room[1] - i * 3, out));
     this.mesh = new THREE.Mesh(b.build(), this.mat);
     this.group.add(this.mesh);
     this.glass = glass(H);
     this.group.add(this.glass);
+    this.glassFloor = glassFloor(H);
+    if (this.glassFloor) this.group.add(this.glassFloor);
     this.boxes = out.boxes;
+    // the pilot: where the eye is, where one stands on getting up, where the eye rests
+    this.front = out.front;
+    this.seatEye = new THREE.Vector3(0, cp.eye, cp.seat - 0.05);
+    this.stand = { x: 0, z: cp.seat - 1.0 };
+    this.seatPitch = cp.pitch;
     this.coreAt = new THREE.Vector3(0, 0, Z(-6.35));
     this.rearZ = Z(-7.2);
     this.core.position.set(0, 1.55, this.coreAt.z);
@@ -561,7 +704,7 @@ export class Interior {
     this.spots = [
       { id: 'coffee', at: new THREE.Vector3(1.75, 1.2, 0.8), r: 1.5 },
       { id: 'bench', at: new THREE.Vector3(-1.9, 1.4, 0.8), r: 1.6 },
-      { id: 'seat', at: new THREE.Vector3(0, 0.9, 6.3), r: 1.4 },
+      { id: 'seat', at: new THREE.Vector3(0, 0.9, cp.seat), r: 1.4 },
       { id: 'hatch', at: new THREE.Vector3(-floorHalf(H, zm) + 0.5, 1.2, zm), r: 1.5 },
       ...out.spots,
     ];
@@ -571,7 +714,7 @@ export class Interior {
 
   // where a walker may stand
   free(x, z, r = 0.3) {
-    if (z < this.rearZ || z > this.consoleZ - r) return false;
+    if (z < this.rearZ || z > this.front - r) return false;
     const hw = Math.min(floorHalf(this.H, z - r), floorHalf(this.H, z + r), floorHalf(this.H, z));
     if (Math.abs(x) > hw - 0.35 - r) return false;
     for (const [x0, z0, x1, z1] of this.boxes) if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) return false;

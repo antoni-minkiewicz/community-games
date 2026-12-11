@@ -57,6 +57,8 @@ export class Hull {
     this.turn = h.turn || 0;
     this.crest = h.crest || 0;
     this.keel = h.keel || 0;
+    // forward of this the nose is glass all round, underfoot too (the cockpit's: designs.js)
+    this.glass = h.glass ?? Infinity;
     // the side windows: from below the elbow to above the head (Low Pass's were a band)
     this.band = [Math.min(-0.34, (h.band || [-0.24])[0] - 0.12), Math.max(0.66, (h.band || [0, 0.26])[1] + 0.4)];
     this.zMin = this.zOf(-11.2);
@@ -132,6 +134,7 @@ export class Hull {
   // the windshield, and a band down each side at eye height, panes between the ribs
   isWindow(z, a) {
     const s = Math.sin(a), c = Math.cos(a), zb = this.toBase(z);
+    if (z > this.glass) return 'front';
     // the windshield: the whole nose ahead of the seat, glass from the console up over the
     // pilot's head and on to the tip, so nothing stands between the seat and the land
     // forward of the console it is glass all round, underfoot too

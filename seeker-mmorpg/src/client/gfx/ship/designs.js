@@ -5,13 +5,29 @@ import { mixHex } from './math.js';
 // costs and how it flies are in content/ships.json; its name and its lines in strings.json.
 //
 // Changed here: the cabins. Low Pass's are near black, lit by a few warm lamps, which is
-// lovely to sit in and hard to see out of. These keep each ship's hue, lifted toward the
-// Codex's pale greys, so the inside reads at a glance and the windows are not mirrors.
+// lovely to sit in and hard to see out of. These keep each ship's hue, lifted only a little
+// toward the Codex's pale greys: dim inside, as a hood is, the lamps and the land the bright
+// things, and the windows still not mirrors.
+//
+// And the cockpits (interior.js): each ship has one of four.
+//   console: the Seed's; the controls in a low arc under the windshield.
+//   bubble:  no console; the seat out in a glass nose, glass underfoot, the controls on the
+//            armrests. The skiff's; the Kestrel's lower and further forward still.
+//   hood:    the controls hang from a brow overhead, two grips on cords; glass underfoot.
+//   bridge:  two wing consoles either side, a glass well between them ahead of the seat.
+// seat and eye: where the seat stands (z) and the pilot's eye (y); glass: the z forward of
+// which the nose is glass all round, underfoot too; pitch: where the eye rests on sitting.
+export const COCKPITS = {
+  console: { seat: 6.3, eye: 1.42, glass: Infinity, pitch: 0.08 },
+  bubble: { seat: 7.0, eye: 1.36, glass: 6.3, pitch: 0.2 },
+  hood: { seat: 6.7, eye: 1.4, glass: 6.0, pitch: 0.16 },
+  bridge: { seat: 6.3, eye: 1.5, glass: 6.9, pitch: 0.18 },
+};
 
 const LOW_PASS = [
   {
     // not Low Pass's: a first ship, the Seed cut short at both ends and lowered, in salvage grey
-    id: 'skiff', name: 'SKIFF', price: 0,
+    id: 'skiff', name: 'SKIFF', price: 0, cockpit: 'bubble',
     line: 'Small, light and slow. A first ship to learn on.',
     inside: 'A seat and the coffee. Nothing else.',
     fly: { speed: 12, boost: 0.5, turn: 0.7, tank: 1, scan: 1 },
@@ -23,7 +39,7 @@ const LOW_PASS = [
     cabin: { wall: 0x4e524e, wall2: 0x575b56, dark: 0x2c2f2c, vine: 0x1f211f, plate: 0x4a4d48, runner: 0x6a5440, edge: 0x8f7c5c, pale: 0xc8c2b0, lamp: 0xf0d6a8, rooms: [], books: [] },
   },
   {
-    id: 'seed', name: 'SEED', price: 0,
+    id: 'seed', name: 'SEED', price: 0, cockpit: 'console',
     line: 'The survey craft. Dark, ribbed like a vine, even in everything.',
     inside: 'A seat, a coffee machine, a bunk.',
     fly: { speed: 24, boost: 1.4, turn: 0.5, tank: 1, scan: 1 },
@@ -35,7 +51,7 @@ const LOW_PASS = [
     cabin: { wall: 0x20242a, wall2: 0x262b32, dark: 0x181c20, vine: 0x0f0e16, plate: 0x2a2f32, runner: 0x353e50, edge: 0x4f5d73, pale: 0x94a6b1, lamp: 0xe6c9a0, rooms: [], books: [] },
   },
   {
-    id: 'heron', name: 'HERON', price: 400,
+    id: 'heron', name: 'HERON', price: 400, cockpit: 'bridge',
     line: 'Long and pale, quick on the straight and slow to turn.',
     inside: 'A gallery: a bench under the windows, a map table, two books.',
     fly: { speed: 30, boost: 1.3, turn: 0.4, tank: 1, scan: 1 },
@@ -48,7 +64,7 @@ const LOW_PASS = [
   },
   {
     // (its id is still 'moth', so the ships already bought stay theirs)
-    id: 'moth', name: 'SHROUD', price: 800,
+    id: 'moth', name: 'SHROUD', price: 800, cockpit: 'hood',
     line: 'Hooded and cloaked. Turns on a leaf, sips its plasma, scans quickly.',
     inside: 'A reading nook: shelves of books, an armchair, a lamp.',
     fly: { speed: 21, boost: 1.5, turn: 0.72, tank: 1.3, scan: 1.25 },
@@ -60,7 +76,7 @@ const LOW_PASS = [
     cabin: { wall: 0x3a2c22, wall2: 0x45342a, dark: 0x261c16, vine: 0x1a120d, plate: 0x4a382b, runner: 0x6b4a33, edge: 0x8a6a4a, pale: 0xc9b28f, lamp: 0xffc98a, rooms: ['nook'], books: ['poems', 'coffee', 'tales'] },
   },
   {
-    id: 'kestrel', name: 'KESTREL', price: 1500,
+    id: 'kestrel', name: 'KESTREL', price: 1500, cockpit: { style: 'bubble', seat: 7.6, eye: 1.26, glass: 6.6, pitch: 0.24 },
     line: 'Low, black and sharp. The fastest thing in the fog, and a small tank for it.',
     inside: 'Cramped: a seat, the coffee, a bunk. Nothing else.',
     fly: { speed: 33, boost: 1.8, turn: 0.6, tank: 0.85, scan: 1.1 },
@@ -72,7 +88,7 @@ const LOW_PASS = [
     cabin: { wall: 0x15141c, wall2: 0x1b1a24, dark: 0x0e0d14, vine: 0x08070c, plate: 0x1e1c28, runner: 0x2a2438, edge: 0x5a3f7a, pale: 0x8a7aa6, lamp: 0xd9b8ff, rooms: [], books: [] },
   },
   {
-    id: 'ark', name: 'ARK', price: 3000,
+    id: 'ark', name: 'ARK', price: 3000, cockpit: 'bridge',
     line: 'A house that flies. Slow and steady, a deep tank, a long-eared scanner.',
     inside: 'A lounge, a library of every book, a garden under lamps.',
     fly: { speed: 20, boost: 1.35, turn: 0.42, tank: 1.6, scan: 1.35 },
@@ -86,15 +102,23 @@ const LOW_PASS = [
 ];
 
 
-// a cabin's colors, lifted toward the Codex's pale grey: walls most, the vines and the dark
-// trim least, so the ribs and the floor still draw the room
+// a cabin's colors, lifted a little toward the Codex's pale grey: walls most, the vines and
+// the dark trim not at all, so the ribs and the floor still draw the room
 const PALE = 0xc4ced4;
-const LIFT = { wall: 0.58, wall2: 0.52, dark: 0.34, vine: 0.26, plate: 0.42, runner: 0.3, edge: 0.32, pale: 0.25 };
+const LIFT = { wall: 0.2, wall2: 0.18, dark: 0.06, vine: 0, plate: 0.14, runner: 0.12, edge: 0.22, pale: 0.2 };
 function lighten(cabin) {
   const out = { ...cabin };
   for (const [k, t] of Object.entries(LIFT)) out[k] = mixHex(cabin[k], PALE, t);
   return out;
 }
 
-export const SHIPS = LOW_PASS.map((s) => ({ ...s, cabin: lighten(s.cabin) }));
+function cockpitOf(c) {
+  const o = typeof c === 'string' ? { style: c } : c;
+  return { ...COCKPITS[o.style], ...o };
+}
+
+export const SHIPS = LOW_PASS.map((s) => {
+  const cockpit = cockpitOf(s.cockpit || 'console');
+  return { ...s, cockpit, hull: { ...s.hull, glass: cockpit.glass }, cabin: lighten(s.cabin) };
+});
 export const shipById = (id) => SHIPS.find((s) => s.id === id) || SHIPS[0];

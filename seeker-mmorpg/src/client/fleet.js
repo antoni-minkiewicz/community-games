@@ -23,8 +23,6 @@ import { damp, clamp, smoothstep, angleDelta } from './gfx/ship/math.js';
 
 const EYE = 1.58; // eye height inside, meters
 const UP_S = 3.2, DOWN_S = 4.2; // taking off, landing (seconds)
-const SEAT_EYE = new THREE.Vector3(0, 1.42, 6.25);
-const STAND = { x: 0, z: 5.3 }; // where one stands on getting up from the seat
 const WALK = 2.6, RUN = 4.4; // m/s inside
 const WALL = 4; // meters into the trees in one moment: not a brush but a hillside, and down it comes
 const GRAZE = 0.35; // meters into the trees that only brush the leaves: a bump, no harm
@@ -148,7 +146,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     const e = own();
     if (e) { e.ship.setRamp(0); e.ship.setGear(1); }
     setMode('cabin');
-    fp.x = STAND.x; fp.z = STAND.z; input.yaw = 0; input.pitch = 0.1;
+    fp.x = interior.stand.x; fp.z = interior.stand.z; input.yaw = 0; input.pitch = 0.1;
     if (crashed) { veil?.classList.remove('on'); shake = 0.25; say(ui.crashed); audio.play('fell'); }
     else audio.play('touchdown');
   }
@@ -207,13 +205,13 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
   }
   function use() {
     if (mode === 'crash') return true;
-    if (mode === 'seat') { setMode('cabin'); fp.x = STAND.x; fp.z = STAND.z; input.yaw = Math.PI; input.pitch = 0.1; return true; }
+    if (mode === 'seat') { setMode('cabin'); fp.x = interior.stand.x; fp.z = interior.stand.z; input.yaw = Math.PI; input.pitch = 0.1; return true; }
     if (mode !== 'cabin') return mode !== 'foot';
     const s = spot();
     if (!s) return true;
     if (s.id === 'seat') {
       if (mine.aboard === SHIP_STATE.ABOARD) send([C.SHIP, 0, SHIP_DO.TAKEOFF]);
-      else { setMode('seat'); input.yaw = 0; input.pitch = 0.08; }
+      else { setMode('seat'); input.yaw = 0; input.pitch = interior.seatPitch; }
     } else if (s.id === 'hatch') send([C.SHIP, 0, SHIP_DO.LEAVE]);
     else if (s.id === 'bench') openHangar(false);
     else if (s.id === 'coffee') { say(ui.coffee); audio.play('warm'); }
@@ -340,7 +338,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       s.speed = smoothstep(0.5, 1, k) * flying().speed * 0.6;
       const [fx, fz] = s.forward();
       s.x += fx * s.speed * dt; s.z += fz * s.speed * dt;
-      if (k >= 1) { anim = null; s.vy = 0; setMode('seat'); input.yaw = 0; input.pitch = 0.08; }
+      if (k >= 1) { anim = null; s.vy = 0; setMode('seat'); input.yaw = 0; input.pitch = interior?.seatPitch ?? 0.08; }
     } else if (mode === 'down') {
       anim.t += dt;
       const k = Math.min(1, anim.t / DOWN_S), ease = smoothstep(0, 1, k);
@@ -425,7 +423,7 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       jolt(tmp);
       scene.look(tmp, tmp2, 58);
     } else {
-      const eye = mode === 'cabin' ? tmp.set(fp.x, EYE, fp.z) : tmp.copy(SEAT_EYE);
+      const eye = mode === 'cabin' ? tmp.set(fp.x, EYE, fp.z) : tmp.copy(interior.seatEye);
       const cp = Math.cos(input.pitch), sp = Math.sin(input.pitch);
       tmp2.set(eye.x + Math.sin(input.yaw) * cp, eye.y - sp, eye.z + Math.cos(input.yaw) * cp);
       s.toWorld(eye); s.toWorld(tmp2);
