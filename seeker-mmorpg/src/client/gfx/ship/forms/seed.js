@@ -1,7 +1,8 @@
 // The seed's form: see index.js. The hull is a husk split along its back: two dark shell
 // halves grown round the cabin a hand's width off it, parted a little down the spine with
 // cold light in the split, and vines across the split holding them closed. Its dark stone
-// sits half sunk in the tail, like the germ of a seed.
+// sits half sunk in the tail, like the germ of a seed, and black roots grow out of it
+// forward over the husk, gripping it.
 
 export function build(H, look, kit) {
   const { Builder, mat, v3, mixHex } = kit;
@@ -73,6 +74,27 @@ export function build(H, look, kit) {
       pts.push(v3(p));
     }
     shell.tube(pts, (t) => 0.13 * (1 - Math.abs(t - 0.5) * 1.1), 5, look.rib);
+  });
+
+  // the roots: black, out of the stone and forward over the husk, gripping it, as the vine
+  // on a tether node roots into rock; each wanders, thins and forks once
+  const rnd = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const root = (z0, a0, len, r0, seed) => {
+    const pts = [];
+    let a = a0, z = z0;
+    for (let k = 0; k <= 22; k++) {
+      pts.push(v3(H.hullPoint(z, a, scaleAt(Math.max(zA, Math.min(zB, z))) + 0.05)));
+      z += len / 22;
+      a += (rnd(seed * 31 + k) - 0.5) * 0.22;
+    }
+    shell.tube(pts, (t) => r0 * (1 - t * 0.85), 5, look.rib);
+    return pts;
+  };
+  [[0.35, 9, 0.2], [1.2, 12, 0.24], [2.0, 7.5, 0.18], [2.7, 11, 0.22], [-0.45, 6.5, 0.16], [3.5, 8, 0.17]].forEach(([a, len, r0], j) => {
+    const pts = root(zA + 0.2, a, len, r0, j + 1);
+    // a fork from a third of the way along, off to one side
+    const p = pts[7], back = Math.atan2(p.y - 1.45, p.x);
+    root(p.z, back + (j % 2 ? 0.3 : -0.3), len * 0.45, r0 * 0.55, j + 11);
   });
 
   // the stone, half sunk in the tail: the germ of the seed

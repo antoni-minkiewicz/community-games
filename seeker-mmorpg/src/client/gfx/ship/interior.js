@@ -31,12 +31,12 @@ export const CUP_REST = new THREE.Vector3(-0.34, 0, 0.4);    // the cup beside i
 export const TERMINAL = new THREE.Vector3(-2.5, 1.5, 0.8);   // on the right wall, facing +x
 export const SEAT = new THREE.Vector3(0, 0, 6.3);
 
-// half width of the floor at z (where the inner shell meets y = 0)
+// half width of the floor at z (where the inner shell meets y = 0, on its left side)
 function floorHalf(H, z) {
-  const [w, hh, yc] = H.section(z);
-  const yr = (0 - yc) / (hh * INNER * 0.82);
-  if (Math.abs(yr) >= 1) return 0;
-  return w * INNER * Math.pow(1 - Math.pow(Math.abs(yr), H.pw), 1 / H.pw);
+  let lo = -Math.PI / 2, hi = 0;
+  if (H.hullPoint(z, lo, INNER)[1] >= 0 || H.hullPoint(z, hi, INNER)[1] <= 0) return 0;
+  for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (H.hullPoint(z, m, INNER)[1] < 0) lo = m; else hi = m; }
+  return Math.max(0, H.hullPoint(z, hi, INNER)[0]);
 }
 
 function shell(H, C) {
@@ -47,9 +47,10 @@ function shell(H, C) {
   const zs = [];
   for (let z = z0; z < z1; z += 0.6) zs.push(z);
   zs.push(z1);
+  const ring = H.ring(SEG);
   for (let i = 0; i < zs.length - 1; i++) {
-    for (let k = 0; k < SEG; k++) {
-      const a0 = (k / SEG) * TAU, a1 = ((k + 1) / SEG) * TAU;
+    for (let k = 0; k < ring.length - 1; k++) {
+      const a0 = ring[k], a1 = ring[k + 1];
       const za = zs[i], zb = zs[i + 1];
       const am = (a0 + a1) / 2, zm = (za + zb) / 2;
       if (H.isWindow(zm, am)) continue;
@@ -66,23 +67,18 @@ function shell(H, C) {
   }
   // the rear wall, behind the core
   const back = new THREE.Shape();
-  const N = 24;
-  for (let k = 0; k <= N; k++) {
-    const p = H.hullPoint(z0, (k / N) * TAU, INNER);
+  H.ring(24).forEach((a, k) => {
+    const p = H.hullPoint(z0, a, INNER);
     if (k === 0) back.moveTo(p[0], Math.max(p[1], 0)); else back.lineTo(p[0], Math.max(p[1], 0));
-  }
+  });
   b.add(new THREE.ShapeGeometry(back), mat(0, 0, z0), C.dark);
-  const nose = new THREE.Shape();
-  for (let k = 0; k <= N; k++) {
-    const p = H.hullPoint(z1, (k / N) * TAU, INNER);
-    if (k === 0) nose.moveTo(p[0], p[1]); else nose.lineTo(p[0], p[1]);
-  }
-  b.add(new THREE.ShapeGeometry(nose), mat(0, 0, z1), C.dark);
+  // (no wall at the nose: it is glass to the tip)
   return b;
 }
 
 function floor(b, H, C, core) {
-  const z0 = H.aft(-7.7), z1 = H.zOf(9.8);
+  // (it ends at the console: forward of it the nose is glass underfoot)
+  const z0 = H.aft(-7.7), z1 = H.zOf(8.2);
   for (let z = z0, i = 0; z < z1; z += 0.8, i++) {
     const h0 = floorHalf(H, z), h1 = floorHalf(H, z + 0.8);
     if (Math.min(h0, h1) <= 0.1) continue;
@@ -141,16 +137,16 @@ function cockpit(b, C, core) {
     const a = i * 0.24;
     const r = 1.75;
     const x = Math.sin(a) * r, z = 6.6 + Math.cos(a) * r * 0.7;
-    b.box(0.5, 0.6, 0.5, mat(x, 0.3, z, 0, a, 0), C.dark);
-    b.box(0.52, 0.06, 0.62, mat(x, 0.62, z - 0.04, -0.35, a, 0), C.wall2);
+    b.box(0.5, 0.48, 0.5, mat(x, 0.24, z, 0, a, 0), C.dark);
+    b.box(0.52, 0.06, 0.62, mat(x, 0.5, z - 0.04, -0.35, a, 0), C.wall2);
     if (i !== 0) {
-      b.box(0.36, 0.03, 0.26, mat(x, 0.66, z - 0.08, -0.35, a, 0), 0x12151d);
-      for (let l = 0; l < 3; l++) b.box(0.22 - l * 0.05, 0.035, 0.018, mat(x, 0.67, z - 0.14 + l * 0.05, -0.35, a, 0), i % 2 ? mixHex(core, 0x7bacbc, 0.4) : 0x627594, 0.55);
+      b.box(0.36, 0.03, 0.26, mat(x, 0.54, z - 0.08, -0.35, a, 0), 0x12151d);
+      for (let l = 0; l < 3; l++) b.box(0.22 - l * 0.05, 0.035, 0.018, mat(x, 0.55, z - 0.14 + l * 0.05, -0.35, a, 0), i % 2 ? mixHex(core, 0x7bacbc, 0.4) : 0x627594, 0.55);
     }
   }
   // a small cluster of controls in front of the seat
-  b.box(0.3, 0.04, 0.2, mat(0, 0.68, 7.95, -0.35, 0, 0), 0x12151d);
-  b.box(0.05, 0.045, 0.05, mat(0.08, 0.7, 7.95, -0.35, 0, 0), core, 0.9);
+  b.box(0.3, 0.04, 0.2, mat(0, 0.56, 7.95, -0.35, 0, 0), 0x12151d);
+  b.box(0.05, 0.045, 0.05, mat(0.08, 0.58, 7.95, -0.35, 0, 0), core, 0.9);
 }
 
 // a box against a wall: from the front (x0, signed) back to the wall at its foot
@@ -373,11 +369,11 @@ const ROOMS = {
 // glass for every window, drawn after the fog
 function glass(H) {
   const pos = [], col = [], em = [];
-  const SEG = 28, z0 = H.aft(-7.7), z1 = H.zOf(10.6);
+  const ring = H.ring(28), z0 = H.aft(-7.7), z1 = H.zMax;
   const push = (P) => { for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...P[i]); col.push(0.55, 0.68, 0.74); em.push(1); } };
   for (let z = z0; z < z1; z += 0.6) {
-    for (let k = 0; k < SEG; k++) {
-      const a0 = (k / SEG) * TAU, a1 = ((k + 1) / SEG) * TAU, zb = Math.min(z + 0.6, z1);
+    for (let k = 0; k < ring.length - 1; k++) {
+      const a0 = ring[k], a1 = ring[k + 1], zb = Math.min(z + 0.6, z1);
       if (!H.isWindow((z + zb) / 2, (a0 + a1) / 2)) continue;
       push([H.hullPoint(z, a0, 0.93), H.hullPoint(zb, a0, 0.93), H.hullPoint(zb, a1, 0.93), H.hullPoint(z, a1, 0.93)]);
     }

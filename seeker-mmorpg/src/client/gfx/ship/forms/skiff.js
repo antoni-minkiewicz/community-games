@@ -1,6 +1,6 @@
-// The skiff's form: see index.js. A small grey boat carried by one dark orb that floats over
-// it, held only by a faint loop of amber light slung under its belly. The boat itself is
-// scraped together: salvage plates strapped on unevenly, and one outrigger on the left.
+// The skiff's form: see index.js. A small grey cut hull, scraped together: salvage plates
+// strapped on unevenly, the fins not a pair. Behind it, a dark cut stone hovers and trails
+// on a slack cord, as the Seeker's pack trails its back: all it carries is in there.
 
 // a patch of salvage plate on the hull, between z0..z1 and angles a0..a1, skewed by `skew`
 // (radians of angle per meter of z) so it sits crooked; `crack` lights its lower edge
@@ -39,7 +39,7 @@ function blade(b, kit, root0, root1, tip, tip2, thick, col, edge) {
 }
 
 export function build(H, look, kit) {
-  const { Builder, mat, v3, THREE, mixHex, TAU } = kit;
+  const { Builder, mat, THREE, mixHex } = kit;
   const Z = (z) => H.zOf(z);
   // the amber light: deep, so it stays amber when it glows
   const warm = 0xc8843c;
@@ -62,7 +62,7 @@ export function build(H, look, kit) {
     b.box(w * 1.4, 0.12, 0.1, mat(0, yc + 0.1, H.zMin - 0.02, 0, 0, 0.12), 0x262826);
   }
 
-  // ---- the fins: no tail fin (the orb rides there in the view), and the two side fins
+  // ---- the fins: no tail fin (the pack rides there in the view), and the two side fins
   // not a pair: the left one short and whole, the right one longer, patched at its tip ----
   const nav = [];
   blade(b, kit, H.hullPoint(Z(-3.4), -0.35), H.hullPoint(Z(-8.8), -0.35), [6.2, -1.2, Z(-10.0)], [5.0, -0.8, Z(-6.6)], 0.22, look.fin, look.edge);
@@ -70,46 +70,43 @@ export function build(H, look, kit) {
   blade(b, kit, [-5.6, -1.25, Z(-7.6)], [-6.6, -1.5, Z(-9.6)], [-7.75, -1.92, Z(-10.75)], [-7.0, -1.6, Z(-7.6)], 0.3, rust, look.rib);
   nav.push([6.2, -1.2, Z(-10.0)], [-7.8, -1.9, Z(-10.9)]);
 
-  // ---- the outrigger: one float on the left only, on two crooked struts ----
-  const ox = 8.2, oy = 1.1, oz = Z(-1.0), oL = 7.2, or = 0.68;
-  const tilt = 0.04; // it hangs a little nose down
-  const O = (dz, dy = 0) => [ox, oy + dy - dz * tilt, oz + dz];
-  b.cyl(or, or, oL, 8, mat(ox, oy, oz, Math.PI / 2 + tilt, 0, 0), look.side);
-  b.cone(or, 1.8, 8, mat(...O(oL / 2 + 0.9), Math.PI / 2 + tilt, 0, 0), look.seam);
-  b.cone(or, 1.1, 8, mat(...O(-oL / 2 - 0.55), -Math.PI / 2 + tilt, 0, 0), look.belly);
-  // a keel strip and a lit seam along its side
-  b.box(0.08, 0.16, oL + 1.2, mat(...O(0, -or), tilt, 0, 0), look.rib);
-  { const p = O(-0.4, -0.1); b.box(0.05, 0.06, oL * 0.7, mat(p[0] + or - 0.01, p[1], p[2], tilt, 0, 0), warm, 0.9); }
-  for (const [dz, hz, bend] of [[2.1, Z(1.6), 0.35], [-2.3, Z(-3.4), -0.2]]) {
-    // the strut: out from the hull's side, a kink, down to the float
-    const h = H.hullPoint(hz, 0.12, 0.98), f = O(dz, or * 0.8);
-    const mid = new THREE.Vector3((h[0] + f[0]) / 2 + 0.2, Math.max(h[1], f[1]) + 0.45, (h[2] + f[2]) / 2 + bend);
-    b.tube([v3(h), mid, v3(f)], 0.13, 5, look.rib);
-    // a strap round the float where it is tied
-    b.torus(or + 0.04, 0.06, 4, 10, mat(...O(dz), tilt, 0, 0), 0x262826);
+  // ---- the pack: a dark cut stone that hovers behind and over the tail and trails it, as
+  // a Seeker's pack trails its back, on a slack cord grown from the tail; a crack of amber
+  // light round its middle. What the skiff carries, it carries in there. ----
+  const pk = [0.4, 3.2, H.zMin - 3.6];
+  const pack = new Builder();
+  const PW = 1.5, PH = 1.15, PD = 1.9;
+  // two cut halves, a seam of light between them
+  for (const [y, h] of [[0.3, PH * 0.55], [-0.32, PH * 0.45]]) {
+    const g = new THREE.BoxGeometry(PW, h, PD);
+    // chamfer the corners: pull each corner in, so the block reads as cut stone
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), yy = pos.getY(i), z = pos.getZ(i);
+      if (Math.abs(x) > PW * 0.45 && Math.abs(z) > PD * 0.45) { pos.setX(i, x * 0.8); pos.setZ(i, z * 0.85); }
+      if (yy > 0 && y > 0) pos.setX(i, pos.getX(i) * 0.86);
+    }
+    pack.add(g, mat(0, y, 0), look.belly, 0, { flat: true });
   }
-
-  // ---- the stone: a dark orb above, and the loop of light it carries the boat in ----
-  const ob = new Builder();
-  const R = 2.0, oy0 = 7.6;
-  kit.eclipse(ob, R, [0, 0, 0], 0xe0a860, { face: [0, -0.15, -1], bright: 1.3 });
-  // the sling: a thin loop of amber light from the orb, round under the belly and back,
-  // a little narrower above the boat than below it, like a hanging cord
-  const loop = [], a = 5.95, yb = -1.25 - oy0, yt = -R * 0.2, yc = (yb + yt) / 2, bh = (yt - yb) / 2;
-  for (let k = 0; k <= 48; k++) {
-    const t = (k / 48) * TAU, c = Math.cos(t);
-    const x = a * Math.sin(t) * (1 - 0.18 * Math.max(0, -c * c * c));
-    loop.push(new THREE.Vector3(x, yc - bh * Math.cos(t), Math.sin(t * 2) * 0.18));
+  pack.box(PW * 0.9, 0.06, PD * 0.92, mat(0, 0.02, 0), warm, 1.2);
+  // a strap round it, and a ring on its front where the cord is tied
+  pack.box(PW + 0.08, PH * 0.9, 0.14, mat(0, 0, 0.35), 0x262826);
+  pack.torus(0.18, 0.05, 4, 10, mat(0, 0.2, PD / 2 + 0.06), look.rib);
+  // the cord: from a ring on the tail, sagging, up to the pack's front
+  const tail = [0, H.section(H.zMin + 0.3)[2] + 0.4, H.zMin + 0.1];
+  const front = [pk[0], pk[1] + 0.2, pk[2] + PD / 2 + 0.06];
+  const cord = [];
+  for (let k = 0; k <= 14; k++) {
+    const t = k / 14;
+    cord.push(new THREE.Vector3(tail[0] + (front[0] - tail[0]) * t, tail[1] + (front[1] - tail[1]) * t - Math.sin(t * Math.PI) * 0.9, tail[2] + (front[2] - tail[2]) * t));
   }
-  ob.tube(loop, 0.08, 4, warm, 0.75);
-  // a second, fainter thread beside it
-  const loop2 = loop.map((p, i) => new THREE.Vector3(p.x * 1.03, p.y - 0.1 * Math.sin((i / 48) * Math.PI), p.z + 0.32));
-  ob.tube(loop2, 0.035, 3, mixHex(warm, look.belly, 0.3), 0.45);
+  b.tube(cord, 0.05, 4, 0x262826);
+  b.torus(0.2, 0.06, 4, 10, mat(...tail), look.rib);
 
   return {
     still: b.build(),
-    floats: [{ geo: ob.build(), at: [0.2, oy0, Z(-1.2)], bob: 0.18, rate: 0.16, phase: 0 }],
-    nav: [...nav, O(oL / 2 + 1.7)],
+    floats: [{ geo: pack.build(), at: pk, bob: 0.12, rate: 0.2, phase: 0, spin: 0.0 }],
+    nav,
     core: false,
   };
 }

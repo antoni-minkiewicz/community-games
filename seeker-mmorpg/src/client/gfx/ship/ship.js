@@ -26,9 +26,10 @@ function hullGeometry(H, look) {
   for (let z = H.zMin; z < H.zMax; z += 0.72) zs.push(z);
   zs.push(H.zMax);
   const win = look.window ?? mixHex(0xcfdde4, 0xaf634b, 0.28);
+  const ring = H.ring(SEG);
   for (let i = 0; i < zs.length - 1; i++) {
-    for (let k = 0; k < SEG; k++) {
-      const a0 = (k / SEG) * TAU, a1 = ((k + 1) / SEG) * TAU;
+    for (let k = 0; k < ring.length - 1; k++) {
+      const a0 = ring[k], a1 = ring[k + 1];
       const z0 = zs[i], z1 = zs[i + 1];
       const p00 = H.hullPoint(z0, a0), p01 = H.hullPoint(z0, a1), p10 = H.hullPoint(z1, a0), p11 = H.hullPoint(z1, a1);
       const am = (a0 + a1) / 2, zm = (z0 + z1) / 2;
@@ -40,15 +41,39 @@ function hullGeometry(H, look) {
       const rim = Math.abs(s + 0.22) < 0.09;
       if (rim) col = look.rim;
       let em = rim && !w ? look.rimGlow || 0 : 0;
-      // the windows, from outside: dark glass with the cabin's warmth in it (they are large
-      // here, so they cannot glow as Low Pass's band does)
-      if (w) { col = mixHex(w === 'front' ? win : mixHex(win, 0x6c7983, 0.25), 0x181c20, 0.62); em = 0.18; }
+      // the windows, from outside: near black, as the inside of a hood is; the side panes
+      // keep a little of the cabin's warmth
+      if (w) { col = w === 'front' ? mixHex(look.belly, 0x050508, 0.6) : mixHex(mixHex(win, 0x6c7983, 0.25), 0x181c20, 0.66); em = w === 'front' ? 0 : 0.18; }
       // the door: a panel, its edges pale
       if (H.isDoor(zm, am)) col = H.isDoor(zm - 0.4, am) && H.isDoor(zm + 0.4, am) && H.isDoor(zm, am + 0.25) && H.isDoor(zm, am - 0.25) ? mixHex(look.side, look.belly, 0.5) : look.edge;
       b.quad(p00, p01, p11, p10, col, em);
     }
   }
+  visor(b, H, look);
   return b.build();
+}
+
+// The visor: one pale slit of light across the dark glass of the nose, as in the Seeker's
+// hood (the Codex: darkness inside the cowl and a single pale slit). It is where a level
+// plane cuts the glass: down the right side, round the tip, back up the left.
+export function visorLine(H, y) {
+  const side = [];
+  for (let z = H.zOf(5.6); z < H.zMax; z += 0.25) {
+    // the angle on the left where the hull is at height y (the hull's side, its upper half
+    // or its lower, whichever the plane meets)
+    let lo = -Math.PI / 2, hi = Math.PI / 2;
+    const top = H.hullPoint(z, hi, 1)[1], bot = H.hullPoint(z, lo, 1)[1];
+    if (y >= top || y <= bot) break;
+    for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (H.hullPoint(z, m, 1)[1] < y) lo = m; else hi = m; }
+    side.push(H.hullPoint(z, lo, 1.012));
+  }
+  const left = side.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+  const right = left.map((v) => new THREE.Vector3(-v.x, v.y, v.z)).reverse();
+  return [...right, ...left];
+}
+function visor(b, H, look) {
+  const pts = visorLine(H, look.visorY ?? 1.15);
+  if (pts.length > 3) b.tube(pts, 0.07, 4, look.visor ?? 0xe8f1f4, 2.4);
 }
 
 // The ribs: dark vines grown over the hull (the Seed's), flat bands, or plates and a crest.
@@ -83,7 +108,7 @@ function ribGeometry(H, look) {
     }
     b.tube(spine(H.zOf(-10.6), H.zOf(11.2), 30, (z) => v3(H.hullPoint(z, -Math.PI / 2, 1.02))), 0.12, 5, look.rib);
     b.tube(spine(H.zOf(-10.6), H.zOf(9.5), 30, (z) => v3(H.hullPoint(z, Math.PI / 2, 1.02))), 0.1, 5, look.rib);
-  } else {
+  } else if (look.ribs === 'plates') {
     // plates: a sawtooth crest down the spine, angled plates at the chines
     const z0 = H.zOf(-9.4);
     for (let z = z0; z < 3.2; z += 1.15) {
@@ -112,31 +137,6 @@ function blade(b, root0, root1, tip, tip2, thick, col, edge) {
   b.quad(up(B), dn(B), dn(Cc), up(Cc), edge);
 }
 
-// A moth's wing: an ellipse (scalloped) in a plane tilted up by `dih`, banded like a
-// moth's, an eye on it.
-function mothWing(b, sd, cx, cy, cz, rx, rz, dih, look) {
-  const R = 7, T = 36, pt = (r, t) => {
-    const e = 1 + 0.05 * Math.sin(t * 9);
-    const lx = Math.cos(t) * rx * r * e, lz = Math.sin(t) * rz * r * e;
-    return [cx + sd * lx * Math.cos(dih), cy + lx * Math.sin(dih), cz + lz];
-  };
-  const eye = (r, t) => Math.hypot(Math.cos(t) * r - 0.4, (Math.sin(t) * r * rz) / rx + 0.05);
-  const pale = mixHex(look.fin, look.rim, 0.55), dark = mixHex(look.fin, look.belly, 0.5);
-  for (let i = 0; i < R; i++) for (let k = 0; k < T; k++) {
-    const r0 = i / R, r1 = (i + 1) / R, t0 = (k / T) * TAU, t1 = ((k + 1) / T) * TAU;
-    const rm = (r0 + r1) / 2, d = eye(rm, (t0 + t1) / 2);
-    let col = rm < 0.3 ? dark : rm > 0.62 && rm < 0.76 ? pale : look.fin;
-    if (r1 > 0.99) col = dark;
-    if (d < 0.26) col = look.edge;
-    if (d < 0.19) col = 0x1a120d;
-    if (d < 0.1) col = lift(look.core, 0.2);
-    const em = d < 0.1 ? 0.9 : 0;
-    const A = pt(r0, t0), B = pt(r0, t1), C = pt(r1, t1), D = pt(r1, t0);
-    b.quad(A, B, C, D, col, em);
-    b.quad(A, D, C, B, col, em);
-  }
-}
-
 // The wings, by kind, and where their lights are.
 function finGeometry(H, look, withCore = true) {
   const b = new Builder();
@@ -158,17 +158,6 @@ function finGeometry(H, look, withCore = true) {
     }
     blade(b, H.hullPoint(Z(-7.4), Math.PI / 2), H.hullPoint(Z(-10.6), Math.PI / 2), [0, 6.2, Z(-13.4)], [0, 5.3, Z(-11.6)], 0.16, look.fin, look.edge);
     nav.push([0, 6.2, Z(-13.4)]);
-  } else if (look.fins === 'moth') {
-    for (const s of [-1, 1]) {
-      mothWing(b, s, s * 9.2, 2.1, Z(-2.2), 8.6, 5.6, 0.26, look);
-      mothWing(b, s, s * 7.0, 1.2, Z(-8.2), 6.2, 4.2, 0.14, look);
-      nav.push([s * 17.4, 4.3, Z(-2.2)]);
-      // feathered feelers over the nose
-      const pts = [];
-      for (let k = 0; k <= 16; k++) { const t = k / 16; pts.push(new THREE.Vector3(s * (0.25 + t * 1.9), 2.3 + t * 2.6 - t * t * 0.9, Z(9.6) + t * 3.2)); }
-      b.tube(pts, (t) => 0.07 * (1 - t * 0.5), 4, look.rib);
-      for (let k = 2; k < 16; k += 2) { const p = pts[k]; b.box(0.03, 0.45 * (1 - k / 20), 0.05, mat(p.x, p.y + 0.12, p.z - 0.1, -0.5, 0, s * 0.4), look.rib); }
-    }
   } else if (look.fins === 'delta') {
     // a kestrel's: a sharp delta, two tail fins canted out
     for (const s of [-1, 1]) {

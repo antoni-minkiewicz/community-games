@@ -3,8 +3,8 @@ import { rng } from '../math.js';
 // The ark's form: see index.js. A house that flies, hung like a gondola under a great dark
 // sphere: a small black moon well over the roof (clear of the garden's dome), held to the
 // hull on six cables, with mint light leaking from a few cracks in it. Round its middle a
-// halo of broken brass arcs turns slowly, where the old ring wing was. The lanterns still hang
-// under the belly, and the core still burns at the tail.
+// halo of broken brass arcs turns slowly, where the old ring wing was. The core still burns
+// at the tail.
 
 // a crack on the moon: a wandering line over its surface from direction `d`, lit
 function crack(b, kit, C, r, d, n, step, r0, glow) {
