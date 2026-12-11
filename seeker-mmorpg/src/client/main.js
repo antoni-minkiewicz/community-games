@@ -64,6 +64,14 @@ async function boot() {
   console.info(`content and map in ${Math.round(performance.now() - t0)} ms`);
   const strings = content.raw.strings, ui = strings.ui, map = content.map;
   const HOLLOW = hollowOf(map);
+  // The vat, from the map: where it stands, in tiles (its middle). It is by the camp.
+  const vatAt = (() => {
+    const name = content.opening?.vat, [sx, sy] = content.rules.start;
+    for (let r = 0; name && r <= 60; r++) for (let y = sy - r; y <= sy + r; y++) for (let x = sx - r; x <= sx + r; x++) {
+      if (Math.max(Math.abs(x - sx), Math.abs(y - sy)) === r && map.propNames[map.propAt(x, y)] === name) return [x + 0.5, y + 0.5];
+    }
+    return null;
+  })();
   document.title = strings.game;
   // The Dev page's places to go to, in tiles: the camp, each spirit's cairn, the creatures,
   // and the hollow that only a ship reaches. The rules set you down on open ground nearest.
@@ -72,9 +80,7 @@ async function boot() {
     const out = [['The fire', ...content.rules.start]];
     const at = (id) => content.spawns.find((s) => s.id === id);
     for (const [id, name] of [['ise', 'Warden Ise'], ['maro', 'Surveyor Maro'], ['tam', 'Tam'], ['fen', 'Fen']]) if (at(id)) out.push([name, at(id).x, at(id).y]);
-    const vat = map.propNames.indexOf('vat');
-    const v = vat > 0 ? map.prop.indexOf(vat) : -1;
-    if (v >= 0) out.push(['The vat', v % map.w, Math.floor(v / map.w)]);
+    if (vatAt) out.push(['The vat', Math.floor(vatAt[0]), Math.floor(vatAt[1])]);
     if (content.ships?.pad) out.push(['The landing pad', tile(content.ships.pad.x), tile(content.ships.pad.y)]);
     if (content.raw.opening?.arrive) out.push(['The boat', ...content.raw.opening.arrive]);
     content.opening?.spots.forEach((sp, c) => { if (sp) out.push([`${classes[c]?.name || 'A'} cairn`, tile(sp.x), tile(sp.y)]); });
@@ -748,8 +754,7 @@ async function boot() {
     for (const t of fleet.targets(x, y)) { const d = dist(x, y, t.x, t.y) - reach; if (d < bd) { bd = d; best = { fleet: t, x: t.x, y: t.y }; } }
     const tx = x >> SHIFT, ty = y >> SHIFT;
     for (let b = ty - 2; b <= ty + 2; b++) for (let a = tx - 2; a <= tx + 2; a++) {
-      if (a < 0 || b < 0 || a >= map.w || b >= map.h) continue;
-      const n = map.nodeAt[b * map.w + a];
+      const n = map.nodeIdAt(a, b);
       if (n < 0 || nodeUntil.has(n)) continue;
       const d = dist(x, y, mid(a), mid(b));
       if (d <= reach && d < bd) { bd = d; best = { node: n, x: mid(a), y: mid(b) }; }
@@ -768,12 +773,7 @@ async function boot() {
     else send([C.TAKE, 0, t.thing]);
   }
   input.onUse = () => { if (me?.known && fleet.use()) return; use(nearest()); };
-  // The vat, from the map: where it stands, in tiles (its middle).
-  const vatAt = (() => {
-    const name = content.opening?.vat;
-    for (let i = 0; name && i < map.w * map.h; i++) if (map.propNames[map.prop[i]] === name) return [(i % map.w) + 0.5, Math.floor(i / map.w) + 0.5];
-    return null;
-  })();
+
   // An ability from the bar (its slot, from 0): on what you fight, or the nearest creature it
   // reaches, or on yourself.
   function castSlot(i) {

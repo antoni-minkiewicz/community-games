@@ -1,8 +1,9 @@
 // The maps: the small one in the corner, which follows you, and the large one (M, or a click
 // on the small one), which lies over the world almost to its edges, as a traveller's chart
 // would. Both are drawn in the world's pixel: one pixel of either is one --u on screen, and the
-// ground is baked once per zoom (tiles of 1 to 8 pixels), shaded by the lie of the land, with
-// the trees, stones and shrubs as small shapes. Over it: you, the people, the creatures, and
+// ground is baked a chunk at a time per zoom (tiles of half a pixel to 8 pixels), shaded by the
+// lie of the land, with the trees, stones and shrubs as small shapes; far out, the land's own
+// fields draw the whole strip at once, with its rivers and roads, and its places are named. Over it: you, the people, the creatures, and
 // the quest trail (trail.js), with the followed quest in gold and an arrow at the small map's
 // edge when it is out of sight. On the large map a click sets your own mark, which the arrow
 // then follows; a click on a quest's place follows that quest.
@@ -54,65 +55,173 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
   let state = { x: W / 2, y: H / 2, yaw: 0, ents: [], quests: [], tracked: -1, givers: [], mark: null };
 
   // ---------------------------------------------------------------- the ground, baked
-  const heights = new Float32Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) heights[y * W + x] = heightAt(x + 0.5, y + 0.5);
-  const hAt = (x, y) => heights[Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))];
+  // The map is never drawn whole (the land's strip is 2 000 x 6 000 tiles): it is baked a chunk
+  // of 32 x 32 tiles at a time, per zoom, as a view asks for it, and the least recently used
+  // bakes are dropped past a budget of pixels. Far out (under half a pixel a tile) the land's
+  // own fields stand in, one picture of the whole strip at a pixel per 4 tiles, with its rivers,
+  // roads and the scar drawn over; nearer in, that picture lies under the chunks until each is
+  // baked, a few a frame.
+  const CH = 32, CW = Math.ceil(W / CH), CHH = Math.ceil(H / CH);
+  const land = map.land || null;
   const rgb = (c) => [c >> 16, (c >> 8) & 255, c & 255];
   const tileRgb = map.tileNames.map((n) => rgb(PAL[legend.tiles[n]?.color] ?? 0x808080));
-  const propName = (i) => map.propNames[map.prop[i]] || '';
-  const nodeIsDebris = (n) => content.nodeKinds[map.nodes.kind[n]].id !== 'shrub';
-  const bakes = new Map();
-  function bake(k) {
-    if (bakes.has(k)) return bakes.get(k);
+  const tileIdOf = Object.fromEntries(map.tileNames.map((n, i) => [n, i]));
+  // per legend character: its tile, its prop, and the kind of node on it
+  const charTile = new Uint8Array(128), charProp = new Array(128).fill(''), charNode = new Array(128).fill('');
+  for (const [c, d] of Object.entries(legend.chars)) {
+    const i = c.charCodeAt(0);
+    charTile[i] = tileIdOf[d.tile] | 0; charProp[i] = d.prop || ''; charNode[i] = d.node || '';
+  }
+  const isWater = map.tileNames.map((n) => n === 'water' || n === 'shallows');
+  // the ground's height in metres under tile (x, y): from the land's field, or the page's own
+  const T = land ? land.T : 16;
+  function landHeight(x, y) {
+    const fx = (x + map.ox) / T - 0.5, fy = (y + map.oy) / T - 0.5, N = land.N;
+    const ix = Math.max(0, Math.min(N - 2, Math.floor(fx))), iy = Math.max(0, Math.min(N - 2, Math.floor(fy)));
+    const u = Math.max(0, Math.min(1, fx - ix)), v = Math.max(0, Math.min(1, fy - iy)), h = land.height;
+    const a = h[iy * N + ix], b = h[iy * N + ix + 1], c = h[(iy + 1) * N + ix], d = h[(iy + 1) * N + ix + 1];
+    return ((a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v) / 16 - 512;
+  }
+  const hAt = land ? landHeight : (x, y) => heightAt(Math.max(0, Math.min(W - 1, x)) + 0.5, Math.max(0, Math.min(H - 1, y)) + 0.5);
+  // the Codex's muted look: a little toward the night, a little greyer
+  const shade = (d, o, [r, gg, b], f) => {
+    const l = (r + gg + b) / 3;
+    d[o] = (r * 0.75 + l * 0.25) * 0.72 * f; d[o + 1] = (gg * 0.75 + l * 0.25) * 0.72 * f; d[o + 2] = (b * 0.75 + l * 0.25) * 0.76 * f; d[o + 3] = 255;
+  };
+  // light from the north west: a slope facing it is brighter. Real land is steep, so the
+  // difference is taken over a span of tiles that grows as the picture shrinks.
+  const lit = (x, y, span) => Math.max(0.55, Math.min(1.35, 1 + ((hAt(x - span, y - span) - hAt(x + span, y + span)) * 0.06) / Math.max(1, span * (land ? 1.5 : 1))));
+
+  // One chunk at k pixels a tile (k of 1/2 takes every other tile, a tree among the four darkening it).
+  function bakeChunk(cx, cy, k) {
+    const ch = map.chars(cx, cy), x0 = cx * CH, y0 = cy * CH;
+    const step = k < 1 ? Math.round(1 / k) : 1, px = k < 1 ? 1 : k, S = (CH / step) * px;
     const c = document.createElement('canvas');
-    c.width = W * k; c.height = H * k;
-    const g = c.getContext('2d'), img = g.createImageData(W * k, H * k), d = img.data;
-    const put = (px, py, [r, gg, b], f = 1) => {
-      if (px < 0 || py < 0 || px >= W * k || py >= H * k) return;
-      const o = (py * W * k + px) * 4;
-      // the Codex's muted look: a little toward the night, a little greyer
-      const l = (r + gg + b) / 3;
-      d[o] = (r * 0.75 + l * 0.25) * 0.72 * f; d[o + 1] = (gg * 0.75 + l * 0.25) * 0.72 * f; d[o + 2] = (b * 0.75 + l * 0.25) * 0.76 * f; d[o + 3] = 255;
-    };
-    for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
-      const i = ty * W + tx, base = tileRgb[map.tile[i]];
-      // light from the north west: a slope facing it is brighter
-      const slope = (hAt(tx - 1, ty - 1) - hAt(tx + 1, ty + 1)) * 0.06;
-      const lit = Math.max(0.55, Math.min(1.35, 1 + slope));
-      const water = map.tileNames[map.tile[i]] === 'water' || map.tileNames[map.tile[i]] === 'shallows';
-      for (let j = 0; j < k; j++) for (let a = 0; a < k; a++) {
-        const px = tx * k + a, py = ty * k + j, n = hash(px, py);
-        let f = lit * (0.94 + n * 0.12);
-        if (water && k >= 2 && hash(px >> 1, py) < 0.05) f *= 1.25; // a ripple
-        put(px, py, base, f);
+    c.width = S; c.height = S;
+    const g = c.getContext('2d'), img = g.createImageData(S, S), d = img.data;
+    const put = (x, y, col, f) => { if (x >= 0 && y >= 0 && x < S && y < S) shade(d, (y * S + x) * 4, col, f); };
+    for (let ty = 0; ty < CH; ty += step) for (let tx = 0; tx < CH; tx += step) {
+      const t = ch[ty * CH + tx], tile = charTile[t], f0 = lit(x0 + tx, y0 + ty, step);
+      let base = tileRgb[tile], dark = false;
+      if (step > 1) for (let j = 0; j < step; j++) for (let a = 0; a < step; a++) if (charProp[ch[(ty + j) * CH + tx + a]] === 'pine') dark = true;
+      if (dark) base = rgb(PAL.moss2);
+      for (let j = 0; j < px; j++) for (let a = 0; a < px; a++) {
+        const X = (tx / step) * px + a, Y = (ty / step) * px + j, gx = x0 * k + X, gy = y0 * k + Y, n = hash(gx, gy);
+        let f = f0 * (0.94 + n * 0.12) * (dark ? 0.85 : 1);
+        if (isWater[tile] && px >= 2 && hash(gx >> 1, gy) < 0.05) f *= 1.25; // a ripple
+        put(X, Y, base, f);
       }
     }
-    // what stands on the ground, over it
-    const disc = (cx, cy, r, color, f = 1) => {
-      for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
-        if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r) put(x, y, color, f * (0.95 + hash(x, y) * 0.1));
+    if (k >= 1) {
+      // what stands on the ground, over it
+      const disc = (cx2, cy2, r, color, f = 1) => {
+        for (let y = Math.floor(cy2 - r); y <= cy2 + r; y++) for (let x = Math.floor(cx2 - r); x <= cx2 + r; x++) {
+          if ((x + 0.5 - cx2) ** 2 + (y + 0.5 - cy2) ** 2 <= r * r) put(x, y, color, f * (0.95 + hash(x + x0 * k, y + y0 * k) * 0.1));
+        }
+      };
+      for (let i = 0; i < CH * CH; i++) {
+        const t = ch[i], p = charProp[t], node = charNode[t];
+        if (!p && !node) continue;
+        const cx2 = ((i & 31) + 0.5) * k, cy2 = ((i >> 5) + 0.5) * k;
+        if (node) disc(cx2, cy2, Math.max(0.6, k * 0.3), rgb(node !== 'shrub' ? PAL.stone5 : PAL.berry), 1.25);
+        else if (p === 'pine') {
+          const r = Math.max(0.6, k * 0.55);
+          if (k >= 3) disc(cx2 + 1, cy2 + 1, r, rgb(PAL.stone0), 1); // its shadow
+          disc(cx2, cy2, r, rgb(PAL.moss2), 0.85);
+          if (k >= 3) put(Math.floor(cx2 - r / 2), Math.floor(cy2 - r / 2), rgb(PAL.moss6), 0.9);
+        } else if (p === 'boulder') disc(cx2, cy2, Math.max(0.6, k * 0.4), rgb(PAL.stone4), 1.1);
+        else if (p === 'fire') disc(cx2, cy2, Math.max(0.6, k * 0.3), rgb(PAL.ember), 1.5);
+        else disc(cx2, cy2, Math.max(0.6, k * 0.38), rgb(PAL.stone2), 1.2);
       }
-    };
-    for (let i = 0; i < W * H; i++) {
-      const p = propName(i);
-      if (!p) continue;
-      const cx = (i % W + 0.5) * k, cy = (Math.floor(i / W) + 0.5) * k;
-      if (p === 'pine') {
-        const r = Math.max(0.6, k * 0.55);
-        if (k >= 3) disc(cx + 1, cy + 1, r, rgb(PAL.stone0), 1); // its shadow
-        disc(cx, cy, r, rgb(PAL.moss2), 0.85);
-        if (k >= 3) put(Math.floor(cx - r / 2), Math.floor(cy - r / 2), rgb(PAL.moss6), 0.9);
-      } else if (p === 'boulder') disc(cx, cy, Math.max(0.6, k * 0.4), rgb(PAL.stone4), 1.1);
-      else if (p === 'fire') disc(cx, cy, Math.max(0.6, k * 0.3), rgb(PAL.ember), 1.5);
-      else disc(cx, cy, Math.max(0.6, k * 0.38), rgb(PAL.stone2), 1.2);
-    }
-    for (let n = 0; n < map.nodes.x.length; n++) {
-      const cx = (map.nodes.x[n] + 0.5) * k, cy = (map.nodes.y[n] + 0.5) * k;
-      disc(cx, cy, Math.max(0.6, k * 0.3), rgb(nodeIsDebris(n) ? PAL.stone5 : PAL.berry), 1.25);
     }
     g.putImageData(img, 0, 0);
-    bakes.set(k, c);
     return c;
+  }
+  const bakes = new Map(); // `${k} ${cx},${cy}` -> canvas, the most recently used last
+  let baked = 0; // pixels held
+  const BUDGET = 12e6;
+  function chunkAt(cx, cy, k, make) {
+    const key = `${k} ${cx},${cy}`;
+    let c = bakes.get(key);
+    if (c) { bakes.delete(key); bakes.set(key, c); return c; }
+    if (!make) return null;
+    c = bakeChunk(cx, cy, k);
+    bakes.set(key, c); baked += c.width * c.height;
+    for (const [old, oc] of bakes) { if (baked <= BUDGET) break; bakes.delete(old); baked -= oc.width * oc.height; }
+    return c;
+  }
+  // The ground of a view where tile (x, y) is at (ox + x * k, oy + y * k), on a w x h canvas.
+  // Chunks not yet baked are baked until `ms` is spent; true if any are still missing.
+  function drawGround(g, ox, oy, k, w, h, ms) {
+    const until = performance.now() + ms;
+    const a = Math.max(0, Math.floor(-ox / k / CH)), b = Math.min(CW - 1, Math.floor((w - ox) / k / CH));
+    const c0 = Math.max(0, Math.floor(-oy / k / CH)), c1 = Math.min(CHH - 1, Math.floor((h - oy) / k / CH));
+    const s = CH * k;
+    let missing = false;
+    // nearest the middle first, so the place looked at fills in first
+    const mx = (w / 2 - ox) / k / CH, my = (h / 2 - oy) / k / CH, list = [];
+    for (let cy = c0; cy <= c1; cy++) for (let cx = a; cx <= b; cx++) list.push([cx, cy, (cx - mx) ** 2 + (cy - my) ** 2]);
+    list.sort((p, q) => p[2] - q[2]);
+    for (const [cx, cy] of list) {
+      const c = chunkAt(cx, cy, k, performance.now() < until);
+      if (c) g.drawImage(c, Math.round(ox + cx * s), Math.round(oy + cy * s), Math.round(s), Math.round(s));
+      else missing = true;
+    }
+    return missing;
+  }
+
+  // The whole strip from the land's fields: a pixel per OV tiles. Only on the land.
+  const OV = 4;
+  // the ground classes as the chunk function draws them (src/sim/land/chunk.js, GROUND_CHAR)
+  const GROUND_CHAR = {
+    'deep sea': '~', sea: '~', sand: ':', 'tidal flat': ';', marsh: '%', moss: ',', 'fog pines': '.',
+    'open pines': '.', burn: 'a', 'burn edge': '.', 'hot ground': 'h', heather: 'e', 'tree line': 'e',
+    scree: 'x', snow: 's', rock: '#', river: ',', lake: '~', ash: 'a', salt: '$', ice: 'i',
+  };
+  const WOODS = { 'fog pines': 0.55, 'open pines': 0.3, 'burn edge': 0.15, 'tree line': 0.15 };
+  let overview = null;
+  function makeOverview() {
+    if (overview || !land) return overview;
+    const w = Math.ceil(W / OV), h = Math.ceil(H / OV), N = land.N;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d'), img = g.createImageData(w, h), d = img.data;
+    const cls = land.fields.ground.map((name) => {
+      const def = legend.chars[GROUND_CHAR[name] || '.'];
+      return { col: tileRgb[tileIdOf[def?.tile] | 0], wood: WOODS[name] || 0 };
+    });
+    const tree = rgb(PAL.moss2);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const tx = x * OV + OV / 2, ty = y * OV + OV / 2;
+      const ix = Math.max(0, Math.min(N - 1, Math.floor((tx + map.ox) / T))), iy = Math.max(0, Math.min(N - 1, Math.floor((ty + map.oy) / T)));
+      const k = cls[land.ground[iy * N + ix]] || cls[0], wood = hash(x, y) < k.wood;
+      shade(d, (y * w + x) * 4, wood ? tree : k.col, lit(tx, ty, OV) * (0.94 + hash(x * 7, y * 3) * 0.12) * (wood ? 0.85 : 1));
+    }
+    g.putImageData(img, 0, 0);
+    // the lines: rivers, the scar, the roads, in map pixels of the picture
+    const line = (pts, wTiles, color) => {
+      g.strokeStyle = color; g.lineWidth = Math.max(1, wTiles / OV); g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath();
+      pts.forEach(([lx, ly], i) => { const X = (lx - map.ox) / OV, Y = (ly - map.oy) / OV; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); });
+      g.stroke();
+    };
+    const L = land.lines || {};
+    if (L.scar?.pts) line(L.scar.pts, L.scar.w, css(PAL[legend.tiles.ash?.color] ?? 0x8a8a8a));
+    for (const r of L.rivers || []) line(r.pts, Math.max(r.w, OV), css(PAL[legend.tiles.water?.color] ?? 0x3a4a6a));
+    for (const r of L.roads || []) line(r.pts, Math.max(r.w, OV * 0.75), css(PAL[legend.tiles.road?.color ?? legend.tiles.path?.color] ?? 0x8a7a5a));
+    overview = c;
+    return c;
+  }
+  // The ground at any zoom: the overview far out, chunks nearer in (over the overview until baked).
+  // Past the map's edge nothing is drawn. True while chunks are still to bake.
+  function ground(g, ox, oy, k, w, h, ms) {
+    g.save();
+    g.beginPath(); g.rect(ox, oy, W * k, H * k); g.clip();
+    const ov = makeOverview();
+    if (ov) g.drawImage(ov, ox, oy, ov.width * OV * k, ov.height * OV * k);
+    const missing = k >= 0.5 ? drawGround(g, ox, oy, k, w, h, ms) : false;
+    g.restore();
+    return missing;
   }
 
   // ---------------------------------------------------------------- drawing, in pixels
@@ -205,7 +314,7 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
     g.imageSmoothingEnabled = false;
     g.fillStyle = DARK; g.fillRect(0, 0, MINI, MINI);
     const ox = Math.round(MINI / 2 - state.x * k), oy = Math.round(MINI / 2 - state.y * k);
-    g.drawImage(bake(k), ox, oy);
+    ground(g, ox, oy, k, MINI, MINI, 30);
     overlay(g, ox, oy, k, false);
     // the followed place, when it is out of sight: an arrow at the edge, pointing to it
     const t = trackedTarget();
@@ -223,6 +332,13 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
   $('miniOut').onclick = (e) => { e.stopPropagation(); zoomMini(-1); };
   $('miniKey').hidden = !!words.touch; $('miniWord').textContent = words.map;
   $('miniOpen').onclick = () => open();
+
+  // The places named on the large map: a mark each (words.places may give other names).
+  const places = words.places || [
+    ['start.fire', 'The settlement'], ['wreck.door', 'The wreck'], ['ferry.quay', 'Ferry'], ['ford.cairn', 'The ford'],
+    ['fogroad.hut', 'The fog road'], ['village.well', 'The empty village'], ['hull.camp', 'The hull field'], ['kiln.gate', 'Kiln'],
+    ['hut.door', 'The last hut'], ['fogtop.cairn', 'The fog top'], ['watch.gate', 'The Watch'],
+  ];
 
   // ---------------------------------------------------------------- the large map
   const box = $('atlas'), big = $('atlasMap'), bg = big.getContext('2d'), wrap = $('atlasWrap'), tags = $('atlasTags'), side = $('atlasQuests');
@@ -243,19 +359,25 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
     const t = document.createElement('span'); t.textContent = text;
     return [c, t];
   }));
-  let view = { x: W / 2, y: H / 2, k: 3 }, fit = 3, isOpen = false, drag = null, hover = null;
+  // the zooms, in pixels a tile: far out only on the land, whose fields draw the whole strip
+  const ZOOMS = (land ? [1 / 16, 1 / 8, 1 / 4] : []).concat([1 / 2, 1, 2, 3, 4, 6, 8]);
+  const zoomStep = (k, d) => ZOOMS[Math.max(ZOOMS.indexOf(fit), Math.min(ZOOMS.length - 1, ZOOMS.indexOf(k) + d))];
+  let view = { x: W / 2, y: H / 2, k: 3 }, fit = 3, isOpen = false, drag = null, hover = null, pending = false;
   const unit = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 3;
   function size() {
     const u = unit();
     big.width = Math.max(40, Math.floor(wrap.clientWidth / u)); big.height = Math.max(40, Math.floor(wrap.clientHeight / u));
     big.style.width = big.width * u + 'px'; big.style.height = big.height * u + 'px';
-    fit = Math.max(1, Math.floor(Math.min(big.width / W, big.height / H)));
+    // the nearest zoom at which the whole map fits, or the farthest there is
+    const whole = Math.min(big.width / W, big.height / H);
+    fit = ZOOMS.filter((k) => k <= whole).pop() ?? ZOOMS[0];
   }
   function open() {
     if (isOpen) return;
     isOpen = true; box.hidden = false;
     size();
-    view = { x: state.x, y: state.y, k: Math.min(8, fit + 1) };
+    // a small map opens a step past whole; the land opens on the country round you
+    view = { x: state.x, y: state.y, k: land ? Math.max(fit, 2) : zoomStep(fit, 1) };
     clampView(); drawBig(); drawSide();
     onOpen?.(true);
   }
@@ -275,7 +397,7 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
     // the fog past the land's edge, hatched
     g.fillStyle = '#0b0d13';
     for (let y = 0; y < big.height; y += 2) for (let x = (y >> 1) % 2 * 2; x < big.width; x += 4) g.fillRect(x, y, 1, 1);
-    g.drawImage(bake(k), ox, oy);
+    pending = ground(g, ox, oy, k, big.width, big.height, 8);
     g.strokeStyle = '#29303e'; g.lineWidth = 1; g.strokeRect(ox - 0.5, oy - 0.5, W * k + 1, H * k + 1);
     overlay(g, ox, oy, k, true);
     drawTags(ox, oy, k);
@@ -289,6 +411,8 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
       if (e.downAt || !kk?.talk) continue;
       list.push(['npc', e.name, e.rx, e.ry]);
     }
+    // the strip's places, by their marks, once the map is far enough out to want them
+    if (k <= 1) for (const [m, name] of places) if (map.marks?.[m]) list.push(['place', name, map.marks[m][0] + 0.5, map.marks[m][1] + 0.5]);
     if (tracked) list.unshift(['goal', tracked.name, tracked.x, tracked.y]);
     if (hover) list.unshift(['hover', hover.name, hover.x, hover.y]);
     const key = list.map((t) => t.join(',')).join('|') + ox + ',' + oy + ',' + k;
@@ -355,7 +479,7 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
     }
     const tx = Math.floor(x), ty = Math.floor(y);
     if (tx >= 0 && ty >= 0 && tx < W && ty < H) {
-      const n = map.nodeAt[ty * W + tx];
+      const n = map.nodeIdAt(tx, ty);
       if (n >= 0) return { name: words.node(map.nodes.kind[n]), x: tx + 0.5, y: ty + 0.5 };
     }
     return null;
@@ -392,7 +516,7 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
   big.addEventListener('wheel', (e) => {
     e.preventDefault();
     const p = toTile(e), k0 = view.k;
-    view.k = Math.max(fit, Math.min(8, view.k + (e.deltaY < 0 ? 1 : -1)));
+    view.k = zoomStep(view.k, e.deltaY < 0 ? 1 : -1);
     if (view.k === k0) return;
     // keep the tile under the pointer where it is
     view.x = p[0] - (p[0] - view.x) * k0 / view.k; view.y = p[1] - (p[1] - view.y) * k0 / view.k;
@@ -411,7 +535,7 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
     update(s) {
       state = s;
       if (frames++ % 6 === 0) drawMini();
-      if (isOpen && frames % 2 === 0) { drawBig(); drawSide(); }
+      if (isOpen && (frames % 2 === 0 || pending)) { drawBig(); drawSide(); }
     },
     open, close, toggle, drawMini,
     get isOpen() { return isOpen; },

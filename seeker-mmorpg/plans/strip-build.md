@@ -10,8 +10,8 @@ Where it disagrees with land.md on a detail of format, this file is the newer on
 | --- | --- | --- |
 | 1. The whole land and the atlas | Yes | Touches nothing else |
 | 2. The new start with the horizon | Yes: a 512 x 512 window of the true land, the settlement as a stamp, the far mesh | |
-| 3. Chunks on demand | **No** | Waits for opening-gameplay's `scene.js` work to be merged, as strip.md says |
-| 4. Roads, the scar, Ferry, Kiln, the Watch, growth, ranges | Yes, as data and in the chunk function. Only what falls in the window can be walked | |
+| 3. Chunks on demand | Yes: the whole strip is the map (`src/sim/land/landmap.js`), made a chunk at a time; the scene draws by chunk at real height (`src/client/gfx/terrain.js`) | The nodes and creature homes are numbered from `content/land/world/strip.json` (`node tools/strip-index.mjs`) |
+| 4. Roads, the scar, Ferry, Kiln, the Watch, growth, ranges | Yes, and all of it can be walked to from the landing | |
 | "More to choose from" | **No** | Offers, not approved |
 
 ## Coordinates

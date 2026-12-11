@@ -232,8 +232,16 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
     for (const b of benches) if (dist(x, y, b[0], b[1]) <= sh.benchReach) out.push({ x: b[0], y: b[1], label: ui.shipBench, go: () => openHangar(true) });
     return out;
   }
+  // The benches: by the landing pad (its mark), or anywhere on a small map without marks. The
+  // land is never looked over whole.
   const benches = [];
-  for (let i = 0; i < content.map.w * content.map.h; i++) if (content.map.propNames[content.map.prop[i]] === 'bench') benches.push([(i % content.map.w) * UNIT + UNIT / 2, ((i / content.map.w) | 0) * UNIT + UNIT / 2]);
+  {
+    const map = content.map, isBench = (x, y) => map.propNames[map.propAt(x, y)] === 'bench';
+    const pad = map.marks?.['settle.pad'];
+    const add = (x, y) => benches.push([x * UNIT + UNIT / 2, y * UNIT + UNIT / 2]);
+    if (pad) { for (let y = pad[1] - 30; y <= pad[1] + 30; y++) for (let x = pad[0] - 30; x <= pad[0] + 30; x++) if (isBench(x, y)) add(x, y); }
+    else if (map.w * map.h < 300000) { for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (isBench(x, y)) add(x, y); }
+  }
 
   // Walking through a landed ship's hull is not allowed (for your own steps: units).
   function blocked(x, y) {
@@ -384,10 +392,11 @@ export function createFleet({ scene, content, send, input, panels, strings, audi
       const [r] = atSeat ? input.axes() : [0];
       const boosting = atSeat && input.axes()[1] > 0.5;
       const climb = atSeat ? (input.down('Space') ? 1 : 0) - (input.down('ShiftLeft') || input.down('ShiftRight') ? 1 : 0) : 0;
-      // the fog past the land is too thick: the ship turns home by itself
-      const cx = (content.map.w / 2) * M, cz = (content.map.h / 2) * M, far = Math.hypot(s.x - cx, s.z - cz);
+      // the fog past the map's edge is too thick: well out past it, the ship turns back by itself
+      // toward the nearest point of the map
+      const cx = clamp(s.x, 0, content.map.w * M), cz = clamp(s.z, 0, content.map.h * M), far = Math.hypot(s.x - cx, s.z - cz);
       let steer = r;
-      if (far > 360) {
+      if (far > 250) {
         const home = Math.atan2(cx - s.x, cz - s.z), d = angleDelta(s.heading, home);
         steer = clamp(-d * 2, -1, 1);
         if (now - warned > 6000) { warned = now; say(ui.tooFarOut); }
