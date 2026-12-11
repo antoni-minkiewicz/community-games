@@ -22,6 +22,8 @@ import { createTerrain } from './terrain.js';
 import { LAMP_LIGHT } from './models.js';
 import { createPerf } from './perf.js';
 import { createHorizon, GIANTS } from './horizon.js';
+import { createFar, SIGHTS } from './far.js';
+import { createShell, SHELL_REACH } from './shell.js';
 import { setFogTop } from './fog.js';
 import { createStudio, STUDIO_Y } from './studio.js';
 
@@ -56,6 +58,23 @@ export function createScene(canvas, content) {
   const flames = { material: terrain.flames };
   const solid = worldMaterial();
   lap('terrain');
+  // past it, as far as the menu's "how far you see" says, the far land (gfx/far.js), and
+  // under all of it the wood shell to 6 km (gfx/shell.js), there from the first frame
+  const far = createFar({ map, scene, M });
+  const shell = map.land ? createShell({ land: map.land, legend, ox: map.ox, oy: map.oy, M }) : null;
+  if (shell) { shell.visible = false; back.scene.add(shell); far.stands((rgba, n) => shell.setStands(rgba, n)); }
+  lap('shell');
+  let sightWant = 'near';
+  // the sight chosen, stepped back as many steps as auto has stepped it (pixel.js, adapt)
+  function applySight() {
+    const i = SIGHTS.indexOf(sightWant), now = SIGHTS[Math.max(0, i - (pixel.pixels === 'auto' ? pixel.back || 0 : 0))];
+    far.setSight(now);
+    if (shell) shell.visible = now !== 'near';
+    horizonMesh?.sink(shell?.visible ? SHELL_REACH - 100 : HOLE_M);
+    camera.far = Math.max(2500, far.reach + 400);
+    camera.updateProjectionMatrix();
+  }
+  pixel.onSight = applySight;
   console.log(`scene for a ${W} x ${H} map set up in ms: ${laps.join(', ')}`);
   // A faint ring on the ground under what E would use.
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 24).rotateX(-Math.PI / 2), glowMaterial(0xd6edf5, { transparent: true, opacity: 0.6, depthWrite: false, fog: 0.3 }));
@@ -430,6 +449,7 @@ export function createScene(canvas, content) {
 
   const perf = createPerf(pixel.renderer, t0);
   let lastTime = 0;
+  const facing = new THREE.Vector3();
   function render(time, things) {
     const dt = lastTime ? time - lastTime : 16;
     lastTime = time;
@@ -442,7 +462,10 @@ export function createScene(canvas, content) {
     const k = Math.min(1, Math.max(0, (above - 8) / 30)), want = EXPOSURE + (EXPOSURE_AIR - EXPOSURE) * k * k * (3 - 2 * k);
     U.uExposure.value += (want - U.uExposure.value) * Math.min(1, dt / 600);
     sky.position.copy(camera.position);
-    terrain.update(camera.position);
+    camera.getWorldDirection(facing);
+    terrain.update(camera.position, facing);
+    far.update(camera.position, facing);
+    if (shell?.visible) { shell.follow(camera.position); shell.hole(...far.shellHole()); }
     horizonMesh?.follow(camera.position);
     const flick = 1 + 0.18 * Math.sin(time * 0.013) + 0.1 * Math.sin(time * 0.031);
     if (flames) flames.material.uniforms.uTint.value.setHex(PAL.ember).multiplyScalar(flick);
@@ -461,12 +484,15 @@ export function createScene(canvas, content) {
     pixel.adapt(dt, time);
   }
 
-  // the menu's video settings: { pixels, hud, cap } for the pixel renderer, fov in degrees
-  function settings({ fov, giants, ...px }) {
+  // the menu's video settings: { pixels, hud, cap } for the pixel renderer, fov in degrees,
+  // sight: how far you see (gfx/far.js, SIGHTS)
+  function settings({ fov, giants, sight, ...px }) {
     if (fov) menuFov = fov;
     if (fov && fov !== camera.fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (giants !== undefined) { showGiants = giants; horizonMesh?.setGiants(giants); }
     pixel.set(px);
+    if (sight && SIGHTS.includes(sight)) { sightWant = sight; pixel.sights = SIGHTS.indexOf(sight); pixel.back = Math.min(pixel.back || 0, pixel.sights); }
+    applySight();
   }
 
   // Looking from a point at a point (meters), for the ships; fov in degrees (null: the menu's).
@@ -490,7 +516,7 @@ export function createScene(canvas, content) {
   let horizonMesh = null, showGiants = GIANTS;
   function horizon(land) {
     if (horizonMesh) back.scene.remove(horizonMesh);
-    horizonMesh = createHorizon({ ...land, giants: showGiants, hole: HOLE_M });
+    horizonMesh = createHorizon({ ...land, giants: showGiants, hole: shell?.visible ? SHELL_REACH - 100 : HOLE_M });
     back.scene.add(horizonMesh);
   }
   const isCritter = (look) => !!CRITTERS[look];

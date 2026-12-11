@@ -155,7 +155,7 @@ async function boot() {
   const settings = loadSettings();
   let helperWas; // the quest helper (arrow, beam, quest marks on the maps), to say when it changes
   const applySettings = (st) => {
-    scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov, giants: st.giants });
+    scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov, giants: st.giants, sight: st.sight });
     $('world').style.filter = st.bright === 1 ? '' : `brightness(${st.bright})`;
     document.body.classList.toggle('nohud', !st.hudOn);
     if (panels && helperWas !== undefined && helperWas !== st.helper) panels.note(st.helper ? (ui.helperOn || 'Quest helper on') : (ui.helperOff || 'Quest helper off: G turns it back on'));

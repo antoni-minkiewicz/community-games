@@ -45,6 +45,9 @@ const BUILD_MS = 7; // time a frame may spend making chunks
 const GROUND_LOD = [110, 230];
 // and the trees in full, simpler, and far (one draw for the chunk's trees, gfx/far.js)
 const TREE_LOD = [55, 140];
+// and the small things on the ground: past this they are under a pixel or two
+const SMALL_M = 200;
+const TALL_PROPS = new Set(['pylon', 'tower', 'beacon', 'rib', 'tied pine']);
 
 const hash = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -382,7 +385,10 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     const chars = charsOf(cx, cy), x0 = cx * CHUNK, z0 = cy * CHUNK;
     const group = new THREE.Group();
     const field = shoreField(cx, cy);
-    const ch = { cx, cy, group, field, ground: null, groundStep: 0, trees: [], far: null, treeLod: -1, trunks: new Map(), fires: [], nodes: [], tall: new Uint8Array(CHUNK * CHUNK), lo: 0, hi: 0 };
+    // the small things (props under 8 m, shrubs and salvage), not drawn past SMALL_M
+    const small = new THREE.Group();
+    group.add(small);
+    const ch = { cx, cy, group, small, field, ground: null, groundStep: 0, trees: [], far: null, treeLod: -1, trunks: new Map(), fires: [], nodes: [], tall: new Uint8Array(CHUNK * CHUNK), lo: 0, hi: 0 };
     // how high the chunk's ground lies, for how far it is from an eye over it
     ch.lo = Infinity; ch.hi = -Infinity;
     for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) { const h = Math.max(-1, landH(x0 + i * 8, z0 + j * 8)); ch.lo = Math.min(ch.lo, h); ch.hi = Math.max(ch.hi, h); }
@@ -441,7 +447,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     for (const [prop, list] of models) {
       for (const [geo, material, place, only] of MODELS[prop]) {
         const mine = only ? list.filter(([x, y]) => only(x, y)) : list;
-        if (mine.length) group.add(instanced(geo, material, mine, prop === 'boat' ? (x, y) => ({ ...place(x, y), ground: boatY(x, y) }) : place));
+        if (mine.length) (TALL_PROPS.has(prop) ? group : small).add(instanced(geo, material, mine, prop === 'boat' ? (x, y) => ({ ...place(x, y), ground: boatY(x, y) }) : place));
       }
       if (prop === 'fire') for (const [x, y] of list) ch.fires.push(new THREE.Vector3((x + 0.5) * M, groundY(x + 0.5, y + 0.5) + 1.1, (y + 0.5) * M));
       // a lit lamp gives a little cold light of its own
@@ -466,7 +472,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
         mesh.setColorAt(n, col.setHex(base).multiplyScalar(0.88 + 0.22 * hash(x + 5, y)));
       });
       mesh.computeBoundingSphere();
-      group.add(mesh);
+      (def.h > 8 ? group : small).add(mesh);
     }
     // built raised tiles (hull, wall): a box a tile wide on each, its top a little uneven
     // (gfx/built/: each kind of tile its own maker, plain boxes for one without)
@@ -478,7 +484,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
     // shrubs and salvage
     for (const n of ch.nodes) {
       const x = map.nodes.x[n], y = map.nodes.y[n], kind = kindName(n), turn = hash(x, y) * 6;
-      const at = (m, dy = 0) => { m.position.set((x + 0.5) * M, groundY(x + 0.5, y + 0.5) + dy, (y + 0.5) * M); m.rotation.y = turn; group.add(m); return m; };
+      const at = (m, dy = 0) => { m.position.set((x + 0.5) * M, groundY(x + 0.5, y + 0.5) + dy, (y + 0.5) * M); m.rotation.y = turn; small.add(m); return m; };
       const shows = [];
       let bush = null;
       if (kind === 'shrub') {
@@ -529,6 +535,7 @@ export function createTerrain({ map, legend, nodeKinds, scene, M }) {
       ch.groundStep = step;
       ch.group.add(ch.ground);
     }
+    ch.small.visible = d < SMALL_M;
     const dt = distTo(ch, 30);
     const lod = dt < TREE_LOD[0] ? 0 : dt < TREE_LOD[1] ? 1 : 2;
     if (lod !== ch.treeLod) {

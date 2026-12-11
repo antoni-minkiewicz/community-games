@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { U, COMMON } from './materials.js';
+import { U, COMMON, worldMaterial, paint } from './materials.js';
+import { PAL } from './palette.js';
 import { treeGeometries } from './trees.js';
 
 // Far trees, one draw for any number of them of any kinds. Every kind's far shape (lod 2 of
@@ -69,13 +70,14 @@ export function treeShapes() {
   });
   const texture = new THREE.DataTexture(data, W, geos.length * 2, THREE.RGBAFormat, THREE.FloatType);
   texture.needsUpdate = true;
-  shapes = { texture, per, counts };
+  shapes = { texture, per, counts, counts16: Array.from({ length: 16 }, (_, k) => counts[k] || 0) };
   return shapes;
 }
 
 const TREE_VERT = /* glsl */ `
 uniform sampler2D uShape;
 uniform int uPer;
+uniform float uCount[16];
 attribute vec3 aAt;
 attribute vec4 aSize;
 attribute vec4 aTone;
@@ -85,9 +87,8 @@ varying vec3 vWorld;
 varying float vLocalY;
 void main() {
   int kind = int(aKind.x + 0.5), vid = int(aKind.y + 0.5) * uPer + gl_VertexID;
+  if (float(vid) >= uCount[kind]) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vColor = vec3(0.0); vWorld = vec3(0.0); vLocalY = 0.0; return; }
   vec4 p = texelFetch(uShape, ivec2(vid, kind * 2), 0);
-  int count = int(texelFetch(uShape, ivec2(0, kind * 2), 0).w + 0.5);
-  if (vid >= count) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vColor = vec3(0.0); vWorld = vec3(0.0); vLocalY = 0.0; return; }
   float ht = aSize.x * 0.01, wd = aSize.y * 0.0001;
   float turn = aSize.z * (6.2831853 / 65535.0), lt = aSize.w * (6.2831853 / 65535.0), lean = aTone.w * 0.4;
   vec3 q = vec3(p.x * ht * wd, p.y * ht, p.z * ht * wd);
@@ -138,7 +139,7 @@ void main() {
 export function farTreeMaterial({ near = false, fade = null } = {}) {
   const s = treeShapes();
   return new THREE.ShaderMaterial({
-    uniforms: { ...U, ...FAR_U, uShape: { value: s.texture }, uPer: { value: s.per }, uFade: fade || { value: 1 } },
+    uniforms: { ...U, ...FAR_U, uShape: { value: s.texture }, uPer: { value: s.per }, uCount: { value: s.counts16 }, uFade: fade || { value: 1 } },
     defines: near ? { NEAR: '' } : {},
     vertexShader: TREE_VERT,
     fragmentShader: TREE_FRAG,
@@ -171,10 +172,29 @@ export function treeMesh(packed, material, sphere = null) {
 export const SIGHT = { near: 0, far: 1600, farthest: 2400 };
 export const SIGHTS = ['near', 'far', 'farthest'];
 const BLOCK = 128; // tiles a side of a far block (4 x 4 chunks)
-const NEAR_CUT = 370, NEAR_BAND = 50; // the near land hands over here (it reaches 432 m at least)
+// the near land hands over here (it reaches 432 m at least); aloft, sooner, as its detail is
+// wasted there and its draw calls are many
+const NEAR_CUT = 370, NEAR_CUT_ALOFT = 230, NEAR_BAND = 50;
 const FAR_BAND = 160; // and the far blocks fade out over this, to the wood shell (gfx/shell.js)
 const FADE_MS = 700; // a block comes in over this, in the dither
 const TAKE_MS = 1; // page time a frame may spend taking blocks in
+const LINES = 2048, LINE_M = 6.25; // the lines' texture: texels a side, metres a texel
+
+// The rivers, roads and the shore, drawn into the colour of the far ground and the wood shell
+// from one texture round the camera (lineTexture): FAR_U.uLines, and where it lies on the
+// ground, (x, z, width, depth) in metres.
+FAR_U.uLines = { value: null };
+FAR_U.uLineBox = { value: new THREE.Vector4(0, 0, 1, 1) };
+export const LINES_GLSL = /* glsl */ `
+uniform sampler2D uLines;
+uniform vec4 uLineBox;
+vec3 withLines(vec3 base, vec3 w) {
+  vec2 lu = (w.xz - uLineBox.xy) / uLineBox.zw;
+  if (lu.x <= 0.0 || lu.y <= 0.0 || lu.x >= 1.0 || lu.y >= 1.0) return base;
+  vec4 l = texture2D(uLines, lu);
+  return mix(base, l.rgb, l.a);
+}
+`;
 
 const GROUND_VERT = /* glsl */ `
 varying vec3 vColor;
@@ -189,6 +209,7 @@ void main() {
 const GROUND_FRAG = /* glsl */ `
 ${COMMON}
 ${CUT}
+${LINES_GLSL}
 uniform float uFade;
 varying vec3 vColor;
 varying vec3 vWorld;
@@ -201,6 +222,7 @@ void main() {
   if (dot(n, v) < 0.0) n = -n;
   // bare stone where it is too steep to hold soil, as the near ground has it
   vec3 base = mix(vColor, vec3(0.4, 0.45, 0.537) * 0.8, smoothstep(0.62, 0.48, n.y));
+  base = withLines(base, vWorld);
   vec3 col = base * lightAt(vWorld, n, v);
   col = applyFog(col, vWorld);
   gl_FragColor = vec4(finalize(col), 1.0);
@@ -208,24 +230,105 @@ void main() {
 `;
 const groundMaterial = (fade) => new THREE.ShaderMaterial({ uniforms: { ...U, ...FAR_U, uFade: fade }, vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, vertexColors: true });
 
+// The lines' texture: (centre x, z) in metres, the land's lines and its shore, drawn on a
+// canvas. Rivers in the water's colour, roads pale, the shore a thin pale line where the land
+// meets the sea.
+export function lineTexture(land, ox, oy, M, cx, cz) {
+  const size = LINES * LINE_M, x0 = cx - size / 2, z0 = cz - size / 2, k = 1 / LINE_M;
+  const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(LINES, LINES) : Object.assign(document.createElement('canvas'), { width: LINES, height: LINES });
+  const g = cv.getContext('2d');
+  const at = (x, y) => [((x - ox) * M - x0) * k, ((y - oy) * M - z0) * k];
+  g.lineCap = g.lineJoin = 'round';
+  const stroke = (lines, colour, width, alpha) => {
+    g.strokeStyle = colour; g.globalAlpha = alpha;
+    for (const l of lines) {
+      g.lineWidth = Math.max(1.2, width(l) * M * k);
+      g.beginPath();
+      l.pts.forEach(([x, y], i) => (i ? g.lineTo(...at(x, y)) : g.moveTo(...at(x, y))));
+      g.stroke();
+    }
+  };
+  // the shore: where a cell's corner heights cross the sea, a short stroke between the crossings
+  const N = land.N, T = land.T, h = (i, j) => land.height[Math.max(0, Math.min(N - 1, j)) * N + Math.max(0, Math.min(N - 1, i))] / 16 - 512;
+  const i0 = Math.max(0, Math.floor((x0 / M + ox) / T)), i1 = Math.min(N - 1, Math.ceil(((x0 + size) / M + ox) / T));
+  const j0 = Math.max(0, Math.floor((z0 / M + oy) / T)), j1 = Math.min(N - 1, Math.ceil(((z0 + size) / M + oy) / T));
+  g.strokeStyle = '#97acb0'; g.globalAlpha = 0.75; g.lineWidth = 1.2;
+  g.beginPath();
+  for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+    const c = [h(i, j), h(i + 1, j), h(i + 1, j + 1), h(i, j + 1)], p = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], cross = [];
+    for (let e = 0; e < 4; e++) {
+      const a = c[e], b = c[(e + 1) % 4];
+      if ((a < 0) !== (b < 0)) { const t = a / (a - b), q = p[e], r = p[(e + 1) % 4]; cross.push(at((q[0] + (r[0] - q[0]) * t + 0.5) * T, (q[1] + (r[1] - q[1]) * t + 0.5) * T)); }
+    }
+    if (cross.length >= 2) { g.moveTo(...cross[0]); g.lineTo(...cross[1]); }
+    if (cross.length === 4) { g.moveTo(...cross[2]); g.lineTo(...cross[3]); }
+  }
+  g.stroke();
+  stroke(land.lines.roads, '#6b6258', () => 3, 0.7);
+  stroke(land.lines.rivers, '#4f6a73', (l) => Math.max(2, l.w | 0), 0.9);
+  const t = new THREE.CanvasTexture(cv);
+  t.flipY = false;
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  return { texture: t, box: [x0, z0, size, size] };
+}
+
+// The big things seen from far: each kind of legend.json with a "seen" (props, and the hull
+// tile), a plain shape of its size, drawn past the near band out to how far it is seen, and
+// never thinner than two pixels.
+const BIG_SHAPE = {
+  pylon: (c) => paint(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), c),
+  tower: (c) => paint(new THREE.CylinderGeometry(0.42, 0.5, 1, 6).translate(0, 0.5, 0), c),
+  rib: (c) => paint(new THREE.TorusGeometry(0.5, 0.08, 3, 8, Math.PI), c), // an arch, half as high as wide
+  hull: (c) => paint(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), c),
+};
+const BIG_CUT = /* glsl */ `
+uniform float uSeen;
+`;
+function bigMaterial(seen) {
+  const m = worldMaterial();
+  m.uniforms.uSeen = { value: seen };
+  m.uniforms.uCut = FAR_U.uCut;
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${CUT}${BIG_CUT}\nvoid main() {\n  { float d = length(vWorld.xz - uCamPos.xz), b = bayer4(gl_FragCoord.xy); if (d < uCut.x + uCut.y * b || d > uSeen * (0.9 + 0.1 * b)) discard; }`);
+  };
+  m.customProgramCacheKey = () => 'farBig';
+  return m;
+}
+
 // The far blocks round the camera, made by workers (gfx/far.worker.js) and only taken in here.
-//   const far = createFar({ map, scene, M })
+//   const far = createFar({ map, scene, M })    map: the land's map (map.land, map.legend)
 //   far.setSight(name)  'near', 'far' or 'farthest' (SIGHT)
 //   far.update(cam, look)  ask for the blocks in reach, nearest and ahead first; take in what
 //                       has come, fade blocks in, drop those out of reach. cam in metres.
 //   far.reach           metres seen now (0 on near)
 //   far.covered()       metres round the camera that are wholly drawn (reach when all are)
 //   far.shellHole()     [start, band]: where the wood shell (gfx/shell.js) takes over
+//   far.lights()        the lit things the blocks carry, [{ x, y, z, reach, cold }], when they
+//                       have changed since last asked (else null), for gfx/lights.js
 //   far.stats           { blocks, waiting, made, takeMs: [...], workMs: [...] } for the bench
 //   far.stands(cb)      the stands' cast over the land, for the wood shell: cb(rgba, n)
 export function createFar({ map, scene, M, workers = 2 }) {
-  const ox = map.ox || 0, oy = map.oy || 0;
+  const ox = map.ox || 0, oy = map.oy || 0, legend = map.legend || null;
   const s = treeShapes(), BS = BLOCK * M;
-  const blocks = new Map(), arrived = [], keyOf = (bx, by) => by * 100000 + bx;
+  const blocks = new Map(), outer = new Map(), arrived = [], keyOf = (bx, by) => by * 100000 + bx;
   const stats = { blocks: 0, waiting: 0, made: 0, takeMs: [], workMs: [] };
   let reach = 0, ready = 0, pool = null, last = { x: Infinity, z: Infinity, t: 0 };
   const heading = { x: 0, z: 0, px: NaN, pz: NaN };
-  let missing = [], listed = false, onStands = null;
+  let missing = [], listed = false, onStands = null, lit = true, bigDirty = true, lines = null;
+
+  // the big kinds, from the legend's "seen"
+  const big = [];
+  if (legend) {
+    for (const [name, d] of Object.entries(legend.props || {})) if (d.seen) big.push({ name, seen: d.seen, w: d.w, h: d.h, colour: PAL[d.color] ?? PAL.stone2 });
+    const hull = legend.tiles?.hull;
+    if (hull?.seen) big.push({ name: 'hull', seen: hull.seen, w: 12, h: hull.h || 8, colour: PAL[hull.color] ?? PAL.stone1 });
+  }
+  const BIG_REACH = Math.max(0, ...big.map((b) => b.seen));
+  for (const b of big) {
+    b.mesh = null; b.material = bigMaterial(b.seen);
+    b.geo = (BIG_SHAPE[b.name] || BIG_SHAPE.pylon)(b.colour);
+  }
 
   function start() {
     if (pool || !map.land) return;
@@ -238,7 +341,7 @@ export function createFar({ map, scene, M, workers = 2 }) {
         if (e.data.block) { arrived.push(e.data.block); stats.workMs.push(e.data.block.ms); }
       };
       w.onerror = (e) => console.warn('far land worker:', e.message);
-      w.postMessage({ init: { base, ox, oy, M, per: s.per, counts: s.counts, big: BIG.names } });
+      w.postMessage({ init: { base, ox, oy, M, per: s.per, counts: s.counts, big: big.map((b) => b.name) } });
       return w;
     });
     if (onStands) pool[0].postMessage({ stands: 512 });
@@ -250,7 +353,12 @@ export function createFar({ map, scene, M, workers = 2 }) {
     reach = SIGHT[name] ?? 0;
     FAR_U.uCut.value.set(reach ? NEAR_CUT : 1e9, NEAR_BAND, reach ? reach - FAR_BAND : 1e9, FAR_BAND);
     if (reach) start();
-    for (const [k, b] of blocks) if (!reach) { drop(b); blocks.delete(k); }
+    if (!reach) {
+      for (const b of blocks.values()) drop(b);
+      blocks.clear(); outer.clear();
+      lit = bigDirty = true;
+    }
+    for (const b of big) if (b.mesh) b.mesh.visible = !!reach;
     last.t = 0;
   }
 
@@ -262,7 +370,9 @@ export function createFar({ map, scene, M, workers = 2 }) {
   }
 
   function take(b) {
-    const t0 = performance.now();
+    const t0 = performance.now(), k = keyOf(b.bx, b.by);
+    lit = bigDirty = true;
+    if (b.only) { outer.set(k, { bx: b.bx, by: b.by, big: b.big, lights: b.lights }); return; }
     const fade = { value: 0 };
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(b.ground.pos, 3));
@@ -275,7 +385,8 @@ export function createFar({ map, scene, M, workers = 2 }) {
     if (b.trees.count) group.add(treeMesh(b.trees, farTreeMaterial({ fade }), sphere));
     group.matrixAutoUpdate = false;
     scene.add(group);
-    blocks.set(keyOf(b.bx, b.by), { bx: b.bx, by: b.by, group, fade, born: performance.now(), big: b.big, lights: b.lights });
+    blocks.set(k, { bx: b.bx, by: b.by, group, fade, born: performance.now(), big: b.big, lights: b.lights });
+    outer.delete(k);
     stats.made++;
     stats.takeMs.push(performance.now() - t0);
   }
@@ -284,9 +395,46 @@ export function createFar({ map, scene, M, workers = 2 }) {
     b.group.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
   }
 
+  // the big things of every block held, one instanced mesh a kind, each never thinner than two
+  // pixels at the standard picture (300 tall, 52 degrees: a pixel is 1/300 of a metre a metre)
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  function placeBig(cam) {
+    const lists = big.map(() => []);
+    for (const b of [...blocks.values(), ...outer.values()]) for (let i = 0; i < b.big.length; i += 6) lists[b.big[i]]?.push(i, b.big);
+    big.forEach((kind, n) => {
+      const list = lists[n], count = list.length / 2;
+      if (!kind.mesh || kind.mesh.instanceMatrix.count < count) {
+        if (kind.mesh) { scene.remove(kind.mesh); kind.mesh.dispose(); }
+        kind.mesh = new THREE.InstancedMesh(kind.geo, kind.material, Math.max(16, count * 2));
+        kind.mesh.frustumCulled = false;
+        scene.add(kind.mesh);
+      }
+      kind.mesh.count = count;
+      for (let j = 0; j < count; j++) {
+        const i = list[j * 2], a = list[j * 2 + 1], d = Math.hypot(a[i + 1] - cam.x, a[i + 3] - cam.z);
+        const least = d * 0.0065; // two pixels
+        const w = Math.max(kind.w, least) * a[i + 5], h = Math.max(kind.h, least) * a[i + 5];
+        P.set(a[i + 1], a[i + 2] - 0.3, a[i + 3]);
+        Q.setFromAxisAngle(UP, a[i + 4]);
+        S.set(w, kind.name === 'rib' ? h * 2 : h, w);
+        kind.mesh.setMatrixAt(j, M4.compose(P, Q, S));
+      }
+      kind.mesh.instanceMatrix.needsUpdate = true;
+      kind.mesh.visible = !!reach;
+    });
+  }
+
   function update(cam, look = null) {
     if (!reach) return;
     const now = performance.now();
+    // how high over the land (its height field, coarsely): the near land hands over sooner
+    if (map.land) {
+      const L = map.land, i = Math.floor((cam.x / M + ox) / L.T), j = Math.floor((cam.z / M + oy) / L.T);
+      const ground = Math.max(0, L.height[Math.max(0, Math.min(L.N - 1, j)) * L.N + Math.max(0, Math.min(L.N - 1, i))] / 16 - 512);
+      const k = Math.max(0, Math.min(1, (cam.y - ground - 30) / 60));
+      FAR_U.uCut.value.x = NEAR_CUT + (NEAR_CUT_ALOFT - NEAR_CUT) * k * k * (3 - 2 * k);
+    }
+    const nearCut = FAR_U.uCut.value.x;
     if (!Number.isNaN(heading.px)) {
       const mx = cam.x - heading.px, mz = cam.z - heading.pz;
       if (Math.hypot(mx, mz) < 50) { heading.x += (mx - heading.x) * 0.1; heading.z += (mz - heading.z) * 0.1; }
@@ -294,31 +442,48 @@ export function createFar({ map, scene, M, workers = 2 }) {
     heading.px = cam.x; heading.pz = cam.z;
     // take in what has come, as time allows, if it is still wanted
     while (arrived.length && performance.now() - now < TAKE_MS) {
-      const b = arrived.shift(), k = keyOf(b.bx, b.by);
-      if (blocks.has(k) || span(b.bx, b.by, cam.x, cam.z)[0] > reach + BS) continue;
+      const b = arrived.shift(), k = keyOf(b.bx, b.by), dn = span(b.bx, b.by, cam.x, cam.z)[0];
+      if (blocks.has(k) || (b.only ? outer.has(k) || dn > BIG_REACH + BS : dn > reach + BS)) continue;
       take(b);
     }
     for (const b of blocks.values()) if (b.fade.value < 1) b.fade.value = Math.min(1, (now - b.born) / FADE_MS);
+    // the lines round the camera, drawn again when it has gone a good way from their middle
+    if (map.land && (!lines || Math.hypot(cam.x - lines.cx, cam.z - lines.cz) > 1500)) {
+      lines?.texture.dispose();
+      lines = { ...lineTexture(map.land, ox, oy, M, cam.x, cam.z), cx: cam.x, cz: cam.z };
+      FAR_U.uLines.value = lines.texture;
+      FAR_U.uLineBox.value.set(...lines.box);
+    }
     // what to ask for: again when the camera has moved a little, or now and then
-    if (ready < (pool?.length || 1) || (Math.hypot(cam.x - last.x, cam.z - last.z) < 24 && now - last.t < 1000)) return;
+    if (ready < (pool?.length || 1) || (Math.hypot(cam.x - last.x, cam.z - last.z) < 24 && now - last.t < 1000)) {
+      if (bigDirty) { bigDirty = false; placeBig(cam); }
+      return;
+    }
     last.x = cam.x; last.z = cam.z; last.t = now;
-    for (const [k, b] of blocks) if (span(b.bx, b.by, cam.x, cam.z)[0] > reach + BS) { drop(b); blocks.delete(k); }
+    for (const [k, b] of blocks) if (span(b.bx, b.by, cam.x, cam.z)[0] > reach + BS) { drop(b); blocks.delete(k); lit = true; }
+    for (const [k, b] of outer) if (span(b.bx, b.by, cam.x, cam.z)[0] > BIG_REACH + BS) { outer.delete(k); lit = true; }
+    placeBig(cam);
     let hx = heading.x, hz = heading.z, hl = Math.hypot(hx, hz), ahead = Math.min(1, hl / 0.3);
     if (hl < 0.05 && look) { hx = look.x; hz = look.z; hl = Math.hypot(hx, hz); ahead = 0.6; }
     if (hl > 1e-6) { hx /= hl; hz /= hl; } else ahead = 0;
-    const r = Math.ceil(reach / BS) + 1, cbx = Math.floor(cam.x / BS), cby = Math.floor(cam.z / BS);
+    const r = Math.ceil(Math.max(reach, BIG_REACH) / BS) + 1, cbx = Math.floor(cam.x / BS), cby = Math.floor(cam.z / BS);
     missing = [];
+    const far = [];
     for (let by = cby - r; by <= cby + r; by++) for (let bx = cbx - r; bx <= cbx + r; bx++) {
-      const [dn, df] = span(bx, by, cam.x, cam.z);
-      if (dn > reach || df < NEAR_CUT || blocks.has(keyOf(bx, by))) continue;
+      const [dn, df] = span(bx, by, cam.x, cam.z), k = keyOf(bx, by);
+      if (df < nearCut || blocks.has(k)) continue;
+      if (dn > reach) { if (dn <= BIG_REACH && !outer.has(k)) far.push([dn, bx, by, dn, 1]); continue; }
       const ox2 = (bx + 0.5) * BS - cam.x, oz2 = (by + 0.5) * BS - cam.z, d = Math.hypot(ox2, oz2) || 1;
       const along = Math.max(0, (ox2 * hx + oz2 * hz) / d);
-      missing.push([dn * (1 - 0.5 * ahead * along), bx, by, dn]);
+      missing.push([dn * (1 - 0.5 * ahead * along), bx, by, dn, 0]);
     }
     missing.sort((a, b) => a[0] - b[0]);
+    far.sort((a, b) => a[0] - b[0]);
     listed = true;
-    // the list shared out between the workers, every other block to each
-    pool.forEach((w, i) => w.postMessage({ want: missing.filter((_, j) => j % pool.length === i).map((m) => [m[1], m[2]]) }));
+    // the list shared out between the workers, every other block to each; the big things
+    // past the trees' reach after all the trees
+    const all = [...missing, ...far];
+    pool.forEach((w, i) => w.postMessage({ want: all.filter((_, j) => j % pool.length === i).map((m) => [m[1], m[2], m[4]]) }));
     stats.blocks = blocks.size; stats.waiting = missing.length;
   }
 
@@ -341,9 +506,13 @@ export function createFar({ map, scene, M, workers = 2 }) {
     return [Math.min(c, cut.z), cut.w];
   }
 
-  return { setSight, update, covered, shellHole, stands, stats, blocks, get reach() { return reach; } };
-}
+  function lights() {
+    if (!lit) return null;
+    lit = false;
+    const out = [];
+    for (const b of [...blocks.values(), ...outer.values()]) for (let i = 0; i < b.lights.length; i += 5) out.push({ x: b.lights[i], y: b.lights[i + 1], z: b.lights[i + 2], reach: b.lights[i + 3], cold: b.lights[i + 4] > 0.5 });
+    return out;
+  }
 
-// The big things seen from far, by legend prop (and the hull tile), filled in from the
-// legend by setBig (gfx/far.js reads it before the workers start).
-export const BIG = { names: [] };
+  return { setSight, update, covered, shellHole, lights, stands, stats, blocks, get reach() { return reach; } };
+}
