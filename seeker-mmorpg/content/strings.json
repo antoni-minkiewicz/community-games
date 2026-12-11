@@ -4,16 +4,31 @@
   "items": {
     "berries": {
       "name": "Frost berries",
-      "about": "Pale and sour. They keep for ever in this cold."
+      "about": "Pale and sour. They keep for ever in this cold. Eat one to mend a little (select it, then Eat)."
     },
     "shard": {
       "name": "Rime shard",
       "about": "A sliver of clear ice that does not melt in the hand."
+    },
+    "pelt": {
+      "name": "Marten pelt",
+      "about": "Grey fur that smells of fog. Maro wants these."
+    },
+    "spine": {
+      "name": "Thornback spine",
+      "about": "Hollow, light, and sharp at both ends."
+    },
+    "token": {
+      "name": "Warden's token",
+      "about": "A disc of dark glass with a cold light in it. Ise gives one to those who stand a watch."
     }
   },
   "skills": {
     "forage": {
       "name": "Foraging"
+    },
+    "fight": {
+      "name": "Fighting"
     }
   },
   "nodes": {
@@ -34,7 +49,11 @@
     "2": "Your backpack is full.",
     "3": "There is nothing left to pick here.",
     "4": "That did not work.",
-    "5": "Your level is too low for that."
+    "5": "Your level is too low for that.",
+    "6": "You were knocked down. You wake by the fire.",
+    "7": "You are not hurt.",
+    "8": "You cannot eat that.",
+    "9": "Too far away."
   },
   "you": "You",
   "ui": {
@@ -79,6 +98,158 @@
     "lost": "The game was opened in another tab. This one has stopped.",
     "close": "Close",
     "jump": "Jump",
-    "menu": "Menu"
+    "menu": "Menu",
+    "talkTo": "Talk to",
+    "attack": "Attack",
+    "fighting": "Fighting…",
+    "eat": "Eat",
+    "health": "Health",
+    "quests": "Quests",
+    "newQuest": "New quest",
+    "questDone": "Quest complete",
+    "stepDone": "Done",
+    "reward": "Reward",
+    "goodbye": "Goodbye"
+  },
+  "npcs": {
+    "olun": {
+      "name": "Keeper Olun",
+      "chatter": [
+        "Sit, if you like. The fire does not mind company.",
+        "I have kept this fire since before the posts were raised. It has not gone out once.",
+        "The fog comes in thicker every evening. The pines like it. I do not."
+      ],
+      "barks": [
+        "More wood, someone.",
+        "Hm.",
+        "The fog is low tonight.",
+        "Mind the sparks."
+      ]
+    },
+    "ise": {
+      "name": "Warden Ise",
+      "chatter": [
+        "The camp holds. For now.",
+        "Keep your eyes on the treeline. Things walk out of the fog that were not there a moment ago.",
+        "If you are going south, go armed. The thornbacks do not wait to be asked."
+      ],
+      "barks": [
+        "Eyes on the treeline.",
+        "Who is on watch?",
+        "Stay inside the posts after dark."
+      ]
+    },
+    "maro": {
+      "name": "Surveyor Maro",
+      "chatter": [
+        "Every find goes in the Codex. Every one.",
+        "The rime shards do not melt. Not in the hand, not by the fire. I want to know why.",
+        "My visor reads three spirits near the camp. Olun says four. Olun is usually right."
+      ],
+      "barks": [
+        "Fascinating.",
+        "Where did I put my notes?",
+        "That reading cannot be right."
+      ]
+    },
+    "fen": {
+      "name": "Fen",
+      "chatter": [
+        "Crates, crates, crates.",
+        "Do not tell Ise I sat down.",
+        "Somebody stacked these wrong. It was me."
+      ],
+      "barks": [
+        "Heavy one.",
+        "Coming through.",
+        "Who packed this?"
+      ]
+    },
+    "tam": {
+      "name": "Tam",
+      "chatter": [
+        "Have you seen the hares? White as the snow. You only see them when they move.",
+        "I am meant to be mending the posts.",
+        "The berries by the river are the sweetest. Well. The least sour."
+      ],
+      "barks": [
+        "Lovely morning. Foggy, but lovely.",
+        "Hello!",
+        "Has anyone seen my hammer?"
+      ]
+    },
+    "hare": {
+      "name": "Snow hare"
+    },
+    "marten": {
+      "name": "Fog marten"
+    },
+    "thornback": {
+      "name": "Thornback"
+    }
+  },
+  "quests": {
+    "first-watch": {
+      "name": "The first watch",
+      "offer": "New faces are welcome, if they work. Olun's fire needs feeding: take him five frost berries. The shrubs are all around the camp.",
+      "steps": [
+        {
+          "goal": "Bring 5 frost berries to Keeper Olun",
+          "remind": "Five berries, if you can spare them. The fire burns slow, but it does burn.",
+          "nudge": "Olun is still waiting on those berries.",
+          "done": "Ah, that is kind. Ise sent you? Then she will have more for you. She always does."
+        },
+        {
+          "goal": "Drive off the fog martens north of camp",
+          "remind": "The martens are bolder every day. Three of them, at least, before they get into the stores.",
+          "nudge": "The martens are in the meadow to the north. Three, at least."
+        },
+        {
+          "goal": "Report back to Warden Ise",
+          "nudge": "Ise will want to hear about the martens."
+        }
+      ],
+      "done": "Three martens fewer and a fed fire. That is a first watch well stood. Take this token: it says you are one of us."
+    },
+    "thorns": {
+      "name": "Thorns in the south",
+      "offer": "There is worse than martens. Thornbacks have come up from the south valley, and they go for anyone who walks near. Thin them out: two will do. Maro wants their spines.",
+      "steps": [
+        {
+          "goal": "Fell 2 thornbacks in the south valley",
+          "remind": "Two thornbacks. Eat when you are hurt, and if it goes badly, walk away: they will not follow far from home.",
+          "nudge": "The thornbacks are south of camp, past the stream."
+        },
+        {
+          "goal": "Bring 2 thornback spines to Surveyor Maro",
+          "remind": "Spines! Two, please. Ise said you would bring them.",
+          "nudge": "Maro is waiting on those spines, east of the fire."
+        }
+      ],
+      "done": "Hollow all the way through. They are not bone at all, they are grown. Something out there grows them. Thank you."
+    },
+    "old-pelts": {
+      "name": "What the fog keeps",
+      "offer": "You fight the martens? Then bring me their pelts. Three. The fur holds the fog in it, and I want to know how.",
+      "steps": [
+        {
+          "goal": "Bring 3 marten pelts to Surveyor Maro",
+          "remind": "Three pelts. The martens are north of the camp.",
+          "nudge": "Three pelts for my study, please."
+        },
+        {
+          "goal": "Ask Keeper Olun about the fog",
+          "nudge": "Olun knows more about the fog than any visor. Ask him.",
+          "done": "The fog? It is the Pine spirit breathing. There are four of them about the camp: Pine, Tide, Stone and the Vent. They will bond with those who are worth it. Tell Maro that, and tell him to find a rime shard: they are what the spirits leave behind.",
+          "remind": "The fog? It is the Pine spirit breathing. There are four of them about the camp: Pine, Tide, Stone and the Vent. They will bond with those who are worth it. Tell Maro that, and tell him to find a rime shard: they are what the spirits leave behind."
+        },
+        {
+          "goal": "Bring a rime shard to Surveyor Maro",
+          "remind": "Spirits. Hm. Well: a shard, then, and we shall see. The frost shrubs give one up now and then.",
+          "nudge": "A rime shard, for the Codex."
+        }
+      ],
+      "done": "Cold, and it hums. Olun was right, and my visor was wrong. Take these berries. You have earned more than berries, but they are what I have."
+    }
   }
 }

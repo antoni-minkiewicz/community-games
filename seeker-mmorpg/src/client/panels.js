@@ -7,7 +7,7 @@ import { PAL, ICON, css } from './gfx/palette.js';
 
 const $ = (id) => document.getElementById(id);
 
-export function createPanels(content, { onDrop, onSay }) {
+export function createPanels(content, { onDrop, onSay, onEat }) {
   const strings = content.raw.strings;
   const n = content.rules.packSlots;
   const pack = new Array(n).fill(null); // [item, amount]
@@ -51,27 +51,71 @@ export function createPanels(content, { onDrop, onSay }) {
       const t = strings.items[content.items[s[0]].id] || {};
       $('aboutName').textContent = (t.name || content.items[s[0]].id) + (s[1] > 1 ? ' × ' + s[1] : '');
       $('aboutText').textContent = t.about || '';
+      $('eat').hidden = !content.items[s[0]].heal;
     }
   }
   $('drop').addEventListener('click', () => { if (chosen >= 0) onDrop(chosen); });
+  $('eat').addEventListener('click', () => { if (chosen >= 0) onEat(chosen); });
   $('packToggle').addEventListener('click', () => document.body.classList.toggle('pack-open'));
 
-  // ---------------------------------------------------------------- the skill
-  // Its name and level at the backpack's head, and the way to the next level as ten steps.
-  const track = $('skillTrack');
-  const steps = Array.from({ length: 10 }, () => track.appendChild(document.createElement('i')));
-  const levels = new Map(); // skill -> the level last shown
+  // ---------------------------------------------------------------- health and skills
+  // Each skill's name and level, and the way to the next level as ten steps.
+  const skillRows = content.skills.map((sk) => {
+    const row = document.createElement('div');
+    const name = document.createElement('span');
+    const track = document.createElement('div'); track.className = 'track';
+    const steps = Array.from({ length: 10 }, () => track.appendChild(document.createElement('i')));
+    row.append(name, track);
+    $('skills').append(row);
+    return { name, steps, id: sk.id, lvl: -1 };
+  });
   function setXp(skill, total) {
-    const id = content.skills[skill].id;
+    const r = skillRows[skill];
     const lvl = levelOf(content.levels, total);
     const a = content.levels[lvl], b = content.levels[lvl + 1] ?? a + 1;
-    const name = strings.skills[id]?.name || id;
-    $('skillName').textContent = `${name} ${lvl}`;
+    const name = strings.skills[r.id]?.name || r.id;
+    r.name.textContent = `${name} ${lvl}`;
     const k = Math.floor(Math.max(0, Math.min(1, (total - a) / (b - a))) * 10);
-    steps.forEach((el, i) => el.classList.toggle('on', i < k));
-    if (levels.has(skill) && lvl > levels.get(skill)) note(`${name} ${lvl}`);
-    levels.set(skill, lvl);
+    r.steps.forEach((el, i) => el.classList.toggle('on', i < k));
+    if (r.lvl >= 0 && lvl > r.lvl) note(`${name} ${lvl}`);
+    r.lvl = lvl;
   }
+  content.skills.forEach((_, i) => setXp(i, 0));
+  function setHp(hp, most) {
+    $('hpText').textContent = `${strings.ui.health} ${hp} / ${most}`;
+    $('hpBar').style.width = Math.max(0, Math.min(100, (hp / most) * 100)) + '%';
+  }
+
+  // ---------------------------------------------------------------- quests
+  $('questsTitle').textContent = strings.ui.quests;
+  // list: [{ name, goal, done }]
+  function setQuests(list) {
+    const el = $('questList');
+    el.textContent = '';
+    for (const q of list) {
+      const d = document.createElement('div');
+      if (q.done) d.className = 'done';
+      const b = document.createElement('b'); b.textContent = q.name;
+      const sp = document.createElement('span'); sp.textContent = q.goal;
+      d.append(b, sp);
+      el.append(d);
+    }
+    $('quests').hidden = !list.length;
+  }
+
+  // ---------------------------------------------------------------- talking with someone
+  let dialogOpen = false;
+  $('dialogClose').textContent = strings.ui.goodbye;
+  $('dialogClose').addEventListener('click', () => closeDialog());
+  function dialog(name, text, goal) {
+    $('dialogName').textContent = name;
+    $('dialogText').textContent = text;
+    $('dialogGoal').textContent = goal || '';
+    $('dialogGoal').hidden = !goal;
+    $('dialog').hidden = false;
+    dialogOpen = true;
+  }
+  function closeDialog() { $('dialog').hidden = true; dialogOpen = false; }
 
   // ---------------------------------------------------------------- notes and talk
   let noteTimer = 0;
@@ -113,8 +157,12 @@ export function createPanels(content, { onDrop, onSay }) {
   }
   function drawMini(x, y, yaw, others) {
     mg.putImageData(base, 0, 0);
-    mg.fillStyle = css(PAL.moss7);
-    for (const e of others) mg.fillRect(Math.floor(e.rx) - 1, Math.floor(e.ry) - 1, 2, 2);
+    for (const e of others) {
+      if (e.downAt) continue;
+      const k = e.npc ? content.npcKinds[e.npc.kind] : null;
+      mg.fillStyle = !k ? css(PAL.moss7) : k.talk ? '#d8c58f' : k.hit ? (k.aggro ? '#e0623a' : '#d9a07a') : '#c4ced4';
+      mg.fillRect(Math.floor(e.rx) - 1, Math.floor(e.ry) - 1, 2, 2);
+    }
     mg.strokeStyle = '#fff'; mg.lineWidth = 1;
     mg.beginPath(); mg.moveTo(x, y); mg.lineTo(x - Math.sin(yaw) * 5, y - Math.cos(yaw) * 5); mg.stroke();
     mg.fillStyle = '#fff';
@@ -123,7 +171,8 @@ export function createPanels(content, { onDrop, onSay }) {
 
   return {
     setPack(slot, item, amt) { pack[slot] = item ? [item, amt] : null; drawSlot(slot); if (slot === chosen) choose(item ? slot : -1); },
-    setXp, note, said, drawMini,
+    countItem(item) { let c = 0; for (const s of pack) if (s && s[0] === item) c += s[1]; return c; },
+    setXp, setHp, setQuests, dialog, closeDialog, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
     // the keys, each as a key cap beside its word: [[key, word], ...]
     keys(el, list) { el.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },

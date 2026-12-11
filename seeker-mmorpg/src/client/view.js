@@ -12,14 +12,21 @@ export function createView(content) {
 
   return {
     ents,
-    enter(who, x, y, fx, fy, name) {
+    // npc: for the world's people and creatures, { kind, hp, state }; their speed is their kind's.
+    enter(who, x, y, fx, fy, name, npc = null) {
       let e = ents.get(who);
-      if (!e) {
-        e = { who, name, m: { x, y, fx, fy, hx: 0, hy: 0, wOn: 0, wx: 0, wy: 0 }, mTick: 0, px: x, py: y, rx: x / UNIT, ry: y / UNIT, ox: 0, oy: 0, from: null, act: 0, target: -1, since: 0, every: 0, speed: 0, said: '', saidAt: 0 };
+      if (!e || e.downAt) {
+        e = { who, name, m: { x, y, fx, fy, hx: 0, hy: 0, wOn: 0, wx: 0, wy: 0 }, mTick: 0, px: x, py: y, rx: x / UNIT, ry: y / UNIT, ox: 0, oy: 0, from: null, act: 0, target: -1, since: 0, every: 0, speed, said: '', saidAt: 0, npc: null, downAt: 0 };
         ents.set(who, e);
       } else { e.name = name; if (!isMoving(e.m)) { e.m.x = x; e.m.y = y; e.px = x; e.py = y; } }
+      if (npc) {
+        e.npc = npc;
+        e.speed = content.npcKinds[npc.kind].speed || speed;
+      }
       return e;
     },
+    // Fell: it stays a moment to be seen falling, then goes.
+    down(who, now) { const e = ents.get(who); if (e && e.npc) { e.downAt = now; e.m.wOn = 0; } },
     leave(who) { ents.delete(who); },
     // The state before that tick's movement, as the host sent it.
     move(who, tick, x, y, hx, hy, wOn, wx, wy) {
@@ -30,14 +37,15 @@ export function createView(content) {
       e.px = x; e.py = y; e.mTick = tick;
     },
     // tau: the tick being drawn, with its fraction.
-    update(tau, dtMs) {
+    update(tau, dtMs, now = 0) {
       const K = Math.floor(tau) + 1;
       const k = Math.exp(-dtMs / 90);
       for (const e of ents.values()) {
+        if (e.downAt && now - e.downAt > 1100) { ents.delete(e.who); continue; }
         if (K - e.mTick > 200) e.mTick = K - 1; // came back after a long rest
         while (e.mTick < K) {
           e.px = e.m.x; e.py = e.m.y;
-          if (isMoving(e.m)) advance(map, speed, R, e.m);
+          if (isMoving(e.m)) advance(map, e.speed, R, e.m);
           e.mTick++;
         }
         const f = Math.max(0, Math.min(1, tau - (e.mTick - 1)));

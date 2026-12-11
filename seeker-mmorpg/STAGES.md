@@ -56,6 +56,15 @@ After that, stage 1 grows by adding to the game itself (skills, items, creatures
 first slice in the ideas file. Whatever is added shows up in stage 2 for free, because it is
 the same simulation.
 
+**People and creatures (built on the stage-2 branch, 2026-12-11).** The camp has its people:
+Keeper Olun by the fire, Warden Ise and Surveyor Maro who give quests, two hands who wander
+and talk to themselves. Snow hares wander and do nothing. Fog martens fight back when struck;
+thornbacks in the south valley come for you. Fighting is on a beat of five ticks, with
+health, berries to eat, and waking by the fire at none. Three quests chain from Ise's first
+one. All of it is data: `content/npcs.json` (kinds and where they live), `content/quests.json`
+(steps: talk, kill, bring), and the words in `content/strings.json`. The rules are in
+`src/sim/systems/npc.js`, `fight.js` and `quest.js`.
+
 ## Stage 2: two players over Tailscale
 
 Detail: [plans/stage-2-tailscale.md](plans/stage-2-tailscale.md).

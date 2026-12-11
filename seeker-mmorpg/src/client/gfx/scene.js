@@ -295,37 +295,113 @@ export function createScene(canvas, content) {
 
   // ------------------------------------------------------------ figures (1.6 m)
   // Low Pass's Seeker (gfx/seeker.js): yours in the muted gold, the only yellowish thing
-  // in view; others in the Codex's neutral figure. Posed on the 12 fps grid, as the
-  // Seeker's own animations are; only where it stands moves every frame.
+  // in view; others in the Codex's neutral figure, and the camp's people in their own
+  // cloth. Posed on the 12 fps grid, as the Seeker's own animations are; only where it
+  // stands moves every frame.
   const SCALE = 1.6 / 1.75, STEP = 1000 / 12, HOP_MS = 620, HOP_M = 0.62, CYCLE = 1.9; // meters per two steps
   const shadowGeom = paint(new THREE.CircleGeometry(0.34, 12).rotateX(-Math.PI / 2), 0x05060a);
   const shadowMat = worldMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
-  function figure(self) {
+  const box = (w, h, d, color, x, y, z, glow) => {
+    const m = new THREE.Mesh(glow ? new THREE.BoxGeometry(w, h, d) : paint(new THREE.BoxGeometry(w, h, d), color), glow ? glowMaterial(color, { fog: 0.5 }) : solid);
+    m.position.set(x, y, z);
+    return m;
+  };
+  // The camp's people: the Seeker's figure in their own cloth, each with one thing to tell
+  // them apart from far off.
+  const LOOKS = {
+    keeper: { cloth: 0x6b6258, shadow: 0x353e50, sheen: 0x94a6b1, lift: 0.1 },
+    warden: { cloth: 0x4f5d73, shadow: 0x20242a, sheen: 0x8fb4e8, lift: 0.3, spear: 0x181c20 },
+    surveyor: { cloth: 0x557c70, shadow: 0x2a2f32, sheen: 0xd6edf5, lift: 0.3, pack: 0x796e58 },
+    hand: { cloth: 0x796e58, shadow: 0x353e50, sheen: 0x94a6b1, lift: 0.1, pack: 0x61554c },
+  };
+  function figure(self, look) {
+    const L = !self && LOOKS[look];
     const g = new THREE.Group();
-    const rig = new Seeker(g, self ? GOLD : NEUTRAL, self ? 0.4 : 0.15);
+    const rig = new Seeker(g, self ? GOLD : L || NEUTRAL, self ? 0.4 : L ? L.lift : 0.15);
     rig.root.scale.setScalar(SCALE);
+    if (L?.spear) { const s = box(0.05, 2.1, 0.05, L.spear, 0.36, 1.0, 0.1); rig.root.add(s); }
+    if (L?.pack) { const p = box(0.32, 0.4, 0.16, L.pack, 0, 1.2, -0.22); rig.root.add(p); }
     const shadow = new THREE.Mesh(shadowGeom, shadowMat);
     shadow.position.y = 0.04;
     g.add(shadow);
     scene.add(g);
-    return { g, rig, shadow, o: pose0(), phase: 0, turn: 0, stride: 0, stepped: false, acc: STEP, hopAt: -1e9, landed: false };
+    return { g, rig, shadow, o: pose0(), phase: 0, turn: 0, stride: 0, stepped: false, acc: STEP, hopAt: -1e9, landed: false, tall: 2.15 };
+  }
+
+  // Creatures on four legs. The back legs swing as a walker's legs and the front legs as
+  // its arms; in a fight the front legs strike.
+  const CRITTERS = {
+    hare: { size: 0.42, coat: 0xedf0f1, dark: 0xc4ced4, eye: 0x010202, ears: true },
+    marten: { size: 0.55, coat: 0x667389, dark: 0x353e50, eye: 0xd6edf5, glow: true, tail: 0x4f5d73, long: 1.5 },
+    thornback: { size: 1.0, coat: 0x353e50, dark: 0x20242a, eye: PAL.ember, glow: true, spines: 0xc4ced4, long: 1.2 },
+  };
+  function critter(look) {
+    const C = CRITTERS[look] || CRITTERS.marten;
+    const L = C.long || 1;
+    const g = new THREE.Group(), body = new THREE.Group();
+    body.add(box(0.36, 0.3, 0.6 * L, C.coat, 0, 0.42, 0));
+    const head = box(0.26, 0.24, 0.28, C.coat, 0, 0.58, 0.3 * L + 0.12);
+    head.add(box(0.05, 0.05, 0.02, C.eye, -0.07, 0.04, 0.145, !!C.glow));
+    head.add(box(0.05, 0.05, 0.02, C.eye, 0.07, 0.04, 0.145, !!C.glow));
+    if (C.ears) { head.add(box(0.06, 0.28, 0.04, C.coat, -0.06, 0.24, -0.06)); head.add(box(0.06, 0.28, 0.04, C.coat, 0.06, 0.24, -0.06)); }
+    body.add(head);
+    if (C.tail) { const t = box(0.1, 0.1, 0.5, C.tail, 0, 0.48, -0.3 * L - 0.22); t.rotation.x = 0.4; body.add(t); }
+    if (C.spines) for (let i = 0; i < 5; i++) {
+      const sp = new THREE.Mesh(paint(new THREE.ConeGeometry(0.06, 0.34, 4), C.spines), solid);
+      sp.position.set(((i % 2) - 0.5) * 0.14, 0.66, (i / 4 - 0.5) * 0.5 * L);
+      sp.rotation.x = -0.35;
+      body.add(sp);
+    }
+    const limb = (x, z) => { const p = new THREE.Group(); p.position.set(x, 0.3, z); p.add(box(0.09, 0.3, 0.09, C.dark, 0, -0.15, 0)); body.add(p); return p; };
+    const legs = [limb(-0.12, -0.22 * L), limb(0.12, -0.22 * L)];
+    const arms = [limb(-0.12, 0.22 * L), limb(0.12, 0.22 * L)];
+    body.scale.setScalar(C.size);
+    const shadow = new THREE.Mesh(shadowGeom, shadowMat);
+    shadow.position.y = 0.04;
+    shadow.scale.setScalar(C.size * 1.2);
+    g.add(body, shadow);
+    scene.add(g);
+    return { g, body, legs, arms, head, phase: 0, turn: 0, stride: 0, stepped: false, hopAt: -1e9, tall: 0.9 * C.size + 0.35, critter: true };
+  }
+
+  // Falling over, t from 0 to 1.
+  function fall(f, t) {
+    const o = f.critter ? f.body : f.g;
+    o.rotation.z = Math.min(1, t * 2.2) * 1.45;
+    o.position.y -= Math.max(0, t - 0.6) * 0.8;
   }
   const tmpPose = pose0(), tmpWalk = pose0();
   function hop(f, time) { if (time - f.hopAt > HOP_MS) f.hopAt = time; }
   // How high a figure is off the ground at this moment, in meters.
   const hopHeight = (f, time) => { const t = (time - f.hopAt) / HOP_MS; return t > 0 && t < 1 ? 4 * HOP_M * t * (1 - t) : 0; };
+  function critterPose(f, moved, acting, time) {
+    f.body.rotation.y = f.turn;
+    const before = Math.floor(f.phase / Math.PI);
+    f.phase += moved * M * 3.4;
+    f.stepped = f.stride > 0.5 && Math.floor(f.phase / Math.PI) !== before;
+    const sw = Math.sin(f.phase) * 0.75 * f.stride;
+    f.legs[0].rotation.x = sw; f.legs[1].rotation.x = -sw;
+    const pick = acting ? Math.sin(time * 0.009) : 0;
+    f.arms[0].rotation.x = acting ? -0.6 + pick * 0.35 : -sw * 0.8;
+    f.arms[1].rotation.x = acting ? -0.6 - pick * 0.35 : sw * 0.8;
+    f.body.rotation.x = acting ? -0.15 : 0;
+    f.body.rotation.z = 0;
+    f.body.position.y = Math.abs(Math.sin(f.phase)) * 0.05 * f.stride;
+  }
   // x, z in tiles. face: the direction it looks, in radians. moved: tiles covered this frame.
   function pose(f, x, z, face, moved, acting, time, dt) {
-    const ht = hopHeight(f, time), ground = groundY(x, z);
-    f.g.position.set(x * M, ground, z * M);
-    f.rig.root.position.y = ht;
-    f.shadow.scale.setScalar(1 - ht * 0.6);
     let d = face - f.turn;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     f.turn += d * Math.min(1, dt * 0.014);
-    f.rig.root.rotation.y = f.turn;
     const going = moved > 0.0005 ? 1 : 0;
     f.stride += (going - f.stride) * Math.min(1, dt * 0.012);
+    if (f.critter) { f.g.position.set(x * M, groundY(x, z), z * M); critterPose(f, moved, acting, time); return; }
+    const ht = hopHeight(f, time), ground = groundY(x, z);
+    f.g.position.set(x * M, ground, z * M);
+    f.g.rotation.z = 0;
+    f.rig.root.position.y = ht;
+    f.shadow.scale.setScalar(1 - ht * 0.6);
+    f.rig.root.rotation.y = f.turn;
     const before = Math.floor(f.phase * 2);
     f.phase += (moved * M) / CYCLE;
     f.stepped = f.stride > 0.5 && ht === 0 && Math.floor(f.phase * 2) !== before;
@@ -351,7 +427,7 @@ export function createScene(canvas, content) {
 
   // ------------------------------------------------------------ things on the ground
   const gemGeom = new THREE.OctahedronGeometry(0.2, 0);
-  const itemColor = (id) => ({ berries: 0x91cbde, shard: 0xd6edf5 }[id] ?? PAL.snow3);
+  const itemColor = (id) => ({ berries: 0x91cbde, shard: 0xd6edf5, pelt: 0x94a6b1, spine: 0xedf0f1, token: 0x8fb4e8 }[id] ?? PAL.snow3);
   function thing(itemId, x, z) {
     const m = new THREE.Mesh(gemGeom, glowMaterial(itemColor(itemId), { fog: 0.5 }));
     m.userData = { y: groundY(x, z) + 0.4, seed: hash(Math.round(x * 64), Math.round(z * 64)) * 6 };
@@ -426,5 +502,6 @@ export function createScene(canvas, content) {
     pixel.set(px);
   }
 
-  return { groundY, setNode, mark, figure, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings };
+  const isCritter = (look) => !!CRITTERS[look];
+  return { groundY, setNode, mark, figure, critter, isCritter, fall, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings };
 }
