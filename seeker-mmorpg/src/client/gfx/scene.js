@@ -302,23 +302,76 @@ export function createScene(canvas, content) {
   };
   const shadowGeom = paint(new THREE.CircleGeometry(0.36, 12).rotateX(-Math.PI / 2), 0x0c1014);
   const shadowMat = worldMaterial({ transparent: true, opacity: 0.35, depthWrite: false });
-  function figure(self) {
-    const C = self ? { body: 0xb9a87b, dark: 0x6b6258, head: 0x2d2e33, eye: 0xf5fafd } : { body: 0x5e6970, dark: 0x282e3c, head: 0x7e8991, eye: 0x010202 };
+  // The camp's people: the neutral figure in their own colours, each with one thing to tell
+  // them apart from far off.
+  const LOOKS = {
+    keeper: { body: 0x6b6258, dark: 0x353e50, head: 0x94a6b1, eye: 0x010202, hood: 0x61554c },
+    warden: { body: 0x4f5d73, dark: 0x20242a, head: 0x7e8991, eye: 0x8fb4e8, glow: true, spear: 0x181c20 },
+    surveyor: { body: 0x557c70, dark: 0x2a2f32, head: 0x94a6b1, eye: 0xd6edf5, glow: true, pack: 0x796e58 },
+    hand: { body: 0x796e58, dark: 0x353e50, head: 0x7e8991, eye: 0x010202, pack: 0x61554c },
+  };
+  function figure(self, look) {
+    const C = self ? { body: 0xb9a87b, dark: 0x6b6258, head: 0x2d2e33, eye: 0xf5fafd, glow: true } : LOOKS[look] || { body: 0x5e6970, dark: 0x282e3c, head: 0x7e8991, eye: 0x010202 };
     const g = new THREE.Group(), body = new THREE.Group();
     body.add(box(0.4, 0.52, 0.24, C.body, 0, 0.8, 0));
     body.add(box(0.44, 0.16, 0.28, C.dark, 0, 0.6, 0));
     const head = box(0.28, 0.28, 0.28, C.head, 0, 1.21, 0);
-    head.add(box(0.18, 0.05, 0.02, C.eye, 0, 0.01, 0.145, self));
+    head.add(box(0.18, 0.05, 0.02, C.eye, 0, 0.01, 0.145, !!C.glow));
+    if (C.hood) { head.add(box(0.34, 0.12, 0.34, C.hood, 0, 0.16, -0.02)); head.add(box(0.34, 0.3, 0.06, C.hood, 0, -0.02, -0.17)); }
+    if (C.pack) body.add(box(0.32, 0.38, 0.16, C.pack, 0, 0.84, -0.2));
     body.add(head);
     const limb = (w, h, color, x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); p.add(box(w, h, w, color, 0, -h / 2, 0)); body.add(p); return p; };
     const legs = [limb(0.15, 0.52, C.dark, -0.1, 0.54), limb(0.15, 0.52, C.dark, 0.1, 0.54)];
     const arms = [limb(0.12, 0.46, C.body, -0.27, 1.04), limb(0.12, 0.46, C.body, 0.27, 1.04)];
+    if (C.spear) arms[1].add(box(0.05, 1.9, 0.05, C.spear, 0, -0.35, 0.08));
     body.scale.setScalar(1.6 / 1.35);
     const shadow = new THREE.Mesh(shadowGeom, shadowMat);
     shadow.position.y = 0.04;
     g.add(body, shadow);
     scene.add(g);
-    return { g, body, legs, arms, head, phase: 0, turn: 0, stride: 0, stepped: false };
+    return { g, body, legs, arms, head, phase: 0, turn: 0, stride: 0, stepped: false, tall: 2.15 };
+  }
+
+  // Creatures on four legs. The back legs swing as a figure's legs do and the front legs as
+  // its arms, so pose() moves both; in a fight the front legs strike.
+  const CRITTERS = {
+    hare: { size: 0.42, coat: 0xedf0f1, dark: 0xc4ced4, eye: 0x010202, ears: true },
+    marten: { size: 0.55, coat: 0x667389, dark: 0x353e50, eye: 0xd6edf5, glow: true, tail: 0x4f5d73, long: 1.5 },
+    thornback: { size: 1.0, coat: 0x353e50, dark: 0x20242a, eye: PAL.ember, glow: true, spines: 0xc4ced4, long: 1.2 },
+  };
+  function critter(look) {
+    const C = CRITTERS[look] || CRITTERS.marten;
+    const L = C.long || 1;
+    const g = new THREE.Group(), body = new THREE.Group();
+    body.add(box(0.36, 0.3, 0.6 * L, C.coat, 0, 0.42, 0));
+    const head = box(0.26, 0.24, 0.28, C.coat, 0, 0.58, 0.3 * L + 0.12);
+    head.add(box(0.05, 0.05, 0.02, C.eye, -0.07, 0.04, 0.145, !!C.glow));
+    head.add(box(0.05, 0.05, 0.02, C.eye, 0.07, 0.04, 0.145, !!C.glow));
+    if (C.ears) { head.add(box(0.06, 0.28, 0.04, C.coat, -0.06, 0.24, -0.06)); head.add(box(0.06, 0.28, 0.04, C.coat, 0.06, 0.24, -0.06)); }
+    body.add(head);
+    if (C.tail) { const t = box(0.1, 0.1, 0.5, C.tail, 0, 0.48, -0.3 * L - 0.22); t.rotation.x = 0.4; body.add(t); }
+    if (C.spines) for (let i = 0; i < 5; i++) {
+      const sp = new THREE.Mesh(paint(new THREE.ConeGeometry(0.06, 0.34, 4), C.spines), solid);
+      sp.position.set(((i % 2) - 0.5) * 0.14, 0.66, (i / 4 - 0.5) * 0.5 * L);
+      sp.rotation.x = -0.35;
+      body.add(sp);
+    }
+    const limb = (x, z) => { const p = new THREE.Group(); p.position.set(x, 0.3, z); p.add(box(0.09, 0.3, 0.09, C.dark, 0, -0.15, 0)); body.add(p); return p; };
+    const legs = [limb(-0.12, -0.22 * L), limb(0.12, -0.22 * L)];
+    const arms = [limb(-0.12, 0.22 * L), limb(0.12, 0.22 * L)];
+    body.scale.setScalar(C.size);
+    const shadow = new THREE.Mesh(shadowGeom, shadowMat);
+    shadow.position.y = 0.04;
+    shadow.scale.setScalar(C.size * 1.2);
+    g.add(body, shadow);
+    scene.add(g);
+    return { g, body, legs, arms, head, phase: 0, turn: 0, stride: 0, stepped: false, tall: 0.9 * C.size + 0.35, critter: true };
+  }
+
+  // Falling over, t from 0 to 1.
+  function fall(f, t) {
+    f.body.rotation.z = Math.min(1, t * 2.2) * 1.45;
+    f.body.position.y -= Math.max(0, t - 0.6) * 0.8;
   }
   // x, z in tiles. face: the direction it looks, in radians. moved: tiles covered this frame.
   function pose(f, x, z, face, moved, acting, time, dt) {
@@ -335,16 +388,18 @@ export function createScene(canvas, content) {
     const sw = Math.sin(f.phase) * 0.75 * f.stride;
     f.legs[0].rotation.x = sw; f.legs[1].rotation.x = -sw;
     const pick = acting ? Math.sin(time * 0.009) : 0;
-    f.arms[0].rotation.x = acting ? -1.15 + pick * 0.35 : -sw * 0.8;
-    f.arms[1].rotation.x = acting ? -1.15 - pick * 0.35 : sw * 0.8;
-    f.body.rotation.x = acting ? 0.32 : 0.1 * f.stride;
+    const reach = f.critter ? 0.6 : 1.15;
+    f.arms[0].rotation.x = acting ? -reach + pick * 0.35 : -sw * 0.8;
+    f.arms[1].rotation.x = acting ? -reach - pick * 0.35 : sw * 0.8;
+    f.body.rotation.x = acting ? (f.critter ? -0.15 : 0.32) : 0.1 * f.stride;
+    f.body.rotation.z = 0;
     f.body.position.y = Math.abs(Math.sin(f.phase)) * 0.05 * f.stride;
   }
   function drop(f) { scene.remove(f.g); }
 
   // ------------------------------------------------------------ things on the ground
   const gemGeom = new THREE.OctahedronGeometry(0.2, 0);
-  const itemColor = (id) => ({ berries: 0x91cbde, shard: 0xd6edf5 }[id] ?? PAL.snow3);
+  const itemColor = (id) => ({ berries: 0x91cbde, shard: 0xd6edf5, pelt: 0x94a6b1, spine: 0xedf0f1, token: 0x8fb4e8 }[id] ?? PAL.snow3);
   function thing(itemId, x, z) {
     const m = new THREE.Mesh(gemGeom, glowMaterial(itemColor(itemId), { fog: 0.5 }));
     m.userData = { y: groundY(x, z) + 0.4, seed: hash(Math.round(x * 64), Math.round(z * 64)) * 6 };
@@ -412,5 +467,6 @@ export function createScene(canvas, content) {
     pixel.adapt(dt, time);
   }
 
-  return { groundY, setNode, mark, figure, pose, drop, thing, removeThing, aim, toScreen, render };
+  const isCritter = (look) => !!CRITTERS[look];
+  return { groundY, setNode, mark, figure, critter, isCritter, fall, pose, drop, thing, removeThing, aim, toScreen, render };
 }

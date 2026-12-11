@@ -12,7 +12,13 @@
 <canvas id="world"></canvas>
 <div id="labels"></div>
 
-<div id="skill" class="panel"><span id="skillName"></span><div class="bar"><i id="skillBar"></i></div></div>
+<div id="left">
+  <div id="skill" class="panel">
+    <div class="row"><span id="hpText"></span><div class="bar hp"><i id="hpBar"></i></div></div>
+    <div id="skills"></div>
+  </div>
+  <div id="quests" class="panel" hidden><h2 id="questsTitle"></h2><div id="questList"></div></div>
+</div>
 
 <div id="side">
   <canvas id="mini" class="panel"></canvas>
@@ -32,7 +38,14 @@
 <div id="pack" class="panel">
   <h2 id="packTitle"></h2>
   <div id="slots"></div>
-  <div id="about" hidden><b id="aboutName"></b><p id="aboutText"></p><button id="drop"></button></div>
+  <div id="about" hidden><b id="aboutName"></b><p id="aboutText"></p><button id="eat" hidden></button> <button id="drop"></button></div>
+</div>
+
+<div id="dialog" class="panel" hidden>
+  <b id="dialogName"></b>
+  <p id="dialogText"></p>
+  <p id="dialogGoal" hidden></p>
+  <button id="dialogClose"></button>
 </div>
 
 <div id="mid">

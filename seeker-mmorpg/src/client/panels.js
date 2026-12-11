@@ -6,7 +6,7 @@ import { PAL, ICON, css } from './gfx/palette.js';
 
 const $ = (id) => document.getElementById(id);
 
-export function createPanels(content, { onDrop, onSay }) {
+export function createPanels(content, { onDrop, onSay, onEat }) {
   const strings = content.raw.strings;
   const n = content.rules.packSlots;
   const pack = new Array(n).fill(null); // [item, amount]
@@ -50,20 +50,66 @@ export function createPanels(content, { onDrop, onSay }) {
       const t = strings.items[content.items[s[0]].id] || {};
       $('aboutName').textContent = (t.name || content.items[s[0]].id) + (s[1] > 1 ? ' × ' + s[1] : '');
       $('aboutText').textContent = t.about || '';
+      $('eat').hidden = !content.items[s[0]].heal;
     }
   }
   $('drop').addEventListener('click', () => { if (chosen >= 0) onDrop(chosen); });
+  $('eat').addEventListener('click', () => { if (chosen >= 0) onEat(chosen); });
   $('packToggle').addEventListener('click', () => document.body.classList.toggle('pack-open'));
 
-  // ---------------------------------------------------------------- the skill
+  // ---------------------------------------------------------------- health and skills
+  const skillRows = content.skills.map((sk) => {
+    const row = document.createElement('div');
+    const name = document.createElement('span');
+    const bar = document.createElement('div'); bar.className = 'bar';
+    const fill = document.createElement('i'); bar.append(fill);
+    row.append(name, bar);
+    $('skills').append(row);
+    return { name, fill, id: sk.id };
+  });
   function setXp(skill, total) {
-    const id = content.skills[skill].id;
+    const r = skillRows[skill];
     const lvl = levelOf(content.levels, total);
     const a = content.levels[lvl], b = content.levels[lvl + 1] ?? a + 1;
-    $('skillName').textContent = `${strings.skills[id]?.name || id} ${lvl}`;
-    $('skillBar').style.width = Math.max(0, Math.min(100, ((total - a) / (b - a)) * 100)) + '%';
+    r.name.textContent = `${strings.skills[r.id]?.name || r.id} ${lvl}`;
+    r.fill.style.width = Math.max(0, Math.min(100, ((total - a) / (b - a)) * 100)) + '%';
   }
-  setXp(0, 0);
+  content.skills.forEach((_, i) => setXp(i, 0));
+  function setHp(hp, most) {
+    $('hpText').textContent = `${strings.ui.health} ${hp} / ${most}`;
+    $('hpBar').style.width = Math.max(0, Math.min(100, (hp / most) * 100)) + '%';
+  }
+
+  // ---------------------------------------------------------------- quests
+  $('questsTitle').textContent = strings.ui.quests;
+  // list: [{ name, goal, done }]
+  function setQuests(list) {
+    const el = $('questList');
+    el.textContent = '';
+    for (const q of list) {
+      const d = document.createElement('div');
+      if (q.done) d.className = 'done';
+      const b = document.createElement('b'); b.textContent = q.name;
+      const sp = document.createElement('span'); sp.textContent = q.goal;
+      d.append(b, sp);
+      el.append(d);
+    }
+    $('quests').hidden = !list.length;
+  }
+
+  // ---------------------------------------------------------------- talking with someone
+  let dialogOpen = false;
+  $('dialogClose').textContent = strings.ui.goodbye;
+  $('dialogClose').addEventListener('click', () => closeDialog());
+  function dialog(name, text, goal) {
+    $('dialogName').textContent = name;
+    $('dialogText').textContent = text;
+    $('dialogGoal').textContent = goal || '';
+    $('dialogGoal').hidden = !goal;
+    $('dialog').hidden = false;
+    dialogOpen = true;
+  }
+  function closeDialog() { $('dialog').hidden = true; dialogOpen = false; }
 
   // ---------------------------------------------------------------- notes and talk
   let noteTimer = 0;
@@ -105,8 +151,12 @@ export function createPanels(content, { onDrop, onSay }) {
   }
   function drawMini(x, y, yaw, others) {
     mg.putImageData(base, 0, 0);
-    mg.fillStyle = css(PAL.moss7);
-    for (const e of others) mg.fillRect(Math.floor(e.rx) - 1, Math.floor(e.ry) - 1, 2, 2);
+    for (const e of others) {
+      if (e.downAt) continue;
+      const k = e.npc ? content.npcKinds[e.npc.kind] : null;
+      mg.fillStyle = !k ? css(PAL.moss7) : k.talk ? '#d8c58f' : k.hit ? (k.aggro ? '#e0623a' : '#d9a07a') : '#c4ced4';
+      mg.fillRect(Math.floor(e.rx) - 1, Math.floor(e.ry) - 1, 2, 2);
+    }
     mg.strokeStyle = '#fff'; mg.lineWidth = 1;
     mg.beginPath(); mg.moveTo(x, y); mg.lineTo(x - Math.sin(yaw) * 5, y - Math.cos(yaw) * 5); mg.stroke();
     mg.fillStyle = '#fff';
@@ -115,7 +165,8 @@ export function createPanels(content, { onDrop, onSay }) {
 
   return {
     setPack(slot, item, amt) { pack[slot] = item ? [item, amt] : null; drawSlot(slot); if (slot === chosen) choose(item ? slot : -1); },
-    setXp, note, said, drawMini,
+    countItem(item) { let c = 0; for (const s of pack) if (s && s[0] === item) c += s[1]; return c; },
+    setXp, setHp, setQuests, dialog, closeDialog, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
     focusSay() { say.focus(); },
     hint(text) { const el = $('hint'); if (el.textContent !== text) el.textContent = text; el.hidden = !text; },
     trouble(text, fatal) { $('troubleText').textContent = text; $('trouble').hidden = false; $('troubleClose').hidden = !!fatal; },
