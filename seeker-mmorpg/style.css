@@ -192,7 +192,7 @@ body.pack-shut #pack { display: none; }
 #charSkills b { font-weight: normal; color: var(--text); text-align: right; }
 
 /* ---------------------------------------------------------------- what an item is, on hovering it */
-#tip { position: fixed; z-index: 6; pointer-events: none; max-width: calc(var(--u) * 96); background: var(--panel); border: var(--u) solid var(--line); clip-path: var(--cut1); padding: calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * 3); }
+#tip { position: fixed; z-index: 6; pointer-events: none; max-width: calc(var(--u) * 96); background: #04060a; border: var(--u) solid var(--line); clip-path: var(--cut1); padding: calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * 3); }
 #tip .n { display: block; }
 #tip .k { color: var(--muted); display: flex; justify-content: space-between; gap: calc(var(--u) * 6); }
 #tip .s { color: var(--pos); }
@@ -256,7 +256,7 @@ body:has(#bar:not([hidden])) #dialog { bottom: calc(var(--gap) + var(--sb) + var
 #labels div i.thread { color: var(--glow); }
 
 /* ---------------------------------------------------------------- the interface hidden (H): only the menu's button stays */
-body.nohud #labels, body.nohud #left, body.nohud #hangar, body.nohud #dialog, body.nohud .map, body.nohud #chat, body.nohud #pack, body.nohud #char, body.nohud #tip, body.nohud #packToggle, body.nohud #mid, body.nohud #jump, body.nohud #bar { display: none !important; }
+body.nohud #labels, body.nohud #left, body.nohud #hangar, body.nohud #dialog, body.nohud .map, body.nohud #chat, body.nohud #pack, body.nohud #char, body.nohud #tip, body.nohud #spirit, body.nohud #packToggle, body.nohud #mid, body.nohud #jump, body.nohud #bar { display: none !important; }
 body.nohud #menuBtn { opacity: 0.4; }
 
 /* ---------------------------------------------------------------- the Esc menu (Low Pass's) */
@@ -307,7 +307,7 @@ body.nohud #menuBtn { opacity: 0.4; }
 /* ---------------------------------------------------------------- the way in: title, characters, test (front.js)
    The Esc menu's rows on plates at the left, the chosen row's words on a plate at the right,
    buttons along the bottom, and the character standing free in the middle. */
-body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packToggle, body.atfront #mid, body.atfront #jump, body.atfront #labels, body.atfront #fps, body.atfront #left, body.atfront #hangar, body.atfront #dialog, body.atfront #char, body.atfront #tip, body.atfront #bar { display: none !important; }
+body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packToggle, body.atfront #mid, body.atfront #jump, body.atfront #labels, body.atfront #fps, body.atfront #left, body.atfront #hangar, body.atfront #dialog, body.atfront #char, body.atfront #tip, body.atfront #spirit, body.atfront #bar { display: none !important; }
 .front { position: fixed; inset: 0; z-index: 4; display: none; pointer-events: none; }
 .front.on { display: block; }
 .front .plate { --edge: #6b6258; pointer-events: auto; }
@@ -388,3 +388,75 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .gitem.task.ticked b { color: var(--dev); }
 .gitem.task.ticked .tick { border-color: var(--dev); background: rgba(227, 154, 59, 0.14); }
 .menu .mrow .muted { justify-self: end; }
+
+/* ---------------------------------------------------------------- choosing a spirit (front.js): who it is, and its first nine levels */
+.front[data-screen="create"][data-step="0"] .fright { width: calc(var(--u) * 150); }
+.front .fspiritplate { max-height: 84vh; overflow-y: auto; }
+.front .fchip { color: var(--text); background: #1b2029; clip-path: var(--cut1); padding: 0 calc(var(--u) * 3); letter-spacing: 0; text-transform: none; }
+.front .fstats { display: grid; grid-template-columns: auto 1fr; column-gap: calc(var(--u) * 5); margin: calc(var(--u) * 3) 0; }
+.front .fsv { display: flex; align-items: center; gap: calc(var(--u) * 3); }
+.front .fbar i.h { background: var(--hp); }
+.front .fsec { display: flex; justify-content: space-between; align-items: center; margin: calc(var(--u) * 4) 0 var(--u); color: var(--gold); letter-spacing: var(--u); text-transform: uppercase; }
+.front .fsec .muted { letter-spacing: 0; text-transform: none; }
+.front .fsec .kc { min-width: calc(var(--u) * 14); }
+.front .flad { display: flex; flex-direction: column; }
+.front .frung { display: grid; grid-template-columns: calc(var(--u) * 10) 1fr auto; align-items: center; column-gap: calc(var(--u) * 3); color: var(--muted); cursor: pointer; border-left: var(--u) solid transparent; padding-left: calc(var(--u) * 2); }
+.front .frung .flv { color: var(--disabled); text-align: right; }
+.front .frung .fkind { font-size: 0.8em; }
+.front .frung.kS .fkind { color: var(--glow); }
+.front .frung.kT .fkind { color: var(--hp); }
+.front .frung.sel { color: var(--text); background: rgba(185, 168, 123, 0.08); border-left-color: var(--gold); }
+.front .frung.sel .flv { color: var(--gold); }
+.front .fabout { margin-top: calc(var(--u) * 3); padding: calc(var(--u) * 2) calc(var(--u) * 4); background: var(--well); border-left: var(--u) solid var(--line); white-space: normal; }
+.front .fabout.kS { border-left-color: var(--glow); }
+.front .fabout.kT { border-left-color: var(--hp); }
+.front .fabout.kplain { border-left-color: var(--gold); }
+.front .fabh { display: flex; justify-content: space-between; gap: calc(var(--u) * 4); }
+.front .fabout p { margin: var(--u) 0 0; }
+@media (max-width: 760px), (pointer: coarse) {
+  .front[data-screen="create"][data-step="0"] .fright { width: min(calc(var(--u) * 120), 44vw); }
+  .front .fspiritplate { max-height: 70vh; }
+}
+
+/* ---------------------------------------------------------------- the spirit (P): your class, its levels and abilities */
+#clsRow { cursor: pointer; pointer-events: auto; }
+@media (hover: hover) { #clsRow:hover span { color: var(--text); } }
+#spirit { position: fixed; z-index: 3; left: 50%; top: calc(var(--gap) + var(--st) + var(--u) * 6); transform: translateX(-50%); width: calc(var(--u) * 170); max-width: calc(100vw - var(--u) * 10); max-height: calc(100vh - var(--u) * 80); overflow-y: auto; padding: calc(var(--u) * 3) calc(var(--u) * 5) calc(var(--u) * 5); --edge: #4d4638; }
+#spirit h2 { color: var(--gold); cursor: default; }
+button.pclose { min-width: calc(var(--u) * 8); height: calc(var(--u) * 8); line-height: calc(var(--u) * 7); text-align: center; color: var(--muted); background: #1b2029; border-bottom: var(--u) solid #0b0d13; clip-path: var(--cut1); text-shadow: none; }
+@media (hover: hover) { button.pclose:hover { color: var(--text); background: #262d3a; } }
+#spirit .sphead { display: flex; justify-content: space-between; gap: calc(var(--u) * 4); margin-top: calc(var(--u) * 2); }
+#spirit .splv { color: var(--text); }
+#spirit .spline { margin: var(--u) 0 calc(var(--u) * 2); white-space: normal; }
+#spirit .sptrack { display: grid; grid-template-columns: repeat(20, 1fr); gap: var(--u); height: calc(var(--u) * 2); margin: calc(var(--u) * 2) 0 var(--u); }
+#spirit .sptrack i { background: var(--empty); }
+#spirit .sptrack i.on { background: var(--gold); }
+#spirit .spfacts { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 2); margin: calc(var(--u) * 3) 0 calc(var(--u) * 2); }
+#spirit .spfact { display: flex; flex-direction: column; padding: var(--u) calc(var(--u) * 3); background: var(--well); border-left: var(--u) solid var(--line); line-height: calc(var(--u) * 10); }
+#spirit .spfact b { font-weight: normal; }
+#spirit .spfact.bond { border-left-color: var(--glow); } #spirit .spfact.bond b { color: var(--glow2); }
+#spirit .spfact.heat { border-left-color: var(--hp); } #spirit .spfact.heat b { color: #eea27f; }
+#spirit .spfact span { font-size: 0.8em; white-space: normal; }
+#spirit .spslots { white-space: normal; }
+#spirit .spsec { display: flex; justify-content: space-between; margin: calc(var(--u) * 4) 0 var(--u); color: var(--gold); letter-spacing: var(--u); text-transform: uppercase; }
+#spirit .spsec .muted { letter-spacing: 0; text-transform: none; }
+#spirit .sprung { display: grid; grid-template-columns: calc(var(--u) * 10) 1fr auto calc(var(--u) * 30); align-items: center; column-gap: calc(var(--u) * 3); color: var(--muted); border-left: var(--u) solid transparent; padding-left: calc(var(--u) * 2); cursor: default; }
+#spirit .sprung .flv { color: var(--disabled); text-align: right; }
+#spirit .sprung .fan { color: var(--text); }
+#spirit .sprung .fkind { font-size: 0.8em; }
+#spirit .sprung.kS .fkind { color: var(--glow); }
+#spirit .sprung.kT .fkind { color: var(--hp); }
+#spirit .sprung .spst { text-align: right; white-space: nowrap; }
+#spirit .sprung .spst .kc { margin: 0; }
+#spirit .sprung.locked .fan, #spirit .sprung.locked .fkind { color: var(--disabled); }
+#spirit .sprung.sel { background: rgba(185, 168, 123, 0.08); border-left-color: var(--gold); }
+#spirit .sprung.sel .flv { color: var(--gold); }
+#spirit .bad { color: var(--hp); }
+#spirit .spabout { margin-top: calc(var(--u) * 3); padding: calc(var(--u) * 2) calc(var(--u) * 4); background: var(--well); border-left: var(--u) solid var(--gold); white-space: normal; }
+#spirit .spabout.kS { border-left-color: var(--glow); }
+#spirit .spabout.kT { border-left-color: var(--hp); }
+#spirit .fabh { display: flex; justify-content: space-between; gap: calc(var(--u) * 4); }
+#spirit .spabout p { margin: var(--u) 0 0; }
+#spirit .spout { margin-top: calc(var(--u) * 3); white-space: normal; }
+#tip .sk { color: var(--glow); }
+#tip .tk { color: #eea27f; }

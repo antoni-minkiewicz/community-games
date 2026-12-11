@@ -17,6 +17,7 @@ import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
 import { createFleet } from './fleet.js';
 import { createTasks, HOLLOW } from './tasks.js';
+import { KIND, abilityFacts } from './abilities.js';
 import { dress, portrait } from './gfx/gear/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -130,7 +131,7 @@ async function boot() {
   });
   const menu = createMenu({
     tasks,
-    s: settings, apply: applySettings, audio, input, touch, escape: () => fleet?.escape() || panels.escapeDialog(),
+    s: settings, apply: applySettings, audio, input, touch, escape: () => (panels?.spiritOpen ? (panels.toggleSpirit(false), true) : fleet?.escape() || panels.escapeDialog()),
     atTitle: () => !!front?.on,
     save: { export: () => link.control({ t: 'export' }) },
     toTitle: () => { $('trouble').hidden = true; link.control({ t: 'menu' }); },
@@ -151,6 +152,17 @@ async function boot() {
   let you = -1, tickMs = 250, me = null, myFig = null, myFace = 0, myAct = null, waitRelease = false;
   const view = createView(content);
   const figs = new Map(); // who -> figure
+  const figOf = (who) => (who === you ? myFig : figs.get(who));
+  // A blow by who at target, for the body: on yourself a call, from afar a cast or a shot,
+  // up close a swing. reach (paces), when known, settles it; else how far apart they stand.
+  const blow = (who, target, reach) => {
+    const f = figOf(who);
+    if (!f) return;
+    const at = (w) => (w === you ? me && [me.m.x / UNIT, me.m.y / UNIT] : view.ents.has(w) && [view.ents.get(w).rx, view.ents.get(w).ry]);
+    const a = at(who), b = at(target);
+    const far = reach !== undefined ? reach > 2 : a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) > 2;
+    scene.strike(f, performance.now(), target === who || reach === 0 ? 'call' : far ? 'cast' : 'swing');
+  };
   const labels = new Map(); // who -> element
   const things = new Map(); // id on the ground -> { mesh, x, y, item }
   const nodeUntil = new Map(); // node -> the tick it is ready again
@@ -205,7 +217,32 @@ async function boot() {
     const L = myLevel(), a = classXpFor(L), b = classXpFor(L + 1);
     panels.setClass(c?.name || '', L, (klass.cxp - a) / (b - a), !!klass.bonded);
     const ab = myClass();
-    panels.setBar(myBar().map((i) => ({ a: i, name: ab.abilities[i] && (classAbilityText(i)?.name || ab.abilities[i].id), kind: ab.abilities[i].kind, about: classAbilityText(i)?.about || '' })));
+    const bar = myBar();
+    panels.setBar(bar.map((i) => {
+      const t = classAbilityText(i);
+      return { a: i, name: ab.abilities[i] && (t?.name || ab.abilities[i].id), kind: ab.abilities[i].kind, about: t?.about || '', kindWord: t ? KIND[t.kind] : '', facts: t ? abilityFacts(t, factWords) : [] };
+    }));
+    panels.setSpirit(spiritModel(bar));
+  }
+  // The spirit panel (P): your class, how far along, and every ability of levels 1 to 9.
+  const factWords = { beat, pieceName: (id) => (strings.items?.[id]?.name || id).toLowerCase() };
+  function spiritModel(bar = myBar()) {
+    const t = myClassText(), c = myClass();
+    if (!t) return null;
+    const L = myLevel(), a = classXpFor(L), b = classXpFor(L + 1);
+    const open = { S: 0, T: 0 };
+    for (const [l, k] of t.slots || []) if (l <= L && klass.bonded) open[k]++;
+    const next = klass.bonded ? (t.slots || []).find(([l]) => l > L) || null : null;
+    return {
+      name: t.name, spirit: t.spirit, line: t.line, level: L, bonded: !!klass.bonded, xp: klass.cxp - a, need: b - a,
+      bondBack: t.bondBack || 0, cool: t.cool || 0, open, next, trees: t.trees,
+      // every ability as the class's words list it, the plain attack too (the rules keep that apart)
+      abilities: (c?.answers ? t.abilities : []).map((w) => {
+        const i = c.abilities.findIndex((x) => x.id === w.id), ab = c.abilities[i];
+        const learned = w.kind === 'plain' || (klass.bonded ? w.level <= L : bar.includes(i));
+        return { name: w.name, kind: w.kind, level: w.level, about: w.about || '', facts: abilityFacts(w, factWords), key: i >= 0 ? bar.indexOf(i) + 1 : 0, learned, noPiece: !!ab && ab.kind === AB.TECH && !panels.countItem(ab.piece) };
+      }),
+    };
   }
   const classAbilityText = (i) => myClassText()?.abilities?.find((x) => x.id === myClass()?.abilities[i]?.id);
 
@@ -458,6 +495,9 @@ async function boot() {
         const a = view.ents.get(from);
         if (a?.npc) { a.foe = to; a.npc.state = NPC.FIGHT; }
         const mineToo = from === you || to === you;
+        // bodies: the attacker strikes (not when it is its own doing), the one struck flinches
+        if (from !== to) blow(from, to);
+        if (dmg) { const f = figOf(to); if (f) scene.hurt(f, performance.now()); }
         pop(to, dmg, to === you);
         if (dmg) audio.play('hit', { gain: mineToo ? 1 : 0.4, low: to === you });
         else if (mineToo) audio.play('miss');
@@ -555,6 +595,7 @@ async function boot() {
       case S.USED: {
         const [, who, a, target] = m;
         if (who === you) popText(target >= NPC_BASE ? target : you, classAbilityText(a)?.name || '');
+        blow(who, target, who === you ? myClass()?.abilities[a]?.reach : undefined);
         break;
       }
       default:
@@ -599,7 +640,7 @@ async function boot() {
   front = createFront({
     scene, audio, touch, ask,
     start: [content.rules.start[0] + 2.2, content.rules.start[1] + 1.4], // beside the fire, not in it
-    data: { classes, looks, ships: content.raw.ships, shipWords: strings.ships, pad: content.ships.pad },
+    data: { classes, looks, ships: content.raw.ships, shipWords: strings.ships, itemWords: strings.items, pad: content.ships.pad },
     hooks: {
       play: (c) => link.control({ t: 'play', id: c.id }),
       fly: (design, level) => { fleet.flyWhenAboard(); link.control({ t: 'fly', design, level }); },
@@ -712,6 +753,7 @@ async function boot() {
     else if (/^Digit[1-8]$/.test(code)) castSlot(Number(code.slice(5)) - 1);
     else if (code === 'KeyB' || code === 'KeyI') panels.togglePack();
     else if (code === 'KeyC') panels.toggleChar();
+    else if (code === 'KeyP') { panels.setSpirit(spiritModel()); panels.toggleSpirit(); }
     else if (ROLL_KEYS[code]) panels.roll(ROLL_KEYS[code]);
   };
   // A click on a shrub or a thing on the ground: use it if it is within reach.
@@ -800,7 +842,7 @@ async function boot() {
     else if (me.moving) myFace = Math.atan2(me.m.hx, me.m.hy);
     const first = aboard ? true : scene.aim(px, pz, input.yaw, input.pitch, input.dist, dt, scene.hopHeight(myFig, now));
     myFig.g.visible = !first;
-    scene.pose(myFig, px, pz, myFace, Math.hypot(me.m.x - bx, me.m.y - by) / UNIT, myAct !== null, now, dt);
+    scene.pose(myFig, px, pz, myFace, Math.hypot(me.m.x - bx, me.m.y - by) / UNIT, myAct?.act === ACT.FIGHT ? 'fight' : myAct ? 'gather' : false, now, dt);
     if (myFig.stepped) audio.foley.step({ gain: 0.7 });
     if (myFig.landed) audio.foley.step({ gain: 1 });
     if (!aboard) label(you, mine, px, pz, now); else labels.get(you) && (labels.get(you).hidden = true);
@@ -820,7 +862,7 @@ async function boot() {
       if (foe) f.face = Math.atan2(foe[0] - e.rx, foe[1] - e.ry);
       else if (e.act === ACT.GATHER) f.face = Math.atan2(map.nodes.x[e.target] + 0.5 - e.rx, map.nodes.y[e.target] + 0.5 - e.ry);
       else if (sp > 0.002) f.face = Math.atan2(e.vx, e.vy);
-      const acting = e.npc ? !!foe && sp < 0.004 : !!e.act;
+      const acting = e.npc ? !!foe && 'fight' : e.act === ACT.FIGHT ? 'fight' : e.act ? 'gather' : false;
       scene.pose(f, e.rx, e.ry, f.face, sp, acting, now, dt);
       if (e.downAt) scene.fall(f, (now - e.downAt) / 1000);
       // aboard their ship: not on the land
@@ -833,6 +875,7 @@ async function boot() {
       if (!e || Math.hypot(e.rx - px, e.ry - pz) * UNIT > content.rules.talkReach * 1.6) { panels.closeDialog(); dialogWho = -1; }
     }
     if (frames % 120 === 0) refreshQuests();
+    if (panels.spiritOpen && frames % 30 === 0) panels.setSpirit(spiritModel()); // the pack changes what can be used
     for (const [who, f] of figs) if (!view.ents.has(who)) { scene.drop(f); figs.delete(who); labels.get(who)?.remove(); labels.delete(who); }
 
     const t = hostNow();
