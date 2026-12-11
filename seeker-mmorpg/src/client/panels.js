@@ -635,18 +635,33 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     clearTimeout(noteTimer);
     noteTimer = setTimeout(() => e.classList.remove('on'), 2600);
   }
-  // Narration: a line with no speaker, low on the screen for a while, and in the talk log.
-  let captionTimer = 0;
-  function narrate(text) {
-    const c = $('caption');
-    c.textContent = text;
+  // Narration: words low on the screen for a while, and in the talk log. No speaker for a
+  // line of the world; a name for one said to you unasked (a spirit in a trial). Lines given
+  // together follow one another; new words put away what was still showing.
+  let captionTimer = 0, captionQueue = [];
+  function caption() {
+    const c = $('caption'), next = captionQueue.shift();
+    if (!next) { c.classList.remove('on'); return; }
+    const [name, text] = next;
+    c.textContent = '';
+    if (name) { const b = document.createElement('b'); b.textContent = name + ': '; c.append(b); }
+    c.append(text);
     c.classList.add('on');
+    captionTimer = setTimeout(caption, 4000 + text.length * 45);
+  }
+  function narrate(text, name = '') {
+    const lines = (Array.isArray(text) ? text : [text]).filter(Boolean);
+    if (!lines.length) return;
     clearTimeout(captionTimer);
-    captionTimer = setTimeout(() => c.classList.remove('on'), 4000 + text.length * 45);
-    const p = document.createElement('p');
-    p.className = 'narr';
-    p.textContent = text;
-    log.append(p);
+    captionQueue = lines.map((t) => [name, t]);
+    caption();
+    for (const t of lines) {
+      if (name) { said(name, t); continue; }
+      const p = document.createElement('p');
+      p.className = 'narr';
+      p.textContent = t;
+      log.append(p);
+    }
     while (log.children.length > 30) log.firstChild.remove();
     log.scrollTop = log.scrollHeight;
   }
