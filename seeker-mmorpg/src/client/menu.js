@@ -48,8 +48,10 @@ function setFullscreen(on) {
 }
 
 // s: the settings (loadSettings()); apply(s): put them into effect; audio: for the menu's
-// sounds; input: paused while the menu is open; save: { export(), import() }; touch: a touch screen.
-export function createMenu({ s, apply, audio, input, save, touch, escape }) {
+// sounds; input: paused while the menu is open; save: { export() }; touch: a touch screen;
+// atTitle(): true while the title and character screens are up, where Esc belongs to them and
+// this menu is only Settings; toTitle(): save and go back to the title.
+export function createMenu({ s, apply, audio, input, save, touch, escape, atTitle = () => false, toTitle = () => {} }) {
   const root = el('div', 'menu', document.body);
   const panel = el('div', 'mpanel plate', root);
   let open = false, page = 'main', sel = 0;
@@ -92,14 +94,20 @@ export function createMenu({ s, apply, audio, input, save, touch, escape }) {
       ];
       case 'sound': return [pct('Master', 'master'), pct('Music', 'music'), pct('Effects', 'sfx'), pct('Ambience', 'ambience'), back];
       case 'controls': return [back];
-      default: return [
+      default: return atTitle() ? [
+        { label: 'Video', act: go('video') },
+        { label: 'Interface', act: go('interface') },
+        { label: 'Sound', act: go('sound') },
+        { label: 'Controls', act: go('controls') },
+        { label: 'Back', act: hide },
+      ] : [
         { label: 'Resume', act: hide },
         { label: 'Video', act: go('video') },
         { label: 'Interface', act: go('interface') },
         { label: 'Sound', act: go('sound') },
         { label: 'Controls', act: go('controls') },
-        { label: 'Export save', act: () => { save.export(); } },
-        { label: 'Import save', act: () => { hide(); save.import(); } },
+        { label: 'Export character', act: () => { save.export(); } },
+        { label: 'Main menu', act: () => { hide(); toTitle(); } },
       ];
     }
   }
@@ -115,11 +123,11 @@ export function createMenu({ s, apply, audio, input, save, touch, escape }) {
 
   function render() {
     panel.replaceChildren();
-    el('div', 'mhead', panel, page === 'main' ? 'Menu' : page[0].toUpperCase() + page.slice(1));
+    el('div', 'mhead', panel, page === 'main' ? (atTitle() ? 'Settings' : 'Menu') : page[0].toUpperCase() + page.slice(1));
     if (page === 'controls') {
       const t = el('div', 'mtext', panel);
       for (const [k, v] of KEYS) { const r = el('div', 'krow', t); el('span', 'kc', r, k); el('span', 'muted', r, v); }
-    } else if (NOTES[page]) el('p', 'mtext muted', panel, NOTES[page]);
+    } else if (NOTES[page] && !(page === 'main' && atTitle())) el('p', 'mtext muted', panel, NOTES[page]);
     const list = rows();
     sel = Math.max(0, Math.min(list.length - 1, sel));
     const box = el('div', 'mrows', panel);
@@ -161,12 +169,13 @@ export function createMenu({ s, apply, audio, input, save, touch, escape }) {
   window.addEventListener('keydown', (e) => {
     if (typing() || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!open) {
-      if (e.repeat) return;
+      if (e.repeat || atTitle()) return;
       if (e.code === 'Escape') { e.preventDefault(); if (!escape?.()) show(); }
       else if (e.code === 'KeyF') { e.preventDefault(); setFullscreen(!isFullscreen()); }
       else if (e.code === 'KeyH') { e.preventDefault(); s.hudOn = !s.hudOn; changed(); }
       return;
     }
+    e.stopImmediatePropagation(); // the title's screens behind it do not hear the keys
     const list = rows(), r = list[sel];
     const c = e.code;
     if (c === 'Escape' || c === 'Backspace') { e.preventDefault(); if (e.repeat) return; if (page !== 'main') go('main')(); else hide(); return; }

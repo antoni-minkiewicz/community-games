@@ -8,7 +8,7 @@
 // intents: [[player, kind, ...args]]. Per player: the latest "go", one main intent (the last
 // wins) and a few free ones (say, move, drop, jump). The order players are handled in rotates with the tick.
 
-import { C, S, GOAL, NOTE, ACT, NPC_BASE } from './kinds.js';
+import { C, S, GOAL, NOTE, ACT, NPC_BASE, WEAR_PLACES } from './kinds.js';
 import { newChanges, emit, tell } from './changes.js';
 import { rows } from './table.js';
 import { DUE, chunkOfPlayer, indexPlayer, unindexPlayer, addPlayer } from './world.js';
@@ -16,14 +16,14 @@ import { inMap } from './map.js';
 import { SHIFT } from './motion.js';
 import { go, stepMover, moving, forgetMotion, moveMessage } from './systems/move.js';
 import { useNode, nodeInReach, begin, attempt, stopAct } from './systems/gather.js';
-import { moveSlots, dropSlot, take, pickUp, removeGround, groundMessage } from './systems/pack.js';
+import { moveSlots, dropSlot, take, pickUp, removeGround, groundMessage, equip, unequip, wornMessage, slotCount } from './systems/pack.js';
 import { say, jump } from './systems/talk.js';
 import { attack, beginFight, swing, dueHeal, eat, hpMessage } from './systems/fight.js';
 import { dueNpc, describeNpc } from './systems/npc.js';
 import { talk, questMessage } from './systems/quest.js';
 import { shipIntent, shipMessage, hangarMessage, settleShip } from './systems/ship.js';
 
-const FREE = new Set([C.SAY, C.MOVE, C.DROP, C.EAT, C.JUMP]);
+const FREE = new Set([C.SAY, C.MOVE, C.DROP, C.EAT, C.JUMP, C.EQUIP, C.UNEQUIP]);
 const MAX_FREE = 4;
 
 export function step(world, intents, ch = newChanges()) {
@@ -177,6 +177,16 @@ function handle(world, ch, p, it, T) {
       if (!okInt(op) || !shipIntent(world, ch, p, op, a | 0, b | 0, c | 0, d | 0, T)) bad(ch, p);
       return;
     }
+    case C.EQUIP: {
+      const [, , slot] = it;
+      if (!okInt(slot) || !equip(world, ch, p, slot)) bad(ch, p);
+      return;
+    }
+    case C.UNEQUIP: {
+      const [, , place, to] = it;
+      if (!okInt(place) || !okInt(to ?? -1) || !unequip(world, ch, p, place, to ?? -1)) bad(ch, p);
+      return;
+    }
     default:
       bad(ch, p);
   }
@@ -224,6 +234,7 @@ export function standStill(world, ch, p) {
 export function describePlayer(world, p) {
   const P = world.players.cols;
   const out = [[S.ENTER, p, P.place[p], P.x[p], P.y[p], P.level[p], P.rides[p], P.fx[p], P.fy[p], world.names[p] || world.keys[p]]];
+  for (let w = 0; w < WEAR_PLACES.length; w++) if (P.worn[p * WEAR_PLACES.length + w]) out.push(wornMessage(world, p, w));
   if (moving(P, p)) out.push(moveMessage(world, p, world.tick));
   if (P.act[p] === ACT.GATHER) {
     const n = P.actTarget[p];
@@ -277,10 +288,11 @@ export function nodesInChunk(world, key) {
 export function describeSelf(world, p) {
   const P = world.players.cols;
   const out = [];
-  const n = world.content.rules.packSlots;
+  const n = slotCount(world);
   for (let i = 0; i < n; i++) if (P.packItem[p * n + i]) out.push([S.PACK, i, P.packItem[p * n + i], P.packAmt[p * n + i]]);
   const w = world.content.skills.length;
   for (let s = 0; s < w; s++) if (P.xp[p * w + s]) out.push([S.XP, s, P.xp[p * w + s]]);
+  for (let w = 0; w < WEAR_PLACES.length; w++) if (P.worn[p * WEAR_PLACES.length + w]) out.push(wornMessage(world, p, w));
   out.push(hpMessage(world, p));
   const q = Math.max(1, world.content.quests.length);
   for (let i = 0; i < world.content.quests.length; i++) if (P.quest[p * q + i]) out.push(questMessage(world, p, i));

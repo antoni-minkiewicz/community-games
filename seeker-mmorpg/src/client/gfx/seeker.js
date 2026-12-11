@@ -24,6 +24,13 @@ export function mixHex(a, b, t) {
 // The cloth: the Seeker's gold, or the Codex's neutral figure for everyone else.
 export const GOLD = { cloth: 0xb9a87b, shadow: 0x6b6258, sheen: 0xd6c79a };
 export const NEUTRAL = { cloth: 0x7e8991, shadow: 0x282e3c, sheen: 0xc2c9c9 };
+// The gold in three weathers, for the look you choose. All three stay in the gold's own
+// family (toward its shadow #6B6258 or its sheen), never another hue.
+export const CLOAKS = {
+  new: { cloth: mixHex(0xb9a87b, 0xd6c79a, 0.3), shadow: 0x6b6258, sheen: 0xe2d6ae },
+  worn: GOLD,
+  faded: { cloth: mixHex(0xb9a87b, 0x8a8170, 0.35), shadow: 0x5e574f, sheen: 0xc9bd98 },
+};
 const VOID = 0x0f0e16;
 const HIP = 0.86;
 const THIGH = 0.43, SHIN = 0.39;

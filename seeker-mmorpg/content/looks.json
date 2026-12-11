@@ -1,0 +1,9 @@
+{
+  "about": "What a character can look like, and the plain names offered and rolled. The cloak stays the Seeker's gold in every choice: it is the one yellowish thing in view (plans/art-style.md).",
+  "heights": [["short", "Short", 0.94], ["middling", "Middling", 1], ["tall", "Tall", 1.06]],
+  "builds": [["slight", "Slight", 0.9], ["even", "Even", 1], ["broad", "Broad", 1.12]],
+  "cloaks": [["new", "New"], ["worn", "Worn"], ["faded", "Faded"]],
+  "names": ["Tarn", "Ilse", "Brann", "Odd", "Maren", "Hald", "Sigrun", "Ove", "Runa", "Eskil", "Tove", "Arne", "Liv", "Stig", "Ebba", "Halvard"],
+  "hulls": [["cutter", "cutter"], ["lighter", "lighter"], ["skiff", "skiff"]],
+  "ships": ["Patience", "Low Water", "Second Wind", "Grey Heron", "Slack Tide", "Quiet Hour", "Long Shore", "Late Light"]
+}

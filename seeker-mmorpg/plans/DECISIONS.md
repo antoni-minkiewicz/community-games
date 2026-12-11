@@ -5,7 +5,7 @@ are the choices the stage plans stand on.
 Each one says what we do, why, and what would make us change it.
 
 The plans: [stage 0](stage-0-core.md), [movement](movement.md), [stage 1](stage-1-solo.md),
-[graphics](graphics-stage-1.md), [places](places.md),
+[graphics](graphics-stage-1.md), [places](places.md), [land](land.md),
 [stage 2](stage-2-tailscale.md), [future](future.md).
 
 ## The one idea

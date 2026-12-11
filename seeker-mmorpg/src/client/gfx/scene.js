@@ -16,7 +16,7 @@ import { U, worldMaterial, glowMaterial, skyMesh, paint, MAX_LIGHTS } from './ma
 import { createPixelRenderer } from './pixel.js';
 import { treeGeometries } from './trees.js';
 import { Builder, mat } from './build.js';
-import { Seeker, GOLD, NEUTRAL, pose as pose0, mixPose, walkPose, pickPose, hopPose } from './seeker.js';
+import { Seeker, GOLD, NEUTRAL, CLOAKS, pose as pose0, mixPose, walkPose, pickPose, hopPose } from './seeker.js';
 
 export const M = 1.5; // meters in a tile
 const PAD = 270; // how far the land goes past the map, in tiles (about 405 m: past the fog)
@@ -334,6 +334,10 @@ export function createScene(canvas, content) {
   const SCALE = 1.6 / 1.75, STEP = 1000 / 12, HOP_MS = 620, HOP_M = 0.62, CYCLE = 1.9; // meters per two steps
   const shadowGeom = paint(new THREE.CircleGeometry(0.34, 12).rotateX(-Math.PI / 2), 0x05060a);
   const shadowMat = worldMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
+  // look: for you, { height, build, cloak } from content/looks.json (the cloak is always the
+  // gold, new, worn or faded, so it stays the one yellowish thing in view); for others, a key
+  // into LOOKS below.
+  const HEIGHT = { short: 0.94, middling: 1, tall: 1.06 }, BUILD = { slight: 0.9, even: 1, broad: 1.12 };
   const box = (w, h, d, color, x, y, z, glow) => {
     const m = new THREE.Mesh(glow ? new THREE.BoxGeometry(w, h, d) : paint(new THREE.BoxGeometry(w, h, d), color), glow ? glowMaterial(color, { fog: 0.5 }) : solid);
     m.position.set(x, y, z);
@@ -347,11 +351,12 @@ export function createScene(canvas, content) {
     surveyor: { cloth: 0x557c70, shadow: 0x2a2f32, sheen: 0xd6edf5, lift: 0.3, pack: 0x796e58 },
     hand: { cloth: 0x796e58, shadow: 0x353e50, sheen: 0x94a6b1, lift: 0.1, pack: 0x61554c },
   };
-  function figure(self, look) {
+  function figure(self, look = null) {
     const L = !self && LOOKS[look];
     const g = new THREE.Group();
-    const rig = new Seeker(g, self ? GOLD : L || NEUTRAL, self ? 0.4 : L ? L.lift : 0.15);
-    rig.root.scale.setScalar(SCALE);
+    const rig = new Seeker(g, self ? (CLOAKS[look?.cloak] || GOLD) : L || NEUTRAL, self ? 0.4 : L ? L.lift : 0.15);
+    const h = (self && HEIGHT[look?.height]) || 1, b = (self && BUILD[look?.build]) || 1;
+    rig.root.scale.set(SCALE * b, SCALE * h, SCALE * (1 + (b - 1) * 0.6));
     if (L?.spear) { const s = box(0.05, 2.1, 0.05, L.spear, 0.36, 1.0, 0.1); rig.root.add(s); }
     if (L?.pack) { const p = box(0.32, 0.4, 0.16, L.pack, 0, 1.2, -0.22); rig.root.add(p); }
     const shadow = new THREE.Mesh(shadowGeom, shadowMat);

@@ -112,6 +112,12 @@
       "blocked": true,
       "prop": "bench",
       "round": 110
+    },
+    "d": {
+      "tile": "tundra",
+      "blocked": true,
+      "node": "debris",
+      "round": 100
     }
   }
 }

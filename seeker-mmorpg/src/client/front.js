@@ -1,0 +1,498 @@
+// The way in: the title, the Story character list, making a character, and the Test roll
+// (plans/modes.md). Drawn over the world itself at dusk, in the Esc menu's language (Low
+// Pass's rows: the chosen one gold and marked with a diamond, a value as ‹ value ›), on
+// plates at the interface pixel. The character stands in the middle of the screen and the
+// plates keep to the sides, so nothing covers it.
+//
+// Every screen is a list of rows, a detail plate for the chosen row, and buttons, all by
+// keyboard (arrows or WASD, Enter, Esc) and by pointer.
+
+import { MAX_CHARS, NAME_MAX, nameProblem, cleanName, rollTest, parseRoll, newSeed, defaultLook, storyChars } from '../roster.js';
+
+const el = (tag, cls, parent, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent?.append(e);
+  return e;
+};
+
+const LEVELS = [[40, 50, '40 to 50'], [50, 50, '50'], [30, 40, '30 to 40'], [20, 30, '20 to 30'], [10, 20, '10 to 20'], [1, 10, '1 to 10']];
+
+function ago(t, now = Date.now()) {
+  if (!t) return 'not played yet';
+  const m = Math.round((now - t) / 60000);
+  if (m < 2) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  return d === 1 ? 'yesterday' : `${d} days ago`;
+}
+
+// scene: the world's scene; start: [x, z] in tiles where the character stands; data: { classes,
+// looks }; ask(msg) -> the worker's answer; audio; touch; hooks: { play(entry), settings(),
+// exportChar(id), importFile(into) -> Promise of the worker's answer }
+export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
+  const { classes, looks } = data;
+  const clsOf = (id) => classes.find((c) => c.id === id);
+  const root = el('div', 'front', document.body);
+  const left = el('div', 'fleft', root);
+  const right = el('div', 'fright', root);
+  const foot = el('div', 'ffoot', root);
+  let roster = { chars: [], last: null };
+  let screen = 'title', sel = 0, on = true, note = '';
+  const sound = (name, o) => { if (audio.ctx) audio.play(name, o); };
+
+  // ---------------------------------------------------------------- the figure in the middle
+  let fig = null, figKey = '';
+  function stand(look) {
+    const key = look ? JSON.stringify(look) : '';
+    if (key === figKey) return;
+    if (fig) { scene.drop(fig); fig = null; }
+    figKey = key;
+    if (look) fig = scene.figure(true, look);
+  }
+
+  // ---------------------------------------------------------------- state of each screen
+  const made = { step: 0, cls: null, look: defaultLook(), name: '', only: null }; // making a character
+  const test = { seed: newSeed(), pins: {}, card: null, typing: '' };
+  let doomed = null, doomText = ''; // the character being deleted, and what has been typed
+
+  function reroll(seed = newSeed(Date.now(), test.seed)) {
+    test.seed = seed;
+    test.card = rollTest(classes, looks, seed, test.pins);
+  }
+
+  // ---------------------------------------------------------------- each screen's rows
+  const last = () => roster.chars.find((c) => c.id === roster.last);
+  const describe = (c) => {
+    const k = clsOf(c.cls);
+    if (c.mode === 'test') return `${k ? k.name : 'No spirit'} ${c.level ?? ''} · Test`.replace('  ', ' ');
+    return k ? k.name : 'No spirit yet';
+  };
+
+  function rows() {
+    switch (screen) {
+      case 'title': {
+        const l = last();
+        return [
+          ...(l ? [{ label: 'Continue', detail: `${l.name} · ${describe(l)}`, act: () => go(l) }] : []),
+          { label: 'Story', act: () => open('list') },
+          { label: 'Test', act: () => open('test') },
+          { label: 'Settings', act: () => hooks.settings() },
+        ];
+      }
+      case 'list': {
+        const chars = storyChars(roster);
+        const r = chars.map((c) => ({ label: c.name, detail: describe(c), act: () => go(c), char: c }));
+        if (chars.length < MAX_CHARS) r.push({ label: 'New character', act: () => newChar() });
+        return r;
+      }
+      case 'delete': return [];
+      case 'create':
+        if (made.step === 0) return classes.map((c) => ({ label: c.name, dim: !c.answers, cls: c, act: () => { if (c.answers) { made.cls = c.id; next(); } } }));
+        if (made.step === 1) return [
+          choice('Height', looks.heights, 'height'),
+          choice('Build', looks.builds, 'build'),
+          choice('Cloak', looks.cloaks, 'cloak'),
+          { label: 'Roll all', act: () => { rollLook(); draw(); } },
+        ];
+        return [
+          { label: 'Name', field: true },
+          { label: 'Offer a name', act: () => { made.name = offerName(); draw(true); } },
+        ];
+      case 'test': {
+        const can = classes.filter((c) => c.answers);
+        const pinCls = [null, ...can.map((c) => c.id)];
+        const lv = LEVELS.findIndex(([lo, hi]) => lo === (test.pins.lo ?? 40) && hi === (test.pins.hi ?? 50));
+        const hulls = [null, ...looks.hulls.map((h) => h[0])];
+        const step = (list, i, d) => list[(Math.max(0, i) + d + list.length) % list.length];
+        return [
+          { label: 'Go', act: () => goTest() },
+          { label: 'Roll again', act: () => { reroll(); draw(); } },
+          { label: 'Class', value: clsOf(test.pins.cls)?.name || 'Any', change: (d) => { test.pins.cls = step(pinCls, pinCls.indexOf(test.pins.cls ?? null), d) || undefined; reroll(test.seed); } },
+          { label: 'Level', value: lv >= 0 ? LEVELS[lv][2] : `${test.pins.lo} to ${test.pins.hi}`.replace(/^(\d+) to \1$/, '$1'), change: (d) => { const [lo, hi] = step(LEVELS, lv, d); test.pins.lo = lo; test.pins.hi = hi; reroll(test.seed); } },
+          { label: 'Ship', value: test.pins.hull || 'Any', change: (d) => { test.pins.hull = step(hulls, hulls.indexOf(test.pins.hull ?? null), d) || undefined; reroll(test.seed); } },
+          { label: 'Roll number', field: true },
+        ];
+      }
+      default: return [];
+    }
+  }
+
+  function choice(label, list, key) {
+    const i = Math.max(0, list.findIndex((x) => x[0] === made.look[key]));
+    return { label, value: list[i][1], change: (d) => { made.look = { ...made.look, [key]: list[(i + d + list.length) % list.length][0] }; } };
+  }
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  function rollLook() { made.look = { height: pick(looks.heights)[0], build: pick(looks.builds)[0], cloak: pick(looks.cloaks)[0] }; }
+  function offerName() {
+    const free = looks.names.filter((n) => !nameProblem(n, roster));
+    return free.length ? pick(free) : '';
+  }
+
+  // ---------------------------------------------------------------- moving between screens
+  function open(s, keepSel = false) {
+    screen = s; note = '';
+    if (!keepSel) sel = 0;
+    if (s === 'list') { const i = storyChars(roster).findIndex((c) => c.id === roster.last); sel = Math.max(0, i); }
+    if (s === 'test' && !test.card) reroll(test.seed);
+    sound('ui', { h: 30 });
+    draw(true);
+  }
+  function back() {
+    if (screen === 'delete') { doomed = null; open('list'); return; }
+    if (screen === 'create') {
+      if (made.step > 0 && !made.only) { made.step--; sel = 0; draw(true); return; }
+      open(made.only ? 'title' : 'list');
+      return;
+    }
+    if (screen !== 'title') open('title');
+  }
+  function newChar() {
+    Object.assign(made, { step: 0, cls: null, look: defaultLook(), name: '', only: null });
+    open('create');
+    sel = Math.max(0, classes.findIndex((c) => c.answers));
+    draw(true);
+  }
+  function next() {
+    if (made.step === 0 && !made.cls) { const c = classes[sel]; if (!c?.answers) return; made.cls = c.id; }
+    if (made.only) { finishSpirit(); return; }
+    if (made.step < 2) { made.step++; sel = 0; if (made.step === 2 && !made.name) made.name = ''; draw(true); return; }
+    finish();
+  }
+  async function finish() {
+    const problem = nameProblem(made.name, roster);
+    if (problem) { note = problem; draw(); return; }
+    const a = await ask({ t: 'create', name: cleanName(made.name), cls: made.cls, look: made.look });
+    if (a.t !== 'created') { note = a.why || 'That did not work.'; draw(); return; }
+    await refresh();
+    const c = roster.chars.find((e) => e.id === a.id);
+    if (c) go(c);
+  }
+  // A character from before spirits: choose one, then straight back to where they stood.
+  async function finishSpirit() {
+    const c = made.only;
+    const a = await ask({ t: 'setClass', id: c.id, cls: made.cls });
+    if (a.roster) roster = a.roster;
+    go(roster.chars.find((e) => e.id === c.id) || c);
+  }
+  function go(c) {
+    if (c.mode === 'story' && !c.cls) {
+      Object.assign(made, { step: 0, cls: null, look: c.look || defaultLook(), name: c.name, only: c });
+      open('create');
+      sel = Math.max(0, classes.findIndex((k) => k.answers));
+      note = 'Choose the spirit that called you.';
+      draw(true);
+      return;
+    }
+    sound('open');
+    hooks.play(c);
+  }
+  async function goTest() {
+    const a = await ask({ t: 'rollGo', card: test.card });
+    if (a.t !== 'created') { note = a.why || 'That did not work.'; draw(); return; }
+    await refresh();
+    go(roster.chars.find((e) => e.id === 'test'));
+  }
+  async function importInto(into) {
+    const a = await hooks.importFile(into);
+    if (!a) return;
+    if (a.t !== 'created') { note = a.why || 'That did not work.'; draw(); return; }
+    await refresh();
+    if (into === 'story') { const i = storyChars(roster).findIndex((c) => c.id === a.id); sel = Math.max(0, i); note = 'Imported.'; }
+    else { const c = roster.chars.find((e) => e.id === 'test'); note = c ? `${c.name} is the test character now.` : ''; }
+    draw(true);
+  }
+
+  // ---------------------------------------------------------------- drawing
+  let field = null;
+  function draw(refocus = false) {
+    const list = rows();
+    sel = list.length ? Math.max(0, Math.min(list.length - 1, sel)) : 0;
+    left.replaceChildren(); right.replaceChildren(); foot.replaceChildren();
+    root.dataset.screen = screen;
+    field = null;
+
+    if (screen === 'title') {
+      const t = el('div', 'ftitle', left);
+      el('div', 'tname', t, 'SEEKER');
+      el('div', 'tsub', t, 'a settlement on the warm sea');
+    }
+    const plate = el('div', 'fplate plate', left);
+    const head = { title: null, list: 'Story', create: ['Spirit', 'Look', 'Name'][made.step], test: 'Test', delete: 'Delete' }[screen];
+    if (head) {
+      const h = el('div', 'fhead', plate);
+      el('span', null, h, head);
+      if (screen === 'list') el('span', 'muted', h, `${storyChars(roster).length} / ${MAX_CHARS}`);
+      if (screen === 'create' && !made.only) {
+        const steps = el('span', 'fsteps', h);
+        for (let i = 0; i < 3; i++) el('i', i <= made.step ? 'on' : '', steps);
+      }
+    }
+
+    if (screen === 'delete') drawDelete(plate);
+    const box = el('div', 'mrows', plate);
+    list.forEach((r, i) => {
+      const row = el('div', 'mrow' + (i === sel ? ' sel' : '') + (r.dim ? ' dim' : ''), box);
+      el('span', 'dia', row, i === sel ? '◆' : '');
+      if (r.field) { drawField(row, i, i === sel, refocus); return; }
+      el('span', 'ml', row, r.label);
+      if (r.value !== undefined) {
+        const v = el('span', 'mv', row);
+        const a = el('button', 'arr', v, '‹');
+        el('span', 'val', v, r.value);
+        const b = el('button', 'arr', v, '›');
+        a.onclick = (e) => { e.stopPropagation(); sel = i; r.change(-1); sound('ui', { h: 21 }); draw(); };
+        b.onclick = (e) => { e.stopPropagation(); sel = i; r.change(1); sound('ui', { h: 27 }); draw(); };
+      } else if (r.detail) el('span', 'mdet', row, r.detail);
+      row.onpointerenter = (e) => { if (e.pointerType === 'mouse' && sel !== i) { sel = i; draw(); } };
+      row.onclick = () => { if (sel !== i && touch) { sel = i; draw(); return; } sel = i; activate(r); };
+    });
+    if (screen === 'list' && !storyChars(roster).length) el('p', 'mtext muted', plate, 'No characters yet.');
+    if (note) el('p', 'fnote', plate, note);
+
+    drawSide(list[sel]);
+    drawButtons(list[sel]);
+    // the character in the middle
+    const chosen = screen === 'list' ? list[sel]?.char : screen === 'title' ? last() : null;
+    stand(screen === 'create' ? made.look : screen === 'test' ? test.card?.look : chosen?.look || null);
+  }
+
+  function drawField(row, i, chosen, refocus) {
+    const isName = screen === 'create';
+    const f = el('input', 'field', row);
+    f.maxLength = isName ? NAME_MAX : 9;
+    f.placeholder = isName ? 'Your name' : 'Roll number, then Enter';
+    f.value = isName ? made.name : test.typing;
+    f.spellcheck = false; f.autocomplete = 'off';
+    if (!isName) f.inputMode = 'numeric';
+    f.oninput = () => {
+      if (isName) { made.name = f.value; note = ''; drawButtons(); }
+      else test.typing = f.value;
+      drawSide(rows()[sel]);
+    };
+    f.onfocus = () => { if (sel !== i) { sel = i; draw(true); } };
+    field = f;
+    if (chosen && (refocus || document.activeElement === document.body) && !touch) setTimeout(() => f.focus({ preventScroll: true }), 0);
+  }
+
+  function drawDelete(plate) {
+    el('p', 'mtext', plate, `Type ${doomed.name} to delete them and their world for good.`);
+    const f = el('input', 'field', plate);
+    f.maxLength = NAME_MAX; f.spellcheck = false; f.autocomplete = 'off';
+    f.value = doomText;
+    f.oninput = () => { doomText = f.value; drawButtons(); };
+    field = f;
+    if (!touch) setTimeout(() => f.focus({ preventScroll: true }), 0);
+  }
+
+  // The detail plate on the right: the one place for the chosen row's words.
+  function drawSide(r) {
+    right.replaceChildren();
+    const p = el('div', 'fplate plate', right);
+    if (screen === 'create' && made.step === 0) {
+      const c = r?.cls || clsOf(made.cls);
+      if (!c) { p.remove(); return; }
+      el('div', 'fhead', p, c.name);
+      el('p', 'fspirit', p, `${c.spirit}, ${c.where}.`);
+      if (c.line) el('p', 'fline', p, c.line);
+      const mt = el('div', 'fmt', p);
+      el('span', 'muted', mt, 'Magic');
+      const bar = el('span', 'fbar', mt);
+      for (let i = 0; i < 8; i++) el('i', i < c.magic ? 'm' : i < c.magic + c.tech ? 't' : '', bar);
+      el('span', 'muted', mt, 'Tech');
+      for (const [name, what] of c.trees) { const t = el('div', 'ftree desc', p); el('span', null, t, name); el('span', 'muted', t, ' · ' + what); }
+      el('p', 'muted fout', p, `Outside fights: ${c.outside.toLowerCase()}.`);
+      if (!c.answers) el('p', 'fnote', p, 'This spirit does not answer yet.');
+      return;
+    }
+    if (screen === 'create' && made.step === 2) {
+      const k = clsOf(made.cls);
+      el('div', 'fhead', p, made.name.trim() || 'Unnamed');
+      el('p', 'muted', p, k ? `${k.name} · ${k.spirit}` : '');
+      const problem = made.name.trim() ? nameProblem(made.name, roster) : '';
+      el('p', problem ? 'fnote' : 'muted', p, problem || `Two to sixteen letters. Enter goes in.`);
+      return;
+    }
+    if (screen === 'create' && made.step === 1) {
+      const k = clsOf(made.cls);
+      el('div', 'fhead', p, k ? k.name : 'Look');
+      el('p', 'muted', p, 'The cloak is the Seeker\'s gold, in every weather.');
+      return;
+    }
+    if (screen === 'test' && test.card) {
+      const c = test.card, k = clsOf(c.cls);
+      el('div', 'fhead', p, `Roll ${c.roll}`);
+      el('div', 'fbig', p, `${c.name} · ${k?.name || '?'} ${c.level}`);
+      if (k) k.trees.forEach(([name], i) => { const t = el('div', 'ftree', p); el('span', null, t, name); el('span', 'val', t, String(c.points[i])); });
+      const s = el('div', 'ftree desc', p); el('span', null, s, 'Ship '); el('span', 'muted', s, `the ${c.ship.hull} "${c.ship.name}"`);
+      const lk = el('div', 'ftree desc', p); el('span', null, lk, 'Look ');
+      el('span', 'muted', lk, ['heights', 'builds', 'cloaks'].map((g, i) => looks[g].find((x) => x[0] === c.look[['height', 'build', 'cloak'][i]])?.[1].toLowerCase()).join(', '));
+      el('p', 'muted fout', p, 'The same number and pins give the same character.');
+      return;
+    }
+    if (screen === 'list' && r?.char) {
+      const c = r.char, k = clsOf(c.cls);
+      el('div', 'fhead', p, c.name);
+      el('p', null, p, k ? `${k.name} · ${k.spirit}` : 'No spirit yet');
+      el('p', 'muted', p, `The settlement · ${ago(c.played)}`);
+      return;
+    }
+    p.remove();
+  }
+
+  // Buttons along the bottom: what the chosen row allows, with its key.
+  function drawButtons(r = rows()[sel]) {
+    foot.replaceChildren();
+    const b = (label, key, fn, off = false) => {
+      const x = el('button', 'btn' + (off ? ' off' : ''), foot);
+      if (key && !touch) el('span', 'kc', x, key);
+      el('span', null, x, label);
+      x.disabled = off;
+      x.onclick = () => { if (!off) { sound('ui', { h: 30 }); fn(); } };
+    };
+    if (screen === 'title') return;
+    if (screen === 'list') {
+      const c = r?.char;
+      b('Play', 'Enter', () => c && go(c), !c);
+      b('New', 'N', newChar, storyChars(roster).length >= MAX_CHARS);
+      b('Export', 'X', () => c && hooks.exportChar(c.id), !c);
+      b('Import', 'I', () => importInto('story'));
+      b('Delete', 'Del', () => c && askDelete(c), !c);
+    } else if (screen === 'delete') {
+      const ok = doomText.trim().toLowerCase() === doomed.name.toLowerCase();
+      b('Delete for good', 'Enter', doDelete, !ok);
+    } else if (screen === 'create') {
+      const last = made.only || made.step === 2;
+      const can = made.step === 0 ? !!(r?.cls?.answers || clsOf(made.cls)) : made.step === 2 ? !nameProblem(made.name, roster) : true;
+      b(last ? 'Enter the world' : 'Next', 'Enter', next, !can);
+    } else if (screen === 'test') {
+      b('Go', 'Enter', goTest);
+      b('Roll again', 'R', () => { reroll(); draw(); });
+      b('Export', 'X', () => hooks.exportChar('test'), !roster.chars.some((c) => c.id === 'test'));
+      b('Import', 'I', () => importInto('test'));
+    }
+    b('Back', 'Esc', back);
+  }
+
+  function askDelete(c) { doomed = c; doomText = ''; screen = 'delete'; note = ''; draw(true); }
+  async function doDelete() {
+    if (!doomed || doomText.trim().toLowerCase() !== doomed.name.toLowerCase()) return;
+    const a = await ask({ t: 'delete', id: doomed.id });
+    if (a.roster) roster = a.roster;
+    doomed = null; sound('close');
+    open('list');
+  }
+
+  function activate(r) {
+    if (!r) return;
+    if (r.dim) { sound('error'); return; }
+    if (r.act) r.act(); else if (r.change) { r.change(1); draw(); }
+    else if (r.field) field?.focus();
+    sound('ui', { h: 30 });
+  }
+
+  // ---------------------------------------------------------------- keys
+  const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
+  window.addEventListener('keydown', (e) => {
+    if (!on || hooks.blocked() || e.metaKey || e.ctrlKey || e.altKey) return;
+    const c = e.code, list = rows(), r = list[sel];
+    if (c === 'Escape') { e.preventDefault(); if (typing()) document.activeElement.blur(); back(); return; }
+    if (typing()) {
+      if (c === 'Enter') {
+        e.preventDefault();
+        if (screen === 'create') next();
+        else if (screen === 'delete') doDelete();
+        else if (screen === 'test') { const s = parseRoll(test.typing); if (s !== null) { reroll(s); test.typing = ''; draw(); } else { note = 'A roll number is eight digits, like 4817-2203.'; draw(); } }
+        return;
+      }
+      if (c === 'ArrowUp' || c === 'ArrowDown') { document.activeElement.blur(); } else return;
+    }
+    if (screen === 'delete') return;
+    let d = 0;
+    if (c === 'ArrowDown' || c === 'KeyS') d = 1;
+    if (c === 'ArrowUp' || c === 'KeyW') d = -1;
+    if (d && list.length) {
+      e.preventDefault();
+      sel = (sel + d + list.length) % list.length;
+      sound('ui', { h: 24 }); draw();
+      if (list[sel]?.field && !touch) field?.focus();
+      return;
+    }
+    if (r?.change && (c === 'ArrowRight' || c === 'KeyD' || c === 'ArrowLeft' || c === 'KeyA')) {
+      e.preventDefault(); r.change(c === 'ArrowRight' || c === 'KeyD' ? 1 : -1); sound('ui', { h: c === 'ArrowRight' || c === 'KeyD' ? 27 : 21 }); draw(); return;
+    }
+    if (e.repeat) return;
+    if (c === 'Enter' || c === 'Space') {
+      e.preventDefault();
+      if (screen === 'create' && made.step === 1 && c === 'Enter') { next(); return; }
+      activate(r);
+      return;
+    }
+    if (screen === 'list') {
+      if (c === 'KeyN' && storyChars(roster).length < MAX_CHARS) newChar();
+      else if (c === 'KeyX' && r?.char) hooks.exportChar(r.char.id);
+      else if (c === 'KeyI') importInto('story');
+      else if ((c === 'Delete' || c === 'Backspace') && r?.char) askDelete(r.char);
+    } else if (screen === 'test') {
+      if (c === 'KeyR') { reroll(); draw(); }
+      else if (c === 'KeyX') hooks.exportChar('test');
+      else if (c === 'KeyI') importInto('test');
+    } else if (screen === 'create' && made.step === 1 && c === 'KeyR') { rollLook(); draw(); }
+  });
+
+  // ---------------------------------------------------------------- the camera, each frame
+  // The title turns slowly about the settlement from far off; the other screens stand close
+  // in front of the character, a little to one side so the plates do not cover it.
+  const FACE = -0.5; // from here nothing stands between the camera and the character
+  let yaw = FACE, dist = 16, pitch = 0.32;
+  function frame(now, dt) {
+    const close = screen !== 'title';
+    const wantDist = close ? 4.6 : 15, wantPitch = close ? 0.1 : 0.3;
+    dist += (wantDist - dist) * Math.min(1, dt * 0.003);
+    pitch += (wantPitch - pitch) * Math.min(1, dt * 0.003);
+    if (close) yaw += (FACE - yaw) * Math.min(1, dt * 0.003);
+    else yaw += dt * 0.00003;
+    const [x, z] = start;
+    scene.aim(x, z, yaw, pitch, dist, dt);
+    if (fig) scene.pose(fig, x, z, yaw, 0, false, now, dt);
+  }
+
+  async function refresh() { const a = await ask({ t: 'list' }); if (a.roster) roster = a.roster; }
+
+  return {
+    frame,
+    get on() { return on; },
+    async show(params) {
+      await refresh();
+      on = true;
+      root.classList.add('on');
+      document.body.classList.add('atfront');
+      if (params?.has('story')) {
+        const id = params.get('story');
+        const c = roster.chars.find((e) => e.id === id);
+        if (id === 'new') { newChar(); return; }
+        if (c) { go(c); return; }
+        open('list'); return;
+      }
+      if (params?.has('test')) {
+        const s = parseRoll(params.get('test'));
+        if (params.get('class')) test.pins.cls = params.get('class');
+        const lv = Number(params.get('level'));
+        if (lv) { test.pins.lo = lv; test.pins.hi = lv; }
+        reroll(s ?? newSeed());
+        goTest(); return;
+      }
+      open('title');
+    },
+    hide() {
+      on = false;
+      root.classList.remove('on');
+      document.body.classList.remove('atfront');
+      stand(null);
+    },
+    trouble(why) { note = why; draw(); },
+  };
+}

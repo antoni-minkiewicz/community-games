@@ -13,6 +13,7 @@ import { createPanels } from './panels.js';
 import { createMe } from './me.js';
 import { createView } from './view.js';
 import { createMenu, loadSettings } from './menu.js';
+import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
 import { createFleet } from './fleet.js';
 
@@ -45,7 +46,7 @@ async function boot() {
     if (!r.ok) throw new Error('could not load ' + f);
     return r.text();
   };
-  const content = await loadContent(read);
+  const [content, classes, looks] = await Promise.all([loadContent(read), read('classes.json').then((t) => JSON.parse(t).classes), read('looks.json').then(JSON.parse)]);
   const strings = content.raw.strings, ui = strings.ui, map = content.map;
   document.title = strings.game;
 
@@ -59,7 +60,8 @@ async function boot() {
   // Low Pass's music and wind: started by the first key or touch, as browsers ask.
   const audio = new Audio();
   if (params.has('mute')) audio.unlock = () => {};
-  const wake = () => { audio.unlock(); audio.mood.title = 0; audio.mood.fog = 1; audio.mood.night = 0.6; };
+  const wake = () => { audio.unlock(); audio.mood.title = front?.on ? 1 : 0; audio.mood.fog = 1; audio.mood.night = 0.6; };
+  let front = null;
   window.addEventListener('keydown', wake);
   window.addEventListener('pointerdown', wake);
   let seq = 0;
@@ -90,7 +92,9 @@ async function boot() {
   applySettings(settings);
   const menu = createMenu({
     s: settings, apply: applySettings, audio, input, touch, escape: () => fleet?.escape(),
-    save: { export: () => link.control({ t: 'export' }), import: () => $('file').click() },
+    atTitle: () => !!front?.on,
+    save: { export: () => link.control({ t: 'export' }) },
+    toTitle: () => { $('trouble').hidden = true; link.control({ t: 'menu' }); },
   });
   if (touch) $('menuBtn').textContent = ui.menu;
   else panels.keys($('menuBtn'), [['Esc', ui.menu]]);
@@ -255,7 +259,7 @@ async function boot() {
         if (m[1] !== PROTOCOL) { panels.trouble('This page and the game it reached are different versions. Reload the page.', true); return; }
         tickMs = m[4]; you = m[5];
         me = createMe(content, tickMs, send, fleet.blocked);
-        myFig = scene.figure(true);
+        myFig = scene.figure(true, playing?.look);
         fleet.setYou(you);
         clock(m[3]);
         break;
@@ -333,19 +337,57 @@ async function boot() {
   }
 
   link = connect({ lag: Number(params.get('lag')) || 0 });
+  // Questions to the worker answered in turn: the roster, a character made, back at the menu.
+  const waiting = [];
+  const ask = (msg) => new Promise((ok) => { waiting.push(ok); link.control(msg); });
+  let playing = null; // the character being played
   link.onControl((d) => {
-    if (d.t === 'trouble') panels.trouble(d.why, d.fatal);
-    else if (d.t === 'imported') location.reload();
+    if (d.t === 'playing') {
+      playing = d.entry;
+      front.hide();
+      input.pause(false);
+      audio.mood.title = 0;
+      $('modeLine').hidden = playing.mode !== 'test';
+      $('modeLine').textContent = playing.mode === 'test' ? `Test · roll ${playing.roll}` : '';
+    } else if (d.t === 'atMenu') {
+      // a clean page for the next character, without the address's way past the menu
+      const q = new URLSearchParams(location.search);
+      for (const k of ['story', 'test', 'class', 'level']) q.delete(k);
+      location.replace(location.pathname + (q.size ? '?' + q : ''));
+    }
     else if (d.t === 'export') {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([d.text], { type: 'text/plain' }));
-      a.download = 'seeker-mmorpg-save.txt';
+      a.download = d.file || 'seeker-save.txt';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    }
+    } else if (waiting.length && ['list', 'created', 'trouble'].includes(d.t)) waiting.shift()(d);
+    else if (d.t === 'trouble') { if (front.on && !d.fatal) front.trouble(d.why); else panels.trouble(d.why, d.fatal); }
+  });
+  // A file chosen for import goes to Story or to Test; the answer is the worker's.
+  let fileInto = null;
+  const importFile = (into) => new Promise((ok) => {
+    fileInto = { into, ok };
+    $('file').click();
+  });
+  front = createFront({
+    scene, audio, touch, ask,
+    start: [content.rules.start[0] + 2.2, content.rules.start[1] + 1.4], // beside the fire, not in it
+    data: { classes, looks },
+    hooks: {
+      play: (c) => link.control({ t: 'play', id: c.id }),
+      settings: () => menu.show(),
+      blocked: () => menu.open,
+      exportChar: (id) => link.control({ t: 'export', id }),
+      importFile,
+    },
   });
   link.onNews((text) => { if (!dead) { for (const m of JSON.parse(text)) on(m); if (you >= 0) joined = true; } });
-  $('file').onchange = async () => { const f = $('file').files[0]; if (f) link.control({ t: 'import', text: await f.text() }); $('file').value = ''; };
+  $('file').onchange = async () => {
+    const f = $('file').files[0], w = fileInto;
+    $('file').value = ''; fileInto = null;
+    if (f && w) w.ok(await ask({ t: 'import', text: await f.text(), into: w.into }));
+  };
   const saveNow = () => link.control({ t: 'save' });
   window.addEventListener('pagehide', saveNow);
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
@@ -467,6 +509,7 @@ async function boot() {
     last = now;
     fpsN++;
     if (now - fpsAt >= 500) { if (settings.fps) $('fps').textContent = `${Math.round((fpsN * 1000) / (now - fpsAt))} fps`; fpsAt = now; fpsN = 0; }
+    if (front.on) { input.pause(true); front.frame(now, dt); scene.render(now, []); return; }
     if (!me?.known) return;
 
     if (waitRelease && !input.held()) waitRelease = false;
@@ -531,8 +574,9 @@ async function boot() {
     if (frames++ % 6 === 0) panels.drawMini(px, pz, input.yaw, view.ents.values());
   }
   requestAnimationFrame(frame);
+  await front.show(params);
 
-  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, fleet, get me() { return me; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
+  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, fleet, front, ask, get me() { return me; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
 }
 
 boot().catch((e) => {
