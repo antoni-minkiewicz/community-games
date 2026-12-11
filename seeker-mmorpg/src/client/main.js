@@ -181,6 +181,7 @@ async function boot() {
       wear: (part) => link.control({ t: 'dev', what: 'wear', part }),
       places: devPlaces(),
       go: (x, y) => link.control({ t: 'dev', what: 'go', x, y }),
+      level: () => link.control({ t: 'dev', what: 'level' }),
     },
   });
   if (touch) $('menuBtn').textContent = ui.menu;
@@ -214,6 +215,7 @@ async function boot() {
   let joined = false, talkedAt = -1e9, dialogWho = -1;
   // your class, as the host tells it (systems/class.js): the spirit, bonded yet, experience;
   // Bond and Heat as stored with their ticks; each ability's ready tick; the trial
+  let mostHp = 0, levelHp = 0; // most health as last told; what it was when a level was just gained
   const klass = { cls: 0, bonded: 0, cxp: 0, bond: 100, bondAt: 0, heat: 0, heatAt: 0, lock: 0, shield: 0, rootUntil: 0, planted: 0, waits: new Map(), trial: false, wave: 0, seen: false };
   const beat = content.rules.beat;
   const myClass = () => (klass.cls ? content.classes[klass.cls - 1] : null);
@@ -235,10 +237,33 @@ async function boot() {
       if (!klass.trial || !spot) return [];
       return c.abilities.map((_, a) => a).filter((a) => spot.waves.some((w, i) => w.gives === a && klass.wave >= i + 1));
     }
-    const L = myLevel(), open = [0, 0, 0], out = [];
+    return barAt(c, myLevel());
+  }
+  // the bar a bonded character of class c has at level L
+  function barAt(c, L) {
+    const open = [0, 0, 0], out = [];
     for (const [l, k] of c.slots) if (l <= L) open[k]++;
     c.abilities.forEach((ab, a) => { if (ab.level <= L && open[ab.kind] > 0) { open[ab.kind]--; out.push(a); } });
     return out;
+  }
+  // What going from level `from` to `to` gives: abilities new on the bar, slots opened.
+  function gained(from, to) {
+    const c = myClass(), t = myClassText();
+    if (!c?.answers || !t) return { abilities: [], slots: [] };
+    const had = new Set(barAt(c, from)), now = barAt(c, to);
+    return {
+      abilities: now.filter((a) => !had.has(a)).map((a) => ({ a, key: now.indexOf(a) + 1, name: classAbilityText(a)?.name || c.abilities[a].id, kind: c.abilities[a].kind })),
+      slots: (t.slots || []).filter(([l]) => l > from && l <= to).map(([, k]) => k),
+    };
+  }
+  const slotWords = (k) => (ui.slotOpened || 'A {kind} slot opens').replace('{kind}', (KIND[k] || k).toLowerCase());
+  // The next level that brings something, and what: { level, words } or null
+  function nextUnlock(L) {
+    for (let n = L + 1; n <= 50; n++) {
+      const g = gained(n - 1, n);
+      if (g.abilities.length || g.slots.length) return { level: n, words: [...g.abilities.map((x) => x.name), ...g.slots.map((k) => `${KIND[k] || k} ${ui.slotWord || 'slot'}`)] };
+    }
+    return null;
   }
   const active = () => !!myClass()?.answers && (klass.bonded || klass.trial);
   const bondNow = (t) => Math.min(100, klass.bond + Math.floor((t - klass.bondAt) / beat) * (myClass()?.bondBack || 0));
@@ -255,6 +280,7 @@ async function boot() {
     const c = myClassText();
     const L = myLevel(), a = classXpFor(L), b = classXpFor(L + 1);
     panels.setClass(c?.name || '', L, (klass.cxp - a) / (b - a), !!klass.bonded);
+    panels.setXpBar(c ? { name: c.name, level: L, xp: klass.cxp - a, need: b - a, bonded: !!klass.bonded, next: klass.bonded ? nextUnlock(L) : null } : null);
     const ab = myClass();
     const bar = myBar();
     panels.setBar(bar.map((i) => {
@@ -660,7 +686,11 @@ async function boot() {
         if (myAct?.act === ACT.FIGHT && myAct.target === m[1]) myAct = null;
         break;
       }
-      case S.HP: panels.setHp(m[1], m[2]); break;
+      case S.HP:
+        if (levelHp && m[2] > levelHp) panels.levelLine({ text: `${ui.levelHealth || 'Health'} ${levelHp} → ${m[2]}`, kind: 'hp' });
+        levelHp = 0; mostHp = m[2];
+        panels.setHp(m[1], m[2]);
+        break;
       case S.QUEST: setQuest(m[1], m[2], m[3]); break;
       case S.DIALOG: speak(m); break;
       case S.BARK: {
@@ -727,14 +757,23 @@ async function boot() {
       case S.HANGAR: fleet.onHangar(m); if (m[8] === SHIP_STATE.FLYING) tasks.tick('fly', !joined); break;
       case S.CLASS: {
         const [, cls, bonded, cxp] = m;
-        const before = klass.seen ? myLevel() : -1, wasBonded = klass.bonded;
+        const before = klass.seen ? myLevel() : -1, wasBonded = klass.bonded, xpBefore = klass.cxp, seenBefore = klass.seen;
         Object.assign(klass, { cls, bonded, cxp, seen: true });
         const L = myLevel(), name = myClassText()?.name || '';
+        if (bonded && wasBonded && seenBefore && joined && cxp > xpBefore) panels.xpGain(cxp - xpBefore);
         if (bonded && !wasBonded && joined) { panels.note(`${name} ${L}`); audio.play('recorded'); }
         else if (before > 0 && L > before && bonded) {
-          const c = myClass(), fresh = c.abilities.map((ab, i) => (ab.level > before && ab.level <= L ? classAbilityText(i)?.name : null)).filter(Boolean);
-          panels.note(`${name} ${L}${fresh.length ? ' · ' + ui.learned + ': ' + fresh.join(', ') : ''}`);
-          audio.play('gate', { i: L });
+          // going up: the card, the light, its own sound, and the new ability glowing on the bar
+          const g = gained(before, L);
+          const lines = [
+            ...g.abilities.map((x) => ({ text: `${ui.learned}: ${x.name}`, key: x.key, kind: x.kind === AB.TECH ? 'tech' : 'spirit' })),
+            ...g.slots.map((k) => ({ text: slotWords(k), kind: 'slot' })),
+          ];
+          panels.levelUp({ level: L, name: myClassText()?.spirit ? `${name} · ${myClassText().spirit}` : name, lines });
+          levelHp = mostHp;
+          fx.rise(you);
+          audio.play('level');
+          panels.freshen(g.abilities.map((x) => x.a));
         }
         if (bonded && L >= 5) tasks.tick('level', !joined);
         showClass();

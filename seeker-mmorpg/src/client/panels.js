@@ -342,10 +342,93 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
       const w = document.createElement('u');
       b.append(k, n, w);
       b.addEventListener('click', () => onCast?.(i));
-      barButtons.push({ b, w, wait: -1, off: null });
+      if ((freshUntil.get(x.a) || 0) > performance.now()) b.classList.add('fresh');
+      barButtons.push({ b, w, a: x.a, wait: -1, off: null });
       return b;
     }));
   }
+  // Abilities just learned glow on the bar for a while, so the eye finds them. list: ability numbers
+  const freshUntil = new Map();
+  const FRESH_MS = 9000;
+  function freshen(list) {
+    const until = performance.now() + FRESH_MS;
+    for (const a of list) freshUntil.set(a, until);
+    for (const x of barButtons) if (list.includes(x.a)) x.b.classList.add('fresh');
+    setTimeout(() => { for (const x of barButtons) if ((freshUntil.get(x.a) || 0) <= performance.now()) x.b.classList.remove('fresh'); }, FRESH_MS + 50);
+  }
+
+  // ---------------------------------------------------------------- experience: the bar under the abilities
+  // m: { name, level, xp, need, bonded, next: { level, words: [..] } | null }. Ten notches,
+  // the level at the left; pointing at it gives the numbers and what the next level brings.
+  let xpModel = null, xpShown = '';
+  $('xpNotch').replaceChildren(...Array.from({ length: 9 }, () => document.createElement('i')));
+  function setXpBar(m) {
+    xpModel = m;
+    $('xp').hidden = !m?.bonded;
+    if (!m?.bonded) return;
+    const frac = Math.max(0, Math.min(1, m.xp / Math.max(1, m.need)));
+    const key = m.level + ':' + frac.toFixed(4);
+    if (key === xpShown) return;
+    const wrapped = xpShown && +xpShown.split(':')[0] < m.level;
+    xpShown = key;
+    $('xpLvl').textContent = String(m.level);
+    const fill = $('xpFill');
+    if (wrapped) { fill.classList.add('snap'); fill.style.width = '0%'; void fill.offsetWidth; fill.classList.remove('snap'); }
+    fill.style.width = (frac * 100).toFixed(2) + '%';
+  }
+  function xpTip(e) {
+    const m = xpModel;
+    if (!m?.bonded) return;
+    const pct = Math.floor((100 * m.xp) / Math.max(1, m.need));
+    const lines = [el('span', 'n', `${m.name} ${m.level}`), el('span', 's', `${m.xp} / ${m.need} ${ui.xp || 'experience'} (${pct}%)`)];
+    lines.push(m.next ? el('span', 'a', `${ui.xpNext || 'Next'}, ${(ui.levelUp || 'level').toLowerCase()} ${m.next.level}: ${m.next.words.join(', ')}`) : el('span', 'h', ui.xpNone || ''));
+    // the name is a block of its own already: no break after it
+    tip.replaceChildren(lines[0], ...lines.slice(1).flatMap((l) => [l, el('br')]).slice(0, -1));
+    tip.hidden = false;
+    moveTip(e);
+  }
+  $('xp').addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') xpTip(e); });
+  $('xp').addEventListener('pointermove', moveTip);
+  $('xp').addEventListener('pointerleave', hideTip);
+  $('xp').addEventListener('click', () => toggleSpirit());
+  // experience gained: a small number by the bar's end, and the fill brightens
+  let gainTimer = 0;
+  function xpGain(n) {
+    if (!(n > 0)) return;
+    const g = $('xpGain');
+    g.textContent = '+' + n;
+    g.classList.remove('on'); void g.offsetWidth; g.classList.add('on');
+    $('xpFill').classList.remove('lit'); void $('xpFill').offsetWidth; $('xpFill').classList.add('lit');
+    clearTimeout(gainTimer);
+    gainTimer = setTimeout(() => g.classList.remove('on'), 1600);
+  }
+
+  // ---------------------------------------------------------------- going up a level: the card in the middle
+  // { level, name, lines: [{ text, key, kind }] }; levelLine adds one while it shows (health
+  // comes in the news just after the level)
+  let luTimer = 0;
+  const LU_MS = 5600;
+  function luLine(x) {
+    const r = el('div', 'lu' + (x.kind ? ' lu-' + x.kind : ''));
+    if (x.key) { const c = el('span', 'kc', String(x.key)); r.append(c); }
+    r.append(x.text);
+    return r;
+  }
+  function levelUp(m) {
+    const e = $('levelUp');
+    $('luLevel').textContent = `${ui.levelUp || 'Level'} ${m.level}`;
+    $('luName').textContent = m.name || '';
+    $('luLines').replaceChildren(...(m.lines || []).map(luLine));
+    e.hidden = false;
+    e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+    clearTimeout(luTimer);
+    luTimer = setTimeout(() => { e.hidden = true; e.classList.remove('on'); }, LU_MS);
+  }
+  function levelLine(x) {
+    if ($('levelUp').hidden) return;
+    $('luLines').append(luLine(x));
+  }
+
   // What an ability on the bar is, on hovering it: its name and kind, what it does, what it costs.
   function abilityTip(x, i, e) {
     const lines = [el('span', 'n', x.name)];
@@ -599,7 +682,7 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     },
     togglePack, toggleChar,
     countItem(it) { let c = 0; for (const s of pack) if (s && s[0] === it) c += s[1]; return c; },
-    setXp, setHp, setQuests, dialog, closeDialog, answer, escapeDialog, setClass, setBar, barState, setMeters, roll, setSpirit, toggleSpirit, get spiritOpen() { return spiritOpen(); }, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, narrate, setWay,
+    setXp, setHp, setQuests, dialog, closeDialog, answer, escapeDialog, setClass, setBar, barState, setXpBar, xpGain, levelUp, levelLine, freshen, setMeters, roll, setSpirit, toggleSpirit, get spiritOpen() { return spiritOpen(); }, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, narrate, setWay,
     // the keys, each as a key cap beside its word: [[key, word], ...]
     keys(e, list) { e.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },
