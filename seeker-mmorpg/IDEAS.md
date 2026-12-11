@@ -26,7 +26,7 @@ Two rules for all of it:
 The old tick-based design is cheap by construction, and that is what makes it possible for a
 hobby project with no budget for servers:
 
-- The world moves in slow steps (a tick of roughly half a second), not 60 times a second.
+- The world moves in slow steps (a tick of a quarter of a second), not 60 times a second.
 - Everything stands on a tile grid, so positions are two small whole numbers.
 - The player sends intentions ("walk there", "use this on that"), never positions.
 - Latency of a few hundred milliseconds is hardly felt, because the game was never twitchy.
@@ -103,7 +103,8 @@ nothing signed). That could be a companion or a cosmetic here. It must never be 
 - **Name.** "Seeker MMORPG" is a placeholder.
 - **Look.** 2D top-down, isometric, or low-poly 3D with a fixed camera. 2D is by far the cheapest
   to build and to run. The Seeker's own sprites and fonts may be reusable (with credit).
-- **How long a tick is.** Shorter feels snappier and costs more. Start near half a second and try.
+- **How long a tick is.** Decided: 250 ms, to be confirmed by playing in stage 1. See
+  [plans/DECISIONS.md](plans/DECISIONS.md) for why a short tick costs us nothing.
 - **What death costs.** It decides how much the economy and the danger mean.
 - **Characters per world or carried between worlds.** See the architecture file: per world is
   the honest answer unless one host is trusted by everyone.

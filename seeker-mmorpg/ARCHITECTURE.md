@@ -1,6 +1,8 @@
 # Architecture: how a Seeker MMORPG could run
 
-Status: proposal, nothing built. The companion file is [IDEAS.md](IDEAS.md).
+Status: proposal, nothing built. The companion file is [IDEAS.md](IDEAS.md). The decisions
+made since, with measurements, are in [plans/DECISIONS.md](plans/DECISIONS.md). Where the
+two differ, that file is the newer one.
 
 ## The short answer
 
@@ -48,7 +50,7 @@ One module, pure JavaScript, no DOM, no network, no clock of its own:
 step(world, intentsThisTick) -> changes
 ```
 
-- **Tick based.** The world advances in fixed steps of about half a second.
+- **Tick based.** The world advances in fixed steps of 250 ms.
 - **Tile based.** Whole-number positions, pathfinding on a grid.
 - **Authoritative.** Clients send intentions only ("walk to 31,12", "use item 4 on object 880").
   The simulation checks every one: is it in reach, do you own it, is your level enough.
@@ -60,7 +62,8 @@ Because the rules are slow and the numbers small, one process can carry a whole 
 player needs very little traffic. The exact figures are to be measured, not promised.
 
 The client draws the world between ticks by gliding things from where they were to where they
-are now. That is all the "netcode" a tick game needs. No prediction, no rollback.
+are now. That is nearly all the "netcode" a tick game needs. The one exception: your own walk starts
+on the click, because the client can find the path itself. No rollback.
 
 ## The three ways to play
 
@@ -83,7 +86,8 @@ Friends reach it over Tailscale. Two details decide how smooth that is:
   Serve gives the host's machine an HTTPS name inside the tailnet, which solves it. The other
   way is for the runner to serve the client page itself over the tailnet.
 
-(The Tailscale details are from memory and need checking before we rely on them.)
+(Checked against Tailscale's documentation on 2026-12-11. The stage 2 plan has the answers:
+the host shares one machine, and the runner serves the page itself on a plain port.)
 
 Tailscale Funnel, which publishes the host to anyone with a link, stays possible for a host who
 wants guests to install nothing. It is not the main road.
@@ -103,8 +107,9 @@ The rules:
 1. **Starting a session.** The runner pulls the repository, writes its name into `HOST`, and
    pushes. If the push is refused, somebody else got there first, and the runner offers to join
    their world instead.
-2. **During the session.** Nothing goes to GitHub per tick. The runner keeps the world in memory
-   and commits a checkpoint every few minutes, so a crash loses minutes and not the evening.
+2. **During the session.** Nothing goes to GitHub per tick. The runner keeps the world in memory,
+   writes it to its own disk every 10 seconds, and commits a checkpoint every 5 minutes. A
+   crash loses seconds. A lost laptop loses minutes.
 3. **Ending the session.** The runner commits the final state, clears `HOST`, and pushes.
 4. **The next session.** Anyone in the group can be the host. They pull and carry on from where
    it was left. This is the async part: Ana plays on Monday, Ben on Tuesday while Ana is
@@ -177,8 +182,10 @@ Not decided. It is the only form of a friends' world that is static files only.
   exported so a player can move to another device. Losing it loses the character.
 - **Characters belong to a world.** A solo character or one from a friends' world cannot be
   carried into our world, because nobody can check how it was earned. Like servers in Minecraft.
-- **In a friends' world** the character file is named after the player's key, so each player
-  finds their own character whoever is hosting.
+- **In a friends' world over Tailscale** no key is needed. Tailscale tells the runner who is
+  connecting, and the character file is named after that login, so each player finds their
+  own character whoever is hosting. (A browser's key belongs to one web address, and the
+  address changes with the host.)
 - **In our world** the key is also what the subscription is tied to.
 
 ## Performance budget
