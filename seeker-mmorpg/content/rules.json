@@ -1,0 +1,16 @@
+{
+  "speed": 192,
+  "radius": 77,
+  "reach": 384,
+  "moveSlack": 768,
+  "groundTicks": 1200,
+  "packSlots": 28,
+  "chunk": 32,
+  "sayLength": 80,
+  "start": [31, 47],
+  "hp": 20,
+  "hpPerLevel": 2,
+  "regen": 24,
+  "beat": 5,
+  "talkReach": 640
+}

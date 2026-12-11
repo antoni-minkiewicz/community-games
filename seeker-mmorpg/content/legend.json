@@ -1,0 +1,26 @@
+{
+  "tiles": {
+    "tundra": { "color": "tundra5", "h": 0 },
+    "moss": { "color": "moss6", "h": 0 },
+    "snow": { "color": "snow3", "h": 0 },
+    "stone": { "color": "stone4", "h": 0 },
+    "plank": { "color": "moss4", "h": 0 },
+    "water": { "color": "shell2", "h": -4 },
+    "cliff": { "color": "stone3", "h": 16, "rough": 10 }
+  },
+  "chars": {
+    ".": { "tile": "tundra" },
+    ",": { "tile": "moss" },
+    "s": { "tile": "snow" },
+    "=": { "tile": "stone" },
+    "b": { "tile": "plank" },
+    "~": { "tile": "water", "blocked": true },
+    "#": { "tile": "cliff", "blocked": true },
+    "T": { "tile": "moss", "blocked": true, "prop": "pine", "round": 70 },
+    "r": { "tile": "tundra", "blocked": true, "prop": "boulder", "round": 110 },
+    "f": { "tile": "stone", "blocked": true, "prop": "fire", "round": 90 },
+    "p": { "tile": "stone", "blocked": true, "prop": "post", "round": 40 },
+    "c": { "tile": "stone", "blocked": true, "prop": "crate" },
+    "*": { "tile": "moss", "blocked": true, "node": "shrub", "round": 90 }
+  }
+}

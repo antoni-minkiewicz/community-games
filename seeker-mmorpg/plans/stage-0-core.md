@@ -1,6 +1,8 @@
 # Stage 0: the shared core, in detail
 
-Status: plan, nothing built. Read [DECISIONS.md](DECISIONS.md) first.
+Status: built on 2026-12-11, then changed the same day from click-to-walk to free movement.
+Where this file still says walking, paths or clicks, [movement.md](movement.md) is the newer
+one. Read [DECISIONS.md](DECISIONS.md) first.
 
 ## What it is
 
@@ -42,10 +44,11 @@ seeker-mmorpg/
       table.js                 a table of columns from a field list; save, load, hash, copy
       rng.js                   dice without memory: rand(seed, tick, who, what)
       map.js                   content -> chunks of flat arrays, blocked flags, area labels
-      path.js                  the flood; also used by the client
+      path.js                  the flood over tiles; for creatures later
+      motion.js                free movement; also run by every client
       world.js                 makes a world from content and a save; holds the tables
       step.js                  step(world, intents) -> changes
-      systems/walk.js          moving along a path, arriving
+      systems/move.js          following the page's claimed position, arriving
       systems/gather.js        attempts, success, using up a node
       systems/pack.js          the backpack, the ground
       systems/talk.js          chat, checked and cut to length
@@ -133,7 +136,7 @@ The order players are handled in rotates with the tick, so nobody always goes fi
 | welcome | protocol number, a hash of the rules and content, the tick now, tick length, which one is you |
 | tick n, ack | the tick this news belongs to, and the last intent of yours that was handled |
 | enter / leave | somebody or something came into or went out of view |
-| path | who, starting tick, the tiles, ticks per tile |
+| move | who, tick, where, the heading, a point to go to first |
 | stop | who, where they now stand |
 | act | who, doing what, to what, since when, how often |
 | node | where, ready at which tick |

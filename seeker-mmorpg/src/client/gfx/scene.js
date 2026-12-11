@@ -1,0 +1,430 @@
+// The world on the screen, with three.js, in the look of the other Seeker games here
+// (Soundings, Low Pass): drawn at a low resolution and scaled up by whole pixels, flat
+// faceted shapes in the Codex's palette, posterized with ordered dithering, and a drifting
+// fog that swallows the distance.
+//
+// Scale: the game counts in tiles; the picture counts in meters, as the other games do. One
+// tile is 1.5 m, a Seeker stands 1.6 m, and the spruces around them 20 to 35 m: you are
+// small in a tall forest. The playable map is a clearing; past its edges the land goes on
+// as procedural forest and hills until the fog takes it, so there is no end to see.
+//
+// The API takes x and z in tiles (x east, z south: the map's y); heights are in meters.
+
+import * as THREE from 'three';
+import { PAL } from './palette.js';
+import { U, worldMaterial, glowMaterial, skyMesh, paint, MAX_LIGHTS } from './materials.js';
+import { createPixelRenderer } from './pixel.js';
+import { treeGeometries } from './trees.js';
+import { Seeker, GOLD, NEUTRAL, pose as pose0, mixPose, walkPose, pickPose, hopPose } from './seeker.js';
+
+export const M = 1.5; // meters in a tile
+const PAD = 270; // how far the land goes past the map, in tiles (about 405 m: past the fog)
+
+const hash = (x, y) => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function vnoise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const fbm = (x, y) => vnoise(x, y) * 0.55 + vnoise(x * 2.03 + 17, y * 2.03 - 5) * 0.3 + vnoise(x * 4.1 - 9, y * 4.1 + 3) * 0.15;
+
+export function createScene(canvas, content) {
+  const map = content.map, legend = content.raw.legend, W = map.w, H = map.h;
+  canvas.style.imageRendering = 'pixelated';
+  const pixel = createPixelRenderer(canvas);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 1500);
+  pixel.onResize = (w, h) => { camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  pixel.resize();
+  const sky = skyMesh();
+  scene.add(sky);
+
+  // ------------------------------------------------------------ the land
+  const tileDefs = map.tileNames.map((n) => legend.tiles[n]);
+  const wild = (i) => (tileDefs[map.tile[i]].h || 0) > 0; // the map's rock: now forest you cannot enter
+  const tileHeight = (i) => ((tileDefs[map.tile[i]].h || 0) < 0 ? -1.1 : 0);
+  // how far each wild tile is from open ground, in tiles
+  const far = new Float32Array(W * H).fill(1e9);
+  const queue = [];
+  for (let i = 0; i < W * H; i++) if (!wild(i)) { far[i] = 0; queue.push(i); }
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q], x = i % W, y = (i / W) | 0;
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const j = ny * W + nx;
+      if (far[j] > far[i] + 1) { far[j] = far[i] + 1; queue.push(j); }
+    }
+  }
+  for (let i = 0; i < W * H; i++) if (far[i] > 1e8) far[i] = 8;
+  const tileAt = (x, y) => Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x));
+  // a corner's distance into the wild: its four tiles, averaged; past the map, plus the way out
+  function wildness(cx, cz) {
+    const x = Math.max(0, Math.min(W, cx)), z = Math.max(0, Math.min(H, cz));
+    const ix = Math.round(x), iz = Math.round(z);
+    const d = (far[tileAt(ix - 1, iz - 1)] + far[tileAt(ix, iz - 1)] + far[tileAt(ix - 1, iz)] + far[tileAt(ix, iz)]) / 4;
+    return d + Math.hypot(cx - x, cz - z);
+  }
+  // the wild land's height in meters: it rises slowly from the clearing into hills
+  function wildH(x, z, d) {
+    const mx = x * M, mz = z * M;
+    const hill = fbm(mx / 140 + 40, mz / 140 - 12);
+    const rise = smooth(1, 45, d) * (2 + 34 * hill * hill) + smooth(30, 220, d) * 22 * fbm(mx / 420, mz / 420);
+    const bump = (fbm(mx / 16, mz / 16) - 0.5) * 2.4 * smooth(0, 4, d);
+    return Math.max(0.05, rise + bump);
+  }
+  function cornerHeight(cx, cz) {
+    if (cx >= 0 && cz >= 0 && cx <= W && cz <= H) {
+      let open = Infinity;
+      for (const [a, b] of [[cx - 1, cz - 1], [cx, cz - 1], [cx - 1, cz], [cx, cz]]) {
+        if (a < 0 || b < 0 || a >= W || b >= H) continue;
+        const i = b * W + a;
+        if (!wild(i)) open = Math.min(open, tileHeight(i));
+      }
+      if (open !== Infinity) return open;
+    }
+    return wildH(cx, cz, wildness(cx, cz));
+  }
+
+  // The grid's lines: one per tile on the map and a little past it, then wider and wider.
+  function axis(n) {
+    const out = [];
+    for (let i = 0; i <= n; i++) out.push(i);
+    let s = 1, p = 0;
+    const lo = [], hi = [];
+    while (p < PAD) { if (p >= 24) s = Math.min(16, s * 1.16); p += s; lo.push(-Math.round(p * 4) / 4); hi.push(n + Math.round(p * 4) / 4); }
+    return [...lo.reverse(), ...out, ...hi];
+  }
+  const xs = axis(W), zs = axis(H), NX = xs.length, NZ = zs.length;
+  const x0 = xs.indexOf(0), z0 = zs.indexOf(0);
+  const hv = new Float32Array(NX * NZ);
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) hv[j * NX + i] = cornerHeight(xs[i], zs[j]);
+
+  const find = (arr, v, base, n) => {
+    if (v >= 0 && v < n) return base + Math.floor(v);
+    let lo = 0, hi = arr.length - 2;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (arr[m] <= v) lo = m; else hi = m - 1; }
+    return lo;
+  };
+  // The ground's height in meters under a point given in tiles.
+  function groundY(x, z) {
+    x = Math.max(xs[0], Math.min(xs[NX - 1] - 1e-6, x));
+    z = Math.max(zs[0], Math.min(zs[NZ - 1] - 1e-6, z));
+    const i = find(xs, x, x0, W), j = find(zs, z, z0, H);
+    const u = (x - xs[i]) / (xs[i + 1] - xs[i]), v = (z - zs[j]) / (zs[j + 1] - zs[j]);
+    const a = hv[j * NX + i], b = hv[j * NX + i + 1], c = hv[(j + 1) * NX + i], d = hv[(j + 1) * NX + i + 1];
+    return u >= v ? a + (b - a) * u + (d - b) * v : a + (c - a) * v + (d - c) * u;
+  }
+
+  {
+    const cells = (NX - 1) * (NZ - 1);
+    const pos = new Float32Array(cells * 18), col = new Float32Array(cells * 18);
+    const c = new THREE.Color(), tmp = new THREE.Color();
+    const floor = [0x1c1d22, 0x2a2f32, 0x353e50, 0x3e545b, 0x49573d];
+    let k = 0;
+    const put = (i, j) => { pos[k] = xs[i] * M; pos[k + 1] = hv[j * NX + i]; pos[k + 2] = zs[j] * M; col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; k += 3; };
+    for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) {
+      for (let t = 0; t < 2; t++) {
+        const cx = (xs[i] + xs[i + 1]) / 2, cz = (zs[j] + zs[j + 1]) / 2;
+        const inMap = cx >= 0 && cz >= 0 && cx < W && cz < H;
+        const ti = inMap ? tileAt(Math.floor(cx), Math.floor(cz)) : -1;
+        const a = hv[j * NX + i], b = hv[j * NX + i + 1], cc = hv[(j + 1) * NX + i], d = hv[(j + 1) * NX + i + 1];
+        const hgt = (a + b + cc + d) / 4;
+        if (ti >= 0 && !wild(ti)) {
+          c.setHex(PAL[tileDefs[map.tile[ti]].color] ?? 0x808080).multiplyScalar(0.92 + 0.12 * hash(Math.floor(cx) * 2 + t, Math.floor(cz)));
+          // needles spill out from under the trees onto the open ground
+          const tx = Math.floor(cx), tz = Math.floor(cz);
+          let near = 0;
+          for (let b2 = -2; b2 <= 2; b2++) for (let a2 = -2; a2 <= 2; a2++) if (wild(tileAt(tx + a2, tz + b2))) near += Math.abs(a2) + Math.abs(b2) <= 2 ? 1 : 0.5;
+          if (near) c.lerp(tmp.setHex(0x2a2f32), Math.min(0.6, near * 0.06 + 0.15 * hash(tx + 5, tz - 3)));
+        } else {
+          // the forest floor: dark needles and moss, rock and snow up on the hills
+          const n = fbm(cx * M / 30, cz * M / 30);
+          c.setHex(floor[Math.min(4, Math.floor(n * 5.5))]);
+          const dd = wildness(cx, cz);
+          if (dd < 3) c.lerp(tmp.setHex(PAL.tundra4), (1 - dd / 3) * 0.35 * hash(i + 11, j - 4));
+          const slope = Math.abs(d - a) / ((xs[i + 1] - xs[i]) * M);
+          if (slope > 0.7) c.lerp(tmp.setHex(PAL.stone3), 0.6);
+          if (hgt > 16) c.lerp(tmp.setHex(PAL.snow2), smooth(16, 40, hgt + n * 10) * 0.85);
+          c.multiplyScalar(0.9 + 0.16 * hash(i * 2 + t, j));
+        }
+        if (t === 0) { put(i, j); put(i + 1, j + 1); put(i + 1, j); } else { put(i, j); put(i, j + 1); put(i + 1, j + 1); }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.computeBoundingSphere();
+    scene.add(new THREE.Mesh(g, worldMaterial()));
+    const water = new THREE.Mesh(paint(new THREE.PlaneGeometry(W * M, H * M), 0x3e545b), worldMaterial({ transparent: true, opacity: 0.86 }));
+    water.rotation.x = -Math.PI / 2;
+    water.position.set((W * M) / 2, -0.4, (H * M) / 2);
+    scene.add(water);
+  }
+
+  // ------------------------------------------------------------ the forest
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), E = new THREE.Euler(), col = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
+  const geos = treeGeometries();
+  const treeMat = worldMaterial({ rime: 0.45, sway: true });
+  const lists = new Map(); // "kind/lod" -> trees
+  const plant = (kind, lod, x, z, ht, wd, seed) => {
+    const key = kind + '/' + lod;
+    if (!lists.has(key)) lists.set(key, []);
+    lists.get(key).push({ x, z, ht, wd, seed });
+  };
+  // the map's own trees, where they block the way: tall, their crowns high overhead
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (map.propNames[map.prop[y * W + x]] !== 'pine') continue;
+    const r = hash(x, y + 7);
+    plant(r < 0.62 ? 3 : 4, 0, x + 0.5, y + 0.5, 20 + 15 * hash(x + 3, y), 0.75 + 0.25 * hash(y, x), r);
+  }
+  // the wild forest, on jittered grids: close ones in full, far ones as spires in the fog
+  function grow(step, lo, hi, skip, lodOf) {
+    for (let gz = Math.floor(lo[1] / step); gz * step < hi[1]; gz++) for (let gx = Math.floor(lo[0] / step); gx * step < hi[0]; gx++) {
+      const x = (gx + 0.15 + 0.7 * hash(gx + 917, gz - 331)) * step, z = (gz + 0.15 + 0.7 * hash(gx - 71, gz + 1201)) * step;
+      if (skip && x > skip[0] && z > skip[1] && x < skip[2] && z < skip[3]) continue;
+      if (x >= 0 && z >= 0 && x < W && z < H && !wild(tileAt(Math.floor(x), Math.floor(z)))) continue;
+      const d = wildness(x, z);
+      if (d < 0.7) continue;
+      const dens = 0.45 + 0.6 * fbm(x * M / 60 + 7, z * M / 60) - smooth(14, 40, groundY(x, z)) * 0.5;
+      if (hash(gx * 3 + 7, gz * 5 - 3) > dens) continue;
+      const r = hash(gx * 13 + 5, gz * 7 - 11);
+      const kind = r < 0.07 ? 2 : r < 0.6 ? 0 : 1;
+      const lod = lodOf(d);
+      const ht = (kind === 2 ? 10 + 12 * r : 20 + 16 * hash(gx, gz + 3)) * (0.85 + 0.3 * fbm(x / 9, z / 9));
+      plant(kind === 2 ? 2 : lod < 2 ? kind + 3 : kind, kind === 2 ? Math.min(lod, 1) : lod, x, z, ht, 0.75 + 0.3 * hash(gz, gx), r);
+    }
+  }
+  const NEAR = 70;
+  grow(3.2, [-NEAR, -NEAR], [W + NEAR, H + NEAR], null, (d) => (d < 22 ? 0 : 1));
+  grow(7, [-PAD + 20, -PAD + 20], [W + PAD - 20, H + PAD - 20], [-NEAR, -NEAR, W + NEAR, H + NEAR], () => 2);
+  // the near trunks, by 4-tile cell, for the camera to keep out of
+  const trunks = new Map();
+  for (const [key, list] of lists) {
+    if (key.endsWith('/2')) continue;
+    const walk = Number(key.split('/')[0]) >= 3;
+    for (const t of list) {
+      const k = Math.floor(t.x / 4) + ',' + Math.floor(t.z / 4);
+      if (!trunks.has(k)) trunks.set(k, []);
+      trunks.get(k).push({ x: t.x, z: t.z, r: 0.03 * t.ht * t.wd * (walk ? 0.5 : 1) + 0.45 });
+    }
+  }
+  for (const [key, list] of lists) {
+    const [kind, lod] = key.split('/').map(Number);
+    const mesh = new THREE.InstancedMesh(geos[kind][lod], treeMat, list.length);
+    list.forEach((t, i) => {
+      E.set((t.seed - 0.5) * 0.06, t.seed * 40, (t.seed - 0.5) * 0.04);
+      Q.setFromEuler(E);
+      Pv.set(t.x * M, groundY(t.x, t.z) - 0.5, t.z * M);
+      S.set(t.ht * t.wd, t.ht, t.ht * t.wd);
+      mesh.setMatrixAt(i, M4.compose(Pv, Q, S));
+      const v = 0.82 + 0.3 * ((t.seed * 7.13) % 1);
+      mesh.setColorAt(i, col.setRGB(v * 0.97, v, v * 1.02));
+    });
+    mesh.computeBoundingSphere();
+    scene.add(mesh);
+  }
+
+  // ------------------------------------------------------------ rocks, shrubs, the camp
+  const spots = { boulder: [], fire: [], post: [], crate: [] };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const name = map.propNames[map.prop[y * W + x]];
+    if (name && spots[name]) spots[name].push([x, y]);
+  }
+  function instances(geom, mat, list, place) {
+    if (!list.length) return null;
+    const mesh = new THREE.InstancedMesh(geom, mat, list.length);
+    list.forEach((s, i) => {
+      const o = place(s, i);
+      Pv.set((s[0] + 0.5) * M, groundY(s[0] + 0.5, s[1] + 0.5) + (o.y || 0), (s[1] + 0.5) * M);
+      Q.setFromAxisAngle(UP, o.turn || 0);
+      S.set(o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sx ?? o.s ?? 1);
+      mesh.setMatrixAt(i, M4.compose(Pv, Q, S));
+      mesh.setColorAt(i, col.setRGB(o.shade ?? 1, o.shade ?? 1, o.shade ?? 1));
+    });
+    scene.add(mesh);
+    return mesh;
+  }
+  const solid = worldMaterial();
+  instances(paint(new THREE.IcosahedronGeometry(0.75, 0).translate(0, 0.3, 0), PAL.stone3), solid, spots.boulder, (s) => ({ sx: 0.9 + 0.4 * hash(s[0], s[1]), sy: 0.6 + 0.6 * hash(s[1], s[0]), turn: hash(s[0], s[1] + 1) * 6, shade: 0.8 + 0.4 * hash(s[0] + 9, s[1]) }));
+  instances(paint(new THREE.BoxGeometry(1, 0.8, 1).translate(0, 0.4, 0), PAL.moss4), solid, spots.crate, (s) => ({ turn: hash(s[0], s[1]) * 0.6 - 0.3, shade: 0.85 + 0.2 * hash(s[1], s[0]) }));
+  // the camp's posts: Seeker technology, dark with a pale core of light
+  instances(paint(new THREE.CylinderGeometry(0.08, 0.12, 2.3, 5).translate(0, 1.15, 0), 0x181c20), solid, spots.post, () => ({}));
+  instances(new THREE.BoxGeometry(0.16, 0.3, 0.16).translate(0, 2.0, 0), glowMaterial(0xd6edf5, { fog: 0.4 }), spots.post, () => ({}));
+  instances(paint(new THREE.CylinderGeometry(0.5, 0.6, 0.2, 7).translate(0, 0.1, 0), PAL.stone2), solid, spots.fire, () => ({}));
+  const flames = instances(new THREE.ConeGeometry(0.28, 0.85, 5).translate(0, 0.55, 0), glowMaterial(PAL.ember, { fog: 0.3 }), spots.fire, () => ({}));
+  const fires = spots.fire.map((s) => new THREE.Vector3((s[0] + 0.5) * M, groundY(s[0] + 0.5, s[1] + 0.5) + 1.1, (s[1] + 0.5) * M));
+
+  // Shrubs: the bush is always there, the berries (a cold glow) only while there is something to pick.
+  const nodeSpots = map.nodes.x.map((x, n) => [x, map.nodes.y[n]]);
+  const bushes = instances(paint(new THREE.IcosahedronGeometry(0.6, 0).translate(0, 0.4, 0), 0xffffff), solid, nodeSpots, (s) => ({ sy: 0.8, turn: hash(s[0], s[1]) * 6 }));
+  const bushColor = (ready) => col.setHex(ready ? 0x4f7368 : PAL.moss5).multiplyScalar(ready ? 1 : 0.8);
+  if (bushes) { nodeSpots.forEach((s, n) => bushes.setColorAt(n, bushColor(true))); bushes.instanceColor.needsUpdate = true; }
+  const berryGeom = (() => {
+    const parts = [[0.3, 0.72, 0.26], [-0.34, 0.6, 0.15], [0.07, 0.84, -0.32], [-0.15, 0.44, 0.44], [0.4, 0.44, -0.18], [-0.3, 0.75, -0.26]];
+    const out = [];
+    for (const p of parts) { const g = new THREE.OctahedronGeometry(0.1, 0).translate(p[0], p[1], p[2]); out.push(...g.getAttribute('position').array); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(out), 3));
+    return g;
+  })();
+  const berries = instances(berryGeom, glowMaterial(0x91cbde, { fog: 0.5 }), nodeSpots, (s) => ({ turn: hash(s[0], s[1]) * 6 }));
+  const nodeReady = new Uint8Array(nodeSpots.length).fill(1);
+  function setNode(n, ready) {
+    if (!bushes || nodeReady[n] === (ready ? 1 : 0)) return;
+    nodeReady[n] = ready ? 1 : 0;
+    const s = nodeSpots[n];
+    Pv.set((s[0] + 0.5) * M, groundY(s[0] + 0.5, s[1] + 0.5), (s[1] + 0.5) * M);
+    Q.setFromAxisAngle(UP, hash(s[0], s[1]) * 6);
+    berries.setMatrixAt(n, M4.compose(Pv, Q, S.setScalar(ready ? 1 : 0.0001)));
+    berries.instanceMatrix.needsUpdate = true;
+    bushes.setColorAt(n, bushColor(ready));
+    bushes.instanceColor.needsUpdate = true;
+  }
+
+  // A faint ring on the ground under what E would use.
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 24).rotateX(-Math.PI / 2), glowMaterial(0xd6edf5, { transparent: true, opacity: 0.6, depthWrite: false, fog: 0.3 }));
+  ring.visible = false;
+  scene.add(ring);
+  function mark(x, z, r = 0.55) {
+    ring.visible = x !== null;
+    if (x !== null) { ring.position.set(x * M, groundY(x, z) + 0.06, z * M); ring.scale.setScalar(r * M); }
+  }
+
+  // ------------------------------------------------------------ figures (1.6 m)
+  // Low Pass's Seeker (gfx/seeker.js): yours in the muted gold, the only yellowish thing
+  // in view; others in the Codex's neutral figure. Posed on the 12 fps grid, as the
+  // Seeker's own animations are; only where it stands moves every frame.
+  const SCALE = 1.6 / 1.75, STEP = 1000 / 12, HOP_MS = 620, HOP_M = 0.62, CYCLE = 1.9; // meters per two steps
+  const shadowGeom = paint(new THREE.CircleGeometry(0.34, 12).rotateX(-Math.PI / 2), 0x05060a);
+  const shadowMat = worldMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
+  function figure(self) {
+    const g = new THREE.Group();
+    const rig = new Seeker(g, self ? GOLD : NEUTRAL, self ? 0.4 : 0.15);
+    rig.root.scale.setScalar(SCALE);
+    const shadow = new THREE.Mesh(shadowGeom, shadowMat);
+    shadow.position.y = 0.04;
+    g.add(shadow);
+    scene.add(g);
+    return { g, rig, shadow, o: pose0(), phase: 0, turn: 0, stride: 0, stepped: false, acc: STEP, hopAt: -1e9, landed: false };
+  }
+  const tmpPose = pose0(), tmpWalk = pose0();
+  function hop(f, time) { if (time - f.hopAt > HOP_MS) f.hopAt = time; }
+  // How high a figure is off the ground at this moment, in meters.
+  const hopHeight = (f, time) => { const t = (time - f.hopAt) / HOP_MS; return t > 0 && t < 1 ? 4 * HOP_M * t * (1 - t) : 0; };
+  // x, z in tiles. face: the direction it looks, in radians. moved: tiles covered this frame.
+  function pose(f, x, z, face, moved, acting, time, dt) {
+    const ht = hopHeight(f, time), ground = groundY(x, z);
+    f.g.position.set(x * M, ground, z * M);
+    f.rig.root.position.y = ht;
+    f.shadow.scale.setScalar(1 - ht * 0.6);
+    let d = face - f.turn;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    f.turn += d * Math.min(1, dt * 0.014);
+    f.rig.root.rotation.y = f.turn;
+    const going = moved > 0.0005 ? 1 : 0;
+    f.stride += (going - f.stride) * Math.min(1, dt * 0.012);
+    const before = Math.floor(f.phase * 2);
+    f.phase += (moved * M) / CYCLE;
+    f.stepped = f.stride > 0.5 && ht === 0 && Math.floor(f.phase * 2) !== before;
+    const t = (time - f.hopAt) / HOP_MS;
+    f.landed = !f.inAir ? false : t >= 1;
+    f.inAir = t > 0 && t < 1;
+    f.acc += dt;
+    if (f.acc < STEP) return;
+    f.acc %= STEP;
+    // the pose, on the 12 fps grid
+    const o = Object.assign(tmpPose, pose0());
+    const breathe = Math.sin(time * 0.0021);
+    o.chestRx += breathe * 0.015; o.hipY += breathe * 0.004;
+    if (acting) pickPose(o, time / 1000);
+    else if (f.stride > 0.02) {
+      walkPose(Object.assign(tmpWalk, pose0()), f.phase % 1);
+      Object.assign(o, mixPose(o, tmpWalk, f.stride));
+    }
+    if (f.inAir) Object.assign(o, mixPose(o, hopPose(Object.assign(tmpWalk, o), t), 0.85));
+    f.rig.apply(o, STEP / 1000);
+  }
+  function drop(f) { scene.remove(f.g); }
+
+  // ------------------------------------------------------------ things on the ground
+  const gemGeom = new THREE.OctahedronGeometry(0.2, 0);
+  const itemColor = (id) => ({ berries: 0x91cbde, shard: 0xd6edf5 }[id] ?? PAL.snow3);
+  function thing(itemId, x, z) {
+    const m = new THREE.Mesh(gemGeom, glowMaterial(itemColor(itemId), { fog: 0.5 }));
+    m.userData = { y: groundY(x, z) + 0.4, seed: hash(Math.round(x * 64), Math.round(z * 64)) * 6 };
+    m.position.set(x * M, m.userData.y, z * M);
+    scene.add(m);
+    return m;
+  }
+  function removeThing(m) { scene.remove(m); m.material.dispose(); }
+
+  // ------------------------------------------------------------ the camera
+  // It turns about the player at a distance (meters). Pulled all the way in it is the player's eyes.
+  let camDist = 7;
+  const UNDER = 5.5; // the lowest boughs hang higher than this
+  const trunkAt = (x, z) => {
+    const list = trunks.get(Math.floor(x / 4) + ',' + Math.floor(z / 4));
+    if (list) for (const t of list) if (Math.hypot(x - t.x, z - t.z) * M < t.r) return true;
+    return false;
+  };
+  // lift: how high the player is off the ground (a hop); the camera follows half of it
+  function aim(x, z, yaw, pitch, dist, dt, lift = 0) {
+    const px = x * M, pz = z * M, ty = groundY(x, z) + 1.45 + lift * (dist < 0.7 ? 1 : 0.5);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch), sy = Math.sin(yaw), cy = Math.cos(yaw);
+    if (dist < 0.7) {
+      camera.position.set(px, ty + 0.1, pz);
+      camera.lookAt(px - sy * cp, ty + 0.1 - sp, pz - cy * cp);
+      return true;
+    }
+    // stay under the crowns, and come closer when the land or a trunk is in the way
+    if (sp > 0.05) dist = Math.min(dist, (UNDER - 1.45) / sp);
+    let want = dist;
+    for (let i = 1; i <= 20; i++) {
+      const d = (dist * i) / 20, sx = x + (sy * cp * d) / M, sz = z + (cy * cp * d) / M;
+      if (groundY(sx, sz) + 0.3 > ty + sp * d || trunkAt(sx, sz)) { want = Math.max(1, (dist * (i - 1)) / 20); break; }
+    }
+    camDist += (want - camDist) * (want < camDist ? 1 : Math.min(1, dt * 0.008));
+    camera.position.set(px + sy * cp * camDist, ty + sp * camDist, pz + cy * cp * camDist);
+    camera.lookAt(px, ty, pz);
+    return false;
+  }
+
+  const v = new THREE.Vector3();
+  // Where a point (x, z in tiles, y in meters) is on the screen, or null when it is behind the camera.
+  function toScreen(x, y, z) {
+    v.set(x * M, y, z * M).project(camera);
+    if (v.z > 1 || v.z < -1) return null;
+    return [(v.x * 0.5 + 0.5) * canvas.clientWidth, (-v.y * 0.5 + 0.5) * canvas.clientHeight];
+  }
+
+  let lastTime = 0;
+  function render(time, things) {
+    const dt = lastTime ? time - lastTime : 16;
+    lastTime = time;
+    U.uTime.value = time / 1000;
+    U.uCamPos.value.copy(camera.position);
+    sky.position.copy(camera.position);
+    const flick = 1 + 0.18 * Math.sin(time * 0.013) + 0.1 * Math.sin(time * 0.031);
+    if (flames) flames.material.uniforms.uTint.value.setHex(PAL.ember).multiplyScalar(flick);
+    const near = fires.slice().sort((a, b) => a.distanceToSquared(camera.position) - b.distanceToSquared(camera.position));
+    for (let i = 0; i < MAX_LIGHTS; i++) {
+      const p = near[i];
+      if (p) { U.uPointPos.value[i].set(p.x, p.y, p.z, 15); U.uPointColor.value[i].setHex(PAL.ember).multiplyScalar(1.1 * flick); }
+      else U.uPointPos.value[i].set(0, -999, 0, 0);
+    }
+    for (const m of things) { m.rotation.y = time * 0.0016 + m.userData.seed; m.position.y = m.userData.y + Math.sin(time * 0.003 + m.userData.seed) * 0.08; }
+    pixel.render(scene, camera);
+    pixel.adapt(dt, time);
+  }
+
+  // the menu's video settings: { pixels, hud, cap } for the pixel renderer, fov in degrees
+  function settings({ fov, ...px }) {
+    if (fov && fov !== camera.fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    pixel.set(px);
+  }
+
+  return { groundY, setNode, mark, figure, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings };
+}

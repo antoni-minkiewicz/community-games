@@ -1,0 +1,68 @@
+{
+  "berries": {
+    "stack": true,
+    "icon": [
+      "........",
+      "...m....",
+      "..mmb...",
+      ".bgb.b..",
+      "bggbbgb.",
+      "bgbbggb.",
+      ".bb.bb..",
+      "........"
+    ],
+    "heal": 3
+  },
+  "shard": {
+    "stack": false,
+    "icon": [
+      "....w...",
+      "...wg...",
+      "...wgb..",
+      "..wggb..",
+      "..wgbb..",
+      "..wgb...",
+      "...gb...",
+      "....b..."
+    ]
+  },
+  "pelt": {
+    "stack": true,
+    "icon": [
+      "........",
+      "..tt.tt.",
+      ".ttttttt",
+      "tttnnttt",
+      ".ttnnnt.",
+      "..tttt..",
+      "...tt...",
+      "........"
+    ]
+  },
+  "spine": {
+    "stack": true,
+    "icon": [
+      "......w.",
+      ".....ws.",
+      "....ws..",
+      "...ws...",
+      "..ws....",
+      ".ss.....",
+      "ss......",
+      "........"
+    ]
+  },
+  "token": {
+    "stack": false,
+    "icon": [
+      "...ee...",
+      "..e..e..",
+      "..e..e..",
+      "...ee...",
+      "..wwww..",
+      ".wsggsw.",
+      ".wsggsw.",
+      "..wwww.."
+    ]
+  }
+}

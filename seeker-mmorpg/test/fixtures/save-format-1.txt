@@ -1,0 +1,7 @@
+#world
+{"format":1,"seed":9,"tick":5120}
+{"kind":"shrub","left":2,"node":[45,14]}
+{"ground":{"amt":1,"goneAt":5900,"item":"shard","level":0,"place":0,"row":0,"x":30,"y":45}}
+#player solo
+{"format":1,"key":"solo","name":"Wanderer"}
+{"player":{"facing":3,"here":1,"packAmt":[3,1],"packItem":["berries","shard"],"row":0,"x":33,"xp":{"forage":75},"y":44}}

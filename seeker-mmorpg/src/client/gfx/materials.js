@@ -1,0 +1,309 @@
+import * as THREE from 'three';
+
+// One lighting model for the whole world, shared by every material through the same
+// uniform objects: a sky and ground hemisphere, a low sun, a few point lights (fires),
+// pale rims, a drifting height fog that swallows the distance, and a final posterize with
+// ordered dithering, the way the Seeker does its gradients and atmosphere. Adapted from
+// Soundings (community-games/soundings/src/render/materials.js, MIT OR Apache-2.0); the
+// colors are Low Pass's fog belt at dusk, between its twilight and its low day, without
+// the warm glow (the Seeker's gold stays the only warm-yellow thing in view).
+
+export const MAX_LIGHTS = 4;
+
+export const U = {
+  uTime: { value: 0 },
+  uSunDir: { value: new THREE.Vector3(-0.45, 0.22, -0.62).normalize() },
+  uSunColor: { value: new THREE.Color(0x5e5a62) },
+  uSkyColor: { value: new THREE.Color(0x6a7486) },
+  uGroundColor: { value: new THREE.Color(0x30353f) },
+  uRimColor: { value: new THREE.Color(0x343e4e) },
+  uFogColor: { value: new THREE.Color(0x585e6d) },
+  uFogLow: { value: new THREE.Color(0x3a3f4b) },
+  uFogDensity: { value: 0.024 },
+  uFogHeight: { value: 0.03 },
+  uFogFar: { value: 380 },
+  uCamPos: { value: new THREE.Vector3() },
+  uPointPos: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4(0, -999, 0, 0)) },
+  uPointColor: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Color(0, 0, 0)) },
+  uLevels: { value: 40 },
+};
+
+export const COMMON = /* glsl */ `
+uniform float uTime;
+uniform vec3 uSunDir, uSunColor, uSkyColor, uGroundColor, uRimColor, uFogColor, uFogLow, uCamPos;
+uniform float uFogDensity, uFogHeight, uFogFar, uLevels;
+uniform vec4 uPointPos[${MAX_LIGHTS}];
+uniform vec3 uPointColor[${MAX_LIGHTS}];
+
+float bayer4(vec2 p) {
+  ivec2 q = ivec2(mod(p, 4.0));
+  int i = q.x + q.y * 4;
+  int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+  return (float(m[i]) + 0.5) / 16.0;
+}
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), u.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), u.x), u.y);
+}
+
+vec3 lightAt(vec3 pos, vec3 n, vec3 v) {
+  vec3 c = mix(uGroundColor, uSkyColor, n.y * 0.5 + 0.5);
+  // the sun in two steps, as pixel art draws light
+  float nd = max(dot(n, uSunDir), 0.0);
+  c += uSunColor * (smoothstep(0.02, 0.12, nd) * 0.55 + smoothstep(0.45, 0.6, nd) * 0.45);
+  for (int i = 0; i < ${MAX_LIGHTS}; i++) {
+    vec4 L = uPointPos[i];
+    if (L.w <= 0.0) continue;
+    vec3 d = L.xyz - pos;
+    float dist = length(d);
+    float att = clamp(1.0 - dist / L.w, 0.0, 1.0);
+    att *= att;
+    c += uPointColor[i] * att * (max(dot(n, d / max(dist, 1e-3)), 0.0) * 0.7 + 0.3);
+  }
+  c += uRimColor * pow(1.0 - max(dot(n, v), 0.0), 3.0);
+  return c;
+}
+
+// How much fog stands between the eye and a point: thick near the ground, drifting in
+// slow banks, and total before the end of the world.
+float fogAmount(vec3 pos) {
+  float dist = length(pos - uCamPos);
+  float lo = min(pos.y, uCamPos.y);
+  float hf = exp(-max(lo, 0.0) * uFogHeight);
+  vec2 q = pos.xz * 0.012 + uTime * vec2(0.018, 0.007);
+  float drift = vnoise(q) * 0.65 + vnoise(q * 2.7 - uTime * 0.01) * 0.35;
+  float dens = uFogDensity * (0.3 + 0.7 * hf) * (0.55 + drift * 0.9);
+  float f = 1.0 - exp(-dist * dens);
+  return max(f, smoothstep(uFogFar * 0.55, uFogFar, dist));
+}
+vec3 applyFog(vec3 col, vec3 pos) {
+  float f = fogAmount(pos);
+  vec3 fc = mix(uFogColor, uFogLow, clamp(1.0 - pos.y * 0.04, 0.0, 1.0) * 0.5);
+  return mix(col, fc, f);
+}
+
+vec3 finalize(vec3 col) {
+  col = clamp(col, 0.0, 4.0);
+  float d = bayer4(gl_FragCoord.xy) - 0.5;
+  return floor(col * uLevels + 0.5 + d * 0.9) / uLevels;
+}
+`;
+
+const WORLD_VERT = /* glsl */ `
+varying vec3 vColor;
+varying vec3 vWorld;
+varying float vLocalY;
+#ifdef SWAY
+uniform float uTime;
+#endif
+void main() {
+  vec4 p = vec4(position, 1.0);
+  vLocalY = position.y;
+#ifdef USE_INSTANCING
+  p = instanceMatrix * p;
+#endif
+  vec4 w = modelMatrix * p;
+#ifdef SWAY
+  // the crowns move a little in the wind, on the 12 fps grid
+  float tq = floor(uTime * 12.0) / 12.0;
+  float k = position.y * position.y;
+  w.x += k * sin(tq * 0.9 + w.z * 0.05) * 0.35;
+  w.z += k * cos(tq * 0.7 + w.x * 0.05) * 0.25;
+#endif
+  vWorld = w.xyz;
+  vColor = color;
+#ifdef USE_INSTANCING_COLOR
+  vColor *= instanceColor;
+#endif
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+
+const WORLD_FRAG = /* glsl */ `
+${COMMON}
+varying vec3 vColor;
+varying vec3 vWorld;
+varying float vLocalY;
+uniform float uOpacity, uRime;
+uniform vec3 uTint;
+void main() {
+  vec3 cr = cross(dFdx(vWorld), dFdy(vWorld));
+  float cl = length(cr);
+  vec3 v = normalize(uCamPos - vWorld);
+  vec3 n = cl > 1e-12 ? cr / cl : v;
+  if (dot(n, v) < 0.0) n = -n;
+  vec3 base = vColor * uTint;
+  if (uRime > 0.0) {
+    // rime on the boughs that face the sky, more of it higher up; the foot in shade
+    float r = smoothstep(0.35, 0.8, n.y) * smoothstep(0.25, 0.9, vLocalY) * (0.55 + 0.45 * h21(floor(vWorld.xz * 2.0)));
+    base = mix(base, vec3(0.62, 0.68, 0.72), r * uRime);
+    base *= mix(0.55, 1.0, smoothstep(0.0, 0.25, vLocalY));
+  }
+  vec3 col = base * lightAt(vWorld, n, v);
+  col = applyFog(col, vWorld);
+  gl_FragColor = vec4(finalize(col), uOpacity);
+}
+`;
+
+// Vertex-colored (every geometry carries a color attribute: see paint), flat-faceted,
+// lit and fogged. Options: transparent, opacity, tint, rime, sway, depthWrite, side.
+export function worldMaterial(opts = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...U, uOpacity: { value: opts.opacity ?? 1 }, uTint: { value: new THREE.Color(opts.tint ?? 0xffffff) }, uRime: { value: opts.rime ?? 0 } },
+    defines: opts.sway ? { SWAY: '' } : {},
+    vertexShader: WORLD_VERT,
+    fragmentShader: WORLD_FRAG,
+    vertexColors: true,
+    transparent: !!opts.transparent,
+    depthWrite: opts.depthWrite ?? !opts.transparent,
+    side: opts.side ?? THREE.FrontSide,
+  });
+}
+
+// The Seeker's own material (gfx/seeker.js, from Low Pass): the same light, fog and
+// dither, plus what the rig carries: an emissive value per vertex (the visor's glint, the
+// suit's cores), smoothed normals on the cloth, and the cloak's flutter on the 12 fps grid.
+const FIGURE_VERT = /* glsl */ `
+attribute float emissive;
+attribute vec3 onormal;
+attribute float cloth;
+attribute float sway;
+uniform float uTime, uFlutter;
+varying vec3 vColor;
+varying vec3 vWorld;
+varying float vEmis;
+varying vec3 vN;
+varying float vSm;
+void main() {
+  vec4 p = vec4(position, 1.0);
+  float tq = floor(uTime * 12.0) / 12.0;
+  float cw = sway * sway;
+  p.x += cw * (sin(tq * 4.7 + position.y * 7.0 + position.z * 5.0) * 0.014 + sin(tq * 1.9 + position.y * 3.0) * 0.008) * (0.6 + uFlutter);
+  p.z += cw * (cos(tq * 4.1 + position.y * 6.0 + position.x * 5.0) * 0.012 - uFlutter * 0.07);
+  vec4 w = modelMatrix * p;
+  vWorld = w.xyz;
+  vColor = color;
+  vEmis = emissive;
+  vN = mat3(modelMatrix) * onormal;
+  vSm = cloth;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+const FIGURE_FRAG = /* glsl */ `
+${COMMON}
+varying vec3 vColor;
+varying vec3 vWorld;
+varying float vEmis;
+varying vec3 vN;
+varying float vSm;
+uniform float uLift;
+void main() {
+  vec3 v = normalize(uCamPos - vWorld);
+  vec3 cr = cross(dFdx(vWorld), dFdy(vWorld));
+  float cl = length(cr);
+  vec3 n = cl > 1e-12 ? cr / cl : v;
+  if (dot(n, v) < 0.0) n = -n;
+  if (vSm > 0.5) {
+    float sl = length(vN);
+    vec3 sn = sl > 1e-6 ? vN / sl : n;
+    if (dot(sn, v) < 0.0) sn = -sn;
+    n = normalize(mix(n, sn, 0.7));
+  }
+  // drawn fully lit, as the Codex asks of the subject: the dusk never muddies the gold
+  vec3 col = vColor * (lightAt(vWorld, n, v) * (1.0 - uLift) + uLift) + vColor * vEmis * 1.6;
+  col = applyFog(col, vWorld);
+  gl_FragColor = vec4(finalize(col), 1.0);
+}
+`;
+export function figureMaterial(lift = 0.35) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...U, uFlutter: { value: 0 }, uLift: { value: lift } },
+    vertexShader: FIGURE_VERT,
+    fragmentShader: FIGURE_FRAG,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+  });
+}
+
+// Unlit light: flames, cores, berries that glow. Fogged only partly, so lights carry.
+const GLOW_VERT = /* glsl */ `
+varying vec3 vWorld;
+void main() {
+  vec4 p = vec4(position, 1.0);
+#ifdef USE_INSTANCING
+  p = instanceMatrix * p;
+#endif
+  vec4 w = modelMatrix * p;
+  vWorld = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+const GLOW_FRAG = /* glsl */ `
+${COMMON}
+varying vec3 vWorld;
+uniform float uOpacity, uFogAmount;
+uniform vec3 uTint;
+void main() {
+  vec3 col = mix(uTint, applyFog(uTint, vWorld), uFogAmount);
+  gl_FragColor = vec4(finalize(col), uOpacity);
+}
+`;
+export function glowMaterial(color, opts = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...U, uOpacity: { value: opts.opacity ?? 1 }, uTint: { value: new THREE.Color(color) }, uFogAmount: { value: opts.fog ?? 0.6 } },
+    vertexShader: GLOW_VERT,
+    fragmentShader: GLOW_FRAG,
+    transparent: !!opts.transparent,
+    depthWrite: opts.depthWrite ?? !opts.transparent,
+  });
+}
+
+// The sky: Low Pass's and Soundings' surface sky, which sinks into the fog toward the
+// horizon, so the land never shows an end.
+const SKY_VERT = /* glsl */ `
+varying vec3 vDir;
+void main() {
+  vDir = position;
+  vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = p.xyww;
+}
+`;
+const SKY_FRAG = /* glsl */ `
+${COMMON}
+uniform vec3 uZen, uMid;
+varying vec3 vDir;
+void main() {
+  vec3 d = normalize(vDir);
+  float h = d.y;
+  vec3 col = mix(uFogColor, uMid, smoothstep(0.04, 0.38, h));
+  col = mix(col, uZen, smoothstep(0.35, 1.0, h));
+  float sd = max(dot(d, uSunDir), 0.0);
+  col += uSunColor * (pow(sd, 10.0) * 0.28 + pow(sd, 80.0) * 0.35);
+  float az = atan(d.z, d.x);
+  float n = vnoise(vec2(az * 2.5 + uTime * 0.004, h * 24.0)) * 0.7 + vnoise(vec2(az * 9.0 - uTime * 0.006, h * 48.0)) * 0.3;
+  float streak = smoothstep(0.6, 0.74, n) * smoothstep(0.08, 0.16, h) * (1.0 - smoothstep(0.45, 0.85, h));
+  col = mix(col, col * 0.84 + uZen * 0.08, streak * 0.6);
+  gl_FragColor = vec4(finalize(col), 1.0);
+}
+`;
+export function skyMesh() {
+  const m = new THREE.ShaderMaterial({
+    uniforms: { ...U, uZen: { value: new THREE.Color(0x1c2333) }, uMid: { value: new THREE.Color(0x353d4f) } },
+    vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, depthTest: false,
+  });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1000, 24, 16), m);
+  mesh.renderOrder = -1;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+// Give a geometry one flat color (the world material reads colors from the vertices).
+export function paint(geo, hex) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return g;
+}

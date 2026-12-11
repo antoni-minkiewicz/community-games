@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Seeker MMORPG</title>
+<link rel="preload" href="assets/fonts/SeekerPixel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<link rel="modulepreload" href="vendor/three.module.min.js">
+</head>
+<body>
+<canvas id="world"></canvas>
+<div id="labels"></div>
+<div id="fps" hidden></div>
+
+<div id="side">
+  <div class="plate map"><canvas id="mini"></canvas></div>
+  <button id="menuBtn" class="btn ghost"></button>
+  <input id="file" type="file" accept=".txt,text/plain" hidden>
+</div>
+
+<div id="chat">
+  <div id="log"></div>
+  <input id="say" class="field" maxlength="80" autocomplete="off" enterkeyhint="send">
+</div>
+
+<button id="packToggle" class="btn"></button>
+<div id="pack" class="plate">
+  <div class="head"><h2 id="packTitle"></h2><span id="skillName"></span></div>
+  <div class="track" id="skillTrack"></div>
+  <div id="slots"></div>
+  <div id="about" hidden><b id="aboutName"></b><p id="aboutText"></p><button id="drop" class="btn"></button></div>
+</div>
+
+<div id="mid">
+  <div id="note"></div>
+  <button id="hint" hidden></button>
+  <p id="help"></p>
+</div>
+
+<div id="stick"><i></i></div>
+<button id="jump" class="btn round"></button>
+
+<div id="other" class="over" hidden><div class="plate"><p id="otherText"></p><button id="takeOver" class="btn"></button></div></div>
+<div id="trouble" class="over" hidden><div class="plate"><p id="troubleText"></p><button id="troubleClose" class="btn"></button></div></div>
+
+<script type="module" src="src/client/main.js"></script>
+</body>
+</html>
