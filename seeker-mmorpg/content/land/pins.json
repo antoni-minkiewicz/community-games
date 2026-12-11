@@ -1,17 +1,17 @@
 {
-  "about": "The places of plans/strip.md, pinned by hand in land tiles. snap: coast (land beside the sea), bank (land beside the river), east or west (on that bank of the river), scar (on the middle of the scar at the same y), river (on the river). flat: level ground this many tiles round. crossing: the road may cross the river here. door: where the road meets the place, in tiles from it, when its stamp has its own road in from one side.",
+  "about": "The places of plans/strip.md, pinned by hand in land tiles. snap: coast (land beside the sea), bank (land beside the river), east or west (on that bank of the river), scar (on the middle of the scar at the same y), river (on the river). flat: the stamp's ground is level, and this many tiles round it, eased back into the land round it over plan.json's shape.flatten.blend tiles. crossing: the road may cross the river here. door: where the road meets the place, in tiles from it, when its stamp has its own road in from one side.",
   "pins": [
-    { "name": "settlement", "x": 8350, "y": 13880, "stamp": "settlement", "snap": "coast", "flat": 60 },
+    { "name": "settlement", "x": 8350, "y": 13880, "stamp": "settlement", "snap": "coast", "flat": 6 },
     { "name": "wreck", "x": 8430, "y": 13920, "stamp": "wreck", "snap": "coast" },
-    { "name": "ferry", "x": 7960, "y": 13870, "stamp": "ferry", "snap": "east", "flat": 40 },
+    { "name": "ferry", "x": 7960, "y": 13870, "stamp": "ferry", "snap": "east", "flat": 6 },
     { "name": "ford", "x": 7860, "y": 13250, "stamp": "ford", "snap": "river", "crossing": true },
-    { "name": "fogroad", "x": 7760, "y": 12640, "stamp": "fogroad", "flat": 24 },
-    { "name": "village", "x": 7800, "y": 12160, "stamp": "village", "flat": 60 },
-    { "name": "hullfield", "x": 8690, "y": 11780, "stamp": "hullfield", "snap": "scar", "flat": 30 },
-    { "name": "kiln", "x": 8120, "y": 10480, "stamp": "kiln", "flat": 90 },
-    { "name": "lasthut", "x": 8120, "y": 9720, "stamp": "lasthut", "flat": 24 },
-    { "name": "fogtop", "x": 8160, "y": 9280, "stamp": "fogtop", "flat": 16 },
-    { "name": "watch", "x": 8170, "y": 8380, "stamp": "watch", "flat": 80, "door": [0, 12] },
+    { "name": "fogroad", "x": 7760, "y": 12640, "stamp": "fogroad", "flat": 6 },
+    { "name": "village", "x": 7800, "y": 12160, "stamp": "village", "flat": 6 },
+    { "name": "hullfield", "x": 8690, "y": 11780, "stamp": "hullfield", "snap": "scar", "flat": 6 },
+    { "name": "kiln", "x": 8120, "y": 10480, "stamp": "kiln", "flat": 6 },
+    { "name": "lasthut", "x": 8120, "y": 9720, "stamp": "lasthut", "flat": 6 },
+    { "name": "fogtop", "x": 8160, "y": 9280, "stamp": "fogtop", "flat": 6 },
+    { "name": "watch", "x": 8170, "y": 8380, "stamp": "watch", "flat": 6, "door": [0, 12] },
     { "name": "hollow", "x": 8372, "y": 13796, "stamp": "hollow" }
   ]
 }

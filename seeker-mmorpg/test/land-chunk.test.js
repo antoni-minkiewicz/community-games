@@ -24,7 +24,7 @@ const fnv = (h, bytes) => { for (const b of bytes) h = Math.imul(h ^ b, 16777619
 
 // When the chunk function or the land changes on purpose, this changes: update it here, and
 // raise CHUNK_VERSION in chunk.js (or the land's version in plan.json) so saves know.
-const HASH = 2226470911;
+const HASH = 1424027374;
 
 test('a fixed hash over 300 chunks across the strip', () => {
   let h = 2166136261;

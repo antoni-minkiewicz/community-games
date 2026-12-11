@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "seed": 1207,
   "size": 16384,
   "cell": 16,
@@ -29,21 +29,22 @@
       { "name": "the river", "pts": [[8700, 8700], [8430, 10250], [8260, 11300], [8030, 12300], [7860, 13250], [7790, 13620], [7690, 13920], [7660, 14100]],
         "depth": [260, 45], "w": 260 }
     ],
-    "terraces": { "from": 550, "full": 950, "step": 400, "bench": 0.35, "most": 0.92, "riser": 1.0, "wander": 0.6, "scale": 40, "fade": 1.5 },
+    "terraces": { "from": 550, "full": 950, "step": 200, "bench": 0.3, "most": 0.92, "face": 60, "walk": 0.6, "riser": 0.3, "wander": 1.4, "scale": 40, "fade": 1.5 },
+    "flatten": { "core": 0.25, "tilt": 0.5, "rough": 0.35, "blend": 96 },
     "flats": [
       { "name": "kiln", "x": 8120, "y": 10480, "r": 360, "h": 380 },
       { "name": "watch", "x": 8170, "y": 8380, "r": 220, "h": 1760 },
       { "name": "settlement", "x": 8350, "y": 13840, "r": 180, "h": 4 },
       { "name": "the east head", "x": 8620, "y": 14060, "r": 170, "h": 9 },
-      { "name": "the bay", "x": 8190, "y": 14020, "r": 260, "ry": 170, "h": -14 }
+      { "name": "the bay", "x": 8190, "y": 14020, "r": 260, "ry": 170, "h": -14, "tilt": 0, "rough": 0, "core": 0.45 }
     ]
   },
-  "erosion": { "steps": 40, "k": 0.02, "m": 0.5, "talus": 22, "wander": [0.6, 60, 300], "creep": [0.2, 60, 300] },
+  "erosion": { "steps": 40, "k": 0.02, "m": 0.5, "talus": 22, "wander": [0.6, -100, 0], "creep": [0.2, 60, 300] },
   "climate": {
     "rainBase": 0.0015, "rainLift": 0.0025, "dryAir": 0.08,
     "fogTop": 1000, "fogReach": 3000, "fogWest": 4000,
     "deep": -60, "shore": 4, "treeLine": 1000, "snow": 1450, "snowDry": 2100, "snowNorthFrom": 8192, "snowNorth": 0.02, "rock": 2.0,
-    "hot": 0.68, "warmSnow": 0.4, "marshWet": 0.62, "pineFog": 0.45, "saltBelow": 220
+    "hot": 0.68, "warmSnow": 0.4, "marshWet": 0.62, "saltBelow": 220
   },
   "faults": [
     { "name": "the long fault", "pts": [[8400, 14400], [8250, 13700], [8150, 12000], [8100, 10500], [8350, 9500], [8650, 8600], [9300, 7400]], "w": 260, "heat": 0.6 },
