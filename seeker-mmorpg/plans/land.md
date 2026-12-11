@@ -423,59 +423,118 @@ have (a mover with a stored run; a place that rides on a mover, [places.md](plac
 
 ## We build a bit
 
-The whole land is real from the start, but only coarsely. What is finished grows outwards.
+The whole land is real from the start, and all of it can be walked. What differs from
+place to place is how much care it has had.
 
-- **Open at first: the warm shore.** About 2 000 x 2 000 tiles: the settlement, Ferry,
-  Kiln, some villages, the last of the scar with the wreck, the first old road, a quarter
-  of an hour of walking in any direction. The mountains, the pylons and the high beacons
-  stand on the horizon from the first minute.
-- **Closed regions are fog.** Past the open region the roads go on into fog that thickens
-  until you cannot see your feet and a line tells you to turn back. No wall, and it is in
-  keeping. When a region is finished the fog there lifts.
-- **Each region is a release**: make it finely, pin what is wrong, draw its hearts, pass
-  the walk test, open it. The second is probably the fog pines or the hot ground.
+- **Rough land** is whatever the rules made: ground, rivers, forest, roads, villages,
+  things to find, all placed by the tool and looked at by nobody. It is what most of the
+  land is, for a long time. It costs nothing to keep (see "How big the files get").
+- **Finished land** has had a person in it: hearts drawn by hand, bad spots pinned, names
+  approved, the walk test passed. The first is **the warm shore**, about 2 000 x 2 000
+  tiles: the settlement, Ferry, Kiln, some villages, the last of the scar with the wreck,
+  the first old road. The mountains, the pylons and the high beacons stand on the horizon
+  from the first minute.
+- **A region can be closed** with one word in `plan.json`: its roads go into fog that
+  thickens until a line tells you to turn back. We use that for a region that is broken or
+  being kept for later, not as the usual state.
+- **Each finished region is a release.** The second is probably the fog pines or the hot
+  ground.
 
-## The order
+### How big the files get
 
-Each step can be looked at or played on its own. The first three touch nothing in the
-game.
+They stay small, because tiles are never stored and rough land stores nothing at all.
 
-1. **The skeleton as pictures.** Sketch, ground by lifting and wearing, sea, rivers,
-   weather, fog, growth, at 1 024 x 1 024 cells, and the atlas page to look at it. We pick
-   the shape of the land here. *About a week.*
-2. **The past and the networks.** Old works and old lines, the scar, settlements, the
-   traffic that makes the roads, the gazetteer and names. Still pictures. *One to two
-   weeks.*
-3. **The walk test.** What can be seen from where, the walkers, the report, the limits.
-   Then tuning rules against it. *About a week, and never quite done.*
-4. **Tiles from chunks, and the new start.** The chunk function, the start as a stamp with
-   marks, a 512 x 512 window of the true land around it played in the game with today's
-   renderer. The first change you see. *About a week.*
-5. **Drawing by chunk, with height, far rings and giants.** The largest step, and the one
-   that makes it feel big. Measured on the bench page. *Two weeks or more.*
-6. **The host by chunk.** Chunks on demand, the two-step way-finding, the land's version
-   in the save, the bots bench on the large land. *About a week.*
-7. **Settlements grown**, with hand-drawn hearts for the settlement, Ferry and Kiln.
-   *One to two weeks.*
-8. **The warm shore opened whole**, fog at its edges, the map screen, camps. Then playing
-   and pinning. *Two weeks.*
-9. **Boats.** Then the next region, and the next.
+| What | Kept in the repository | Size (a guess, to be measured) |
+| --- | --- | --- |
+| What we write: sketch, plan, pins, names, stamps | Yes | Tens of kilobytes |
+| The skeleton of the whole land | Yes, once | About 3 MB |
+| A rough region | **No.** Worked out from the skeleton when somebody walks there, by the same kind of whole-number function as the tiles | 0 |
+| A finished region | Yes: its finer fields, paths and sites, because a person has corrected them | Under 1 MB each |
+| Tiles | Never | 0 |
 
-That is about three months before the first region is whole, with something new to see
-every week or two. The first plan's land was ready in two or three weeks. Steps 1 to 4
-can be cut short to get there sooner: the start can be played on a plain skeleton long
-before the past and the walk test are good.
+So the land costs about 3 MB on the first day and about 1 MB more for each region we
+finish: some 30 MB if all thirty are ever finished. A player downloads a small version of
+the skeleton (a few hundred kilobytes) and the region they stand in, never the whole.
+
+One thing to watch: git keeps every old version of a picture. Making the skeleton again
+adds another 3 MB to the history each time. So we try seeds freely in `tools/out/` and
+commit a skeleton only when we mean it. If that still grows too much, the pictures move
+out of git and are made when the site is built, from the text that stays in.
+
+## The stages
+
+Each stage ends with something to look at or play, and each leaves the game working. The
+times are guesses.
+
+### Stage A: the shape of the land. *Can start now. About a week.*
+
+The skeleton as pictures: the sketch, ground by lifting and wearing, sea, rivers, weather,
+fog, growth, and the atlas page to look at it all.
+
+- Touches nothing in the game and nothing the other branches touch.
+- **You get:** the whole land to look at, any seed in seconds. We choose its shape here.
+
+### Stage B: the start, under a big sky. *About two weeks.*
+
+The first change in the game, and the cheapest way to make it feel large.
+
+- The chunk function, plain: ground, water, forest, cliffs. No past, no roads yet.
+- The new start as a stamp, with marks in place of fixed numbers.
+- A 512 x 512 window of the true land around the start, drawn by today's renderer.
+- **The horizon:** the whole skeleton drawn once as one coarse far mesh behind the fog,
+  with mountains and a few giant shapes showing through as pale outlines.
+- **You get:** the new settlement on its bay, and behind it a land that plainly goes on
+  for many kilometres. You cannot walk far into it yet.
+- Needs: marks agreed with stage-2. It adds to `scene.js` and does not rework it.
+
+### Stage C: walk as far as you like. *Three weeks or more. The largest stage.*
+
+- Drawing by chunk around you, with real height and the far rings.
+- The host making chunks on demand, the two-step way-finding, the land's version in saves.
+- The bots bench on the large land.
+- **You get:** the whole 24.6 km walkable as rough land. Empty of people, but you can set
+  off for the mountains and arrive forty minutes later. This is the stage that makes it
+  big.
+- Needs: opening-gameplay's `scene.js` work merged first.
+
+### Stage D: the past and the roads. *Two to three weeks.*
+
+- The old works and old lines, the scar and the hull pieces, where settlements stand, the
+  traffic that makes the roads, crossings, cairns in fog, the gazetteer and names.
+- Small things to find, placed by rule over the whole land.
+- **You get:** the rough land filled. Roads to follow everywhere, ruins, camps, and
+  villages as plain clusters of huts for now.
+
+### Stage E: settlements. *Two weeks.*
+
+- Settlements grown around hearts. Hand-drawn hearts for the settlement, Ferry and Kiln.
+- **You get:** towns worth arriving in, and every village on the land grown by the same
+  rules.
+
+### Stage F: the warm shore, finished. *Two to three weeks.*
+
+- The walk test and its limits. Pins. The map screen. Camps you wake at.
+- **You get:** the first finished region, and a report on every other one saying how far
+  it is from finished.
+
+### Stage G and on
+
+Boats on a timetable. Then one region at a time, each a week or two of pins and hearts.
+
+**The short version:** A now, B next for the first look, C for the size. After C the
+whole land is there and everything later only fills it. D to F can go in any order and
+can each stop early.
 
 ## Working beside the other branches
 
 As in the first plan, and one more:
 
-- **stage-2** owns `npcs.json`. Marks in place of numbers must be agreed before step 4.
-  Step 6 changes what "far away" means for creatures and needs agreeing too.
+- **stage-2** owns `npcs.json`. Marks in place of numbers must be agreed before stage B.
+  Stage C changes what "far away" means for creatures and needs agreeing too.
 - **stage-1** adds things to gather: one line each in the growth table.
-- **opening-gameplay** has unsaved work in `scene.js`. Step 5 starts after it is merged.
-  Step 4 takes the opening's walk as given.
-- **ships** wants kilometres and landing pads. It gets both, and the far rings of step 5
+- **opening-gameplay** has unsaved work in `scene.js`. Stage C starts after it is merged.
+  Stage B takes the opening's walk as given.
+- **ships** wants kilometres and landing pads. It gets both, and the far rings of stage C
   are what flying looks at.
 
 ## Tests
@@ -496,10 +555,10 @@ As in the first plan, and one more:
 - **Whether the traffic step makes good roads or mush.** It is the least proven part. The
   fallback is the plain cheapest-path network, which is known to work.
 - **Whether giants through fog look grand or look like a mistake** at this picture's low
-  resolution. To be tried on the bench page before step 5 is planned in detail.
+  resolution. To be tried on the bench page in stage B, before stage C is planned in detail.
 - **Whether a flat simulation under a land with real height shows.** A cliff that blocks
   hides most of it. A long gentle hill costs nothing to climb, which may feel wrong.
-- **The time.** Every figure in "The order" is a guess.
+- **The time.** Every figure in "The stages" is a guess.
 
 ## Questions for you
 
@@ -507,7 +566,7 @@ As in the first plan, and one more:
    the big ruins show as pale shapes at any distance? Without this the land cannot feel
    large, and it changes the "fog takes everything past 380 m" decision.
 2. **The size.** 24.6 km a side, about thirty regions, three hours and more end to end by
-   road. Right, or larger still? It is one number in `plan.json` until step 4.
+   road. Right, or larger still? It is one number in `plan.json` until stage B.
 3. **Road speed.** Should walking on a road be a little faster than off it? It makes roads
    matter and long trips kinder, and it is the one change to the rules in this plan.
 4. **The past.** An older machine civilisation with straight roads, and one great ship
