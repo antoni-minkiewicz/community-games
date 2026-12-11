@@ -356,6 +356,10 @@
         "abilities"
       ],
       [
+        "Tab",
+        "next target"
+      ],
+      [
         "P",
         "spirit"
       ],
@@ -389,6 +393,7 @@
     "menu": "Menu",
     "talkTo": "Talk to",
     "attack": "Attack",
+    "target": "Locked on:",
     "fighting": "Fighting…",
     "eat": "Eat",
     "health": "Health",

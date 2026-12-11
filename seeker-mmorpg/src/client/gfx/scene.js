@@ -65,6 +65,19 @@ export function createScene(canvas, content) {
     if (x !== null) { ring.position.set(x * M, groundY(x, z) + 0.06, z * M); ring.scale.setScalar(r * M); }
   }
 
+  // A warmer, doubled ring under the creature you are locked on to; it turns slowly.
+  const lockRing = new THREE.Group();
+  const lockMat = glowMaterial(0xf0a080, { transparent: true, opacity: 0.75, depthWrite: false, fog: 0.3 });
+  lockRing.add(new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 6).rotateX(-Math.PI / 2), lockMat));
+  lockRing.add(new THREE.Mesh(new THREE.RingGeometry(1.12, 1.16, 6, 1, 0, Math.PI / 3).rotateX(-Math.PI / 2), lockMat));
+  lockRing.add(new THREE.Mesh(new THREE.RingGeometry(1.12, 1.16, 6, 1, Math.PI, Math.PI / 3).rotateX(-Math.PI / 2), lockMat));
+  lockRing.visible = false;
+  scene.add(lockRing);
+  function lockOn(x, z, r = 0.6, now = 0) {
+    lockRing.visible = x !== null;
+    if (x !== null) { lockRing.position.set(x * M, groundY(x, z) + 0.07, z * M); lockRing.scale.setScalar(r * M); lockRing.rotation.y = now * 0.0004; }
+  }
+
   // A pale column of light over where the opening sends you next.
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.3, 14, 6, 1, true).translate(0, 7, 0), glowMaterial(0xd6edf5, { transparent: true, opacity: 0.28, depthWrite: false, fog: 0.15 }));
   beam.visible = false;
@@ -478,5 +491,5 @@ export function createScene(canvas, content) {
     back.scene.add(horizonMesh);
   }
   const isCritter = (look) => !!CRITTERS[look];
-  return { terrain, groundY, setNode, mark, beacon, spiritLight, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, horizon, studio, three: scene, camera, M };
+  return { terrain, groundY, setNode, mark, lockOn, beacon, spiritLight, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, horizon, studio, three: scene, camera, M };
 }

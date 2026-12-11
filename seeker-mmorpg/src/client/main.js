@@ -193,6 +193,10 @@ async function boot() {
 
   // ---------------------------------------------------------------- what the page knows
   let you = -1, tickMs = 250, me = null, myFig = null, myFace = 0, myAct = null, waitRelease = false;
+  // The creature you are locked on to (-1: none) and whether you mean to fight it: once
+  // locked, attacks and abilities go to it until you choose another, and a fight it walked
+  // out of starts again when you stand within reach.
+  let locked = -1, engaged = false, lockTry = 0;
   const view = createView(content);
   const figs = new Map(); // who -> figure
   const figOf = (who) => (who === you ? myFig : figs.get(who));
@@ -682,6 +686,8 @@ async function boot() {
         if (t) { if (t.npc) t.npc.hp = left; else t.hp = left; t.hurtAt = performance.now(); }
         const a = view.ents.get(from);
         if (a?.npc) { a.foe = to; a.npc.state = NPC.FIGHT; }
+        // struck while not fighting anything: lock on to what struck you and fight back
+        if (a?.npc && to === you && (!engaged || !lockedEnt())) { lockOn(from); engaged = true; lockTry = 0; }
         const mineToo = from === you || to === you;
         // bodies: the attacker strikes (not when it is its own doing), the one struck flinches
         if (from !== to) blow(from, to);
@@ -946,7 +952,7 @@ async function boot() {
     if (t.vat) { send([C.GROW, 0]); return; }
     if (t.camp !== undefined) { me.stop(performance.now()); send([C.REST, 0]); return; }
     me.stop(performance.now());
-    if (t.npc !== undefined) { waitRelease = input.held(); send([C.ATTACK, 0, t.npc]); return; }
+    if (t.npc !== undefined) { if (locked !== t.npc) lockOn(t.npc); engaged = true; lockTry = performance.now(); waitRelease = input.held(); send([C.ATTACK, 0, t.npc]); return; }
     // a thing to read: its words, here; the rules have nothing to give for it
     if (t.node !== undefined && content.nodeKinds[map.nodes.kind[t.node]].read) {
       const w = nodeWords(t.node);
@@ -958,7 +964,49 @@ async function boot() {
     if (t.node !== undefined) send([C.USE, 0, 0, map.nodes.x[t.node], map.nodes.y[t.node], 0]);
     else send([C.TAKE, 0, t.thing]);
   }
-  input.onUse = () => { if (me?.known && fleet.use()) return; use(nearest()); };
+  // The creature locked on to, while it is still there and standing; otherwise the lock lets go.
+  function lockedEnt() {
+    if (locked < 0) return null;
+    const e = view.ents.get(locked);
+    if (e && !e.downAt && kindOfEnt(e)?.hp) return e;
+    locked = -1; engaged = false;
+    return null;
+  }
+  function lockOn(who) { locked = who; engaged = false; }
+  const lockedTarget = (e) => ({ npc: e.who, x: e.rx * UNIT, y: e.ry * UNIT, talk: false, name: e.name });
+  const inPlainReach = (e) => dist(me.m.x, me.m.y, e.rx * UNIT, e.ry * UNIT) <= plainReach();
+  // What E does: the creature locked on to if it is within reach; else what is near at hand,
+  // but never another creature while you are locked on (that is changing target: click or Tab).
+  function eTarget() {
+    const e = lockedEnt();
+    if (e && inPlainReach(e)) return lockedTarget(e);
+    const t = nearest();
+    if (e && t?.npc !== undefined && !t.talk) return null;
+    return t;
+  }
+  function onUse() {
+    if (!me?.known || fleet.use()) return;
+    const t = eTarget();
+    if (!t && lockedEnt()) { engaged = true; panels.note(ui.tooFar); return; }
+    use(t);
+  }
+  // Tab: the next creature that can be fought, nearest first, among those in sight.
+  function nextLock() {
+    if (!me?.known) return;
+    const far = Math.max(plainReach() * 3, 24 * UNIT), list = [];
+    for (const e of view.ents.values()) {
+      const k = kindOfEnt(e);
+      if (!k?.hp || k.talk || e.downAt) continue;
+      const d = dist(me.m.x, me.m.y, e.rx * UNIT, e.ry * UNIT);
+      if (d > far || !scene.toScreen(e.rx, scene.groundY(e.rx, e.ry) + 0.5, e.ry)) continue;
+      list.push([d, e.who]);
+    }
+    if (!list.length) { panels.note(strings.notes[NOTE.NO_TARGET]); return; }
+    list.sort((a, b) => a[0] - b[0]);
+    const i = list.findIndex((x) => x[1] === locked);
+    lockOn(list[(i + 1) % list.length][1]);
+  }
+  input.onUse = onUse;
 
   // An ability from the bar (its slot, from 0): on what you fight, or the nearest creature it
   // reaches, or on yourself.
@@ -968,7 +1016,8 @@ async function boot() {
     if (!ab) return;
     let who = -1;
     if (ab.reach && !ab.ally) {
-      if (myAct?.act === ACT.FIGHT && view.ents.get(myAct.target) && !view.ents.get(myAct.target).downAt) who = myAct.target;
+      if (lockedEnt()) { who = locked; engaged = true; }
+      else if (myAct?.act === ACT.FIGHT && view.ents.get(myAct.target) && !view.ents.get(myAct.target).downAt) who = myAct.target;
       else {
         const plant = myClass().abilities.find((x) => x.plant);
         const reach = ab.reach + (klass.planted && plant && ab.kind === AB.TECH ? plant.plant[0] * UNIT : 0);
@@ -993,7 +1042,7 @@ async function boot() {
   };
   input.onJump = jump;
   $('jump').onclick = jump;
-  $('hint').onclick = () => { if (fleet.use()) return; use(nearest()); };
+  $('hint').onclick = onUse;
   input.onChat = () => panels.focusSay();
   const ROLL_KEYS = { KeyT: 'chat', KeyJ: 'quests', KeyK: 'skills' };
   input.onKey = (code) => {
@@ -1001,6 +1050,7 @@ async function boot() {
     if (code === 'Backspace' && panels.dialogOpen) panels.escapeDialog();
     else if (/^(Digit|Numpad)[1-9]$/.test(code) && panels.answer(Number(code.slice(-1)))) return;
     else if (/^Digit[1-8]$/.test(code)) castSlot(Number(code.slice(5)) - 1);
+    else if (code === 'Tab') nextLock();
     else if (code === 'KeyB' || code === 'KeyI') panels.togglePack();
     else if (code === 'KeyC') panels.toggleChar();
     else if (code === 'KeyM') atlas.toggle();
@@ -1031,6 +1081,12 @@ async function boot() {
       consider({ node: n, x: mid(a), y: mid(b) }, a + 0.5, b + 0.5);
     }
     if (!best) return;
+    // a creature that can be fought: clicking it locks on, wherever it stands; within reach, the fight begins
+    if (best.npc !== undefined && !best.talk) {
+      if (locked !== best.npc) lockOn(best.npc);
+      if (dist(me.m.x, me.m.y, best.x, best.y) <= plainReach()) use(best);
+      return;
+    }
     if (dist(me.m.x, me.m.y, best.x, best.y) > (best.talk ? content.rules.talkReach : content.rules.reach)) panels.note(ui.tooFar);
     else use(best);
   };
@@ -1040,7 +1096,7 @@ async function boot() {
     const talking = e.said && now - e.saidAt < 6000;
     const k = kindOfEnt(e);
     // a creature's health shows while it is hurt or fighting
-    const bar = k && k.hp && !e.downAt && (e.npc.hp < k.hp || e.npc.state === NPC.FIGHT) ? Math.round((e.npc.hp / k.hp) * 100) : -1;
+    const bar = k && k.hp && !e.downAt && (e.npc.hp < k.hp || e.npc.state === NPC.FIGHT || who === locked) ? Math.round((e.npc.hp / k.hp) * 100) : -1;
     const mark = k?.talk ? questMark(e.npc.kind) : '';
     const near = !k || k.talk || bar >= 0 || Math.hypot(x - me.m.x / UNIT, z - me.m.y / UNIT) < 14;
     const s = ((who !== you && near) || talking) && !e.downAt ? scene.toScreen(x, scene.groundY(x, z) + tall, z) : null;
@@ -1057,6 +1113,7 @@ async function boot() {
       if (talking) { const q = document.createElement('q'); q.textContent = e.said; el.append(q); }
     }
     el.hidden = false;
+    el.classList.toggle('locked', who === locked);
     el.style.left = s[0] + 'px'; el.style.top = s[1] + 'px';
   }
 
@@ -1133,10 +1190,15 @@ async function boot() {
     for (const [n, until] of nodeUntil) { const ready = t >= until; scene.setNode(n, ready); if (ready) nodeUntil.delete(n); }
 
     if (!aboard && frames % 15 === 0) narrate(px, pz);
-    const target = myAct === null && !aboard ? nearest() : null;
+    const lockE = aboard ? null : lockedEnt();
+    if (lockE) scene.lockOn(lockE.rx, lockE.ry, 0.6 * (figs.get(lockE.who)?.tall ?? 1) ** 0.5, now); else scene.lockOn(null);
+    // locked on and meaning to fight: standing within reach again, the fight goes on
+    if (lockE && engaged && myAct?.act !== ACT.FIGHT && !wx && !wy && !me.moving && !waitRelease && now - lockTry > 700 && inPlainReach(lockE)) use(lockedTarget(lockE));
+    const target = myAct === null && !aboard ? eTarget() : null;
     if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.fleet || target.camp !== undefined ? 0.5 : target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
     const hintFor = (t) => (t.fleet ? t.fleet.label : t.vat ? ui.grow : t.camp !== undefined ? ui.rest : t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${nodeWords(t.node).verb || ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
     if (aboard) { const h = fleet.hint(); panels.hint(h, h && !touch ? 'E' : ''); }
+    else if (!myAct && !target && lockE) panels.hint(`${ui.target} ${lockE.name}`, '');
     else panels.hint(myAct ? (myAct.act === ACT.FIGHT ? ui.fighting : nodeWords(myAct.target).doing || ui.picking) : target ? hintFor(target) : '', !myAct && target && !touch ? 'E' : '');
 
     fx.update(dt, px, pz);

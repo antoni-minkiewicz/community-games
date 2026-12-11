@@ -107,6 +107,8 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #labels div.npc { color: var(--gold); }
 #labels div.foe { color: var(--foe); }
 #labels div.beast { color: var(--text); }
+#labels div.locked { color: var(--glow2); text-shadow: 0 0 calc(var(--u) * 2) var(--foe); }
+#labels div.locked s { outline: var(--t, 1px) solid var(--foe); outline-offset: 1px; }
 #labels div i { display: block; font-style: normal; font-size: calc(var(--px) * 1.6); color: var(--gold); line-height: 1; }
 #labels div i.turn { color: var(--glow); }
 #labels div s { display: block; width: calc(var(--u) * 16); height: var(--u); margin: var(--u) auto 0; background: var(--empty); text-decoration: none; }

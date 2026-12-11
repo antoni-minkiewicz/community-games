@@ -1,5 +1,5 @@
 // Keys, mouse and touch. WASD or the arrows to move (W is away from the camera), drag to turn
-// the camera, wheel or pinch to come closer, E to use, Space to jump
+// the camera, wheel or pinch to come closer, E to use, Space to jump, Tab for the next creature to lock on to
 // (Esc, F and H belong to the menu: menu.js). On a touch screen the lower left of
 // the screen is a stick and the rest turns the camera.
 
@@ -19,6 +19,7 @@ export function createInput(canvas, stick) {
     if (e.code === 'KeyE') { e.preventDefault(); st.onUse?.(); }
     else if (e.code === 'Space') { e.preventDefault(); st.onJump?.(); }
     else if (e.code === 'Enter') { e.preventDefault(); st.onChat?.(); }
+    else if (e.code === 'Tab') { e.preventDefault(); st.onKey?.(e.code); }
     else st.onKey?.(e.code);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
