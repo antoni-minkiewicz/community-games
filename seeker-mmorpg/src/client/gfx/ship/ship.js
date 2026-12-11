@@ -321,6 +321,9 @@ export class Ship {
     this.x = 0; this.z = 0; this.y = 0; this.vy = 0;
     this.heading = 0; this.yawRate = 0; this.bank = 0; this.pitch = 0;
     this.speed = 0; this.boost = 0; this.lift = 12; this._t = 0;
+    // assisted: it keeps itself over the treetops ahead; off (manual): it holds the height the
+    // pilot gives it (hold, metres), and what stands higher is the pilot's to fly round or over
+    this.assist = true; this.hold = 0;
     this.setDesign(design);
   }
 
@@ -430,6 +433,16 @@ export class Ship {
     return top + CLEARANCE + this.lift;
   }
 
+  // Turn the height assist on or off (canopy as for fly). Off, it holds where it is; on, it
+  // takes up its usual height over the trees again from there, as near as it may.
+  setAssist(on, canopy, high = HIGH) {
+    if (on === this.assist) return;
+    this.assist = on;
+    if (!on) { this.hold = this.y; return; }
+    this.lift = 0;
+    this.lift = clamp(this.y - this.target(canopy), -LOW, high);
+  }
+
   // Fly for dt seconds. steer -1 (left) to 1 (right); boosting: W held; climb: -1, 0, 1.
   // fly: { speed, boost, turn, high, failing } (upgrades counted; high: how far over its usual
   // height it may climb, HIGH if not given; failing: the hull is worn out);
@@ -444,11 +457,23 @@ export class Ship {
     const want = fly.speed * (1 + fly.boost * this.boost);
     this.speed = damp(this.speed, want, 1.2, dt);
     // a failing hull sinks whatever the pilot asks; holding Space only slows it
-    if (fly.failing) this.lift -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * 9;
     const high = fly.high ?? HIGH;
-    if (!fly.failing) this.lift = clamp(this.lift + climb * dt * 9, -LOW, Math.max(high, this.lift));
-    // over a low ceiling (a ship flown higher before it), it eases down to it
-    if (this.lift > high) this.lift = Math.max(high, this.lift - dt * 9);
+    if (this.assist) {
+      if (fly.failing) this.lift -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * 9;
+      else this.lift = clamp(this.lift + climb * dt * 9, -LOW, Math.max(high, this.lift));
+      // over a low ceiling (a ship flown higher before it), it eases down to it
+      if (this.lift > high) this.lift = Math.max(high, this.lift - dt * 9);
+    } else {
+      // by hand: Space and Shift move the height it holds, as low as just over the ground and as high
+      // as its ceiling over the trees under it
+      const ground = canopy.ground ? canopy.ground(this.x, this.z) : -Infinity;
+      if (fly.failing) this.hold -= dt * SINK * (climb > 0 ? 0.4 : 1) + Math.max(0, -climb) * dt * 12;
+      else this.hold += climb * dt * 12;
+      const roof = canopy(this.x, this.z) + CLEARANCE + high;
+      if (this.hold > roof) this.hold = Math.max(roof, this.hold - dt * 9);
+      // (open ground counts as 2 m of brush under the keel: see terrain.js, canopy)
+      this.hold = Math.max(this.hold, ground + 2 + KEEL + 0.5);
+    }
     // heading grows toward +x, which is to the left when facing +z: steering right turns it down
     this.yawRate = damp(this.yawRate, -clamp(steer, -1, 1) * fly.turn, 2.0, dt);
     this.heading += this.yawRate * dt;
@@ -457,8 +482,9 @@ export class Ship {
     this.x += fx * this.speed * dt;
     this.z += fz * this.speed * dt;
     // height follows the canopy ahead: a spring, quicker to climb than to sink
-    const t = this.target(canopy) + Math.sin(this._t * 0.37) * 0.8;
-    const err = t - this.y, k = err > 0 ? 1.4 : 0.8;
+    // (by hand: the height held, met more quickly)
+    const t = this.assist ? this.target(canopy) + Math.sin(this._t * 0.37) * 0.8 : this.hold + Math.sin(this._t * 0.37) * 0.3;
+    const err = t - this.y, k = this.assist ? (err > 0 ? 1.4 : 0.8) : 1.8;
     this.vy += (err * k * k - 2 * k * this.vy) * dt;
     this.vy = clamp(this.vy, -9, Math.max(12, this.speed * 0.6));
     this.y += this.vy * dt;
@@ -466,6 +492,8 @@ export class Ship {
     const floor = canopy(this.x, this.z) + KEEL;
     let depth = 0;
     if (this.y < floor) { depth = floor - this.y; this.y = floor; this.vy = Math.max(this.vy, 0) + Math.min(6, depth * 2); }
+    // by hand, put back on top of them it holds there, not sinking back in
+    if (depth > 0 && !this.assist) this.hold = Math.max(this.hold, floor + 1);
     this.pitch = damp(this.pitch, clamp(-this.vy / Math.max(6, this.speed), -0.25, 0.3), 1.6, dt);
     return depth;
   }

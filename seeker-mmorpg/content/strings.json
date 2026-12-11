@@ -499,6 +499,10 @@
     "stepOut": "Step out",
     "keysPerch": [["E", "take off"], ["L", "step out"], ["Drag", "look"]],
     "keysPerchFlying": [["A D", "steer"], ["W", "boost"], ["Space Shift", "higher, lower"], ["L", "land"], ["C", "camera"], ["Drag", "look"]],
+    "assistOn": "Height assist on. The ship keeps itself over the trees.",
+    "assistOff": "Height assist off. The ship holds the height you give it: Space and Shift. Mind the trees.",
+    "assistBadgeOn": "Height assist on · H for manual",
+    "assistBadgeOff": "Manual height · Space Shift · H for assist",
     "crashed": "The ship came down hard and dragged itself to open ground. The hull is worn out: mend it before you fly again.",
     "crashLost": "The ship pulls itself up out of the trees.",
     "keysSeat": [
@@ -517,6 +521,10 @@
       [
         "L",
         "land"
+      ],
+      [
+        "H",
+        "height assist"
       ],
       [
         "C",
@@ -1198,11 +1206,17 @@
           "done": "A bench under a cloth. Tools laid out on it, oiled, with nobody's name on them."
         },
         {
-          "goal": "Tell Tam you found the bench",
+          "goal": "Build the skiff at the bench",
+          "remind": "Plate and wire, at the bench by the pad. It knows what to do with them better than I do.",
+          "nudge": "The bench is by the landing pad, east of the fire. Three plates and two of wire build the skiff.",
+          "done": "It comes off the bench light and wrong-looking, and it lifts. A little. Enough."
+        },
+        {
+          "goal": "Tell Tam the skiff is built",
           "nudge": "Tam is by the posts. Somewhere by the posts."
         }
       ],
-      "done": "You found it! It is a good bench. Build the skiff there. It flies low and it flies slow, but it flies. Take this paste for the cracks. There are always cracks.",
+      "done": "You built it! On that bench. It flies low and it flies slow, but it flies. Take this paste for the cracks. There are always cracks.",
       "accept": "I will see what the wreck has left.",
       "accepted": "Lovely. Pull, do not cut. The plates come away cleaner.",
       "declined": "That is all right. It has waited thirty years. It is good at waiting."
@@ -1937,6 +1951,36 @@
       "accept": "I will walk it.",
       "accepted": "Keep your back to the stone if anything comes.",
       "declined": "Then I will go on not knowing. I have got good at it."
+    },
+    "another-night": {
+      "name": "Another night",
+      "offer": "The wolves will come to the wall again. They always do, by dusk. And I want someone at the far gate after dark, watching the hill, in case the gold one turns again. I cannot do both. I cannot do either, from the lamp. Will you keep tonight with me?",
+      "steps": [
+        {
+          "goal": "Go out by the near gate at dusk",
+          "remind": "Stay near the wall.",
+          "nudge": "The near gate is at the south end of the street."
+        },
+        {
+          "goal": "Keep the wolves from the wall: fell 3",
+          "remind": "Back to the stone. Two at a time.",
+          "nudge": "They come out of the snow above the wall, to whatever is warm."
+        },
+        {
+          "goal": "Watch the hill from the far gate",
+          "remind": "Your back to the gate. Watch the shoulder of the hill.",
+          "nudge": "The far gate is at the north end of the street.",
+          "done": "The gate is warm at your back. On the shoulder of the hill, nothing. You wait a long time. Nothing. Then, perhaps, something."
+        },
+        {
+          "goal": "Tell Aun what you saw",
+          "nudge": "Aun is on the tower."
+        }
+      ],
+      "done": "Perhaps. I wrote it down. I write all of them down. Eat something. Come back tomorrow, if you are still here tomorrow.",
+      "accept": "I will keep tonight.",
+      "accepted": "The horn, if they come. I will be watching the hill too.",
+      "declined": "Then I will watch alone. I am used to it."
     },
     "the-far-gate": {
       "name": "The far gate",

@@ -290,7 +290,10 @@ function compileNpcs(raw, itemId, map) {
 // "giver": "spirit" is your spirit: such a quest is for one class ("class"), from a class level
 // ("level"), and begins by itself when you come within the opening's near of its mark ("where").
 // "ship": true, a quest whose work is too far to walk to: nobody offers it until you have a ship.
-export const STEP = { TALK: 1, KILL: 2, BRING: 3, GO: 4, TRIAL: 5, GROW: 6, HAVE: 7, USE: 8, AWAY: 9 };
+// "repeat": true, a quest its giver offers again each time it is done (none may need it).
+// A step { "ship": true, "at": mark } is done once you have a ship of your own (built at the
+// bench, at that mark): what the quests that wait for a ship wait for.
+export const STEP = { TALK: 1, KILL: 2, BRING: 3, GO: 4, TRIAL: 5, GROW: 6, HAVE: 7, USE: 8, AWAY: 9, SHIP: 10 };
 export const SPIRIT = -1; // the giver of a quest your spirit gives
 export const FACE_DEG = 20;
 function compileQuests(raw, itemId, skillId, npcKindId, map, classes, classId) {
@@ -315,6 +318,7 @@ function compileQuests(raw, itemId, skillId, npcKindId, map, classes, classId) {
     };
     const items = (o) => Object.entries(o || {}).map(([i, v]) => [item(i), v | 0 || 1]);
     const one = (s) => (s.talk ? { type: STEP.TALK, npc: npc(s.talk), count: 1 }
+      : s.ship ? { type: STEP.SHIP, npc: -1, count: 1, mark: s.at, at: s.at ? mark(s.at) : null }
       : s.kill ? { type: STEP.KILL, npc: npc(s.kill), count: s.count | 0 || 1 }
         : s.go === 'spot' ? { type: STEP.GO, npc: -1, count: 1 }
           : s.go ? { type: STEP.GO, npc: -1, count: 1, mark: s.go, at: mark(s.go), near: tiles(s.near, raw.rules.near || 3) }
@@ -342,6 +346,7 @@ function compileQuests(raw, itemId, skillId, npcKindId, map, classes, classId) {
       cls: cls + 1, // 0 for any class
       level: q.level | 0, // the class level it waits for
       ship: !!q.ship, // offered only once you have a ship: its work is too far to walk to
+      repeat: !!q.repeat, // offered again once done: work that is never finished, so the story has no end of work
       where: spirit ? mark(q.where) : null, // where your spirit gives it (null: not on this map)
       steps,
       xp: Object.entries(q.reward?.xp || {}).map(([s, v]) => [skillId[s], v | 0]),
@@ -350,6 +355,10 @@ function compileQuests(raw, itemId, skillId, npcKindId, map, classes, classId) {
       acceptItems: Object.entries(q.onAccept?.items || {}).map(([i, v]) => [item(i), v | 0]),
       sets: [].concat(q.reward?.sets || []), // flag names; compileDialogue makes them flags
     });
+  }
+  for (const q of quests) {
+    if (q.needs >= 0 && quests[q.needs].repeat) throw new Error(`quest "${q.id}" needs "${quests[q.needs].id}", which is done again and again`);
+    if (q.repeat && (q.giver === SPIRIT || q.auto)) throw new Error(`quest "${q.id}" repeats, so a person gives it`);
   }
   return { quests, questId };
 }

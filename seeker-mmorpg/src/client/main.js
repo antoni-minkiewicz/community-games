@@ -388,7 +388,7 @@ async function boot() {
       const quest = content.quests[q];
       if (quest.auto) continue;
       if (quest.ship && !fleet?.hasShip) continue; // too far to walk: offered once you have a ship
-      if (stageOf(q) === 0 && (quest.needs < 0 || questDone(quest.needs))) return '!';
+      if ((stageOf(q) === 0 || (quest.repeat && questDone(q))) && (quest.needs < 0 || questDone(quest.needs))) return '!';
     }
     return '';
   }

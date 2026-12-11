@@ -57,12 +57,15 @@ export function advanceQuest(world, ch, p, q, tick) {
     if (step.keep) keepBeat(world, p, tick);
     // a step to carry something that is already in the pack is done as soon as it begins
     if (step.type === STEP.HAVE && countItem(world, p, step.item) >= step.count) return advanceQuest(world, ch, p, q, tick);
+    // and one to have a ship of your own, when you have one
+    if (step.type === STEP.SHIP && P.ship[p]) return advanceQuest(world, ch, p, q, tick);
   }
   return finished;
 }
 
 // Player p took the quest on: it begins, and the giver hands over what they hand over then.
 export function acceptQuest(world, ch, p, q, tick) {
+  if (world.content.quests[q].repeat && questDone(world, p, q)) world.players.cols.quest[p * width(world) + q] = 0; // once more
   for (const [item, amt] of world.content.quests[q].acceptItems) give(world, ch, p, item, amt, tick);
   advanceQuest(world, ch, p, q, tick);
 }
@@ -74,6 +77,13 @@ export function questHave(world, ch, p, item) {
     const step = stepOf(world, p, q);
     if (step?.type === STEP.HAVE && step.item === item && countItem(world, p, item) >= step.count) advanceQuest(world, ch, p, q, world.tick);
   }
+}
+
+// Player p has a ship of their own now (built, or given): a step waiting for one is done.
+export function questShip(world, ch, p, tick) {
+  if (!world.players.cols.ship[p]) return;
+  const quests = world.content.quests;
+  for (let q = 0; q < quests.length; q++) if (stepOf(world, p, q)?.type === STEP.SHIP) advanceQuest(world, ch, p, q, tick);
 }
 
 // While the opening runs, nobody hands out other work.
@@ -93,7 +103,7 @@ export function questToOffer(world, p, kind) {
   const quests = world.content.quests;
   if (busy(world, p)) return -1;
   for (const q of world.content.npcKinds[kind].gives) {
-    if (quests[q].auto || stageOf(world, p, q) !== 0) continue;
+    if (quests[q].auto || (stageOf(world, p, q) !== 0 && !(quests[q].repeat && questDone(world, p, q)))) continue;
     if (quests[q].cls && quests[q].cls !== world.players.cols.cls[p]) continue;
     if (quests[q].needs >= 0 && !questDone(world, p, quests[q].needs)) continue;
     if (quests[q].ship && !world.players.cols.ship[p]) continue;
@@ -163,6 +173,7 @@ export function questMoved(world, ch, p, T) {
   for (let q = 0; q < quests.length; q++) {
     if (spiritReady(world, p, q) && from(world, p, quests[q].where) <= (world.content.opening?.near ?? 4 * UNIT)) { acceptQuest(world, ch, p, q, T); continue; }
     const step = stepOf(world, p, q);
+    if (step?.type === STEP.SHIP) { if (P.ship[p]) advanceQuest(world, ch, p, q, T); continue; } // a ship had before the step was
     if (!step?.at) continue;
     if (step.type === STEP.GO && from(world, p, step.at) <= step.near && carries(world, p, step)) advanceQuest(world, ch, p, q, T);
     else if (step.type === STEP.AWAY && from(world, p, step.at) >= step.far) advanceQuest(world, ch, p, q, T);

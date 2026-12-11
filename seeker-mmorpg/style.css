@@ -474,6 +474,9 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .front[data-screen="title"] .fleft .fplate .mrow { min-height: calc(var(--lh) * 1.25); }
 .front[data-screen="title"] .ffoot { display: none; }
 #modeLine { position: fixed; left: 50%; top: calc(var(--gap) + var(--st)); transform: translateX(-50%); color: var(--muted); pointer-events: none; z-index: 3; }
+#assist { position: fixed; left: 50%; top: calc(var(--gap) * 2 + var(--st) + var(--u) * 6); transform: translateX(-50%); background: var(--soft); clip-path: var(--cut1); padding: 0 calc(var(--u) * 4); letter-spacing: calc(var(--t) * 0.5); pointer-events: none; z-index: 3; }
+#assist.manual { color: var(--gold); }
+#assist[hidden] { display: none; }
 
 @media (max-width: 760px), (pointer: coarse) {
   .front .fleft { left: calc(var(--u) * 5 + var(--sl)); top: calc(var(--u) * 5 + var(--st)); transform: none; width: min(calc(var(--u) * 110), calc(55vw)); }

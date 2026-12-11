@@ -121,6 +121,7 @@
       { "have": "plate", "count": 3 },
       { "have": "wire", "count": 2 },
       { "go": "settle.pad" },
+      { "ship": true, "at": "settle.pad" },
       { "talk": "tam" }
     ],
     "reward": { "xp": { "salvage": 200 }, "items": { "sealant": 2 }, "classXp": 200 }
@@ -501,5 +502,17 @@
       { "talk": "aun" }
     ],
     "reward": { "classXp": 3000, "sets": "other-beacon" }
+  },
+  "another-night": {
+    "giver": "aun",
+    "needs": "the-far-gate",
+    "repeat": true,
+    "steps": [
+      { "go": "watch.gate", "near": 4 },
+      { "kill": "wolf", "count": 3 },
+      { "go": "watch.far", "near": 3 },
+      { "talk": "aun" }
+    ],
+    "reward": { "xp": { "fight": 300 }, "items": { "ration-tin": 2 }, "classXp": 800 }
   }
 }

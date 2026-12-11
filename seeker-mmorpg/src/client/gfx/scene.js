@@ -561,6 +561,8 @@ export function createScene(canvas, content) {
   function canopy(xm, zm) {
     return terrain.canopy(xm / M, zm / M);
   }
+  // and the bare ground, for a ship flown by hand (gfx/ship/ship.js, fly)
+  canopy.ground = (xm, zm) => terrain.groundY(xm / M, zm / M);
   // The land past the fog (gfx/horizon.js): { heights, size, cellTiles, originX, originY }.
   let horizonMesh = null, showGiants = GIANTS;
   function horizon(land) {

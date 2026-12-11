@@ -16,7 +16,7 @@ import { createWrap } from './wrap.js';
 //
 // Seen from the air (far-sight.md, "Fog for flying") the layer is two fogs. Most of it lies
 // on the ground, a ground fog with its own top: as deep as the land's fog field says (fog.png),
-// 10 m where the air is clear and 60 m in fog country, so from a ship the fog is a pale floor
+// 6 m where the air is clear and 26 m in fog country, so from a ship the fog is a pale floor
 // in the hollows with the crowns standing out of it, and over the fog pines a white floor with
 // only the tallest crowns and the towers above. What is left of the layer is a thin haze. The
 // ground fog needs the ground's height at each point: a small texture round the camera
@@ -25,13 +25,13 @@ import { createWrap } from './wrap.js';
 
 export const FOG_TOP = 1000; // metres: no fog above (plan.json, climate.fogTop)
 export const FOG_BASE = 150; // metres: the fog is at its thickest below this
-const DENSITY = 0.024; // per metre, at its thickest (about 100 m of sight, with the drift)
+const DENSITY = 0.016; // per metre, at its thickest (about 150 m of sight, with the drift)
 const FAR = 380; // metres: in the fog, nothing is seen past this (land.md, "How big")
 const HAZE = 1 / 16000; // per metre, the air above the fog: a peak 16 km off is two thirds gone
 // aloft: the haze is thicker, so each ridge is paler than the one before it, even in clear air
-const HAZE_AIR = 1 / 2600;
-const THIN = 0.07; // aloft, what is left of the layer over the ground fog
-const GROUND_FOG = [10, 60]; // metres: the ground fog's depth, clear air and fog country
+const HAZE_AIR = 1 / 4500;
+const THIN = 0.035; // aloft, what is left of the layer over the ground fog
+const GROUND_FOG = [6, 26]; // metres: the ground fog's depth, clear air and fog country
 const FOG_FIELD = [100, 225]; // fog.png values over which it goes from one to the other
 const CLIMB = [2, 32]; // metres over the ground: the eye leaves the one layer for the two fogs
 
@@ -90,14 +90,14 @@ vec2 fogGroundAt(vec3 pos) {
   return max(d.x, d.y) < uFogArea.z ? texture2D(uFogGround, pos.xz / uFogArea.w).rg : vec2(pos.y, uFogEye.y);
 }
 // The ground fog's mean thickness along the line from the eye to pos: whole up to half its
-// depth, then falling away to its top; deep fog is thicker too (half the layer's at 10 m,
-// twice it at 60). Its height over the ground is taken to change evenly along the line, and
+// depth, then falling away to its top; deep fog is thicker too (0.4 of the layer's at 6 m,
+// 1.3 times it at 26). Its height over the ground is taken to change evenly along the line, and
 // its depth is the far end's, or, from inside it, half the eye's.
 float groundMean(vec3 pos) {
   vec2 g = fogGroundAt(pos);
   float ha = max(uCamPos.y - uFogEye.x, 0.0), hb = max(pos.y - g.x, 0.0);
   float top = max(mix(g.y, uFogEye.y, 0.5 - 0.5 * smoothstep(0.0, 30.0, ha - uFogEye.y)), 1.0), base = top * 0.5;
-  float thick = mix(0.5, 2.0, clamp((top - 10.0) / 50.0, 0.0, 1.0));
+  float thick = mix(0.4, 1.3, clamp((top - 6.0) / 20.0, 0.0, 1.0));
   return thick * (abs(hb - ha) < 0.5 ? layerAt(ha, base, top) : (layerUpTo(hb, base, top) - layerUpTo(ha, base, top)) / (hb - ha));
 }
 // How much fog stands between the eye and a point, 0 to 1.

@@ -19,6 +19,7 @@ import { walkable, inMap } from '../map.js';
 import { hits, dist, norm, UNIT, SHIFT } from '../motion.js';
 import { stopAct } from './gather.js';
 import { forgetMotion, moveMessage } from './move.js';
+import { questShip } from './quest.js';
 
 export const TICKS_PER_MINUTE = 240;
 // (the drawn hull is 0.72 of its design's size: client/gfx/ship/ship.js, SHIP_SCALE)
@@ -166,6 +167,7 @@ export function shipIntent(world, ch, p, op, a, b, c, d, tick) {
       // a first ship stands on the pad; a later one takes the place of the one flown
       if (first) { P.sx[p] = sh.pad.x; P.sy[p] = sh.pad.y; P.sfx[p] = sh.pad.f[0]; P.sfy[p] = sh.pad.f[1]; }
       told(world, ch, p);
+      questShip(world, ch, p, tick);
       return bad(NOTE.BUILT);
     }
     case SHIP_DO.CHOOSE: {
@@ -305,6 +307,7 @@ export function giveShips(world, ch, p, design, level, tick) {
   place(world, ch, p, rx, ry, tick);
   P.aboard[p] = SHIP_STATE.ABOARD;
   told(world, ch, p);
+  questShip(world, ch, p, tick);
   return true;
 }
 
@@ -327,6 +330,7 @@ export function spawnShip(world, ch, p, design, level, tick) {
   [P.sx[p], P.sy[p], P.sfx[p], P.sfy[p]] = at;
   if (before !== null && before !== chunkKeyAt(world.content, 0, at[0], at[1])) emit(ch, before, [S.SHIP, p, P.ship[p] - 1, at[0], at[1], at[2], at[3], SHIP_STATE.NONE]);
   told(world, ch, p);
+  questShip(world, ch, p, tick);
   tell(ch, p, [S.NOTE, NOTE.SPAWNED]);
   return true;
 }
