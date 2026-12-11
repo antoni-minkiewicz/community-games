@@ -12,11 +12,13 @@
 
 import * as THREE from 'three';
 import { PAL } from './palette.js';
-import { U, worldMaterial, glowMaterial, skyMesh, paint, MAX_LIGHTS } from './materials.js';
+import { U, worldMaterial, glowMaterial, figureMaterial, skyMesh, paint, MAX_LIGHTS } from './materials.js';
 import { createPixelRenderer } from './pixel.js';
 import { treeGeometries } from './trees.js';
 import { Builder, mat } from './build.js';
 import { Seeker, GOLD, NEUTRAL, CLOAKS, pose as pose0, mixPose, walkPose, pickPose, hopPose } from './seeker.js';
+import { dress, groundMesh, nodeShape } from './gear/index.js';
+import { WEAR } from '../../sim/kinds.js';
 
 export const M = 1.5; // meters in a tile
 const PAD = 270; // how far the land goes past the map, in tiles (about 405 m: past the fog)
@@ -287,7 +289,27 @@ export function createScene(canvas, content) {
     drum.cyl(0.28, 0.28, 0.6, 8, mat(0.55, 0.28, 0.2, 0, 0, Math.PI / 2), 0x353e50);
     instances(drum.build(), solid, debris.drum, (s) => ({ turn: hash(s[0], s[1]) * 6 }));
   }
-  const glints = instances(new THREE.OctahedronGeometry(0.09, 0).translate(0.15, 0.95, 0.1), glowMaterial(0xd6edf5, { fog: 0.4 }), allSpots, (s, n) => ({ s: kindName(n) === 'shrub' ? 0.0001 : 1 }));
+  // Wreck debris with a shape of its own (gear/index.js): the heap always there, a few glints in
+  // it while something is left to find.
+  const shaped = new Map(); // node -> its glints
+  {
+    const heapMat = figureMaterial(0.15), glintMat = figureMaterial(0.6);
+    allSpots.forEach((s, n) => {
+      if (kindName(n) === 'shrub' || debris[kindName(n)]) return;
+      const heap = nodeShape(kindName(n)), glint = nodeShape(kindName(n) + 'Glint');
+      if (!heap) return;
+      const turn = hash(s[0], s[1]) * 6;
+      for (const [g, m2] of [[heap, heapMat], [glint, glintMat]]) {
+        if (!g) continue;
+        const m = new THREE.Mesh(g, m2);
+        m.position.set((s[0] + 0.5) * M, groundY(s[0] + 0.5, s[1] + 0.5) - 0.05, (s[1] + 0.5) * M);
+        m.rotation.y = turn; m.scale.setScalar(1.15);
+        scene.add(m);
+        if (g === glint) shaped.set(n, m);
+      }
+    });
+  }
+  const glints = instances(new THREE.OctahedronGeometry(0.09, 0).translate(0.15, 0.95, 0.1), glowMaterial(0xd6edf5, { fog: 0.4 }), allSpots, (s, n) => ({ s: debris[kindName(n)] ? 1 : 0.0001 }));
   const bushes = instances(paint(new THREE.IcosahedronGeometry(0.6, 0).translate(0, 0.4, 0), 0xffffff), solid, nodeSpots, (s) => (s[0] < 0 ? { s: 0.0001 } : { sy: 0.8, turn: hash(s[0], s[1]) * 6 }));
   const bushColor = (ready) => col.setHex(ready ? 0x4f7368 : PAL.moss5).multiplyScalar(ready ? 1 : 0.8);
   if (bushes) { nodeSpots.forEach((s, n) => bushes.setColorAt(n, bushColor(true))); bushes.instanceColor.needsUpdate = true; }
@@ -304,6 +326,7 @@ export function createScene(canvas, content) {
   function setNode(n, ready) {
     if (!bushes || nodeReady[n] === (ready ? 1 : 0)) return;
     nodeReady[n] = ready ? 1 : 0;
+    if (shaped.has(n)) { shaped.get(n).visible = ready; return; }
     const s = allSpots[n];
     Pv.set((s[0] + 0.5) * M, groundY(s[0] + 0.5, s[1] + 0.5), (s[1] + 0.5) * M);
     if (kindName(n) !== 'shrub') {
@@ -408,6 +431,23 @@ export function createScene(canvas, content) {
     o.rotation.z = Math.min(1, t * 2.2) * 1.45;
     o.position.y -= Math.max(0, t - 0.6) * 0.8;
   }
+  // Put on, or take off (id ''), what a figure wears or holds in one place.
+  // The character for the character panel: your figure standing still, not in the world.
+  function portraitFigure() {
+    const g = new THREE.Group();
+    const rig = new Seeker(g, GOLD, 0.4);
+    rig.root.scale.setScalar(SCALE);
+    rig.root.rotation.y = 0.35;
+    const o = pose0();
+    rig.apply(o, 1);
+    return { g, rig, armed: false, carries: false, pose(armed, carries) {
+      const p = pose0();
+      if (armed) { p.rEl = -0.75; p.rSh = -0.12; }
+      if (carries) { p.lEl = -0.55; p.lSh = -0.08; }
+      rig.apply(p, 1);
+    } };
+  }
+  function wear(f, place, id) { dress(f.rig, place, id); if (place === WEAR.MAIN) f.armed = !!id; if (place === WEAR.OFF) f.carries = !!id; }
   const tmpPose = pose0(), tmpWalk = pose0();
   function hop(f, time) { if (time - f.hopAt > HOP_MS) f.hopAt = time; }
   // How high a figure is off the ground at this moment, in meters.
@@ -459,6 +499,9 @@ export function createScene(canvas, content) {
       Object.assign(o, mixPose(o, tmpWalk, f.stride));
     }
     if (f.inAir) Object.assign(o, mixPose(o, hopPose(Object.assign(tmpWalk, o), t), 0.85));
+    // something held: the arm bent to carry it, not swinging free
+    if (!acting && f.armed) { o.rEl = Math.min(o.rEl, -0.75); o.rSh = o.rSh * 0.5 - 0.12; }
+    if (!acting && f.carries) { o.lEl = Math.min(o.lEl, -0.55); o.lSh = o.lSh * 0.5 - 0.08; }
     f.rig.apply(o, STEP / 1000);
   }
   function drop(f) { scene.remove(f.g); }
@@ -466,14 +509,24 @@ export function createScene(canvas, content) {
   // ------------------------------------------------------------ things on the ground
   const gemGeom = new THREE.OctahedronGeometry(0.2, 0);
   const itemColor = (id) => ({ berries: 0x91cbde, shard: 0xd6edf5, pelt: 0x94a6b1, spine: 0xedf0f1, token: 0x8fb4e8 }[id] ?? PAL.snow3);
+  // Things lying about: the item's own shape on the ground, turned any which way. An item
+  // without a shape is a small glowing gem that turns in the air.
   function thing(itemId, x, z) {
-    const m = new THREE.Mesh(gemGeom, glowMaterial(itemColor(itemId), { fog: 0.5 }));
-    m.userData = { y: groundY(x, z) + 0.4, seed: hash(Math.round(x * 64), Math.round(z * 64)) * 6 };
-    m.position.set(x * M, m.userData.y, z * M);
+    const seed = hash(Math.round(x * 64), Math.round(z * 64)) * 6;
+    let m = groundMesh(itemId);
+    if (m) {
+      m.userData = { still: true };
+      m.position.set(x * M, groundY(x, z) + 0.02, z * M);
+      m.rotation.y = seed;
+    } else {
+      m = new THREE.Mesh(gemGeom, glowMaterial(itemColor(itemId), { fog: 0.5 }));
+      m.userData = { y: groundY(x, z) + 0.4, seed };
+      m.position.set(x * M, m.userData.y, z * M);
+    }
     scene.add(m);
     return m;
   }
-  function removeThing(m) { scene.remove(m); m.material.dispose(); }
+  function removeThing(m) { scene.remove(m); if (!m.userData.still) m.material.dispose(); }
 
   // ------------------------------------------------------------ the camera
   // It turns about the player at a distance (meters). Pulled all the way in it is the player's eyes.
@@ -529,7 +582,7 @@ export function createScene(canvas, content) {
       if (p) { U.uPointPos.value[i].set(p.x, p.y, p.z, 15); U.uPointColor.value[i].setHex(PAL.ember).multiplyScalar(1.1 * flick); }
       else U.uPointPos.value[i].set(0, -999, 0, 0);
     }
-    for (const m of things) { m.rotation.y = time * 0.0016 + m.userData.seed; m.position.y = m.userData.y + Math.sin(time * 0.003 + m.userData.seed) * 0.08; }
+    for (const m of things) { if (m.userData.still) continue; m.rotation.y = time * 0.0016 + m.userData.seed; m.position.y = m.userData.y + Math.sin(time * 0.003 + m.userData.seed) * 0.08; }
     pixel.render(scene, camera);
     pixel.adapt(dt, time);
   }
@@ -560,5 +613,5 @@ export function createScene(canvas, content) {
     return g + (wildness(x, z) > 1.2 ? 36 : 2);
   }
   const isCritter = (look) => !!CRITTERS[look];
-  return { groundY, setNode, mark, figure, critter, isCritter, fall, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, three: scene, camera, M };
+  return { groundY, setNode, mark, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, three: scene, camera, M };
 }

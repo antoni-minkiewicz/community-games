@@ -3,7 +3,7 @@
 // own character, places the others, and draws.
 
 import { loadContent } from '../load-content.js';
-import { C, S, ACT, NPC, NPC_BASE, DIALOG, PROTOCOL } from '../protocol.js';
+import { C, S, ACT, NPC, NPC_BASE, DIALOG, PROTOCOL, WEAR, WEAR_PLACES } from '../protocol.js';
 import { STEP } from '../sim/content.js';
 import { UNIT, SHIFT, dist } from '../sim/motion.js';
 import { connect } from './link.js';
@@ -16,6 +16,7 @@ import { createMenu, loadSettings } from './menu.js';
 import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
 import { createFleet } from './fleet.js';
+import { dress, portrait } from './gfx/gear/index.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -66,12 +67,24 @@ async function boot() {
   window.addEventListener('pointerdown', wake);
   let seq = 0;
   const send = (m) => { m[1] = ++seq; link.send(m); };
+  // the character as the character panel shows them, dressed in what they wear
+  let sitter = null;
+  const drawSitter = (worn) => {
+    sitter ??= scene.portraitFigure();
+    worn.forEach((it, w) => dress(sitter.rig, w, it ? content.items[it].id : ''));
+    sitter.pose(!!worn[WEAR.MAIN], !!worn[WEAR.OFF]);
+    return portrait(sitter.g, 120, 200);
+  };
   panels = createPanels(content, {
     onDrop: (slot) => send([C.DROP, 0, slot]),
     onSay: (text) => send([C.SAY, 0, text]),
+    onMove: (a, b) => send([C.MOVE, 0, a, b]),
+    onEquip: (slot) => { send([C.EQUIP, 0, slot]); audio.foley.step({ gain: 0.4 }); },
+    onUnequip: (place, to) => send([C.UNEQUIP, 0, place, to]),
     onEat: (slot) => send([C.EAT, 0, slot]),
+    portrait: drawSitter,
   });
-  for (const [id, key] of [['packTitle', 'backpack'], ['packToggle', 'backpack'], ['drop', 'drop'], ['eat', 'eat'], ['troubleClose', 'close'], ['jump', 'jump']]) $(id).textContent = ui[key];
+  for (const [id, key] of [['packTitle', 'backpack'], ['packToggle', 'backpack'], ['drop', 'drop'], ['troubleClose', 'close'], ['jump', 'jump']]) $(id).textContent = ui[key];
   $('say').placeholder = ui.talk;
   const touch = matchMedia('(pointer: coarse)').matches;
   if (touch) $('help').textContent = ui.helpTouch;
@@ -107,6 +120,8 @@ async function boot() {
   const labels = new Map(); // who -> element
   const things = new Map(); // id on the ground -> { mesh, x, y, item }
   const nodeUntil = new Map(); // node -> the tick it is ready again
+  const wornBy = new Map(); // who -> what they wear, per place (item numbers)
+  const wearOn = (who, f) => { const w = wornBy.get(who); if (f && w) w.forEach((it, place) => scene.wear(f, place, it ? content.items[it].id : '')); };
   const mine = { said: '', saidAt: 0 };
   const xpSeen = new Map(); // skill -> total, to hear a gain
   const quests = new Map(); // quest -> [stage, count]
@@ -260,6 +275,7 @@ async function boot() {
         tickMs = m[4]; you = m[5];
         me = createMe(content, tickMs, send, fleet.blocked);
         myFig = scene.figure(true, playing?.look);
+        wearOn(m[5], myFig);
         fleet.setYou(you);
         clock(m[3]);
         break;
@@ -270,7 +286,7 @@ async function boot() {
         else view.enter(who, x, y, fx, fy, name);
         break;
       }
-      case S.LEAVE: if (m[1] !== you) view.leave(m[1]); break;
+      case S.LEAVE: if (m[1] !== you) { view.leave(m[1]); wornBy.delete(m[1]); } break;
       case S.MOVE: if (m[1] !== you) view.move(m[1], m[2], m[5], m[6], m[7], m[8], m[9], m[10], m[11]); break;
       case S.FIX: me.place(m[1], m[2], true); break;
       case S.ACT: {
@@ -322,6 +338,15 @@ async function boot() {
       case S.PACK: panels.setPack(m[1], m[2], m[3]); refreshQuests(); break;
       case S.XP: if (xpSeen.has(m[1]) && m[2] > xpSeen.get(m[1])) audio.play('gate', { i: m[2] });
         xpSeen.set(m[1], m[2]); panels.setXp(m[1], m[2]); break;
+      case S.WORN: {
+        const [, who, place, it] = m;
+        if (!wornBy.has(who)) wornBy.set(who, new Array(WEAR_PLACES.length).fill(0));
+        wornBy.get(who)[place] = it;
+        const f = who === you ? myFig : figs.get(who);
+        if (f) scene.wear(f, place, it ? content.items[it].id : '');
+        if (who === you) panels.setWorn(place, it);
+        break;
+      }
       case S.JUMPED: { const f = m[1] === you ? null : figs.get(m[1]); if (f) scene.hop(f, performance.now()); break; }
       case S.SAID: {
         const e = m[1] === you ? mine : view.ents.get(m[1]);
@@ -394,7 +419,8 @@ async function boot() {
 
   // ---------------------------------------------------------------- using things
   const mid = (t) => t * UNIT + UNIT / 2;
-  const nodeName = (n) => strings.nodes[content.nodeKinds[map.nodes.kind[n]].id]?.name || '';
+  const nodeWords = (n) => strings.nodes[content.nodeKinds[map.nodes.kind[n]].id] || {};
+  const nodeName = (n) => nodeWords(n).name || '';
   const itemName = (i) => strings.items[content.items[i].id]?.name || '';
 
   // The nearest thing within reach: a node with something on it, something on the ground, or
@@ -442,7 +468,12 @@ async function boot() {
   $('jump').onclick = jump;
   $('hint').onclick = () => { if (fleet.use()) return; use(nearest()); };
   input.onChat = () => panels.focusSay();
-  input.onKey = (code) => { if (fleet.key(code)) return; if (code === 'Escape') panels.closeDialog(); };
+  input.onKey = (code) => {
+    if (fleet.key(code)) return;
+    if (code === 'Escape') panels.closeDialog();
+    else if (code === 'KeyB' || code === 'KeyI') panels.togglePack();
+    else if (code === 'KeyC') panels.toggleChar();
+  };
   // A click on a shrub or a thing on the ground: use it if it is within reach.
   input.onClick = (px, py) => {
     if (!me?.known) return;
@@ -538,6 +569,7 @@ async function boot() {
         const look = kindOfEnt(e)?.look;
         f = e.npc ? (scene.isCritter(look) ? scene.critter(look) : scene.figure(false, look)) : scene.figure(false);
         f.face = Math.atan2(e.m.fx, e.m.fy); f.turn = f.face; figs.set(e.who, f);
+        if (!e.npc) wearOn(e.who, f);
       }
       const sp = Math.hypot(e.vx, e.vy);
       const foe = e.npc ? (e.npc.state === NPC.FIGHT && e.foe != null ? posOf(e.foe) : null) : e.act === ACT.FIGHT ? posOf(e.target) : null;
@@ -564,9 +596,9 @@ async function boot() {
 
     const target = myAct === null && !aboard ? nearest() : null;
     if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.fleet ? 0.5 : target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
-    const hintFor = (t) => (t.fleet ? t.fleet.label : t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
+    const hintFor = (t) => (t.fleet ? t.fleet.label : t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${nodeWords(t.node).verb || ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
     if (aboard) { const h = fleet.hint(); panels.hint(h, h && !touch ? 'E' : ''); }
-    else panels.hint(myAct ? (myAct.act === ACT.FIGHT ? ui.fighting : ui.picking) : target ? hintFor(target) : '', !myAct && target && !touch ? 'E' : '');
+    else panels.hint(myAct ? (myAct.act === ACT.FIGHT ? ui.fighting : nodeWords(myAct.target).doing || ui.picking) : target ? hintFor(target) : '', !myAct && target && !touch ? 'E' : '');
 
     const meshes = [];
     for (const g of things.values()) meshes.push(g.mesh);
@@ -576,7 +608,7 @@ async function boot() {
   requestAnimationFrame(frame);
   await front.show(params);
 
-  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, fleet, front, ask, get me() { return me; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
+  if (params.has('debug')) window.game = { content, view, scene, input, audio, menu, settings, fleet, front, ask, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
 }
 
 boot().catch((e) => {

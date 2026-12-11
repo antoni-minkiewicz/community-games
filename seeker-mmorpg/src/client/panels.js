@@ -1,62 +1,254 @@
-// The interface, as ordinary page elements: the backpack (with the skill it serves at its
-// head), the talk, short notes from the host, the small map. Text stays sharp and a phone
-// gets real buttons. The look is Low Pass's (style.css).
+// The interface, as ordinary page elements: the backpack and its pockets (with the skill last
+// used at its head), the character (what is worn, the skills), what an item is on hovering
+// it, the talk, short notes from the host, the small map. Text stays sharp and buttons are
+// real buttons. The look is Low Pass's (style.css).
+//
+// Items: a click chooses one (its words and what can be done with it below the backpack), a
+// right click or a double click wears it, holds it or eats it, and dragging moves it: to
+// another slot, onto the character, or out onto the world to drop it. B opens and shuts the
+// backpack, C the character.
 
 import { levelOf } from '../sim/content.js';
+import { WEAR_PLACES } from '../sim/kinds.js';
 import { PAL, ICON, css } from './gfx/palette.js';
+import { iconOf } from './gfx/gear/index.js';
 
 const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
-export function createPanels(content, { onDrop, onSay, onEat }) {
-  const strings = content.raw.strings;
-  const n = content.rules.packSlots;
+// The order the character's places are laid out in: two columns beside the figure, the hands below.
+const DOLL = { left: ['head', 'coat', 'back', 'hands'], right: ['belt', 'legs', 'feet'], hands: ['main', 'off'] };
+
+export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequip, onEat, portrait }) {
+  const strings = content.raw.strings, ui = strings.ui;
+  const n = content.rules.slots, main = content.rules.packSlots;
   const pack = new Array(n).fill(null); // [item, amount]
-  let chosen = -1;
+  const worn = new Array(WEAR_PLACES.length).fill(0);
+  const levels = new Map(); // skill -> level
+  let chosen = null; // { slot } or { place }
 
-  // ---------------------------------------------------------------- the backpack
-  const icons = content.items.map((it) => {
-    if (!it) return null;
-    const rows = content.raw.items[it.id].icon || [];
+  const item = (i) => content.items[i];
+  const words = (i) => strings.items[item(i).id] || {};
+  const nameOf = (i) => words(i).name || item(i).id;
+  const levelIn = (s) => levels.get(s) ?? 1;
+  const meets = (it) => it.needs.every(([s, l]) => levelIn(s) >= l);
+
+  // ---------------------------------------------------------------- pictures
+  // The item's own shape, drawn small; the old 8 x 8 picture if it has no shape.
+  const pixelIcons = content.items.map((it) => {
+    if (!it || !content.raw.items[it.id].icon) return null;
     const c = document.createElement('canvas');
     c.width = c.height = 8;
     const g = c.getContext('2d');
-    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ICON[ch] !== undefined) { g.fillStyle = css(ICON[ch]); g.fillRect(x, y, 1, 1); } }));
+    content.raw.items[it.id].icon.forEach((row, y) => [...row].forEach((ch, x) => { if (ICON[ch] !== undefined) { g.fillStyle = css(ICON[ch]); g.fillRect(x, y, 1, 1); } }));
     return c.toDataURL();
   });
-  const grid = $('slots');
-  const slots = [];
-  for (let i = 0; i < n; i++) {
-    const b = document.createElement('button');
-    b.className = 'slot';
-    b.addEventListener('click', () => choose(chosen === i ? -1 : i));
-    grid.append(b);
-    slots.push(b);
+  const iconCache = new Map();
+  const icon = (i) => {
+    if (!iconCache.has(i)) { let u = null; try { u = iconOf(item(i).id); } catch (e) { console.warn(e); } iconCache.set(i, u || pixelIcons[i]); }
+    return iconCache.get(i);
+  };
+
+  // ---------------------------------------------------------------- slots
+  function slotButton(where) {
+    const b = el('button', 'slot');
+    b.dataset.where = JSON.stringify(where);
+    b.addEventListener('pointerdown', (e) => press(e, where, b));
+    b.addEventListener('dblclick', () => quick(where));
+    b.addEventListener('contextmenu', (e) => { e.preventDefault(); quick(where); });
+    b.addEventListener('pointerenter', (e) => tipFor(where, e));
+    b.addEventListener('pointermove', (e) => moveTip(e));
+    b.addEventListener('pointerleave', () => hideTip());
+    return b;
   }
-  function drawSlot(i) {
-    const b = slots[i], s = pack[i];
-    b.classList.toggle('full', !!s);
-    b.classList.toggle('chosen', chosen === i && !!s);
-    b.style.backgroundImage = s ? `url(${icons[s[0]]})` : '';
-    b.textContent = s && s[1] > 1 ? s[1] : '';
-    b.title = s ? strings.items[content.items[s[0]].id]?.name || '' : '';
+  const packEls = [];
+  for (let i = 0; i < main; i++) $('slots').append(packEls[i] = slotButton({ slot: i }));
+  // the pockets: one section per place that can open one, shown while something opens it
+  const pocketEls = content.rules.pockets.map((k) => {
+    const sec = el('section'); sec.hidden = true;
+    const h = el('h3');
+    const grid = el('div', 'grid');
+    for (let i = 0; i < k.max; i++) grid.append(packEls[k.base + i] = slotButton({ slot: k.base + i }));
+    sec.append(h, grid);
+    $('pockets').append(sec);
+    return { k, sec, h };
+  });
+  const wornEls = WEAR_PLACES.map((place, w) => {
+    const b = slotButton({ place: w });
+    b.classList.add('place');
+    b.dataset.place = strings.wear?.[place] || place;
+    return b;
+  });
+  const P = Object.fromEntries(WEAR_PLACES.map((p, i) => [p, i]));
+  $('dollL').append(...DOLL.left.map((p) => wornEls[P[p]]));
+  $('dollR').append(...DOLL.right.map((p) => wornEls[P[p]]));
+  $('dollH').append(...DOLL.hands.map((p) => wornEls[P[p]]));
+
+  function paint(b, it, amt, isChosen) {
+    b.classList.toggle('full', !!it);
+    b.classList.toggle('chosen', !!it && isChosen);
+    b.style.backgroundImage = it ? `url(${icon(it)})` : '';
+    b.textContent = it && amt > 1 ? amt : '';
   }
-  function choose(i) {
-    const was = chosen;
-    chosen = i >= 0 && pack[i] ? i : -1;
-    if (was >= 0) drawSlot(was);
-    if (chosen >= 0) drawSlot(chosen);
-    const s = chosen >= 0 ? pack[chosen] : null;
-    $('about').hidden = !s;
-    if (s) {
-      const t = strings.items[content.items[s[0]].id] || {};
-      $('aboutName').textContent = (t.name || content.items[s[0]].id) + (s[1] > 1 ? ' × ' + s[1] : '');
-      $('aboutText').textContent = t.about || '';
-      $('eat').hidden = !content.items[s[0]].heal;
+  const same = (a, b) => a && b && a.slot === b.slot && a.place === b.place;
+  function drawSlot(i) { const s = pack[i]; paint(packEls[i], s?.[0], s?.[1], same(chosen, { slot: i })); }
+  function drawWorn(w) { paint(wornEls[w], worn[w], 1, same(chosen, { place: w })); }
+  const at = (where) => (where.slot !== undefined ? (pack[where.slot] ? pack[where.slot][0] : 0) : worn[where.place]);
+  const amtAt = (where) => (where.slot !== undefined ? pack[where.slot]?.[1] || 0 : worn[where.place] ? 1 : 0);
+
+  function drawPockets() {
+    for (const { k, sec, h } of pocketEls) {
+      const bag = worn[k.wear] ? item(worn[k.wear]) : null;
+      sec.hidden = !bag?.pocket;
+      if (!bag?.pocket) continue;
+      const only = bag.holds ? ` · ${[...bag.holds].map((f) => strings.families?.[f] || f).join(', ')}` : '';
+      h.replaceChildren(el('b', '', strings.wear?.[WEAR_PLACES[k.wear]] || ''), el('span', '', nameOf(worn[k.wear]) + only));
+      for (let i = 0; i < k.max; i++) packEls[k.base + i].hidden = i >= bag.pocket;
     }
   }
-  $('drop').addEventListener('click', () => { if (chosen >= 0) onDrop(chosen); });
-  $('eat').addEventListener('click', () => { if (chosen >= 0) onEat(chosen); });
-  $('packToggle').addEventListener('click', () => document.body.classList.toggle('pack-open'));
+
+  // ---------------------------------------------------------------- the chosen item
+  function choose(where) {
+    const was = chosen;
+    chosen = where && at(where) ? where : null;
+    for (const w of [was, chosen]) { if (!w) continue; if (w.slot !== undefined) drawSlot(w.slot); else drawWorn(w.place); }
+    $('about').hidden = !chosen;
+    if (!chosen) return;
+    const it = at(chosen), amt = amtAt(chosen), def = item(it);
+    $('aboutName').textContent = nameOf(it) + (amt > 1 ? ' × ' + amt : '');
+    $('aboutName').className = def.kind;
+    $('aboutText').textContent = words(it).about || '';
+    const use = $('use');
+    if (chosen.place !== undefined) { use.hidden = false; use.textContent = ui.takeOff; }
+    else if (def.wear >= 0) { use.hidden = false; use.textContent = def.wear >= P.main ? ui.hold : ui.equip; }
+    else if (def.heal) { use.hidden = false; use.textContent = ui.eat; }
+    else use.hidden = true;
+    $('drop').hidden = chosen.place !== undefined;
+  }
+  // what a right click does: wear, hold, eat, or take off
+  function quick(where) {
+    const it = at(where);
+    if (!it) return;
+    if (where.place !== undefined) onUnequip(where.place, -1);
+    else if (item(it).wear >= 0) onEquip(where.slot);
+    else if (item(it).heal) onEat(where.slot);
+    hideTip();
+  }
+  $('use').addEventListener('click', () => { if (chosen) quick(chosen); });
+  $('drop').addEventListener('click', () => { if (chosen?.slot !== undefined) onDrop(chosen.slot); });
+
+  // ---------------------------------------------------------------- dragging
+  // Pressed and moved a little: the item follows the pointer, and where it is let go decides.
+  let drag = null;
+  function press(e, where, b) {
+    if (e.button !== 0) return;
+    const it = at(where);
+    if (!it) { choose(null); return; }
+    drag = { where, x: e.clientX, y: e.clientY, on: false, b };
+    window.addEventListener('pointermove', dragMove);
+    window.addEventListener('pointerup', dragEnd, { once: true });
+  }
+  const di = $('dragIcon');
+  let over = null;
+  function dragMove(e) {
+    if (!drag) return;
+    if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) {
+      drag.on = true;
+      di.src = icon(at(drag.where)); di.hidden = false;
+      drag.b.classList.add('ghost');
+      hideTip();
+      // where it may go: its own place on the body
+      const def = item(at(drag.where));
+      if (drag.where.slot !== undefined && def.wear >= 0) wornEls[def.wear].classList.add('want');
+    }
+    if (!drag.on) return;
+    di.style.left = e.clientX + 'px'; di.style.top = e.clientY + 'px';
+    const t = target(e);
+    if (over !== t) { over?.classList.remove('over'); over = t; over?.classList.add('over'); }
+  }
+  function target(e) {
+    const t = document.elementFromPoint(e.clientX, e.clientY);
+    return t?.closest?.('.slot') || null;
+  }
+  function dragEnd(e) {
+    window.removeEventListener('pointermove', dragMove);
+    const d = drag; drag = null;
+    di.hidden = true;
+    over?.classList.remove('over'); over = null;
+    for (const b of document.querySelectorAll('.slot.ghost, .slot.want')) b.classList.remove('ghost', 'want');
+    if (!d) return;
+    if (!d.on) { choose(same(chosen, d.where) ? null : d.where); return; }
+    const t = target(e);
+    const from = d.where;
+    if (!t) {
+      // let go over the world: dropped
+      if (from.slot !== undefined && document.elementFromPoint(e.clientX, e.clientY)?.id === 'world') onDrop(from.slot);
+      return;
+    }
+    const to = JSON.parse(t.dataset.where);
+    if (same(from, to)) return;
+    if (from.slot !== undefined && to.slot !== undefined) onMove(from.slot, to.slot);
+    else if (from.slot !== undefined) {
+      if (item(at(from)).wear === to.place) onEquip(from.slot);
+      else note(strings.notes['23']);
+    } else if (to.slot !== undefined) onUnequip(from.place, to.slot);
+  }
+
+  // ---------------------------------------------------------------- what an item is
+  const tip = $('tip');
+  function tipFor(where, e) {
+    if (drag?.on) return;
+    const it = at(where);
+    if (!it) { hideTip(); return; }
+    const def = item(it), w = words(it);
+    const lines = [];
+    lines.push(el('span', 'n ' + def.kind, nameOf(it)));
+    const k = el('span', 'k');
+    k.append(el('span', '', strings.kinds?.[def.kind] || def.kind), el('span', '', def.wear >= 0 ? (strings.wear?.[WEAR_PLACES[def.wear]] || '') + (def.twoHands ? ' · ' + ui.twoHands : '') : ''));
+    lines.push(k);
+    if (def.armour) lines.push(el('span', 's', `${ui.armour} +${def.armour}`));
+    if (def.hit) lines.push(el('span', 's', `${ui.attack} +${def.hit}`));
+    if (def.heal) lines.push(el('span', 's', `${ui.heals} ${def.heal}`));
+    if (def.pocket) lines.push(el('span', 's', `${ui.pocket}: ${def.pocket} ${ui.slotsOf}` + (def.holds ? `, ${ui.holdsOnly} ${[...def.holds].map((f) => (strings.families?.[f] || f).toLowerCase()).join(', ')}` : '')));
+    for (const [s, l] of def.needs) lines.push(el('span', levelIn(s) >= l ? '' : 'bad', `${ui.needs} ${strings.skills[content.skills[s].id]?.name || content.skills[s].id} ${l}`));
+    if (w.about) lines.push(el('span', 'a', w.about));
+    const hint = where.place !== undefined ? ui.takeOff : def.wear >= 0 ? (def.wear >= P.main ? ui.hold : ui.equip) : def.heal ? ui.eat : '';
+    if (hint) lines.push(el('span', 'h', '⟨right click⟩ ' + hint.toLowerCase()));
+    tip.replaceChildren(...lines.flatMap((l) => [l, el('br')]).slice(0, -1));
+    tip.hidden = false;
+    moveTip(e);
+  }
+  function moveTip(e) {
+    if (tip.hidden) return;
+    const r = tip.getBoundingClientRect();
+    let x = e.clientX - r.width - 14, y = e.clientY - r.height - 10;
+    if (x < 4) x = e.clientX + 18;
+    if (y < 4) y = e.clientY + 18;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  function hideTip() { tip.hidden = true; }
+
+  // ---------------------------------------------------------------- the character
+  $('charTitle').textContent = ui.character;
+  const charSkillRows = content.skills.map((s) => {
+    const name = el('span', '', strings.skills[s.id]?.name || s.id), lvl = el('b', '', '1');
+    $('charSkills').append(name, lvl);
+    return lvl;
+  });
+  function drawStats() {
+    let armour = 0;
+    for (const it of worn) if (it) armour += item(it).armour;
+    const hit = worn[P.main] ? item(worn[P.main]).hit : 0;
+    $('charStats').textContent = `${ui.armour} ${armour} · ${ui.attack} +${hit}`;
+  }
+  let portraitDue = true;
+  function drawPortrait() {
+    if ($('char').hidden || !portraitDue) return;
+    portraitDue = false;
+    try { $('portrait').src = portrait(worn); } catch (e) { console.warn(e); }
+  }
+  function toggleChar(on = $('char').hidden) { $('char').hidden = !on; drawPortrait(); if (!on) hideTip(); }
+  function togglePack(on = document.body.classList.contains('pack-shut')) { document.body.classList.toggle('pack-shut', !on); if (!on) { hideTip(); choose(null); } }
 
   // ---------------------------------------------------------------- health and skills
   // Each skill's name and level, and the way to the next level as ten steps.
@@ -79,6 +271,8 @@ export function createPanels(content, { onDrop, onSay, onEat }) {
     r.steps.forEach((el, i) => el.classList.toggle('on', i < k));
     if (r.lvl >= 0 && lvl > r.lvl) note(`${name} ${lvl}`);
     r.lvl = lvl;
+    levels.set(skill, lvl);
+    charSkillRows[skill].textContent = lvl;
   }
   content.skills.forEach((_, i) => setXp(i, 0));
   function setHp(hp, most) {
@@ -116,15 +310,16 @@ export function createPanels(content, { onDrop, onSay, onEat }) {
     dialogOpen = true;
   }
   function closeDialog() { $('dialog').hidden = true; dialogOpen = false; }
+  $('packToggle').addEventListener('click', () => document.body.classList.toggle('pack-open'));
 
   // ---------------------------------------------------------------- notes and talk
   let noteTimer = 0;
   function note(text) {
-    const el = $('note');
-    el.textContent = text;
-    el.classList.add('on');
+    const e = $('note');
+    e.textContent = text;
+    e.classList.add('on');
     clearTimeout(noteTimer);
-    noteTimer = setTimeout(() => el.classList.remove('on'), 2600);
+    noteTimer = setTimeout(() => e.classList.remove('on'), 2600);
   }
   const log = $('log'), say = $('say');
   function said(name, text) {
@@ -152,7 +347,7 @@ export function createPanels(content, { onDrop, onSay, onEat }) {
     const d = content.raw.legend.tiles[map.tileNames[map.tile[i]]];
     let c = PAL[d.color] ?? 0x808080;
     if (map.prop[i]) c = PAL.tundra3;
-    if (map.nodeAt[i] >= 0) c = PAL.berry;
+    if (map.nodeAt[i] >= 0) c = content.nodeKinds[map.nodes.kind[map.nodeAt[i]]].id === 'debris' ? PAL.stone5 : PAL.berry;
     base.data[i * 4] = c >> 16; base.data[i * 4 + 1] = (c >> 8) & 255; base.data[i * 4 + 2] = c & 255; base.data[i * 4 + 3] = 255;
   }
   function drawMini(x, y, yaw, others) {
@@ -169,23 +364,36 @@ export function createPanels(content, { onDrop, onSay, onEat }) {
     mg.fillRect(Math.floor(x) - 1, Math.floor(y) - 1, 3, 3);
   }
 
+  drawStats();
   return {
-    setPack(slot, item, amt) { pack[slot] = item ? [item, amt] : null; drawSlot(slot); if (slot === chosen) choose(item ? slot : -1); },
-    countItem(item) { let c = 0; for (const s of pack) if (s && s[0] === item) c += s[1]; return c; },
+    setPack(slot, it, amt) {
+      pack[slot] = it ? [it, amt] : null;
+      drawSlot(slot);
+      if (chosen?.slot === slot) choose(it ? chosen : null);
+    },
+    setWorn(place, it) {
+      worn[place] = it;
+      drawWorn(place);
+      if (chosen?.place === place) choose(it ? chosen : null);
+      drawPockets(); drawStats();
+      portraitDue = true; drawPortrait();
+    },
+    togglePack, toggleChar,
+    countItem(it) { let c = 0; for (const s of pack) if (s && s[0] === it) c += s[1]; return c; },
     setXp, setHp, setQuests, dialog, closeDialog, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
     // the keys, each as a key cap beside its word: [[key, word], ...]
-    keys(el, list) { el.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
+    keys(e, list) { e.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },
     // what E would do now, with its key cap (none on a touch screen: the hint is the button)
     hint(text, key) {
-      const el = $('hint'), k = (key || '') + '\u0000' + text;
-      if (el.dataset.k !== k) {
-        el.dataset.k = k;
-        el.replaceChildren();
-        if (key) { const c = document.createElement('span'); c.className = 'kc'; c.textContent = key; el.append(c); }
-        el.append(text);
+      const e = $('hint'), k = (key || '') + '\u0000' + text;
+      if (e.dataset.k !== k) {
+        e.dataset.k = k;
+        e.replaceChildren();
+        if (key) { const c = document.createElement('span'); c.className = 'kc'; c.textContent = key; e.append(c); }
+        e.append(text);
       }
-      el.hidden = !text;
+      e.hidden = !text;
     },
     trouble(text, fatal) { $('troubleText').textContent = text; $('trouble').hidden = false; $('troubleClose').hidden = !!fatal; },
   };
