@@ -2,6 +2,7 @@
 # its door to the south, a fire before it, juniper on the scree above.
 @anchor 8 9
 @mark hut.door 8 9
+# The offering stone (j) beside the camp fire: leave a thing on it and it is gone.
 ---
 _____________-______
 _______e___e_-______
@@ -15,7 +16,7 @@ __eeeemm.mmmeeeeee__
 __eeeeeee-eeeeeeeeee
 _eeeeeee-eeeeeeeee__
 _eeeeee-eefeeeeeeeee
-___eee-eeeeeeeeeee__
+___eee-eeeeejeeeee__
 __Leee-eeeeeeeeeLee_
 __e__-eeeeeeeeee____
 ____-eeeeeeeeeLe____

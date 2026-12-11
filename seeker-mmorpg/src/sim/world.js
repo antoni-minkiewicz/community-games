@@ -47,6 +47,7 @@ export function playerFields(content) {
     ['trial'], ['wave'], ['waveAt'], ['tideUntil'], ['tideAmt'],
     ['beatAt'], // the tick of this player's next beat of lasting things (Omen, the lamp, poison, the trial)
     ['flag', Math.max(1, content.flags.length)], // per flag: 1 if the world's people remember it of you
+    ['camp'], // the camp last rested at (systems/camp.js), its index + 1: where they wake. 0: the start
     // the conversation open now: with whom (npc + 1), at which node of their tree (+ 1), or
     // which quest they offered (+ 1). Not saved: a loaded character is talking to nobody.
     ['talkN'], ['talkNode'], ['talkQ'],

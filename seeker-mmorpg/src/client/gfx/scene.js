@@ -117,6 +117,20 @@ export function createScene(canvas, content) {
     hare: { size: 0.42, coat: 0xedf0f1, dark: 0xc4ced4, eye: 0x010202, ears: true },
     marten: { size: 0.55, coat: 0x667389, dark: 0x353e50, eye: 0xd6edf5, glow: true, tail: 0x4f5d73, long: 1.5 },
     thornback: { size: 1.0, coat: 0x353e50, dark: 0x20242a, eye: PAL.ember, glow: true, spines: 0xc4ced4, long: 1.2 },
+    // stand-ins for the road's creatures (plans/strip.md) until each has its own model
+    crab: { size: 0.3, coat: 0xc4ced4, dark: 0x94a6b1, eye: 0x010202, long: 0.6 },
+    heron: { size: 0.7, coat: 0x94a6b1, dark: 0x4f5d73, eye: 0x010202, long: 0.9 },
+    gull: { size: 0.38, coat: 0xedf0f1, dark: 0x94a6b1, eye: 0x010202, tail: 0xc4ced4 },
+    crow: { size: 0.36, coat: 0x20242a, dark: 0x010202, eye: 0x2a2f32, tail: 0x20242a },
+    fox: { size: 0.55, coat: 0x796e58, dark: 0x353e50, eye: 0x010202, ears: true, tail: 0x796e58, long: 1.3 },
+    salamander: { size: 0.3, coat: 0x20242a, dark: 0x010202, eye: PAL.ember, glow: true, tail: PAL.ember, long: 1.6 },
+    marmot: { size: 0.45, coat: 0x6b6258, dark: 0x353e50, eye: 0x010202, long: 1.1 },
+    grouse: { size: 0.36, coat: 0x6b6258, dark: 0x2a2f32, eye: 0x010202, tail: 0x353e50 },
+    goat: { size: 0.75, coat: 0xc4ced4, dark: 0x6b6258, eye: 0x010202, ears: true, long: 1.1 },
+    adder: { size: 0.35, coat: 0x94a6b1, dark: 0x667389, eye: PAL.ember, glow: true, tail: 0x94a6b1, long: 2.2 },
+    boar: { size: 0.85, coat: 0x2a2f32, dark: 0x20242a, eye: 0x010202, spines: 0x353e50, long: 1.3 },
+    ram: { size: 1.0, coat: 0x94a6b1, dark: 0x4f5d73, eye: 0x010202, ears: true, long: 1.15 },
+    wolf: { size: 0.95, coat: 0xd6edf5, dark: 0x94a6b1, eye: 0x8fb4e8, glow: true, tail: 0xc4ced4, long: 1.5 },
   };
   function critter(look) {
     const C = CRITTERS[look] || CRITTERS.marten;

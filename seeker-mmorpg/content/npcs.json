@@ -5,7 +5,7 @@
     "maro": { "look": "surveyor", "talk": true, "wander": 3, "speed": 60 },
     "fen": { "look": "hand", "talk": true, "wander": 6, "speed": 70 },
     "tam": { "look": "hand", "talk": true, "wander": 5, "speed": 64 },
-    "hare": { "look": "hare", "wander": 7, "speed": 120 },
+    "hare": { "look": "hare", "wander": 7, "speed": 120, "shy": 4 },
     "marten": {
       "look": "marten", "wander": 5, "speed": 150,
       "hp": 8, "hit": 2, "defence": 1, "accuracy": 28000, "leash": 14, "respawn": 160, "xp": 40,
@@ -16,6 +16,44 @@
       "hp": 16, "hit": 3, "defence": 6, "accuracy": 32000, "aggro": 5, "leash": 12, "respawn": 300, "xp": 120, "poison": 6,
       "drops": [{ "item": "spine", "chance": 65536 }, { "item": "shard", "chance": 9000 }, { "item": "crew-tag", "chance": 6000 }]
     },
+    "oda": { "look": "keeper", "talk": true },
+    "hale": { "look": "keeper", "talk": true },
+    "sorrel": { "look": "warden", "talk": true, "wander": 8, "speed": 60 },
+    "dov": { "look": "hand", "talk": true, "wander": 4, "speed": 62 },
+    "bren": { "look": "hand", "talk": true },
+    "marl": { "look": "hand", "talk": true, "wander": 3, "speed": 56 },
+    "ine": { "look": "keeper", "talk": true },
+    "ketil": { "look": "surveyor", "talk": true, "wander": 5, "speed": 60 },
+    "aun": { "look": "warden", "talk": true },
+    "crab": { "look": "crab", "wander": 3, "speed": 50 },
+    "heron": { "look": "heron", "wander": 2, "speed": 170, "shy": 7 },
+    "gull": { "look": "gull", "wander": 4, "speed": 150, "shy": 4 },
+    "crow": { "look": "crow", "wander": 3, "speed": 130, "shy": 3 },
+    "fox": { "look": "fox", "wander": 6, "speed": 170, "shy": 6 },
+    "salamander": { "look": "salamander", "wander": 2, "speed": 40 },
+    "marmot": { "look": "marmot", "wander": 1, "speed": 120, "shy": 5 },
+    "grouse": { "look": "grouse", "wander": 2, "speed": 170, "shy": 2 },
+    "goat": { "look": "goat", "wander": 9, "speed": 80 },
+    "adder": {
+      "look": "adder", "wander": 1, "speed": 90,
+      "hp": 5, "hit": 2, "defence": 1, "accuracy": 26000, "aggro": 2, "leash": 6, "respawn": 200, "xp": 30, "poison": 3,
+      "drops": [{ "item": "substrate", "chance": 9000 }]
+    },
+    "boar": {
+      "look": "boar", "wander": 5, "speed": 140,
+      "hp": 12, "hit": 3, "defence": 3, "accuracy": 30000, "aggro": 3, "leash": 12, "respawn": 240, "xp": 80,
+      "drops": [{ "item": "pelt", "chance": 65536 }]
+    },
+    "ram": {
+      "look": "ram", "wander": 4, "speed": 120,
+      "hp": 24, "hit": 4, "defence": 8, "accuracy": 34000, "leash": 10, "respawn": 400, "xp": 200,
+      "drops": [{ "item": "pelt", "chance": 65536 }]
+    },
+    "wolf": {
+      "look": "wolf", "wander": 6, "speed": 170,
+      "hp": 32, "hit": 6, "defence": 10, "accuracy": 38000, "aggro": 8, "leash": 20, "respawn": 500, "xp": 300,
+      "drops": [{ "item": "pelt", "chance": 65536 }, { "item": "shard", "chance": 9000 }]
+    },
     "crawler": { "look": "marten", "trial": true, "speed": 110, "hp": 5, "hit": 2, "defence": 1, "accuracy": 26000, "leash": 40, "xp": 10 },
     "hulk": { "look": "thornback", "trial": true, "speed": 80, "hp": 14, "hit": 5, "defence": 3, "accuracy": 36000, "every": 2, "leash": 40, "xp": 30 },
     "eel": { "look": "marten", "trial": true, "speed": 90, "hp": 8, "hit": 2, "defence": 1, "accuracy": 26000, "leash": 40, "xp": 20 },
@@ -24,12 +62,25 @@
     "shade": { "look": "shade", "trial": true, "speed": 30, "hp": 1, "false": 2, "leash": 40 },
     "wraith": { "look": "shade", "trial": true, "thread": true, "speed": 40, "hp": 5, "hit": 2, "defence": 2, "accuracy": 26000, "leash": 40, "xp": 20 }
   },
-  "_spawns": "The people stand at marks of the land (content/land/world/marks.json). The creatures are not listed: one lives at each home the land's ranges.json gives a kind named here (content/land/world/strip.json).",
+  "_shy": "shy: tiles. A creature that is shy moves off when a player comes this close, and comes back later (systems/npc.js).",
+  "_spawns": "The people stand at marks of the land (content/land/world/marks.json); Ketil's goats live at his door. The other creatures are not listed: one lives at each home the land's ranges.json gives a kind named here (content/land/world/strip.json).",
   "spawns": [
     ["olun", "start.olun"],
     ["ise", "start.ise"],
     ["maro", "start.maro"],
     ["fen", "start.fen"],
-    ["tam", "start.tam"]
+    ["tam", "start.tam"],
+    ["oda", "ferry.quay"],
+    ["hale", "ferry.nets"],
+    ["sorrel", "fogroad.hut"],
+    ["dov", "hull.camp"],
+    ["bren", "kiln.furnace"],
+    ["marl", "kiln.yard"],
+    ["ine", "kiln.stone"],
+    ["ketil", "hut.door"],
+    ["aun", "watch.beacon"],
+    ["goat", "hut.door"],
+    ["goat", "hut.door"],
+    ["goat", "hut.door"]
   ]
 }

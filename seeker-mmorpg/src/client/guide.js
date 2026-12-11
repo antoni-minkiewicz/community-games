@@ -15,6 +15,7 @@ export const GUIDE = [
       ['The opening', 'Talk to Keeper Olun at the fire, walk to your spirit, stand its trial, grow your first piece at the vat, and tell Warden Ise. The trial cannot be lost.'],
       ['Four spirits', 'Warden, Cantor, Lancer and Augur answer, with abilities from level 1 to 9 on the number keys, and Bond and Heat to spend.'],
       ['The camp', 'Its people keep the fire, wander and talk. Hares, martens and thornbacks live around it. Fights go on a beat, and you wake by the fire if you fall.'],
+      ['The road', 'A camp at each place on the road, from the settlement to the Watch: rest by its fire (E) and you wake there when you fall, and what you drop by it is left on its offering stone. A keeper at most of them. Along the way, creatures to meet: gulls and crabs on the shore, foxes and crows on the scar, salamanders on the hot ground, grouse and marmots on the climb, and boars, adders, rams and wolves off the road.'],
       ['Conversations', 'People have answers to choose from (a number key or a click). They remember what you told them, greet you as you pass, and talk among themselves.'],
       ['Quests', 'Three chained from Ise, and an errand for Tam. You can turn an offer down.'],
       ['The map', 'M, or a click on the small map, lays the whole map out: the people and grounds of your quests, who has a quest for you, and a mark of your own. Click a quest to follow it: an arrow and how far, a beam, a pointer at the small map\'s edge.'],

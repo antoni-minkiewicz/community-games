@@ -25,6 +25,7 @@ import { talk, choose } from './systems/dialogue.js';
 import { shipIntent, shipMessage, hangarMessage, settleShip } from './systems/ship.js';
 import { cast, dueBeat, rooted, classMessage, metersMessage, makeLevel, nextPiece } from './systems/class.js';
 import { beginOpening, openingMoved, trialLeave, grow } from './systems/trial.js';
+import { rest, offer } from './systems/camp.js';
 
 const FREE = new Set([C.SAY, C.MOVE, C.DROP, C.EAT, C.JUMP, C.EQUIP, C.UNEQUIP]);
 const MAX_FREE = 4;
@@ -195,6 +196,15 @@ function handle(world, ch, p, it, T) {
     }
     case C.GROW: {
       grow(world, ch, p, T);
+      return;
+    }
+    case C.REST: {
+      rest(world, ch, p);
+      return;
+    }
+    case C.OFFER: {
+      const [, , slot] = it;
+      if (!okInt(slot) || !offer(world, ch, p, slot, T)) bad(ch, p);
       return;
     }
     case C.EQUIP: {
