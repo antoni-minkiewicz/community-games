@@ -16,7 +16,7 @@ const SIGHT = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)'
 const DEFAULTS = {
   pixels: 'auto', fov: 52, bright: 1, cap: 0, fps: false, giants: GIANTS, sight: SIGHT,
   hud: 0.75, hudOn: true, look: 1, helper: true,
-  master: 0.85, music: 0.85, sfx: 0.8, ambience: 0.5, voices: true,
+  master: 0.85, music: 0.85, sfx: 0.8, ambience: 0.5, voices: true, mute: false,
 };
 const SIGHTS = [['near', 'Near'], ['far', 'Far'], ['farthest', 'Farthest']];
 const PIXELS = [['auto', 'Auto'], ['sharp', 'Sharp'], ['fine', 'Fine'], ['standard', 'Standard'], ['chunky', 'Chunky']];
@@ -32,6 +32,9 @@ const el = (tag, cls, parent, text) => {
   parent?.append(e);
   return e;
 };
+
+// keep them in this browser (the menu does on every change; the sound button by the map too)
+export function keepSettings(s) { try { localStorage.setItem(KEEP, JSON.stringify(s)); } catch { /* private window */ } }
 
 export function loadSettings() {
   let saved = {};
@@ -69,13 +72,15 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   const root = el('div', 'menu', document.body);
   const panel = el('div', 'mpanel plate', root);
   let open = false, page = 'main', sel = 0;
-  // the character's own saves, as the worker last told; armed: a row that asks for Enter again
-  let slots = [], autos = [], slotWhy = '', armed = '';
+  // the character's own saves, as the worker last told; slotWhy: why one could not be kept;
+  // asking: a question over the menu ({ text, yes, fn, sel: 1 yes, 0 no }), for what loses
+  // something (saving over a slot, loading, deleting); saidSaved: the line after a save
+  let slots = [], autos = [], slotWhy = '', asking = null, saidSaved = '';
   const devPick = { ship: 0, level: 0, place: 0 };
   const UP_WORDS = ['None', '1', '2', 'Full'];
   root.addEventListener('pointerdown', (e) => { if (e.target === root) hide(); });
 
-  const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(s)); } catch { /* private window */ } };
+  const keep = () => keepSettings(s);
   const changed = () => { apply(s); keep(); };
   const sound = (name, o) => { if (audio.ctx) audio.play(name, o); };
 
@@ -89,13 +94,20 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   }
   const onOff = (label, key, on = 'On', off = 'Off') => ({ label, value: s[key] ? on : off, change: () => { s[key] = !s[key]; changed(); } });
   const pct = (label, key) => ({ label, value: `${Math.round(s[key] * 100)}%`, change: (d) => { s[key] = Math.max(0, Math.min(1, Math.round((s[key] + d * 0.05) * 100) / 100)); changed(); } });
-  const go = (p) => () => { page = p; sel = 0; armed = ''; slotWhy = ''; if (p === 'save' || p === 'load') save.list(); render(); };
+  const go = (p) => () => { page = p; sel = 0; asking = null; slotWhy = ''; saidSaved = ''; if (p === 'save' || p === 'load') save.list(); render(); };
   // where Back goes from each page
   const SETTINGS = new Set(['video', 'interface', 'sound', 'controls']);
   const parent = () => (SETTINGS.has(page) && !atTitle() ? 'settings' : page.startsWith('guide-') ? 'guide' : 'main');
   const back = { label: 'Back', act: () => go(parent())() };
-  // A row that wants Enter twice: the first time it says what will happen.
-  const twice = (key, word, fn) => () => { if (armed === key) { armed = ''; fn(); } else { armed = key; slotWhy = word; } };
+  // A row that asks first, in a box of its own over the menu: what will happen, Yes or No.
+  const ask = (text, yes, fn) => () => { asking = { text, yes, fn, sel: 1 }; };
+  function answer(yes) {
+    const a = asking;
+    asking = null;
+    sound(yes ? 'ui' : 'close', { h: 30 });
+    if (yes) a.fn();
+    if (open) render();
+  }
   const slotOf = (n) => slots.find((x) => x.n === n);
   const slotLine = (x) => [x.label, ago(x.at)].filter(Boolean).join(' · ');
 
@@ -120,7 +132,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         choice('Look speed', 'look', LOOK, (v) => `${Math.round(v * 100)}%`),
         back,
       ];
-      case 'sound': return [pct('Master', 'master'), pct('Music', 'music'), pct('Effects', 'sfx'), pct('Ambience', 'ambience'), onOff('Voices', 'voices', 'On', 'Muted'), back];
+      case 'sound': return [onOff('Sound', 'mute', 'Muted', 'On'), pct('Master', 'master'), pct('Music', 'music'), pct('Effects', 'sfx'), pct('Ambience', 'ambience'), onOff('Voices', 'voices', 'On', 'Muted'), back];
       case 'controls': return [back];
       case 'guide': return [...GUIDE.map((g) => ({ label: g.title, detail: g.tasks && tasks?.on ? `${tasks.count()} of ${tasks.total} done` : g.sub, act: go('guide-' + g.id) })), back];
       case 'dev': return [
@@ -150,20 +162,20 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         for (let n = 1; n <= MAX_SLOTS; n++) {
           const x = slotOf(n);
           r.push(x
-            ? { label: `Slot ${n}`, detail: armed === 'save' + n ? 'Enter again to save over it' : slotLine(x), act: twice('save' + n, `Save over slot ${n}? What it holds is lost.`, () => { save.keep(n); }) }
-            : { label: `Slot ${n}`, detail: 'Empty', empty: true, act: () => { armed = ''; slotWhy = ''; save.keep(n); } });
+            ? { label: `Slot ${n}`, detail: slotLine(x), act: ask(`Save over slot ${n}? What it holds now (${slotLine(x)}) is lost.`, 'Save over it', () => { slotWhy = ''; save.keep(n); }) }
+            : { label: `Slot ${n}`, detail: 'Empty', empty: true, act: () => { slotWhy = ''; save.keep(n); } });
         }
         r.push(back);
         return r;
       }
       case 'load': {
         const r = slots.map((x) => ({
-          label: `Slot ${x.n}`, detail: armed === 'load' + x.n ? 'Enter again to load it' : armed === 'drop' + x.n ? 'Del again to delete it' : slotLine(x), slot: x.n,
-          act: twice('load' + x.n, `Load slot ${x.n}? You go back to when you saved it, and what came after is lost.`, () => { hide(); save.load(x.n); }),
+          label: `Slot ${x.n}`, detail: slotLine(x), slot: x.n,
+          act: ask(`Load slot ${x.n}? You go back to when you saved it, and what came after is lost.`, 'Load it', () => { hide(); save.load(x.n); }),
         }));
         autos.forEach((x, i) => r.push({
-          label: 'Autosave', group: i ? '' : 'Autosaves', detail: armed === 'loada' + x.n ? 'Enter again to load it' : slotLine(x),
-          act: twice('loada' + x.n, `Load the autosave from ${ago(x.at)}? You go back to then, and what came after is lost.`, () => { hide(); save.load(x.n, true); }),
+          label: 'Autosave', group: i ? '' : 'Autosaves', detail: slotLine(x),
+          act: ask(`Load the autosave from ${ago(x.at)}? You go back to then, and what came after is lost.`, 'Load it', () => { hide(); save.load(x.n, true); }),
         }));
         r.push(back);
         return r;
@@ -233,7 +245,10 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
     } else if (page === 'controls') {
       const t = el('div', 'mtext', panel);
       for (const [k, v] of KEYS) { const r = el('div', 'krow', t); el('span', 'kc', r, k); el('span', 'muted', r, v); }
-    } else if (page === 'main' && !atTitle()) el('p', 'mtext muted', panel, mainNote());
+    } else if (page === 'main' && !atTitle()) {
+      if (saidSaved) el('p', 'mtext mdone', panel, saidSaved);
+      el('p', 'mtext muted', panel, mainNote());
+    }
     else if (NOTES[page] && !(page === 'main' && atTitle())) el('p', 'mtext muted', panel, NOTES[page]);
     if ((page === 'save' || page === 'load') && slotWhy) el('p', 'mtext mwarn', panel, slotWhy);
     if (page === 'load' && !slots.length && !autos.length) el('p', 'mtext muted', panel, 'No saves yet. Save game keeps one.');
@@ -260,14 +275,26 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
         l.onclick = (e) => { e.stopPropagation(); sel = i; r.change(-1); sound('ui', { h: 21 }); render(); };
         rr.onclick = (e) => { e.stopPropagation(); sel = i; r.change(1); sound('ui', { h: 27 }); render(); };
       }
-      row.onpointerenter = (e) => { if (e.pointerType === 'mouse' && sel !== i) { sel = i; if (armed) { armed = ''; slotWhy = ''; } render(); } };
+      row.onpointerenter = (e) => { if (e.pointerType === 'mouse' && sel !== i) { sel = i; render(); } };
       row.onclick = () => { sel = i; if (r.dim) { sound('error'); return; } if (r.act) r.act(); else r.change(1); sound('ui', { h: 30 }); if (open) render(); };
     });
+    root.querySelector('.mask')?.remove();
+    if (asking) {
+      const mask = el('div', 'mask', root);
+      mask.onpointerdown = (e) => { if (e.target === mask) { e.stopPropagation(); answer(false); } };
+      const box = el('div', 'plate', mask);
+      el('p', 'mtext', box, asking.text);
+      const btns = el('div', 'mbtns', box);
+      const no = el('button', 'btn' + (asking.sel === 0 ? ' sel' : ''), btns, 'No');
+      const yes = el('button', 'btn' + (asking.sel === 1 ? ' sel' : ''), btns, asking.yes);
+      no.onclick = (e) => { e.stopPropagation(); answer(false); };
+      yes.onclick = (e) => { e.stopPropagation(); answer(true); };
+    }
   }
 
   function show() {
     if (open) return;
-    open = true; page = 'main'; sel = 0; armed = ''; slotWhy = '';
+    open = true; page = 'main'; sel = 0; asking = null; slotWhy = ''; saidSaved = '';
     if (!atTitle() && save.kept()) save.list();
     input.pause(true);
     document.activeElement?.blur?.();
@@ -278,6 +305,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   function hide() {
     if (!open) return;
     open = false;
+    asking = null; root.querySelector('.mask')?.remove();
     input.pause(false);
     root.classList.remove('on');
     sound('close');
@@ -295,15 +323,24 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
       return;
     }
     e.stopImmediatePropagation(); // the title's screens behind it do not hear the keys
-    const list = rows(), r = list[sel];
     const c = e.code;
+    if (asking) {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (c === 'Escape' || c === 'Backspace' || c === 'KeyN') answer(false);
+      else if (c === 'KeyY') answer(true);
+      else if (c === 'Enter' || c === 'Space' || c === 'KeyE') answer(asking.sel === 1);
+      else if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Tab'].includes(c)) { asking.sel ^= 1; sound('ui', { h: 24 }); render(); }
+      return;
+    }
+    const list = rows(), r = list[sel];
     if (c === 'Escape' || c === 'Backspace') { e.preventDefault(); if (e.repeat) return; if (page !== 'main') go(parent())(); else hide(); return; }
     if (c === 'Delete' && r?.slot && !e.repeat) { e.preventDefault(); dropArmed(r.slot); render(); return; }
     if (c === 'KeyF' && !e.repeat) { setFullscreen(!isFullscreen()); return; }
     let d = 0;
     if (c === 'ArrowDown' || c === 'KeyS') d = 1;
     if (c === 'ArrowUp' || c === 'KeyW') d = -1;
-    if (d) { e.preventDefault(); armed = ''; if (page === 'save' || page === 'load') slotWhy = ''; sel = (sel + d + list.length) % list.length; sound('ui', { h: 24 }); render(); return; }
+    if (d) { e.preventDefault(); if (page === 'save' || page === 'load') slotWhy = ''; sel = (sel + d + list.length) % list.length; sound('ui', { h: 24 }); render(); return; }
     if (r?.change && (c === 'ArrowRight' || c === 'KeyD')) { e.preventDefault(); r.change(1); sound('ui', { h: 27 }); render(); return; }
     if (r?.change && (c === 'ArrowLeft' || c === 'KeyA')) { e.preventDefault(); r.change(-1); sound('ui', { h: 21 }); render(); return; }
     if (r?.dim && !e.repeat && (c === 'Enter' || c === 'Space' || c === 'KeyE')) { e.preventDefault(); sound('error'); return; }
@@ -319,15 +356,14 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   });
 
   function dropArmed(n) {
-    if (armed === 'drop' + n) { armed = ''; slotWhy = ''; save.drop(n); return; }
-    armed = 'drop' + n; slotWhy = `Delete slot ${n} for good? Press Del or × again.`;
+    ask(`Delete slot ${n} for good? It cannot be brought back.`, 'Delete it', () => { slotWhy = ''; save.drop(n); })();
   }
   // The worker's answer about this character's saves.
   function setSlots(d) {
     slots = d.slots || [];
     if (d.autos) autos = d.autos;
     if (d.why) slotWhy = d.why;
-    else if (d.saved) { slotWhy = ''; if (open && page === 'save') { page = 'main'; sel = 0; } }
+    else if (d.saved) { slotWhy = ''; if (open && page === 'save') { page = 'main'; sel = 0; saidSaved = `Saved in slot ${d.saved}.`; sound('recorded'); } }
     if (open) render();
   }
 

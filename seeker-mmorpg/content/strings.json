@@ -630,6 +630,27 @@
     "and": "and",
     "noWork": "Nobody has work for you",
     "noWorkWhy": "This is a gap in the story, not something you missed. Please report it.",
+    "stuckLastLine": "You finished {q}.",
+    "stuckNextLine": "Next is {q}, from {who}.",
+    "stuckClick": "Click for why, and to go on.",
+    "stuckLast": "Finished last",
+    "stuckNext": "Next",
+    "stuckNone": "Nothing yet",
+    "stuckEnd": "Nothing written yet comes after what you have done.",
+    "stuckWhy": {
+      "none": "Nothing holds it back. It should have been offered: this is a bug.",
+      "ship": "Offered once you have a ship of your own. You have none now.",
+      "bond": "Your spirit gives it once you are bonded to it.",
+      "level": "Your spirit gives it at class level {level}.",
+      "away": "Its giver is nowhere in the world you can see."
+    },
+    "stuckTake": "Begin it anyway",
+    "stuckTaken": "Begun",
+    "stuckCopy": "Copy report",
+    "stuckCopied": "Report copied.",
+    "stuckCopiedTook": "Report copied. It says you began the quest with this button.",
+    "stuckNoCopy": "Could not copy: select the report and copy it.",
+    "stuckClose": "Close",
     "mapKeys": [
       [
         "Click",

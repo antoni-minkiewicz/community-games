@@ -561,7 +561,7 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
         wayArrow = document.createElement('canvas'); wayText = document.createElement('i');
         w.append(wayArrow, wayText); d.append(w);
       }
-      if (q.q !== undefined && !q.done) d.onclick = () => onTrack?.(q.q);
+      if (q.click) { d.onclick = q.click; d.classList.add('ask'); } else if (q.q !== undefined && !q.done) d.onclick = () => onTrack?.(q.q);
       el.append(d);
     }
     $('quests').hidden = !list.length;

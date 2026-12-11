@@ -614,3 +614,32 @@ body.nohud #bearing { display: none; }
 .front[data-screen="saves"] .fleft { width: min(calc(var(--u) * 180), 60vw); }
 .front[data-screen="saves"] .mrow .ml { white-space: nowrap; }
 .front[data-screen="saves"] .mrow .mdet { overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------------------------------------------------------------- nobody has work (stuck.js) */
+#questList > div.ask { border-left-color: var(--dev); }
+#questList > div.ask span { color: var(--text); }
+.stuck { z-index: 7; }
+.stuck .plate { --edge: #6b6258; text-align: left; align-items: stretch; gap: calc(var(--u) * 4); width: min(94vw, calc(var(--u) * 190)); max-width: none; max-height: 92vh; overflow-y: auto; }
+.stuck .shead { margin: 0; font-weight: normal; color: var(--gold); letter-spacing: var(--t); text-transform: uppercase; }
+.stuck .muted { color: var(--muted); }
+.stuck .sfacts { display: flex; flex-direction: column; gap: calc(var(--u) * 3); }
+.stuck .srow { display: grid; grid-template-columns: calc(var(--u) * 40) 1fr auto; column-gap: calc(var(--u) * 4); align-items: start; }
+.stuck .srow b { font-weight: normal; color: var(--muted); }
+.stuck .srow small { grid-column: 2; font-size: inherit; color: var(--muted); }
+.stuck .srow .btn { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+.stuck .sdev { background: var(--dev); color: var(--dev-dark); text-shadow: none; }
+.stuck .sdev:disabled { opacity: 0.6; cursor: default; }
+.stuck .sreport { width: 100%; resize: vertical; font-size: 0.85em; white-space: pre-wrap; }
+.stuck .sfoot { display: flex; gap: calc(var(--u) * 3); align-items: center; justify-content: flex-end; }
+.stuck .sfoot .muted { flex: 1; }
+
+/* ---------------------------------------------------------------- the sound button by the small map */
+#muteBtn svg { display: block; width: calc(var(--u) * 6); height: calc(var(--u) * 6); margin: 0 auto; shape-rendering: crispEdges; }
+#muteBtn.off { color: var(--dev); border-color: var(--dev); }
+
+/* ---------------------------------------------------------------- the menu's question (menu.js) */
+.menu .mask { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(4, 6, 10, 0.6); }
+.menu .mask .plate { --edge: var(--gold); width: min(90vw, calc(var(--u) * 130)); padding: calc(var(--u) * 6) calc(var(--u) * 8); display: flex; flex-direction: column; gap: calc(var(--u) * 5); }
+.menu .mask .mbtns { display: flex; gap: calc(var(--u) * 4); justify-content: flex-end; }
+.menu .mask .btn.sel { background: #3a3326; color: var(--gold); }
+.menu .mdone { color: var(--glow); }

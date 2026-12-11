@@ -14,7 +14,7 @@ import { createInput } from './input.js';
 import { createPanels } from './panels.js';
 import { createMe } from './me.js';
 import { createView } from './view.js';
-import { createMenu, loadSettings } from './menu.js';
+import { createMenu, loadSettings, keepSettings } from './menu.js';
 import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
 import { createBabble } from './audio/babble.js';
@@ -24,6 +24,7 @@ import { createNarration } from './narration.js';
 import { createTrail, nearestArea } from './trail.js';
 import { createAtlas, PLACES } from './atlas.js';
 import { createBearing } from './bearing.js';
+import { nextWork, createStuck } from './stuck.js';
 import { wantedOdds } from '../sim/systems/quest.js';
 import { isSeen } from '../sim/seen.js';
 import { angleDelta } from './gfx/ship/math.js';
@@ -157,6 +158,19 @@ async function boot() {
   // ---------------------------------------------------------------- the menu and its settings
   const settings = loadSettings();
   let helperWas; // the quest helper (arrow, beam, quest marks on the maps), to say when it changes
+  // The sound button by the small map: everything off and on again, kept with the settings
+  // (the menu's Sound page has it too).
+  const SPEAKER = '<path d="M1 3h2v2H1zM3 2h1v4H3zM4 1h1v6H4z"/>';
+  const WAVES = '<path d="M6 3h1v2H6zM7 1h1v1H7zM8 2h1v4H8zM7 6h1v1H7z"/>';
+  const CROSS = '<path d="M6 2h1v1H6zM8 2h1v1H8zM7 3h1v2H7zM6 5h1v1H6zM8 5h1v1H8z"/>';
+  function showMute(off) {
+    const b = $('muteBtn');
+    b.innerHTML = `<svg viewBox="0 0 9 8" fill="currentColor" aria-hidden="true">${SPEAKER}${off ? CROSS : WAVES}</svg>`;
+    b.classList.toggle('off', !!off);
+    b.title = off ? (ui.soundOn || 'Sound on') : (ui.soundOff || 'Mute');
+    b.setAttribute('aria-label', b.title);
+  }
+  $('muteBtn').onclick = (e) => { e.currentTarget.blur(); settings.mute = !settings.mute; keepSettings(settings); applySettings(settings); };
   const applySettings = (st) => {
     scene.settings({ pixels: st.pixels, hud: st.hud, cap: st.cap, fov: st.fov, giants: st.giants, sight: st.sight });
     $('world').style.filter = st.bright === 1 ? '' : `brightness(${st.bright})`;
@@ -166,7 +180,9 @@ async function boot() {
     $('fps').hidden = !st.fps;
     input.look = st.look;
     Object.assign(audio.vol, { master: st.master, music: st.music, sfx: st.sfx, ambience: st.ambience });
+    audio.muted = !!st.mute;
     audio.applyVolumes();
+    showMute(st.mute);
     babble.on = st.voices;
   };
   applySettings(settings);
@@ -472,15 +488,43 @@ async function boot() {
     return ui.workFrom.replace('{who}', who);
   }
   let saidHole = false;
+  // With nobody at all: what you finished last and what comes next (stuck.js), and a click opens
+  // the box that says why, begins the next quest anyway, and copies a report.
+  function stuckWork() {
+    const ents = [...view.ents.values()];
+    const w = nextWork({
+      content, stageOf, questDone, hasShip: !!fleet?.hasShip, cls: klass.cls, bonded: !!klass.bonded, level: myLevel(),
+      present: (kind) => !!trail.personAt(kind, ents),
+    });
+    w.done = questDone;
+    return w;
+  }
+  const giverOf = (q) => (content.quests[q].giver === SPIRIT ? fill('{Spirit}') : trailWords.npc(content.quests[q].giver));
+  const stuck = createStuck({
+    words: ui, content, input,
+    name: (q) => questStrings(q).name || content.quests[q].id,
+    giver: giverOf,
+    facts: () => [
+      `Character: ${playing?.name || '?'}, ${myClassText()?.name || 'no class'}, ${slotLabel() || 'level ?'}${me ? ` at tile ${(me.m.x / UNIT) | 0}, ${(me.m.y / UNIT) | 0}` : ''}`,
+      `Has a ship: ${fleet?.hasShip ? 'yes' : 'no'}; bonded: ${klass.bonded ? 'yes' : 'no'}; class level ${myLevel()}`,
+    ],
+    take: (q) => link.control({ t: 'dev', what: 'quest', q }),
+  });
   function workRow(leads) {
     if (!leads) return null;
     if (leads.length) return { q: WORK, name: ui.findWork, goal: workGoal(leads), on: followed() === WORK };
     if (playing?.mode !== 'story') return null; // a test or a level jump starts mid-story: nobody may have work, and that is no hole
+    const w = stuckWork();
     if (!saidHole) {
       saidHole = true;
       console.error('Seeker: on no quest and nobody offers one. Done:', content.quests.filter((_, q) => questDone(q)).map((x) => x.id).join(', '));
     }
-    return { name: ui.noWork, goal: ui.noWorkWhy };
+    const lines = [];
+    if (w.last >= 0) lines.push(ui.stuckLastLine.replace('{q}', questStrings(w.last).name || content.quests[w.last].id));
+    const n = w.next[0];
+    lines.push(n ? ui.stuckNextLine.replace('{q}', questStrings(n.q).name || content.quests[n.q].id).replace('{who}', giverOf(n.q)) : ui.stuckEnd);
+    lines.push(ui.stuckClick);
+    return { name: ui.noWork, goal: lines.join(' '), click: () => stuck.open(stuckWork()) };
   }
   function track(q) { tracked = q; refreshQuests(); }
   // The places worth flying to, for the bearing strip (bearing.js): the strip's named places
@@ -1389,7 +1433,7 @@ async function boot() {
   requestAnimationFrame(frame);
   await front.show(params);
 
-  if (params.has('debug')) window.game = { content, view, scene, fx, input, audio, menu, panels, settings, fleet, front, ask, tasks, atlas, trail, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }), go: (x, y) => link.control({ t: 'dev', what: 'go', x, y }) };
+  if (params.has('debug')) window.game = { content, view, scene, fx, input, audio, menu, panels, settings, fleet, front, ask, tasks, atlas, trail, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }), go: (x, y) => link.control({ t: 'dev', what: 'go', x, y }), stuck: () => stuck.open(stuckWork()) };
 }
 
 boot().catch((e) => {

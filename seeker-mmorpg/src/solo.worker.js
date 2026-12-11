@@ -10,7 +10,8 @@
 //   { t: 'rollGo', card }                      make the test character from a roll, replacing the last
 //   { t: 'play', id }                          load that world, start the host, join; answer 'playing'
 //   { t: 'fly', design, level }                a throwaway world aboard that ship; answer 'playing'
-//   { t: 'dev', what, ... }                    the Esc menu's Dev page: 'kit', 'ship' (design, level), 'wear' (part), 'go' (x, y in tiles)
+//   { t: 'dev', what, ... }                    the Esc menu's Dev page: 'kit', 'ship' (design, level), 'wear' (part), 'go' (x, y in tiles),
+//                                              'level', 'quest' (q: begin it, for a gap in the story)
 //   { t: 'menu' }                              save, stop the host; answer 'atMenu'
 //   { t: 'delete', id }                        remove a character and its world
 //   { t: 'export', id }                        answer 'export' with the file and its name
@@ -205,6 +206,7 @@ const handlers = {
     else if (d.what === 'wear') host.setWear(session.p, Number(d.part) || 0);
     else if (d.what === 'go') host.goTo(session.p, d.x, d.y);
     else if (d.what === 'level') host.levelUp(session.p);
+    else if (d.what === 'quest') host.startQuest(session.p, d.q | 0);
   },
   delete: async (d) => {
     const e = roster.chars.find((c) => c.id === d.id);

@@ -19,6 +19,7 @@ import { addItem } from '../sim/systems/pack.js';
 import { giveShips, spawnShip, setWear, devGo } from '../sim/systems/ship.js';
 import { addClassXp, classLevel } from '../sim/systems/class.js';
 import { classXpFor } from '../sim/content.js';
+import { acceptQuest, stageOf, questDone } from '../sim/systems/quest.js';
 
 export function createHost({ world, now = () => 0, tickMs = 250, recorder = null }) {
   const sessions = new Set();
@@ -112,6 +113,16 @@ export function createHost({ world, now = () => 0, tickMs = 250, recorder = null
       const need = classXpFor(classLevel(world, p) + 1) - world.players.cols.cxp[p];
       addClassXp(world, pending, p, need);
       host.dirty = true;
+    },
+    // The quest list's skip, for a gap in the story while it is being written: quest q begins
+    // as if its giver had offered it. False when it is under way already, or done and not repeated.
+    startQuest(p, q) {
+      const quest = world.content.quests[q];
+      if (!quest || quest.auto) return false;
+      if (stageOf(world, p, q) !== 0 && !(quest.repeat && questDone(world, p, q))) return false;
+      acceptQuest(world, pending, p, q, world.tick);
+      host.dirty = true;
+      return true;
     },
     setWear(p, part) {
       const ok = setWear(world, pending, p, part);
