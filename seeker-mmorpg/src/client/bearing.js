@@ -5,7 +5,11 @@
 // nearest place; its name and distance are written under the line, and the others' distances
 // under their marks. A line under that says whether the ship can land where it is.
 //
-// set(null) hides it; set({ marks: [{ bearing, dist, label, lead, gold, seen }], land })
+// The compass points ride the line too, so the strip and the map (north up) agree: N, E, S, W
+// written over it, a small tick for the points between.
+//
+// set(null) hides it; set({ marks: [{ bearing, dist, label, lead, gold, seen }], land, cards })
+//   cards: [{ bearing, label }] the compass points ('' for a tick alone)
 //   bearing: radians from the nose, positive to the left; dist: meters; land: text or ''
 
 const WIDE = 1.2; // radians from the middle to either end
@@ -19,6 +23,7 @@ export function createBearing() {
   root.append(line, label, land);
   document.body.append(root);
   const pool = []; // [{ mark, dist }]
+  const cardPool = []; // the compass points, <u>
   const at = (b) => (1 - (0.5 + Math.max(-1, Math.min(1, b / WIDE)) * 0.5)) * 100;
   const far = (d) => (d >= 1000 ? `${(d / 1000).toFixed(d >= 10000 ? 0 : 1)} km` : `${Math.round(d / 10) * 10} m`);
   let on = false;
@@ -32,6 +37,16 @@ export function createBearing() {
         line.append(mark, dist);
         pool.push({ mark, dist });
       }
+      const cards = (s.cards || []).filter((c) => Math.abs(c.bearing) <= WIDE);
+      while (cardPool.length < cards.length) { const u = document.createElement('u'); line.prepend(u); cardPool.push(u); }
+      cardPool.forEach((u, i) => {
+        const c = cards[i];
+        u.hidden = !c;
+        if (!c) return;
+        u.style.left = at(c.bearing) + '%';
+        if (u.textContent !== c.label) u.textContent = c.label;
+        u.className = c.label ? '' : 'tick';
+      });
       const lead = s.marks.find((m) => m.lead);
       const taken = [];
       // the lead first, so its number is the one kept where two would overlap

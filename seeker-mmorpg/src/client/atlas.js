@@ -9,7 +9,12 @@
 // in as you walk (sim/seen.js); a place's name shows once you have seen it. On the large map a click sets your own mark, which the arrow
 // then follows; a click on a quest's place follows that quest.
 //
-// update(state) each frame with { x, y, yaw, ents, quests, tracked, givers, mark }; setSeen(text)
+// In the air the small map has its own zooms, far out (1/8 of a pixel a tile and nearer), the
+// way ahead is dotted from you, the north is marked, the places are marked as you have seen
+// them, and the large map opens far out and follows the ship until you drag it. Under the small
+// map a line says where you are: by a place, or how far and which way from the nearest.
+//
+// update(state) each frame with { x, y, yaw, ents, quests, tracked, givers, mark, flying }; setSeen(text)
 // with what the host says you have seen (S.SEEN), resetSeen() for another character:
 //   quests: [{ q, name, goal, target, done }]   tracked: a quest, or -1 for your mark
 //   givers: [{ x, y }] who has a quest for you    mark: [x, y] or null
@@ -58,11 +63,13 @@ export const PLACES = [
   ['hut.door', 'The last hut'], ['fogtop.cairn', 'The fog top'], ['watch.gate', 'The Watch'],
 ];
 
-export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen }) {
+export function createAtlas({ content, heightAt, words, tileM = 1.5, onTrack, onMark, onOpen }) {
   const $ = (id) => document.getElementById(id);
   const map = content.map, W = map.w, H = map.h;
   const legend = content.raw.legend;
-  let state = { x: W / 2, y: H / 2, yaw: 0, ents: [], quests: [], tracked: -1, givers: [], mark: null };
+  let state = { x: W / 2, y: H / 2, yaw: 0, ents: [], quests: [], tracked: -1, givers: [], mark: null, flying: false };
+  // The places named on the maps: a mark each (words.places may give other names), in tiles.
+  const places = (words.places || PLACES).filter(([m]) => map.marks?.[m]).map(([m, name]) => ({ name, x: map.marks[m][0] + 0.5, y: map.marks[m][1] + 0.5 }));
 
   // ---------------------------------------------------------------- the ground, baked
   // The map is never drawn whole (the land's strip is 2 000 x 6 000 tiles): it is baked a chunk
@@ -279,6 +286,8 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
   const DIAMOND = ['...#...', '..#o#..', '.#ooo#.', '#ooooo#', '.#ooo#.', '..#o#..', '...#...'];
   const BANG = ['###', '#o#', '#o#', '#o#', '###', '#o#', '###'];
   const PIN = ['.#####.', '#ooooo#', '#ooooo#', '.#ooo#.', '..#o#..', '...#...'];
+  const PLACE = ['.###.', '#ooo#', '#o#o#', '#ooo#', '.###.'];
+  const NORTH = ['######', '#o##o#', '#oo#o#', '#o#oo#', '#o##o#', '######'];
   function sprite(g, rows, x, y, fill, edge = DARK) {
     const x0 = Math.round(x) - (rows[0].length >> 1), y0 = Math.round(y) - (rows.length >> 1);
     rows.forEach((row, j) => [...row].forEach((ch, i) => {
@@ -339,28 +348,58 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
       if (!t || t === tracked || t.areas || q.done) continue;
       const [x, y] = at(t.x, t.y); sprite(g, DIAMOND, x, y, GOLD);
     }
+    // the places you have seen
+    for (const p of places) if (seenAt(p.x, p.y)) { const [x, y] = at(p.x, p.y); sprite(g, PLACE, x, y, '#cfc8b2'); }
     if (state.mark) { const [x, y] = at(state.mark[0], state.mark[1]); sprite(g, PIN, x, y - 2, tracked?.name === words.mark ? GLOW2 : GLOW); }
     if (tracked && !tracked.areas && tracked.name !== words.mark) {
       const [x, y] = at(tracked.x, tracked.y);
       sprite(g, DIAMOND, x, y, Math.floor(performance.now() / 500) % 2 ? GOLD_HI : GOLD);
     }
-    // you, last
+    // you, last; in the air, the way ahead dotted, fading
     const [x, y] = at(state.x, state.y);
+    if (state.flying) {
+      const h = state.yaw - Math.PI, fx = Math.sin(h), fy = Math.cos(h), len = big ? 90 : MINI * 0.75;
+      g.fillStyle = GLOW2;
+      for (let s = 6; s < len; s += 3) {
+        g.globalAlpha = 0.85 * (1 - s / len);
+        g.fillRect(Math.round(x + fx * s), Math.round(y + fy * s), 1, 1);
+      }
+      g.globalAlpha = 1;
+    }
     arrow(g, x, y, -state.yaw, big ? 4 : 3, '#ffffff');
   }
 
   // ---------------------------------------------------------------- the small map
   const mini = $('mini'), mg = mini.getContext('2d');
   mini.width = MINI; mini.height = MINI;
-  let zoomI = Number(localStorage.getItem('seeker-mmorpg-minizoom') ?? 1);
-  if (!(zoomI >= 0 && zoomI < MINI_ZOOM.length)) zoomI = 1;
+  // on foot and in the air, each its own zoom, kept
+  const MINI_AIR = land ? [1 / 8, 1 / 4, 1 / 2, 1] : [1 / 2, 1, 2];
+  const zoomOf = (key, list, d) => { const i = Number(localStorage.getItem(key) ?? d); return i >= 0 && i < list.length ? i : d; };
+  let zoomI = zoomOf('seeker-mmorpg-minizoom', MINI_ZOOM, 1), zoomA = zoomOf('seeker-mmorpg-minizoom-air', MINI_AIR, 0);
   const zoomMini = (d) => {
-    zoomI = Math.max(0, Math.min(MINI_ZOOM.length - 1, zoomI + d));
-    localStorage.setItem('seeker-mmorpg-minizoom', zoomI);
+    if (state.flying) { zoomA = Math.max(0, Math.min(MINI_AIR.length - 1, zoomA + d)); localStorage.setItem('seeker-mmorpg-minizoom-air', zoomA); }
+    else { zoomI = Math.max(0, Math.min(MINI_ZOOM.length - 1, zoomI + d)); localStorage.setItem('seeker-mmorpg-minizoom', zoomI); }
     drawMini();
   };
+  // Where you are, in words: by a place you have seen, or how far and which way from the nearest.
+  const far = (m) => (m >= 1000 ? `${(m / 1000).toFixed(m >= 10000 ? 0 : 1)} km` : `${Math.round(m / 10) * 10} m`);
+  function whereText() {
+    let best = null, bd = Infinity;
+    for (const p of places) {
+      if (!seenAt(p.x, p.y)) continue;
+      const d = Math.hypot(p.x - state.x, p.y - state.y);
+      if (d < bd) { bd = d; best = p; }
+    }
+    if (!best || !words.where) return '';
+    const m = bd * tileM;
+    if (m < 90) return words.where.at.replace('{place}', best.name);
+    // the way from the place to you, north up the map
+    const a = Math.atan2(state.x - best.x, -(state.y - best.y)), dir = words.where.compass[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+    return words.where.from.replace('{d}', far(m)).replace('{dir}', dir).replace('{place}', best.name.replace(/^The /, 'the '));
+  }
+  const whereEl = $('miniWhere');
   function drawMini() {
-    const k = MINI_ZOOM[zoomI], g = mg;
+    const k = state.flying ? MINI_AIR[zoomA] : MINI_ZOOM[zoomI], g = mg;
     g.imageSmoothingEnabled = false;
     g.fillStyle = DARK; g.fillRect(0, 0, MINI, MINI);
     const ox = Math.round(MINI / 2 - state.x * k), oy = Math.round(MINI / 2 - state.y * k);
@@ -376,6 +415,9 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
         arrow(g, MINI / 2 + dx * s, MINI / 2 + dy * s, Math.atan2(dx, -dy), 3, t.name === words.mark ? GLOW2 : GOLD_HI);
       }
     }
+    // the north, at the top
+    sprite(g, NORTH, MINI / 2, 3, '#e8e4d6');
+    if (whereEl) { const w = whereText(); if (whereEl.textContent !== w) whereEl.textContent = w; }
   }
   mini.addEventListener('click', () => open());
   mini.addEventListener('wheel', (e) => { e.preventDefault(); zoomMini(e.deltaY < 0 ? 1 : -1); }, { passive: false });
@@ -384,8 +426,6 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
   $('miniKey').hidden = !!words.touch; $('miniWord').textContent = words.map;
   $('miniOpen').onclick = () => open();
 
-  // The places named on the large map: a mark each (words.places may give other names).
-  const places = words.places || PLACES;
 
   // ---------------------------------------------------------------- the large map
   const box = $('atlas'), big = $('atlasMap'), bg = big.getContext('2d'), wrap = $('atlasWrap'), tags = $('atlasTags'), side = $('atlasQuests');
@@ -410,6 +450,7 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
   const ZOOMS = (land ? [1 / 16, 1 / 8, 1 / 4] : []).concat([1 / 2, 1, 2, 3, 4, 6, 8]);
   const zoomStep = (k, d) => ZOOMS[Math.max(ZOOMS.indexOf(fit), Math.min(ZOOMS.length - 1, ZOOMS.indexOf(k) + d))];
   let view = { x: W / 2, y: H / 2, k: 3 }, fit = 3, isOpen = false, drag = null, hover = null, pending = false;
+  let follow = false; // in the air the view keeps the ship in the middle, until dragged
   const unit = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 3;
   function size() {
     const u = unit();
@@ -424,7 +465,9 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
     isOpen = true; box.hidden = false;
     size();
     // a small map opens a step past whole; the land opens on the country round you
-    view = { x: state.x, y: state.y, k: land ? Math.max(fit, 2) : zoomStep(fit, 1) };
+    // in the air, far out, following the ship
+    follow = !!state.flying;
+    view = { x: state.x, y: state.y, k: state.flying ? (land ? Math.max(fit, 1 / 4) : fit) : land ? Math.max(fit, 2) : zoomStep(fit, 1) };
     clampView(); drawBig(); drawSide();
     onOpen?.(true);
   }
@@ -460,7 +503,7 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
       list.push(['npc', e.name, e.rx, e.ry]);
     }
     // the strip's places, by their marks, once the map is far enough out to want them
-    if (k <= 1) for (const [m, name] of places) if (map.marks?.[m] && seenAt(map.marks[m][0] + 0.5, map.marks[m][1] + 0.5)) list.push(['place', name, map.marks[m][0] + 0.5, map.marks[m][1] + 0.5]);
+    if (k <= 1) for (const p of places) if (seenAt(p.x, p.y)) list.push(['place', p.name, p.x, p.y - 1 / k]);
     if (tracked) list.unshift(['goal', tracked.name, tracked.x, tracked.y]);
     if (hover) list.unshift(['hover', hover.name, hover.x, hover.y]);
     const key = list.map((t) => t.join(',')).join('|') + ox + ',' + oy + ',' + k + ',' + seen.count;
@@ -541,7 +584,7 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
       const u = big.getBoundingClientRect().width / big.width;
       const dx = (e.clientX - drag.x) / u / view.k, dy = (e.clientY - drag.y) / u / view.k;
       if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) drag.moved = true;
-      if (drag.moved) { view.x = drag.vx - dx; view.y = drag.vy - dy; clampView(); drawBig(); }
+      if (drag.moved) { follow = false; view.x = drag.vx - dx; view.y = drag.vy - dy; clampView(); drawBig(); }
       return;
     }
     const h = under(toTile(e));
@@ -572,7 +615,7 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
   }, { passive: false });
   $('atlasClose').onclick = close;
   $('atlasHere').textContent = words.here;
-  $('atlasHere').onclick = () => { view.x = state.x; view.y = state.y; clampView(); drawBig(); };
+  $('atlasHere').onclick = () => { follow = !!state.flying; view.x = state.x; view.y = state.y; clampView(); drawBig(); };
   box.addEventListener('pointerdown', (e) => { if (e.target === box) close(); });
   window.addEventListener('resize', () => { if (isOpen) { size(); view.k = Math.max(fit, view.k); clampView(); drawBig(); } });
   const keysEl = $('atlasKeys');
@@ -584,6 +627,7 @@ export function createAtlas({ content, heightAt, words, onTrack, onMark, onOpen 
       state = s;
       markSeen(seen, s.x, s.y, sightAt(map, s.x, s.y));
       if (frames++ % 6 === 0) drawMini();
+      if (isOpen && follow) { view.x = state.x; view.y = state.y; clampView(); }
       if (isOpen && (frames % 2 === 0 || pending)) { drawBig(); drawSide(); }
     },
     // what the host has kept of what you have seen (S.SEEN), joined to your own

@@ -60,6 +60,8 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #side { position: fixed; top: calc(var(--gap) + var(--st)); right: calc(var(--gap) + var(--sr)); display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 2); }
 .map { padding: calc(var(--u) * 2); }
 #mini { width: calc(var(--u) * 60); height: calc(var(--u) * 60); image-rendering: pixelated; display: block; cursor: zoom-in; }
+#miniWhere { width: calc(var(--u) * 60); margin-top: var(--u); color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#miniWhere:empty { display: none; }
 #miniFoot { display: flex; justify-content: space-between; align-items: center; gap: calc(var(--u) * 2); margin-top: var(--u); width: calc(var(--u) * 60); }
 #miniOpen { display: flex; align-items: center; height: calc(var(--u) * 10); padding: 0 calc(var(--u) * 2) 0 0; }
 #miniOpen .kc { margin-right: calc(var(--u) * 2); }
@@ -360,6 +362,7 @@ body.nohud #menuBtn { opacity: 0.4; }
   #jump { display: block; position: fixed; right: calc(var(--gap) + var(--sr)); bottom: calc(var(--gap) + var(--sb) + var(--u) * 20); padding: calc(var(--u) * 3) calc(var(--u) * 6); }
   body.pack-open #jump { display: none; }
   #mini { width: calc(var(--u) * 32); height: calc(var(--u) * 32); }
+  #miniWhere { width: calc(var(--u) * 32); }
   #menuBtn { padding: calc(var(--u) * 2) calc(var(--u) * 5); }
   .menu .mrow { padding: calc(var(--u) * 1.5) 0; }
   .menu .arr { padding: var(--u) calc(var(--u) * 6); }
@@ -547,6 +550,8 @@ button.pclose { min-width: calc(var(--u) * 8); height: calc(var(--u) * 8); line-
 #bearing i.lead { width: calc(var(--u) * 5); height: calc(var(--u) * 5); margin-left: calc(var(--u) * -2.5); bottom: calc(var(--u) * -3); background: var(--glow2); box-shadow: 0 0 calc(var(--u) * 4) var(--glow); opacity: 1; animation: bearbeat 0.667s steps(2) infinite; }
 #bearing i.gold { background: var(--gold); box-shadow: 0 0 calc(var(--u) * 4) var(--gold); }
 #bearing i.edge { opacity: 0.4; box-shadow: none; animation: none; }
+#bearing u { position: absolute; bottom: calc(var(--u) * 10); transform: translateX(-50%); text-decoration: none; color: rgba(240, 242, 232, 0.75); }
+#bearing u.tick { bottom: 0; width: var(--u); height: calc(var(--u) * 2); margin-left: calc(var(--u) * -0.5); transform: none; background: rgba(240, 242, 232, 0.35); }
 #bearing b { position: absolute; bottom: calc(var(--u) * 3); transform: translateX(-50%); font-weight: normal; color: var(--muted); white-space: nowrap; }
 #bearing .blabel { margin-top: calc(var(--u) * 4); text-align: center; color: var(--glow2); letter-spacing: var(--t); text-transform: uppercase; white-space: nowrap; }
 #bearing .blabel.gold { color: var(--gold); }

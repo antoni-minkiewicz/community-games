@@ -405,8 +405,9 @@ async function boot() {
     words: {
       map: ui.map, place: strings.place, touch, close: ui.close, here: ui.mapHere, mark: ui.yourMark, markHelp: ui.markHelp,
       noQuests: ui.noQuests, quests: ui.quests, keys: touch ? ui.mapKeysTouch : ui.mapKeys, legend: ui.mapLegend,
-      node: (kind) => trailWords.node(kind),
+      node: (kind) => trailWords.node(kind), where: ui.mapWhere,
     },
+    tileM: scene.M,
     onTrack: track,
     onMark: (p) => { mark = p; tracked = p ? -1 : tracked === -1 ? null : tracked; refreshQuests(); },
   });
@@ -1161,7 +1162,7 @@ async function boot() {
       const quests = help ? tm.quests : tm.quests.map((q) => ({ ...q, target: null }));
       // in the air, the maps follow the ship (a heading of 0 faces +z; the maps' yaw is the camera's)
       const air = fleet.air;
-      atlas.update({ x: air ? air.x : px, y: air ? air.y : pz, yaw: air ? air.heading + Math.PI : input.yaw, ents: tm.ents, quests, tracked: f ?? -2, givers: help ? tm.givers : [], mark });
+      atlas.update({ x: air ? air.x : px, y: air ? air.y : pz, yaw: air ? air.heading + Math.PI : input.yaw, ents: tm.ents, quests, tracked: f ?? -2, givers: help ? tm.givers : [], mark, flying: !!air });
       const goal = f === -1 ? { x: mark[0], y: mark[1], name: ui.yourMark } : quests.find((q) => q.q === f)?.target;
       flyStrip(air, goal, f, now);
       scene.beacon(goal && !goal.areas && !klass.trial ? goal.x : null, goal ? goal.y : 0);
@@ -1198,7 +1199,9 @@ async function boot() {
       marks.push(lead);
     } else if (marks.length) (marks.find((m) => !m.seen) || marks[0]).lead = true;
     const land = landing === null ? ui.landNone : landing < 6 ? ui.landHere : ui.landNear.replace('{d}', Math.round(landing / 5) * 5);
-    bearing.set({ marks, land });
+    // the compass points: north is up the map (-y), east +x
+    const cards = ui.mapWhere.compass.map((label, i) => ({ bearing: angleDelta(air.heading, Math.atan2(Math.sin(i * Math.PI / 4), -Math.cos(i * Math.PI / 4))), label: i % 2 ? '' : label }));
+    bearing.set({ marks, land, cards });
   }
   requestAnimationFrame(frame);
   await front.show(params);

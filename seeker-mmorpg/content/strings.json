@@ -551,6 +551,11 @@
     },
     "map": "Map",
     "mapHere": "Where I am",
+    "mapWhere": {
+      "at": "By {place}",
+      "from": "{d} {dir} of {place}",
+      "compass": ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+    },
     "here": "here",
     "vat": "The vat",
     "yourMark": "Your mark",

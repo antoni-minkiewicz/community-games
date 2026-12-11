@@ -22,6 +22,7 @@ import { createTerrain } from './terrain.js';
 import { createPerf } from './perf.js';
 import { createHorizon, GIANTS } from './horizon.js';
 import { setFogTop } from './fog.js';
+import { createStudio, STUDIO_Y } from './studio.js';
 
 const UP = new THREE.Vector3(0, 1, 0); // the camera's up, put back by look() and the menu view
 
@@ -315,7 +316,46 @@ export function createScene(canvas, content) {
     f.rig.material.uniforms.uFlash.value = kh >= 0 && kh < 0.4 ? 0.6 : 0;
     f.rig.apply(o, STEP / 1000);
   }
-  function drop(f) { scene.remove(f.g); f.mat?.dispose(); }
+  function drop(f) { f.g.removeFromParent(); f.mat?.dispose(); }
+
+  // ------------------------------------------------------------ the character menus' room
+  // (gfx/studio.js) A figure is moved into it; while it is on, the world is not drawn at all.
+  const room = createStudio();
+  let inRoom = false;
+  const roomAt = new THREE.Vector3();
+  const studio = {
+    on(v) { inRoom = !!v; },
+    get isOn() { return inRoom; },
+    take(f) { room.scene.add(f.g); },
+    light(hex) { room.setLight(hex); },
+    // the figure on its stone, facing `face`
+    pose(f, face, time, dt) {
+      pose(f, 0, 0, face, 0, false, time, dt);
+      f.g.position.set(0, STUDIO_Y + room.top, 0);
+    },
+    // the camera about the figure: yaw and pitch as aim() takes them, dist in metres; side
+    // slides what it looks at sideways (metres), so the figure stands off the middle
+    aim(yaw, pitch, dist, side = 0) {
+      const cp = Math.cos(pitch), sy = Math.sin(yaw), cy = Math.cos(yaw);
+      const ty = STUDIO_Y + room.top + 1.0, ox = cy * side, oz = -sy * side;
+      camera.up.copy(UP);
+      if (camera.fov !== menuFov) { camera.fov = menuFov; camera.updateProjectionMatrix(); }
+      camera.position.set(ox + sy * cp * dist, ty + Math.sin(pitch) * dist, oz + cy * cp * dist);
+      camera.lookAt(roomAt.set(ox, ty, oz));
+    },
+  };
+  function renderRoom(time, dt) {
+    U.uCamPos.value.copy(camera.position);
+    U.uExposure.value = EXPOSURE;
+    // one light, the spirit's, high and to the front; no fires here
+    for (let i = 0; i < MAX_LIGHTS; i++) U.uPointPos.value[i].set(0, -999, 0, 0);
+    U.uPointPos.value[0].set(camera.position.x * 0.5, STUDIO_Y + 2.6, camera.position.z * 0.5, 12);
+    U.uPointColor.value[0].copy(room.light).multiplyScalar(1.1);
+    perf.begin(camera);
+    pixel.render(room.scene, camera);
+    perf.end(dt, pixel.width + ' x ' + pixel.height);
+    pixel.adapt(dt, time);
+  }
 
   // ------------------------------------------------------------ things on the ground
   const gemGeom = new THREE.OctahedronGeometry(0.2, 0);
@@ -380,6 +420,7 @@ export function createScene(canvas, content) {
     const dt = lastTime ? time - lastTime : 16;
     lastTime = time;
     U.uTime.value = time / 1000;
+    if (inRoom) { renderRoom(time, dt); return; }
     U.uCamPos.value.copy(camera.position);
     // high over the land (flying), the picture is lifted a little more, eased in and out
     const above = camera.position.y - groundY(camera.position.x / M, camera.position.z / M);
@@ -436,5 +477,5 @@ export function createScene(canvas, content) {
     back.scene.add(horizonMesh);
   }
   const isCritter = (look) => !!CRITTERS[look];
-  return { terrain, groundY, setNode, mark, beacon, spiritLight, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, horizon, three: scene, camera, M };
+  return { terrain, groundY, setNode, mark, beacon, spiritLight, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, horizon, studio, three: scene, camera, M };
 }

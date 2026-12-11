@@ -1,6 +1,8 @@
 // The way in: the title, the Story character list, making a character, the Test roll
-// (plans/modes.md), and Fly: try any ship in a world kept nowhere. Drawn over the world itself at dusk, in the Esc menu's language (Low
-// Pass's rows: the chosen one gold and marked with a diamond, a value as ‹ value ›), on
+// (plans/modes.md), and Fly: try any ship in a world kept nowhere. The title and Fly are drawn
+// over the world itself at dusk; the character screens (the list, making one, Test, deleting)
+// are a room of their own, apart from the world (gfx/studio.js). All in the Esc menu's language
+// (Low Pass's rows: the chosen one gold and marked with a diamond, a value as ‹ value ›), on
 // plates at the interface pixel. The character stands in the middle of the screen and the
 // plates keep to the sides, so nothing covers it.
 //
@@ -60,14 +62,19 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
   const sound = (name, o) => { if (audio.ctx) audio.play(name, o); };
 
   // ---------------------------------------------------------------- the figure in the middle
+  // The character screens are a room apart from the world (gfx/studio.js); the title stands
+  // the last one played by the settlement's fire.
+  const ROOM = new Set(['list', 'create', 'test', 'delete']);
+  const inRoom = () => on && ROOM.has(screen);
   let fig = null, figKey = '';
   // look: as content/looks.json; cls: the class whose marks it carries, or null.
   function stand(look, cls = null) {
-    const key = look ? JSON.stringify(look) + cls : '';
+    const room = inRoom();
+    const key = look ? JSON.stringify(look) + cls + room : '';
     if (key === figKey) return;
     if (fig) { scene.drop(fig); fig = null; }
     figKey = key;
-    if (look) fig = scene.figure(true, look, cls);
+    if (look) { fig = scene.figure(true, look, cls); if (room) scene.studio.take(fig); }
   }
 
   // ---------------------------------------------------------------- the ship on the pad (Fly)
@@ -339,6 +346,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     // making one: the spirit looked at, or the one chosen, shows in the marks they carry
     const markOf = screen === 'create' ? (made.step === 0 ? list[sel]?.cls?.id : made.cls) : screen === 'test' ? test.card?.cls : chosen?.cls;
     stand(screen === 'create' ? made.look : screen === 'test' ? test.card?.look : chosen?.look || null, markOf || null);
+    scene.studio.light(markOf ? SPIRIT_LIGHT[markOf] : null);
     // Fly: the chosen ship on the pad
     if (screen === 'fly') showShip(flight.design);
     else showShip(null);
@@ -640,6 +648,14 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
   const eye = new THREE.Vector3(), at = new THREE.Vector3();
   const padYaw = Math.atan2(start[0] - padX, start[1] - padZ);
   function frame(now, dt) {
+    // making one: the figure turns slowly one way and back, so what is on its back shows
+    const turn = screen === 'create' && made.step <= 1 ? Math.sin(now / 2600) * 2.2 : 0;
+    scene.studio.on(inRoom());
+    if (inRoom()) {
+      scene.studio.aim(FACE, 0.12, 4.4);
+      if (fig) scene.studio.pose(fig, FACE + turn, now, dt);
+      return;
+    }
     const atPad = screen === 'fly';
     const close = screen !== 'title' && !atPad;
     const wantDist = atPad ? 34 : close ? 4.6 : 15, wantPitch = atPad ? 0.2 : close ? 0.1 : 0.3;
@@ -661,8 +677,6 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     } else scene.aim(focus[0], focus[1], yaw, pitch, dist, dt);
     if (model) { model.y = hover() + 0.6 * Math.sin(now / 1400); model.sync(now / 1000); }
     const [x, z] = start;
-    // making one: the figure turns slowly one way and back, so what is on its back shows
-    const turn = screen === 'create' && made.step <= 1 ? Math.sin(now / 2600) * 2.2 : 0;
     if (fig) scene.pose(fig, x, z, yaw + turn, 0, false, now, dt);
   }
 
@@ -702,6 +716,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       on = false;
       root.classList.remove('on');
       document.body.classList.remove('atfront');
+      scene.studio.on(false);
       stand(null);
       showShip(null);
     },
