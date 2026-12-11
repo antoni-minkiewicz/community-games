@@ -148,12 +148,27 @@ Apart from the saves in way 2, a repository suits:
    with the client. New content is a pull request.
 2. **Published lists.** Our world can push hiscores as a JSON file that is served for free.
 
-## A fourth way we are not planning: a room in the host's browser
+## A possible fourth way: a room in the host's browser
 
 The other community games connect browsers directly (Nostr to find each other, WebRTC to
-connect). The simulation could be hosted that way too, with nobody installing anything. It is
-left out because the world would live only while one tab is open, some networks refuse the
-connection, and it does not fit the repository save. The design allows adding it later.
+connect). The simulation could be hosted that way too: it runs in a worker in the host's tab,
+and guests install nothing and need no GitHub account.
+
+The repository save still works. The host's page talks to GitHub's API directly, with a token
+the host makes for that one repository and pastes into the page once. Only whoever hosts needs
+one. The lock is the same: GitHub refuses a save that is not based on the latest one.
+
+What is weaker than the runner over Tailscale:
+
+- The world lives only while the host's tab is open, and a closed tab cannot save on its way
+  out, so the checkpoints every few minutes are all there is.
+- Some networks refuse the direct connection, and players see each other's IP addresses.
+- A handful of players, not dozens.
+- The token sits in the browser's storage. If the game shares a web address with other pages
+  (as GitHub Pages project sites do), those pages could read it. This needs its own address or
+  a token that is asked for each session.
+
+Not decided. It is the only form of a friends' world that is static files only.
 
 ## Identity and trust
 
