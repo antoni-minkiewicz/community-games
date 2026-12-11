@@ -117,6 +117,27 @@ export function dropSlot(roster, id, n) {
   return e.slots.length < was;
 }
 
+// Autosaves: besides the world written as you play, a copy taken every AUTO_EVERY of play and
+// when you leave for the menu, kept under 'auto:<id>:<n>' and listed in the entry as
+// autos: [{ n, at, label }], newest first. Only the last MAX_AUTOS are kept: a new one takes
+// the place of the oldest.
+export const MAX_AUTOS = 5;
+export const AUTO_EVERY = 5 * 60 * 1000;
+export const autoKey = (entry, n) => `auto:${entry.id}:${n}`;
+export const autoKeys = (entry) => (entry.autos || []).map((x) => autoKey(entry, x.n));
+
+// Note a new autosave for a Story character. Returns its number, the key to write it under.
+export function pushAuto(roster, id, label = '', now = Date.now()) {
+  const e = roster.chars.find((c) => c.id === id);
+  if (!e || e.mode !== 'story') throw new Error('Only a Story character keeps saves.');
+  const autos = e.autos || (e.autos = []);
+  let n = 0;
+  for (let i = 1; i <= MAX_AUTOS && !n; i++) if (!autos.some((x) => x.n === i)) n = i;
+  if (!n) n = autos.reduce((a, b) => (b.at < a.at ? b : a)).n; // every one used: the oldest goes
+  e.autos = [{ n, at: now, label: String(label).slice(0, 60) }, ...autos.filter((x) => x.n !== n)].sort((a, b) => b.at - a.at);
+  return n;
+}
+
 export function remove(roster, id) {
   roster.chars = roster.chars.filter((c) => c.id !== id);
   if (roster.last === id) roster.last = null;

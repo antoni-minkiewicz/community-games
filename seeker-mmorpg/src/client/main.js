@@ -184,7 +184,7 @@ async function boot() {
       mode: () => playing?.mode || null,
       list: () => link.control({ t: 'slots' }),
       keep: (n) => link.control({ t: 'saveSlot', n, label: slotLabel() }),
-      load: (n) => link.control({ t: 'loadSlot', id: playing.id, n }),
+      load: (n, auto = false) => link.control({ t: 'loadSlot', id: playing.id, n, auto }),
       drop: (n) => link.control({ t: 'dropSlot', id: playing.id, n }),
     },
     toTitle: () => { $('trouble').hidden = true; link.control({ t: 'menu' }); },
@@ -203,6 +203,8 @@ async function boot() {
     const lv = $('xpLvl').textContent.trim(), where = $('miniWhere').textContent.trim();
     return [lv && `Level ${lv}`, where].filter(Boolean).join(' · ');
   }
+  // the worker labels its autosaves with the same line, so it is told it now and then
+  setInterval(() => { if (playing?.mode === 'story') link.control({ t: 'here', label: slotLabel() }); }, 15000);
   if (touch) $('menuBtn').textContent = ui.menu;
   else panels.keys($('menuBtn'), [['Esc', ui.menu]]);
   $('menuBtn').onclick = () => menu.toggle();
@@ -898,7 +900,7 @@ async function boot() {
   link.onControl((d) => {
     if (d.t === 'playing') {
       playing = d.entry;
-      menu.slots({ slots: playing.slots || [] });
+      menu.slots({ slots: playing.slots || [], autos: playing.autos || [] });
       tasks.start(playing.mode === 'fly' ? null : playing.id);
       narration.start(playing.mode === 'fly' ? null : playing.id);
       front.hide();
@@ -946,7 +948,7 @@ async function boot() {
       settings: () => menu.show(),
       blocked: () => menu.open,
       exportChar: (id) => link.control({ t: 'export', id }),
-      loadSlot: (id, n) => link.control({ t: 'loadSlot', id, n }),
+      loadSlot: (id, n, auto = false) => link.control({ t: 'loadSlot', id, n, auto }),
       importFile,
     },
   });

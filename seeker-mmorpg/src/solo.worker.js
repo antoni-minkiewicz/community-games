@@ -21,11 +21,13 @@
 //   { t: 'loadSlot', id, n }                   save n becomes that character's world; from the title
 //                                              answer 'playing', while playing answer 'atMenu' with story: id
 //   { t: 'dropSlot', id, n }                   forget save n; answer 'list'
+//   { t: 'here', label }                       how the next autosave is labelled (level, place)
+//   loadSlot with auto: true loads autosave n instead (roster.js: autos)
 // To the page:
 //   { t: 'list', roster }  { t: 'created', id }  { t: 'playing', entry }  { t: 'atMenu' }
 //   { t: 'news', text }  { t: 'export', text, file }  { t: 'trouble', why, fatal }
 //   { t: 'saved', ok, fly }  after a save asked with reply: ok if it was kept; fly if nothing is kept here
-//   { t: 'slots', slots, saved (the slot just written, or 0), why (when it could not be) }
+//   { t: 'slots', slots, autos, saved (the slot just written, or 0), why (when it could not be) }
 
 import { loadContent } from './load-content.js';
 import { createWorld, fromSave, unpackSave, toSave, packSave } from './sim/index.js';
@@ -71,6 +73,7 @@ const put = (pairs, drop = []) => kv('readwrite', (s) => { for (const [k, v] of 
 
 let content = null, classes = null, roster = null;
 let host = null, session = null, entry = null, loop = 0, timer = 0;
+let autoAt = 0, hereLabel = ''; // when the last autosave was taken; the page's line for the next
 const early = [];
 const now = () => Date.now();
 
@@ -128,26 +131,35 @@ function run(e, world) {
     loop = setTimeout(tick, Math.max(0, due - performance.now()));
   };
   loop = setTimeout(tick, TICK_MS);
-  timer = setInterval(() => save(), 1000);
+  autoAt = now(); hereLabel = '';
+  timer = setInterval(() => save(false, now() - autoAt >= R.AUTO_EVERY), 1000);
 }
 
 async function stop() {
   if (!host) return;
   clearTimeout(loop); clearInterval(timer);
-  await save(true);
+  await save(true, now() - autoAt >= 60000); // leaving after a minute or more: an autosave too
   session?.close();
   host = null; session = null; entry = null;
 }
 
 let saving = null;
 // Answers whether the world is kept: true when it was written, or had nothing new to write.
-async function save(force = false) {
+// auto: a Story character's world is also kept as an autosave.
+async function save(force = false, auto = false) {
   if (!host || TEST || entry?.mode === 'fly') return false;
-  if (!host.dirty && !force) return true;
+  auto = auto && entry?.mode === 'story';
+  if (!host.dirty && !force && !auto) return true;
   if (saving) { const ok = await saving; if (!force) return ok; }
   const h = host, e = entry;
   saving = (async () => {
-    try { e.saved = now(); await put([['roster', roster], [R.worldKey(e), h.save()]]); return true; }
+    try {
+      e.saved = now();
+      const text = h.save(), pairs = [['roster', roster], [R.worldKey(e), text]];
+      if (auto) { autoAt = now(); pairs.push([R.autoKey(e, R.pushAuto(roster, e.id, hereLabel, autoAt)), text]); }
+      await put(pairs);
+      return true;
+    }
     catch (err) { postMessage({ t: 'trouble', why: 'The game could not be saved in this browser: ' + (err?.message || err) }); return false; }
   })();
   const ok = await saving;
@@ -198,12 +210,13 @@ const handlers = {
     const e = roster.chars.find((c) => c.id === d.id);
     if (!e) return;
     if (entry?.id === e.id) await stop();
-    const drop = [R.worldKey(e), ...R.slotKeys(e)];
+    const drop = [R.worldKey(e), ...R.slotKeys(e), ...R.autoKeys(e)];
     R.remove(roster, e.id);
     await put([['roster', roster]], drop);
     postMessage({ t: 'list', roster });
   },
-  slots: async () => postMessage({ t: 'slots', slots: entry?.slots || [], saved: 0 }),
+  slots: async () => postMessage({ t: 'slots', slots: entry?.slots || [], autos: entry?.autos || [], saved: 0 }),
+  here: async (d) => { hereLabel = String(d.label || ''); },
   saveSlot: async (d) => {
     if (!host || entry?.mode !== 'story' || TEST) { postMessage({ t: 'slots', slots: [], saved: 0, why: 'Nothing is kept here.' }); return; }
     const e = entry;
@@ -215,12 +228,12 @@ const handlers = {
     e.saved = now();
     // the world and the save written together with the list, so none disagrees with another
     await put([['roster', roster], [R.worldKey(e), text], [R.slotKey(e, n), text]]);
-    postMessage({ t: 'slots', slots: e.slots, saved: n });
+    postMessage({ t: 'slots', slots: e.slots, autos: e.autos || [], saved: n });
   },
   loadSlot: async (d) => {
     const e = roster.chars.find((c) => c.id === d.id);
-    if (!e || !e.slots?.some((x) => x.n === d.n)) throw new Error('That save is not here any more.');
-    const text = await get(R.slotKey(e, d.n));
+    if (!e || !(d.auto ? e.autos : e.slots)?.some((x) => x.n === d.n)) throw new Error('That save is not here any more.');
+    const text = await get(d.auto ? R.autoKey(e, d.n) : R.slotKey(e, d.n));
     if (!text) throw new Error('That save is not here any more.');
     check(text);
     const wasPlaying = !!host;
@@ -233,7 +246,7 @@ const handlers = {
     const e = roster.chars.find((c) => c.id === d.id);
     if (e && R.dropSlot(roster, e.id, d.n)) await put([['roster', roster]], [R.slotKey(e, d.n)]);
     postMessage({ t: 'list', roster });
-    if (entry?.id === e?.id) postMessage({ t: 'slots', slots: e.slots || [], saved: 0 });
+    if (entry?.id === e?.id) postMessage({ t: 'slots', slots: e.slots || [], autos: e.autos || [], saved: 0 });
   },
   export: async (d) => {
     const e = roster.chars.find((c) => c.id === (d.id ?? entry?.id));

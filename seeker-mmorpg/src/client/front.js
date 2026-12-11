@@ -140,6 +140,11 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
             detail: armed === 'load' + x.n ? 'Enter again to load it' : armed === 'drop' + x.n ? 'Del again to delete it' : [x.label, ago(x.at)].filter(Boolean).join(' · '),
             act: () => loadArmed(x.n),
           })),
+          ...(c.autos || []).map((x) => ({
+            label: 'Autosave', auto: x.n,
+            detail: armed === 'loada' + x.n ? 'Enter again to load it' : [x.label, ago(x.at)].filter(Boolean).join(' · '),
+            act: () => loadArmed(x.n, true),
+          })),
         ];
       }
       case 'guide': return GUIDE.map((g) => ({ label: g.title, guide: g, act: () => {} }));
@@ -351,7 +356,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       row.onpointerenter = (e) => { if (e.pointerType === 'mouse' && sel !== i) { sel = i; disarm(); draw(); } };
       row.onclick = () => { if (sel !== i && touch) { sel = i; disarm(); draw(); return; } sel = i; activate(r); };
     });
-    if (screen === 'saves') el('p', 'mtext muted', plate, savesOf.slots?.length ? 'Latest is where you left off: the game saves as you play. Slots are the saves you made in the Esc menu.' : 'No slots yet. In the world, Esc and Save game keeps one. Latest is where you left off.');
+    if (screen === 'saves') el('p', 'mtext muted', plate, (savesOf.slots?.length ? 'Latest is where you left off: the game saves as you play. Slots are the saves you made in the Esc menu.' : 'No slots yet. In the world, Esc and Save game keeps one. Latest is where you left off.') + (savesOf.autos?.length ? ' Autosaves are kept every five minutes and when you leave, the last five.' : ''));
     if (note) el('p', 'fnote', plate, note);
 
     drawSide(list[sel]);
@@ -573,13 +578,14 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       // the first button is what Enter does to the chosen row
       if (c) {
         b('Play', 'Enter', () => go(c));
-        b('Saves', 'L', () => openSaves(c), !c.slots?.length);
+        b('Saves', 'L', () => openSaves(c), !c.slots?.length && !c.autos?.length);
         b('Export', 'X', () => hooks.exportChar(c.id));
         b('Delete', 'Del', () => askDelete(c));
       } else if (r?.make) b('New character', 'Enter', newChar);
       b('Import', 'I', () => importInto('story'));
     } else if (screen === 'saves') {
       if (r?.slot) { b('Load', 'Enter', () => loadArmed(r.slot)); b('Delete save', 'Del', () => dropArmed(r.slot)); }
+      else if (r?.auto) b('Load', 'Enter', () => loadArmed(r.auto, true));
       else b('Play', 'Enter', () => go(savesOf));
     } else if (screen === 'delete') {
       const ok = doomText.trim().toLowerCase() === doomed.name.toLowerCase();
@@ -600,11 +606,13 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
   }
 
   function openSaves(c) { savesOf = c; open('saves'); }
-  function loadArmed(n) {
-    if (armed !== 'load' + n) { armed = 'load' + n; note = `Load slot ${n}? ${savesOf.name} goes back to then: what was done since is lost.`; draw(); return; }
+  function loadArmed(n, auto = false) {
+    const key = (auto ? 'loada' : 'load') + n;
+    const what = auto ? `the autosave from ${ago(savesOf.autos?.find((x) => x.n === n)?.at)}` : `slot ${n}`;
+    if (armed !== key) { armed = key; note = `Load ${what}? ${savesOf.name} goes back to then: what was done since is lost.`; draw(); return; }
     armed = ''; note = '';
     sound('open');
-    hooks.loadSlot(savesOf.id, n);
+    hooks.loadSlot(savesOf.id, n, auto);
   }
   async function dropArmed(n) {
     if (armed !== 'drop' + n) { armed = 'drop' + n; note = `Delete slot ${n} for good? Del again.`; draw(); return; }
@@ -676,7 +684,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (screen === 'saves') {
       if ((c === 'Delete' || c === 'Backspace') && r?.slot) dropArmed(r.slot);
     } else if (screen === 'list') {
-      if (c === 'KeyL' && r?.char?.slots?.length) openSaves(r.char);
+      if (c === 'KeyL' && (r?.char?.slots?.length || r?.char?.autos?.length)) openSaves(r.char);
       else if (c === 'KeyN' && storyChars(roster).length < MAX_CHARS) newChar();
       else if (c === 'KeyX' && r?.char) hooks.exportChar(r.char.id);
       else if (c === 'KeyI') importInto('story');

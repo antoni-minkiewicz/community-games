@@ -87,6 +87,21 @@ test('saves: a Story character keeps up to MAX_SLOTS, the first free one by defa
   assert.deepEqual(R.slotKeys(e).slice(0, 2), [`slot:${e.id}:1`, `slot:${e.id}:2`]);
 });
 
+test('autosaves: the last MAX_AUTOS are kept, newest first, a new one over the oldest', () => {
+  const r = R.emptyRoster();
+  const e = R.addStory(r, { name: 'Ash', cls: 'stone' }, 1);
+  for (let i = 1; i <= R.MAX_AUTOS; i++) assert.equal(R.pushAuto(r, e.id, 'Level ' + i, 100 * i), i);
+  assert.deepEqual(e.autos.map((x) => x.n), [5, 4, 3, 2, 1]);
+  assert.equal(R.pushAuto(r, e.id, 'later', 1000), 1, 'the oldest is taken over');
+  assert.equal(R.pushAuto(r, e.id, '', 1100), 2);
+  assert.equal(e.autos.length, R.MAX_AUTOS);
+  assert.deepEqual(e.autos.map((x) => x.at), [1100, 1000, 500, 400, 300]);
+  assert.equal(e.autos[1].label, 'later');
+  assert.deepEqual(R.autoKeys(e)[0], `auto:${e.id}:2`);
+  R.setTest(r, { name: 'T', cls: 'stone', look: {}, roll: '0000-0001' }, 2);
+  assert.throws(() => R.pushAuto(r, 'test', '', 3), /Only a Story character/);
+});
+
 test('saves: the test character keeps none', () => {
   const r = R.emptyRoster();
   R.setTest(r, { name: 'T', cls: 'stone', look: {}, roll: '0000-0001' }, 1);

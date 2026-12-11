@@ -67,7 +67,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   const panel = el('div', 'mpanel plate', root);
   let open = false, page = 'main', sel = 0;
   // the character's own saves, as the worker last told; armed: a row that asks for Enter again
-  let slots = [], slotWhy = '', armed = '';
+  let slots = [], autos = [], slotWhy = '', armed = '';
   const devPick = { ship: 0, level: 0, place: 0 };
   const UP_WORDS = ['None', '1', '2', 'Full'];
   root.addEventListener('pointerdown', (e) => { if (e.target === root) hide(); });
@@ -157,6 +157,10 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
           label: `Slot ${x.n}`, detail: armed === 'load' + x.n ? 'Enter again to load it' : armed === 'drop' + x.n ? 'Del again to delete it' : slotLine(x), slot: x.n,
           act: twice('load' + x.n, `Load slot ${x.n}? You go back to when you saved it, and what came after is lost.`, () => { hide(); save.load(x.n); }),
         }));
+        autos.forEach((x, i) => r.push({
+          label: 'Autosave', group: i ? '' : 'Autosaves', detail: armed === 'loada' + x.n ? 'Enter again to load it' : slotLine(x),
+          act: twice('loada' + x.n, `Load the autosave from ${ago(x.at)}? You go back to then, and what came after is lost.`, () => { hide(); save.load(x.n, true); }),
+        }));
         r.push(back);
         return r;
       }
@@ -174,7 +178,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
           { label: 'Resume', act: hide },
           ...(kept ? [
             { label: 'Save game', detail: slots.length ? `${slots.length} of ${MAX_SLOTS} slots` : '', act: go('save') },
-            { label: 'Load game', detail: slots.length ? '' : 'no saves yet', dim: !slots.length, act: go('load') },
+            { label: 'Load game', detail: slots.length || autos.length ? '' : 'no saves yet', dim: !slots.length && !autos.length, act: go('load') },
           ] : []),
           { label: 'Settings', act: go('settings') },
           ...(save.mode() !== 'fly' ? [{ label: 'Export character', detail: 'to a file', act: () => { save.export(); } }] : []),
@@ -194,7 +198,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   };
   const NOTES = {
     save: 'Choose a slot. Your game also saves itself as you play: a slot is a copy you can go back to.',
-    load: 'Loading a slot takes you back to when you saved it.',
+    load: 'Loading a save takes you back to then. The game also keeps an autosave every five minutes and when you leave, the last five of them.',
     guide: 'For trying this build: what is in, what to try, and what is still being made.',
     video: 'Pixels: Sharp draws the most, Chunky the least. Auto is Standard, made coarser for a while if the game runs slowly. Mountains in the fog: the tops of far mountains stand clear over the fog as pale shapes, or the fog takes them too.',
     dev: 'Cheats for trying things out. They change this world: a Story character keeps what they do.',
@@ -228,12 +232,13 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
     } else if (page === 'main' && !atTitle()) el('p', 'mtext muted', panel, mainNote());
     else if (NOTES[page] && !(page === 'main' && atTitle())) el('p', 'mtext muted', panel, NOTES[page]);
     if ((page === 'save' || page === 'load') && slotWhy) el('p', 'mtext mwarn', panel, slotWhy);
-    if (page === 'load' && !slots.length) el('p', 'mtext muted', panel, 'No saves yet. Save game keeps one.');
+    if (page === 'load' && !slots.length && !autos.length) el('p', 'mtext muted', panel, 'No saves yet. Save game keeps one.');
     const list = rows();
     sel = Math.max(0, Math.min(list.length - 1, sel));
     const box = el('div', 'mrows', panel);
     list.forEach((r, i) => {
       if (r.dev && !list[i - 1]?.dev) el('div', 'mgroup', box, 'For testing');
+      if (r.group) el('div', 'mgroup plain', box, r.group);
       const row = el('div', 'mrow' + (i === sel ? ' sel' : '') + (r.dev ? ' dev' : '') + (r.dim ? ' dim' : '') + (r.empty ? ' empty' : ''), box);
       el('span', 'dia', row, i === sel ? '◆' : '');
       const ml = el('span', 'ml', row, r.label);
@@ -316,6 +321,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   // The worker's answer about this character's saves.
   function setSlots(d) {
     slots = d.slots || [];
+    if (d.autos) autos = d.autos;
     if (d.why) slotWhy = d.why;
     else if (d.saved) { slotWhy = ''; if (open && page === 'save') { page = 'main'; sel = 0; } }
     if (open) render();

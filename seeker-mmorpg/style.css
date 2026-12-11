@@ -477,6 +477,7 @@ body.atfront #side, body.atfront #chat, body.atfront #pack, body.atfront #packTo
 .menu .mrow.empty .muted { color: var(--disabled); }
 .menu .mwarn { color: var(--gold); }
 .menu .mgroup { margin-top: calc(var(--u) * 4); padding-top: calc(var(--u) * 2); border-top: var(--u) solid rgba(227, 154, 59, 0.3); color: var(--dev); letter-spacing: var(--t); text-transform: uppercase; font-size: 0.85em; }
+.menu .mgroup.plain { color: var(--muted); border-top-color: var(--line); }
 .front .fguide { max-height: 76vh; overflow-y: auto; }
 .gitem { display: flex; flex-direction: column; padding: calc(var(--u) * 2) 0; border-bottom: var(--u) solid rgba(41, 48, 62, 0.6); white-space: normal; }
 .gitem:last-child { border-bottom: none; }
