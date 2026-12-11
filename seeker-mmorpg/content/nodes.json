@@ -10,5 +10,38 @@
     "chance": 22000,
     "chancePerLevel": 900,
     "rare": { "item": "shard", "in": 40 }
+  },
+  "debris": {
+    "skill": "salvage",
+    "level": 1,
+    "uses": 2,
+    "respawn": 1600,
+    "every": 5,
+    "xp": 35,
+    "chance": 20000,
+    "chancePerLevel": 1000,
+    "loot": [
+      { "item": "crew-tag", "w": 18 },
+      { "item": "ration-tin", "w": 16 },
+      { "item": "iron-bar", "w": 8 },
+      { "item": "wrench", "w": 5 },
+      { "item": "hatch-lid", "w": 4 },
+      { "item": "hand-lamp", "w": 3 },
+      { "item": "goggles", "w": 5 },
+      { "item": "rain-hat", "w": 5 },
+      { "item": "quarry-cap", "w": 3 },
+      { "item": "oilskin-coat", "w": 4 },
+      { "item": "hull-plate", "w": 2 },
+      { "item": "wool-gloves", "w": 5 },
+      { "item": "gauntlets", "w": 3 },
+      { "item": "hide-leggings", "w": 4 },
+      { "item": "knee-pads", "w": 4 },
+      { "item": "hobnail-boots", "w": 3 },
+      { "item": "boat-hook", "w": 3 },
+      { "item": "maul", "w": 1 },
+      { "item": "satchel", "w": 3 },
+      { "item": "frame-pack", "w": 1 },
+      { "item": "pouch-belt", "w": 2 }
+    ]
   }
 }

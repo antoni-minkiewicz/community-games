@@ -34,7 +34,8 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
     if (u < nonsense) {
       const junk = [[C.GO, seq, 3, x, y, 0, 1, 1], [C.GO, seq, 0, x + 99999, y, 0, 1, 0], [C.GO, seq, 0, 1.5, 2, 0, 0, 0], [C.GO, seq, 0, x, y, 0, 1e9, 1],
         [C.USE, seq, 0, -5, 9999, 0], [C.DROP, seq, 99], [C.MOVE, seq, -1, 3], [42, seq], [C.TAKE, seq, 12345], [C.TAKE, seq, 'x'], [C.SAY, seq, { evil: 1 }],
-        [C.ATTACK, seq, -1], [C.ATTACK, seq, NPC_BASE + 9999], [C.TALK, seq, 'x'], [C.TALK, seq, 3], [C.EAT, seq, 1e9]];
+        [C.ATTACK, seq, -1], [C.ATTACK, seq, NPC_BASE + 9999], [C.TALK, seq, 'x'], [C.TALK, seq, 3], [C.EAT, seq, 1e9],
+        [C.EQUIP, seq, 1e9], [C.EQUIP, seq, 'x'], [C.UNEQUIP, seq, 99, 0], [C.UNEQUIP, seq, 2, 1e9]];
       return junk[(r() * junk.length) | 0];
     }
     if (u < 0.4) { // make for the nearest of three nodes
@@ -57,8 +58,10 @@ export function makeBot(content, seed, { nonsense = 0.05 } = {}) {
       if (v < 0.2) return [C.EAT, seq, (r() * 28) | 0];
       return [v < 0.6 ? C.ATTACK : C.TALK, seq, NPC_BASE + best];
     }
-    if (u < 0.86) return [C.DROP, seq, (r() * 28) | 0];
-    if (u < 0.9) return [C.MOVE, seq, (r() * 28) | 0, (r() * 28) | 0];
+    const slots = content.rules.slots;
+    if (u < 0.86) return [C.DROP, seq, (r() * slots) | 0];
+    if (u < 0.88) return [C.MOVE, seq, (r() * slots) | 0, (r() * slots) | 0];
+    if (u < 0.9) return r() < 0.6 ? [C.EQUIP, seq, (r() * slots) | 0] : [C.UNEQUIP, seq, (r() * 9) | 0, r() < 0.5 ? -1 : (r() * slots) | 0];
     if (u < 0.97) { // take the nearest thing lying about
       const G = world.ground.cols;
       let best = -1, bd = Infinity;

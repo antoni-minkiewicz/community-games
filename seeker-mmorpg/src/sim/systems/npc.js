@@ -18,7 +18,7 @@ import { advance, dist, norm, hits, UNIT, RESTING } from '../motion.js';
 import { walkable } from '../map.js';
 import { rand, roll, between } from '../rng.js';
 import { fightLevel, hurtPlayer, maxHp } from './fight.js';
-import { putOnGround } from './pack.js';
+import { putOnGround, armourOf } from './pack.js';
 import { questKill } from './quest.js';
 
 const WHAT_WANDER = 30, WHAT_PAUSE = 31, WHAT_BARK = 32, WHAT_HIT = 33, WHAT_DMG = 34, WHAT_DROP = 35, WHAT_GO = 36;
@@ -190,7 +190,8 @@ function goHome(world, ch, n, tick) {
 function strike(world, ch, n, p, tick) {
   const k = kindOf(world, n);
   const who = NPC_BASE + n;
-  const chance = Math.max(4000, Math.min(60000, k.accuracy - fightLevel(world, p) * 600));
+  // armour turns blows aside: each point of it is a little less chance to be hit
+  const chance = Math.max(4000, Math.min(60000, k.accuracy - fightLevel(world, p) * 600 - armourOf(world, p) * 1500));
   let dmg = 0;
   if (roll(world.seed, tick, who, WHAT_HIT, chance)) dmg = between(world.seed, tick, who, WHAT_DMG, 1, k.hit);
   emit(ch, chunkOfNpc(world, n), [S.HIT, who, p, dmg, Math.max(0, maxHp(world, p) - world.players.cols.hurt[p] - dmg)]);

@@ -11,7 +11,9 @@
       ".bb.bb..",
       "........"
     ],
-    "heal": 3
+    "heal": 3,
+    "family": "food",
+    "kind": "made"
   },
   "shard": {
     "stack": false,
@@ -24,7 +26,9 @@
       "..wgb...",
       "...gb...",
       "....b..."
-    ]
+    ],
+    "family": "raw",
+    "kind": "made"
   },
   "pelt": {
     "stack": true,
@@ -37,7 +41,9 @@
       "..tttt..",
       "...tt...",
       "........"
-    ]
+    ],
+    "family": "raw",
+    "kind": "made"
   },
   "spine": {
     "stack": true,
@@ -50,7 +56,9 @@
       ".ss.....",
       "ss......",
       "........"
-    ]
+    ],
+    "family": "raw",
+    "kind": "made"
   },
   "token": {
     "stack": false,
@@ -63,6 +71,34 @@
       ".wsggsw.",
       ".wsggsw.",
       "..wwww.."
-    ]
-  }
+    ],
+    "family": "kept",
+    "kind": "kept"
+  },
+  "ration-tin": {"stack": true, "family": "food", "kind": "kept", "heal": 6},
+  "crew-tag": {"stack": true, "family": "kept", "kind": "kept"},
+  "flint-knife": {"family": "held", "kind": "made", "wear": "main", "hit": 1},
+  "iron-bar": {"family": "held", "kind": "made", "wear": "main", "hit": 2},
+  "wrench": {"family": "held", "kind": "made", "wear": "main", "hit": 3, "needs": {"fight": 3}},
+  "boat-hook": {"family": "held", "kind": "made", "wear": "main", "twoHands": true, "hit": 4, "needs": {"fight": 4}},
+  "sabre": {"family": "held", "kind": "made", "wear": "main", "hit": 5, "needs": {"fight": 6}},
+  "maul": {"family": "held", "kind": "made", "wear": "main", "twoHands": true, "hit": 7, "needs": {"fight": 8}},
+  "hatch-lid": {"family": "held", "kind": "kept", "wear": "off", "armour": 3, "needs": {"fight": 3}},
+  "hand-lamp": {"family": "held", "kind": "kept", "wear": "off"},
+  "rain-hat": {"family": "worn", "kind": "made", "wear": "head", "armour": 1},
+  "goggles": {"family": "worn", "kind": "kept", "wear": "head", "armour": 1},
+  "quarry-cap": {"family": "worn", "kind": "made", "wear": "head", "armour": 2, "needs": {"fight": 4}},
+  "felt-wrap": {"family": "worn", "kind": "made", "wear": "coat", "armour": 1},
+  "oilskin-coat": {"family": "worn", "kind": "made", "wear": "coat", "armour": 2},
+  "hull-plate": {"family": "worn", "kind": "made", "wear": "coat", "armour": 5, "needs": {"fight": 6}},
+  "wool-gloves": {"family": "worn", "kind": "made", "wear": "hands", "armour": 1},
+  "gauntlets": {"family": "worn", "kind": "made", "wear": "hands", "armour": 2, "needs": {"fight": 3}},
+  "hide-leggings": {"family": "worn", "kind": "made", "wear": "legs", "armour": 2},
+  "knee-pads": {"family": "worn", "kind": "made", "wear": "legs", "armour": 1},
+  "soft-boots": {"family": "worn", "kind": "made", "wear": "feet", "armour": 1},
+  "hobnail-boots": {"family": "worn", "kind": "made", "wear": "feet", "armour": 2, "needs": {"fight": 3}},
+  "satchel": {"family": "container", "kind": "made", "wear": "back", "pocket": {"slots": 6}},
+  "frame-pack": {"family": "container", "kind": "made", "wear": "back", "pocket": {"slots": 10}, "needs": {"salvage": 5}},
+  "rope-belt": {"family": "container", "kind": "made", "wear": "belt", "pocket": {"slots": 2, "holds": ["food", "medicine"]}},
+  "pouch-belt": {"family": "container", "kind": "made", "wear": "belt", "pocket": {"slots": 4, "holds": ["food", "medicine"]}}
 }

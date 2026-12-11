@@ -14,7 +14,7 @@
     "thornback": {
       "look": "thornback", "wander": 4, "speed": 150,
       "hp": 16, "hit": 3, "defence": 6, "accuracy": 32000, "aggro": 5, "leash": 12, "respawn": 300, "xp": 120,
-      "drops": [{ "item": "spine", "chance": 65536 }, { "item": "shard", "chance": 9000 }]
+      "drops": [{ "item": "spine", "chance": 65536 }, { "item": "shard", "chance": 9000 }, { "item": "crew-tag", "chance": 6000 }]
     }
   },
   "spawns": [

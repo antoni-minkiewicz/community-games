@@ -12,6 +12,7 @@ import { levelOf } from '../content.js';
 import { motionOf, forgetMotion, moveMessage, STANDING, STOPPING } from './move.js';
 import { stopAct } from './gather.js';
 import { kindOf, npcAlive, provoke, killNpc, npcHpLeft } from './npc.js';
+import { hitOf, slotCount } from './pack.js';
 
 const WHAT_HIT = 20, WHAT_DMG = 21;
 
@@ -93,9 +94,11 @@ export function swing(world, ch, p, tick) {
   const f = norm(N.x[n] - P.x[p], N.y[n] - P.y[p]);
   if (f[0] || f[1]) { P.fx[p] = f[0]; P.fy[p] = f[1]; }
   const lvl = fightLevel(world, p);
-  const chance = Math.max(8000, Math.min(60000, 30000 + (lvl - k.defence) * 2500));
+  // what is held sets the plain attack: a better weapon lands more often and harder
+  const held = hitOf(world, p);
+  const chance = Math.max(8000, Math.min(60000, 30000 + (lvl - k.defence) * 2500 + held * 1200));
   let dmg = 0;
-  if (roll(world.seed, tick, p, WHAT_HIT, chance)) dmg = Math.min(npcHpLeft(world, n), between(world.seed, tick, p, WHAT_DMG, 1, 2 + ((lvl / 4) | 0)));
+  if (roll(world.seed, tick, p, WHAT_HIT, chance)) dmg = Math.min(npcHpLeft(world, n), between(world.seed, tick, p, WHAT_DMG, 1, 2 + ((lvl / 4) | 0) + held));
   N.hurt[n] += dmg;
   const left = npcHpLeft(world, n);
   emit(ch, chunkOfNpc(world, n), [S.HIT, p, NPC_BASE + n, dmg, left]);
@@ -155,7 +158,7 @@ export function dueHeal(world, ch, p, tick) {
 
 // Eat one of what is in that slot.
 export function eat(world, ch, p, slot) {
-  const n = world.content.rules.packSlots;
+  const n = slotCount(world);
   if (!(slot >= 0 && slot < n)) return false;
   const P = world.players.cols;
   const i = p * n + slot;
