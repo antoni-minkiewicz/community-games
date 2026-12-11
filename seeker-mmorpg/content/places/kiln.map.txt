@@ -1,0 +1,65 @@
+# Kiln: furnaces on hot ground, one still lit. The town climbs from the
+# south-west gate up a bent street to the yard, and from the yard's north-east
+# corner on to the lit furnace, the stone and the north gate for the road up.
+@anchor 9 49
+@mark kiln.yard 30 26
+@mark kiln.gate 9 49
+@mark kiln.furnace 30 13
+@mark kiln.stone 51 8
+---
+__________________h__h_hhhh__hh___h_h_h_h_____--____________
+__________________h_h_h_hhhhhhhhhhh_hhhh_hh__---____________
+______________h_hhhhhhhhhhhhhhhhhhhhhhhh_hh__--_____________
+___________h_hhh_hhhhhhhhhhhhhhhhhhhhhhhh_hh---hh___________
+__mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm--mmmmmmmmmmm___
+__mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh++hhhhhhhhhhm___
+__mhhhhhhhhhVhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh++hhhhhhhhhhm___
+__mhhVhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh++hhhhhhIhhhm___
+__mhhhhhhhhhhhhhUhhhhhhhhhhhhhhhhhhhhhhhhhhh++hh+++hhhhhm___
+__mhhhhhhhUhhhhhhhhhhhUhhhhhhhhhhhhhhhUhhhhh++++hhhhhhhhm___
+__mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh++hhhhhhhhhhm___
+__mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+++hhhhhhhhhhm___
+__mhhhhhVhhhhhhhhhhhhhhhhhhhhhEhhhhhhhhhhhh++hhhhhhhhhhhm___
+__mhhhhhhhhhhhhhhhhhhhmmmmmmm+++mmmmmmhhhh+++hhhhhhhhhhhm___
+h_mhhhhhhhhhhhhhhhhhhhm.....m+++m....mhhhh++hhhhhhhhhhhhm___
+_hmhhhhhhhhhhhhhhhhhhhm.....m+++m....mhhh+++hhhhhUhhhhhhm___
+_hmhVhhhhhhhhhhhhhhhhhm.....m+++m....mhh+++hhhhhhhhhhhhhmhh_
+hhmhhhhhhhhhhhhhhhhhhhm.....m+++m....mh+++hhhhhhhhhhhhhhmh__
+h_mhhhhhhhhhhhhhhhhhhhm.....m+++m....mh++hhhhhhhhhhhhhhhmh__
+hhmhhhhhhhhhhhhhhhmmmmmmmmmmm+++mmmmmm+++hhhhhhhhhhhhhhhmhh_
+hhmhhhhhhhhhhhhhhhm....m++++++++++++++++hhhhhhhhhhhhhhhhmhhh
+hhmhhhhhhhhhhhhhhhm....m+++++++++++++++mmmmmhhhhhhhhhhhhmhh_
+_hmhhhhhhhhhhhhhhhm....m+++++++++++++hm....mhhhhhhUhhhhhmhh_
+hhmhhhhhhhhhhhhhhhm....m+++++++++++++hm....mhhhhhhhhhhhhmhhh
+hhmhhhhhhhhhmmmmmmm....m+++++++++++++hm....mhhhhhhhhhhhhmhhh
+_hmhhhhhhhhhm.....m....m+++++++++++++hm....mhhhhhhhhhhhhmhhh
+hhmhhhhhhhhhm.....mmmmmm+++++++++++++mmmmmmmhhhhhhhhhhhhmhhh
+hhmhhhhhhhhhm.....mhhhhh+++++++++++++m.....mhhhhhhhhhhhhmhh_
+hhmhhhmmmmmmm.....mhhhhh++++++++++f++m.....mhhhhhhhhhhhhmhhh
+hhmhhhm.....m.....mhhh+++++++++++++++m.....mhhhhhhhhhhhhmhhh
+hhmhhhm.....mmmmmmmhh++++++++++++++++m.....mhhhhhhhhhVhhmhh_
+hhmhhhm.....mhhhhhh++++mmmmmmmmmm.mmmmmmmmmmhhhhhhhhhhhhmhhh
+hhmhhhm.....mhhhhh+++++m......m......mhhhhhhhhhhhhhhhhhhmhhh
+hhmhhhm.....mhhhh++++++m......m......mhhhhhhhhhhhhhhhhhhmh__
+hhmhhhmmmmmmmhhh+++++hhm......m......mhhhhhhhhhhhhhhhhhhmhh_
+_hmmmmmmmmhhhhh+++++hhhm......m......mhhhhhhhhhhhhhhhhhhm_hh
+_hmm.....mhhhh+++++hhhhmmmmmmmmmmmmmmmhhhhhhhhhhhhhhhhhhmh_h
+__mm.....mhhh+++++hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmh_h
+_hmm.....mhh+++mm.mmmmhhhhhhhhhhhhhhhhhhhhhhhhhhhhhVhhhhm___
+_hmm.....mhh+++m.....mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm_h_
+__mm.....mh++++m.....mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm___
+__mmmmmmmmh++++m.....mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm___
+__mm....mh++++hm.....mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm___
+__mm....mh+++mmmmmmmmmhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm___
+__mm....m++++m.....mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm___
+__mm....m++++m.....mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm___
+__mmmmmmm+++hm.....mhhhhhhhhhhhhhhhhhhhhhhhhhhhVhhhhhhhhm___
+__mm...m++++hm.....mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm___
+__mm...m++++hm.....mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm___
+__mmmmmm+++hhmmmmmmmhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm___
+__mmmmmm+++mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm___
+________--+_____hhhhhhhhhhhhhhhhhhhhhhhhhh_hhhh_____________
+_______---____hhhhhhhhhhhhhhhhhhhhhhhhhhh__hh_______________
+______---________hhhh_hhhhhhhhhhhhhhhh_hh__h________________
+____----________h____hh_hh_hhh_h_hh___h_____________________
+___----______________hhhh__h__h_____________________________
