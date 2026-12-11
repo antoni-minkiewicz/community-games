@@ -25,10 +25,13 @@ export function compileContent(raw) {
       if (!itemId[l.item]) throw new Error(`node "${id}" gives "${l.item}", which is not in items.json`);
       return [itemId[l.item], l.w | 0 || 1];
     });
+    // a thing to read (a page, a ledger): the page shows its words, and the rules give nothing
+    if (n.read) { nodeKinds.push({ id, read: true, item: 0, loot: [], lootTotal: 0, skill: 0, level: 0, uses: 0, respawn: 0, every: 0, xp: 0, chance: 0, chancePerLevel: 0, rareItem: 0, rareIn: 0 }); continue; }
     if (!loot.length && !itemId[n.item]) throw new Error(`node "${id}" gives "${n.item}", which is not in items.json`);
     if (skillId[n.skill] === undefined) throw new Error(`node "${id}" asks for the skill "${n.skill}", which is not in skills.json`);
     nodeKinds.push({
       id,
+      read: false,
       item: loot.length ? 0 : itemId[n.item], // one item, or a pick from the loot list
       loot,
       lootTotal: loot.reduce((a, l) => a + l[1], 0),
@@ -217,6 +220,9 @@ function compileNpcs(raw, itemId, map) {
       // times its hit (in hundredths) at whoever is still in reach in front of it
       heavy: k.heavy ? { every: k.heavy.every | 0 || 4, windup: k.heavy.windup | 0 || 2, times: Math.round((k.heavy.times || 2) * 100) } : null,
       group: Math.round((k.group || 0) * 100), // hundredths more of the heavy blow per other player near
+      front: k.front | 0, // hundredths of a blow it takes from in front (0: no hard front)
+      dive: !!k.dive, // at half health it goes under and comes up elsewhere near home, once a life
+      wakesWith: k.wakesWith || '', // a kind it rises with: when one of those starts a fight near, so does this
       leash: k.leash | 0, // tiles from home it will chase
       respawn: k.respawn | 0,
       xp: k.xp | 0,
@@ -236,6 +242,10 @@ function compileNpcs(raw, itemId, map) {
       tree: null, // their conversation, from dialogue.json
     });
   }
+  for (const k of npcKinds) if (k?.wakesWith) {
+    if (!npcKindId[k.wakesWith]) throw new Error(`npc "${k.id}" wakes with "${k.wakesWith}", which is not an npc kind`);
+    k.wakesWith = npcKindId[k.wakesWith];
+  } else if (k) k.wakesWith = 0;
   const spawns = [];
   const seen = {};
   const taken = new Set(); // tiles a spawn at a mark already stands on
@@ -261,11 +271,13 @@ function compileNpcs(raw, itemId, map) {
 
 // Quests: a giver, what must be done first, steps, a reward. A step is one of
 //   { talk: npc }   { kill: npc kind, count }   { bring: item, count, to: npc }
+//   { have: item, count } (carry that many: done when they are in the pack)
 //   { go: "spot" } (your spirit's spot)   { go: "wreck.door" } (a mark: within rules.near tiles
 //   of it, or the step's own "near")   { trial: true }   { grow: true } (a piece at the vat)
 // A reward: { xp: { skill: n }, items: { item: n }, classXp: n, sets: flag or [flags] }. The
-// flags are those of the conversations (dialogue.json), so people can remember it.
-export const STEP = { TALK: 1, KILL: 2, BRING: 3, GO: 4, TRIAL: 5, GROW: 6 };
+// flags are those of the conversations (dialogue.json), so people can remember it. What the
+// giver hands over as you take the quest on: "onAccept": { items: { item: n } }.
+export const STEP = { TALK: 1, KILL: 2, BRING: 3, GO: 4, TRIAL: 5, GROW: 6, HAVE: 7 };
 function compileQuests(raw, itemId, skillId, npcKindId, map) {
   const quests = [];
   const questId = {};
@@ -285,10 +297,12 @@ function compileQuests(raw, itemId, skillId, npcKindId, map) {
             : s.go ? { type: STEP.GO, npc: -1, count: 1, mark: s.go, at: markAt(raw, map, s.go, `quest "${id}"`), near: ((s.near ?? raw.rules.near) | 0 || 3) * 256 }
               : s.trial ? { type: STEP.TRIAL, npc: -1, count: 1 }
                 : s.grow ? { type: STEP.GROW, npc: -1, count: 1 }
+                  : s.have ? { type: STEP.HAVE, npc: -1, item: item(s.have), count: s.count | 0 || 1 }
                   : { type: STEP.BRING, item: item(s.bring), count: s.count | 0 || 1, npc: npc(s.to) })),
       xp: Object.entries(q.reward?.xp || {}).map(([s, v]) => [skillId[s], v | 0]),
       items: Object.entries(q.reward?.items || {}).map(([i, v]) => [item(i), v | 0]),
       classXp: q.reward?.classXp | 0,
+      acceptItems: Object.entries(q.onAccept?.items || {}).map(([i, v]) => [item(i), v | 0]),
       sets: [].concat(q.reward?.sets || []), // flag names; compileDialogue makes them flags
     });
   }

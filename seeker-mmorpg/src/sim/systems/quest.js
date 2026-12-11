@@ -6,7 +6,7 @@ import { S } from '../kinds.js';
 import { tell } from '../changes.js';
 import { STEP } from '../content.js';
 import { dist, UNIT } from '../motion.js';
-import { give } from './pack.js';
+import { give, countItem } from './pack.js';
 import { addXp } from './fight.js';
 import { addClassXp } from './class.js';
 
@@ -34,7 +34,29 @@ export function advanceQuest(world, ch, p, q, tick) {
     for (const f of quest.sets) P.flag[p * w + f] = 1; // what the people will remember of it
   }
   tell(ch, p, questMessage(world, p, q));
+  // a step to carry something that is already in the pack is done as soon as it begins
+  if (!finished) {
+    const step = quest.steps[P.quest[i] - 1];
+    if (step.type === STEP.HAVE && countItem(world, p, step.item) >= step.count) return advanceQuest(world, ch, p, q, tick);
+  }
   return finished;
+}
+
+// Player p took the quest on: it begins, and the giver hands over what they hand over then.
+export function acceptQuest(world, ch, p, q, tick) {
+  for (const [item, amt] of world.content.quests[q].acceptItems) give(world, ch, p, item, amt, tick);
+  advanceQuest(world, ch, p, q, tick);
+}
+
+// Something came into player p's pack: a step asking them to carry that much of it is done.
+export function questHave(world, ch, p, item) {
+  const quests = world.content.quests;
+  for (let q = 0; q < quests.length; q++) {
+    const st = stageOf(world, p, q);
+    if (st < 1 || st > quests[q].steps.length) continue;
+    const step = quests[q].steps[st - 1];
+    if (step.type === STEP.HAVE && step.item === item && countItem(world, p, item) >= step.count) advanceQuest(world, ch, p, q, world.tick);
+  }
 }
 
 // A quest this person gives that the player may begin now, or -1.

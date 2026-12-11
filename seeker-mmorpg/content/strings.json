@@ -38,6 +38,10 @@
       "name": "Power cell",
       "about": "It hums faintly when held. A ship's core takes its light from these."
     },
+    "store-tins": {
+      "name": "The inspectors' tins",
+      "about": "Tins from the inspectors' store in the wreck, for Fen's count. The labels have gone."
+    },
     "ration-tin": {
       "name": "Ration tin",
       "about": "Packed before the crash. The label has gone. What is inside has not."
@@ -220,6 +224,39 @@
       "used": "Emptied",
       "verb": "Open",
       "doing": "Prising it open…"
+    },
+    "tins": {
+      "name": "Heap of tins",
+      "used": "Picked over",
+      "verb": "Salvage",
+      "doing": "Sorting tins…",
+      "first": "Tins. Dozens. The labels have gone. What is inside has not."
+    },
+    "page": {
+      "name": "A page in a locker door",
+      "verb": "Read",
+      "read": [
+        "A page, pinned inside a locker door. The print is small and even.",
+        "Notes for Officers, 4. On Reading. A device that answers is to be read until it does not. Do not strike it. Striking proves nothing and spoils the salvage. Set the glass, close the shutter of the room, and read. What is there is a pattern too small to see, that holds while it is not looked at. Look at it. It will not hold.",
+        "Officers report a sound at the end. There is no sound. Record the time and pay the finder."
+      ]
+    },
+    "ledger": {
+      "name": "A swollen ledger",
+      "verb": "Read",
+      "read": [
+        "A ledger, swollen with damp. Most of it is prices. The last entry:",
+        "Cells, answering: 2. Read: 2. Paid at three."
+      ]
+    },
+    "husk": {
+      "name": "A small machine",
+      "verb": "Look",
+      "read": [
+        "A small machine on a shelf, no bigger than a kettle. A dark screen. One bar of a battery mark is lit.",
+        "It is not broken. It is waiting. The inspectors boxed these in felt and took them south whole, and nobody was paid for them. This one was missed.",
+        "You could put it in your pack. It would not do anything there either."
+      ]
     }
   },
   "props": {
@@ -231,7 +268,9 @@
     "bench": "Ship's bench",
     "vat": "Growing vat",
     "cairn": "Cairn",
-    "boat": "Boat"
+    "boat": "Boat",
+    "locker": "Locker",
+    "shelf": "Shelf"
   },
   "notes": {
     "1": "You cannot reach that.",
@@ -665,7 +704,8 @@
       "name": "Snow hare"
     },
     "marten": {
-      "name": "Fog marten"
+      "name": "Fog marten",
+      "first": "Long and low, on six short legs. Its coat is not fur. It is fine pale thread, and the fog stands in it in beads."
     },
     "thornback": {
       "name": "Thornback"
@@ -692,11 +732,14 @@
       "name": "Shape"
     },
     "crab": {
-      "name": "Crab"
+      "name": "Crab",
+      "first": "Plates, laid on like slate on a roof, and under the newest plate a line of wet new stone. It is still building."
     },
     "lodger": {
       "name": "The Lodger",
-      "windup": "It raises the great claw."
+      "windup": "It raises the great claw.",
+      "wakes": "The water lifts, and keeps lifting.",
+      "dive": "It backs into the water. The store goes quiet, and then the water moves somewhere else."
     },
     "light": {
       "name": "The light in the wreck",
@@ -830,12 +873,17 @@
           "goal": "Deal with what lives in the store",
           "remind": "There is water in it, and something in the water.",
           "nudge": "There is water in it, and something in the water.",
-          "done": "The water lifts, and keeps lifting."
+          "done": "The water goes still. Under it, in the low end, the store is stacked to the roof."
+        },
+        {
+          "goal": "Salvage the store: three heaps of tins",
+          "remind": "Bring what you can carry.",
+          "nudge": "The tins are heaped in the store, where the water was."
         },
         {
           "goal": "Follow the light",
           "remind": "Well? Do not tell me a number. Show me.",
-          "nudge": "Well? Do not tell me a number. Show me.",
+          "nudge": "A panel further in has a light behind it. Motes drift toward it and go out.",
           "done": "You came. Good. Not all of us are asleep."
         },
         {
@@ -916,6 +964,15 @@
   "families": {
     "food": "Food",
     "medicine": "Medicine"
+  },
+  "narration": {
+    "_about": "Lines with no speaker, said once per character (src/client/narration.js). steps: after a quest's step is done, by quest/step (from 1). A creature's own first line is under npcs.<kind>.first, a node's under nodes.<kind>.first.",
+    "boat": "The boat has gone. You can still hear it.",
+    "shrub": "Frost shrubs. The berries are sour and they keep. Press E.",
+    "leave": "Behind you someone puts wood on the fire. You do not need to look to know who.",
+    "steps": {
+      "first-watch/1": "The fire leans toward them, and then they are gone. Olun watches you watch it."
+    }
   },
   "trials": {
     "warden": {

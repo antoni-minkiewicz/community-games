@@ -101,9 +101,17 @@ Olun's **The last boat** (walk to the quay, meet Oda). Quest steps can now name 
 (`content/maps/start.marks.json`) and in the land's place stamps, so the quests carry over when
 the land becomes the map. Rewards can give class experience and set flags. The quest helper
 (arrow, beam, quest marks on the maps) turns off and on with G or in Interface settings.
-Not yet: Quest 7 (each spirit's first task), the wreck's salvage heaps and things to read, the
-Lodger diving at half health and its hard front, crabs that wake with it, health that grows
-with a group.
+**The wreck's store (stage-1, 2026-12-11).** Three heaps of the inspectors' tins to salvage
+(a `{ "have": item }` step: done when the pack holds them), then the light, then the tins to
+Fen. A page, a ledger and a small machine to read with E (nodes with `"read": true`; the
+words are the page's, the rules give nothing). The Lodger's shell lets half a blow through
+from in front (`front`), it goes under at half health and comes up elsewhere in the store
+(`dive`), and the crabs wake with it (`wakesWith`). A quest can hand something over as you take
+it on (`onAccept`): Olun's rain hat. One-time lines with no speaker (the boat gone, the first
+shrub, marten and crab, the water lifting, berries on the fire, leaving the camp) are the
+page's, kept per character in the browser (`src/client/narration.js`, `strings.narration`).
+Not yet: Quest 7 (each spirit's first task), the Lodger's health growing with a group, the
+visor and the Codex, Olun's coal, and the lines that depend on your class or chosen past.
 
 ## Stage 2: two players over Tailscale
 

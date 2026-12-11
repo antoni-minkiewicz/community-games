@@ -67,6 +67,7 @@ export const NPC_FIELDS = [
   ['greetAt'], // the tick it may next greet someone passing
   ['chat'], ['chatLine'], ['chatWith'], // an exchange it leads (+ 1), the line it is on, with whom (+ 1)
   ['blows'], ['heavyAt'], // a heavy blow (npc.js): blows struck since the last, and the tick one being wound up lands
+  ['dived'], // it has gone under once this life (npc.js), 1
 ];
 
 export const GROUND_FIELDS = [['place'], ['x'], ['y'], ['level'], ['item'], ['amt'], ['goneAt']];

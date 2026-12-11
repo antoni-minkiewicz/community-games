@@ -290,8 +290,11 @@ export function createScene(canvas, content) {
   const nodeSpots = allSpots.map((s, n) => (kindName(n) === 'shrub' ? s : [-999, -999]));
   // Salvage from the old ship, long fallen: heaps of hull plate, tangles of wire, drums of
   // sealant. Each shows a cold glint while there is something left to take.
+  // (the inspectors' tins in the wreck are drawn as a drum, until they have a shape of their own)
   const debris = { heap: [], cable: [], drum: [] };
-  allSpots.forEach((s, n) => { if (debris[kindName(n)]) debris[kindName(n)].push(s); });
+  const LOOKS_LIKE = { tins: 'drum' };
+  const debrisOf = (n) => debris[LOOKS_LIKE[kindName(n)] || kindName(n)];
+  allSpots.forEach((s, n) => { if (debrisOf(n)) debrisOf(n).push(s); });
   {
     const plates = new Builder();
     for (let i = 0; i < 5; i++) plates.box(1.0 - i * 0.12, 0.08, 0.7 - i * 0.06, mat((i % 2) * 0.12 - 0.06, 0.08 + i * 0.16, (i % 3) * 0.08 - 0.08, 0.15 * (i % 2 ? 1 : -1), i * 0.7, 0.2 * (i % 2 ? -1 : 1)), i % 2 ? 0x353e50 : 0x20242a);
@@ -314,7 +317,7 @@ export function createScene(canvas, content) {
   {
     const heapMat = figureMaterial(0.15), glintMat = figureMaterial(0.6);
     allSpots.forEach((s, n) => {
-      if (kindName(n) === 'shrub' || debris[kindName(n)]) return;
+      if (kindName(n) === 'shrub' || debrisOf(n)) return;
       const heap = nodeShape(kindName(n)), glint = nodeShape(kindName(n) + 'Glint');
       if (!heap) return;
       const turn = hash(s[0], s[1]) * 6;
@@ -328,7 +331,7 @@ export function createScene(canvas, content) {
       }
     });
   }
-  const glints = instances(new THREE.OctahedronGeometry(0.09, 0).translate(0.15, 0.95, 0.1), glowMaterial(0xd6edf5, { fog: 0.4 }), allSpots, (s, n) => ({ s: debris[kindName(n)] ? 1 : 0.0001 }));
+  const glints = instances(new THREE.OctahedronGeometry(0.09, 0).translate(0.15, 0.95, 0.1), glowMaterial(0xd6edf5, { fog: 0.4 }), allSpots, (s, n) => ({ s: debrisOf(n) ? 1 : 0.0001 }));
   const bushes = instances(paint(new THREE.IcosahedronGeometry(0.6, 0).translate(0, 0.4, 0), 0xffffff), solid, nodeSpots, (s) => (s[0] < 0 ? { s: 0.0001 } : { sy: 0.8, turn: hash(s[0], s[1]) * 6 }));
   const bushColor = (ready) => col.setHex(ready ? 0x4f7368 : PAL.moss5).multiplyScalar(ready ? 1 : 0.8);
   if (bushes) { nodeSpots.forEach((s, n) => bushes.setColorAt(n, bushColor(true))); bushes.instanceColor.needsUpdate = true; }

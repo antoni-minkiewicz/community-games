@@ -1,7 +1,7 @@
 // The quest trail: where each quest you are on sends you next, for the maps and the arrow.
 // A step leads to a person (to talk to, or to bring something to), to a spot (your spirit's,
 // the vat, a mark of the map), or to an area: where the creatures to fight live, or where what is to be brought
-// grows or is carried. Everything is in tiles, as the map is.
+// (or only carried) grows or is carried. Everything is in tiles, as the map is.
 //
 // where(q, stage, ctx) answers { kind: 'person' | 'spot' | 'area', name, x, y, areas, npc }
 // or null; ctx is what the page knows now: { ents, have(item), spot, vat, words }. A person
@@ -95,6 +95,13 @@ export function createTrail(content) {
       case STEP.KILL: {
         const areas = creatureAreas(step.npc);
         return areas.length ? { kind: 'area', npc: step.npc, name: words.npc(step.npc), areas, x: areas[0].x, y: areas[0].y } : null;
+      }
+      case STEP.HAVE: {
+        const from = sources(step.item);
+        const areas = from.flatMap((s) => (s.node ? nodeAreas(s.node) : creatureAreas(s.npc)));
+        if (!areas.length) return null;
+        const s0 = from[0];
+        return { kind: 'area', item: step.item, name: `${words.item(step.item)} · ${s0.node ? words.node(s0.node) : words.npc(s0.npc)}`, areas, x: areas[0].x, y: areas[0].y };
       }
       case STEP.BRING: {
         if (ctx.have(step.item) >= step.count) return person(step.npc);

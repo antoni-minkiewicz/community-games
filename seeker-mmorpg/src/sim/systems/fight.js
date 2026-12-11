@@ -11,7 +11,7 @@ import { roll, between } from '../rng.js';
 import { levelOf } from '../content.js';
 import { motionOf, forgetMotion, moveMessage, STANDING, STOPPING } from './move.js';
 import { stopAct } from './gather.js';
-import { kindOf, npcAlive, provoke, killNpc, npcHpLeft } from './npc.js';
+import { kindOf, npcAlive, provoke, killNpc, npcHpLeft, throughFront, struck } from './npc.js';
 import { hitOf, slotCount } from './pack.js';
 import { classMaxHp, plainReach, queuedBeat, classOf, active } from './class.js';
 import { trialHeld, trialStruck } from './trial.js';
@@ -113,7 +113,7 @@ export function swing(world, ch, p, tick) {
     dmg = between(world.seed, tick, p, WHAT_DMG, 1, 2 + ((lvl / 4) | 0) + held);
     if (sure) { dmg = Math.ceil((dmg * 13) / 10); P.sureUntil[p] = 0; }
     if (N.markUntil[n] > tick) dmg = Math.ceil((dmg * 11) / 10);
-    dmg = Math.min(npcHpLeft(world, n), dmg);
+    dmg = Math.min(npcHpLeft(world, n), throughFront(world, n, p, dmg));
   }
   const plain = active(world, p) ? classOf(world, p).plain : null;
   if (plain?.soak && dmg) N.soakUntil[n] = tick + plain.soak * world.content.rules.beat;
@@ -129,6 +129,7 @@ export function swing(world, ch, p, tick) {
     stopAct(world, ch, p);
     return;
   }
+  struck(world, ch, n, p, tick);
   P.nextAt[p] = tick + world.content.rules.beat;
   schedule(world, P.nextAt[p], DUE.PLAYER, p);
 }

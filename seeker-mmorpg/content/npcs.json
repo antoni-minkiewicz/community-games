@@ -27,13 +27,13 @@
     "oda": { "look": "keeper", "talk": true },
     "crab": {
       "look": "thornback", "wander": 2, "speed": 90,
-      "hp": 10, "hit": 2, "defence": 4, "accuracy": 28000, "leash": 6, "respawn": 200, "xp": 50,
+      "hp": 10, "hit": 1, "defence": 4, "accuracy": 28000, "leash": 6, "respawn": 200, "xp": 50, "wakesWith": "lodger",
       "drops": [{ "item": "substrate", "chance": 13000 }]
     },
     "lodger": {
       "look": "thornback", "speed": 70,
       "hp": 40, "hit": 3, "defence": 6, "accuracy": 34000, "every": 2, "aggro": 3, "leash": 6, "respawn": 600, "xp": 300,
-      "boss": true, "heavy": { "every": 4, "windup": 2, "times": 2.5 }, "group": 0.5,
+      "boss": true, "heavy": { "every": 4, "windup": 2, "times": 2.5 }, "group": 0.5, "front": 50, "dive": true,
       "drops": [{ "item": "hatch-lid", "chance": 65536 }]
     }
   },

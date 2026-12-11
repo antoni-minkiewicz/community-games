@@ -17,7 +17,7 @@ import { dist, norm, hits, UNIT } from '../motion.js';
 import { roll } from '../rng.js';
 import { AB, classLevelOf } from '../content.js';
 import { addXp, hurtPlayer, maxHp, hpMessage, fightLevel, beginFight } from './fight.js';
-import { kindOf, npcAlive, npcHpLeft, killNpc, provoke, startFight, placeNpc } from './npc.js';
+import { kindOf, npcAlive, npcHpLeft, killNpc, provoke, startFight, placeNpc, throughFront, struck } from './npc.js';
 import { countItem } from './pack.js';
 import { forgetMotion, moveMessage, moving, motionOf, STANDING } from './move.js';
 import { stopAct } from './gather.js';
@@ -289,7 +289,7 @@ function strikeWith(world, ch, p, n, design, T, k) {
 export function hurtNpc(world, ch, p, n, dmg, T) {
   const N = world.npcs.cols;
   const k = kindOf(world, n);
-  dmg = Math.min(npcHpLeft(world, n), dmg);
+  dmg = Math.min(npcHpLeft(world, n), throughFront(world, n, p, dmg));
   N.hurt[n] += dmg;
   const left = npcHpLeft(world, n);
   emit(ch, chunkOfNpc(world, n), [S.HIT, p, NPC_BASE + n, dmg, left]);
@@ -302,6 +302,7 @@ export function hurtNpc(world, ch, p, n, dmg, T) {
     return;
   }
   provoke(world, ch, n, p, T);
+  struck(world, ch, n, p, T);
 }
 
 // Creatures within r of a point.

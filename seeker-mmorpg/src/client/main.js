@@ -19,6 +19,7 @@ import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
 import { createFleet } from './fleet.js';
 import { createTasks, HOLLOW } from './tasks.js';
+import { createNarration } from './narration.js';
 import { createTrail, nearestArea } from './trail.js';
 import { createAtlas } from './atlas.js';
 import { KIND, abilityFacts } from './abilities.js';
@@ -79,6 +80,8 @@ async function boot() {
     content.opening?.spots.forEach((sp, c) => { if (sp) out.push([`${classes[c]?.name || 'A'} cairn`, tile(sp.x), tile(sp.y)]); });
     if (at('marten')) out.push(['The martens', at('marten').x, at('marten').y]);
     if (at('thornback')) out.push(['The south valley (thornbacks)', at('thornback').x, at('thornback').y]);
+    if (map.marks?.['wreck.door']) out.push(['The wreck\'s door', ...map.marks['wreck.door']]);
+    if (map.marks?.['ferry.quay']) out.push(['Ferry\'s quay (Oda)', ...map.marks['ferry.quay']]);
     out.push(['The hollow (ship only)', ...HOLLOW.at]);
     return out;
   };
@@ -151,6 +154,8 @@ async function boot() {
   const tasks = createTasks({
     onTick: (name, n, of) => { panels.note(`${ui.ticked || 'Done'}: ${name} · ${n} of ${of}`); audio.play('recorded'); },
   });
+  // Lines with no speaker, once per character (narration.js).
+  const narration = createNarration({ say: (text) => panels.narrate(text) });
   const menu = createMenu({
     tasks,
     s: settings, apply: applySettings, audio, input, touch, escape: () => (atlas?.close() ? true : panels?.spiritOpen ? (panels.toggleSpirit(false), true) : fleet?.escape() || panels.escapeDialog()),
@@ -388,6 +393,7 @@ async function boot() {
     if (st > content.quests[q].steps.length && (!before || before[0] <= content.quests[q].steps.length)) questDoneAt.set(q, now);
     if (st > content.quests[q].steps.length) tasks.tick(content.quests[q].auto ? 'opening' : 'quest', !joined);
     const quiet = !joined || now - talkedAt < 1500; // the dialogue says it already
+    if (joined && before && st > before[0]) questNarration(q, before[0], st);
     if (!quiet && before && st > before[0]) {
       if (questDone(q)) { panels.note(`${ui.questDone}: ${questStrings(q).name}`); audio.play('recorded'); }
       else {
@@ -398,6 +404,41 @@ async function boot() {
       }
     }
     refreshQuests();
+  }
+  // Lines said where you stand, the first time (narration.js): a creature with a "first" line
+  // up close, a shrub while the opening runs, the boat gone, the first steps out of the camp.
+  const fireAt = content.map.marks?.['start.fire'] || content.rules.start;
+  function narrate(px, pz) {
+    if (!joined || klass.trial) return;
+    const N = strings.narration || {};
+    for (const e of view.ents.values()) {
+      if (!e.npc || e.downAt) continue;
+      const id = content.npcKinds[e.npc.kind].id, first = strings.npcs?.[id]?.first;
+      if (first && !narration.has(`first/${id}`) && Math.hypot(e.rx - px, e.ry - pz) <= 4) narration.once(`first/${id}`, first);
+    }
+    const opening = content.quests.findIndex((q) => q.auto);
+    if (opening >= 0 && stageOf(opening) === 1 && content.opening && N.boat) {
+      const [ax, ay] = content.opening.arrive;
+      if (Math.hypot(ax / UNIT - px, ay / UNIT - pz) > 3) narration.once('boat', N.boat);
+    }
+    if (opening >= 0 && stageOf(opening) >= 1 && !questDone(opening) && N.shrub && !narration.has('shrub')) {
+      const tx = Math.floor(px), ty = Math.floor(pz);
+      for (let b = ty - 2; b <= ty + 2; b++) for (let a = tx - 2; a <= tx + 2; a++) {
+        const n = a >= 0 && b >= 0 && a < map.w && b < map.h ? map.nodeAt[b * map.w + a] : -1;
+        if (n >= 0 && content.nodeKinds[map.nodes.kind[n]].id === 'shrub') narration.once('shrub', N.shrub);
+      }
+    }
+    const boat = content.questId['last-boat'];
+    if (boat !== undefined && stageOf(boat) >= 1 && N.leave && Math.hypot(fireAt[0] + 0.5 - px, fireAt[1] + 0.5 - pz) > 16) narration.once('leave', N.leave);
+  }
+  // A step just done that has a line of its own after it (strings.narration.steps:
+  // "quest/step": the line, steps counted from 1).
+  function questNarration(q, from, to) {
+    const lines = strings.narration?.steps || {};
+    for (let s = from; s < to; s++) {
+      const id = `${content.quests[q].id}/${s}`;
+      if (lines[id]) narration.once(id, lines[id], 1800);
+    }
   }
   // What a person says, from the code the host sent, and the answers you may give.
   const asked = new Set(); // 'person/node/answer' chosen this visit, to dim when offered again
@@ -545,6 +586,8 @@ async function boot() {
         const id = content.npcKinds[kind].id;
         const e = view.enter(who, x, y, fx, fy, strings.npcs?.[id]?.name || id, { kind, hp, state });
         if (state !== NPC.FIGHT) e.foe = null;
+        // a creature that rises to fight has a line for the first time it does (the Lodger)
+        if (joined && state === NPC.FIGHT && strings.npcs?.[id]?.wakes) narration.once(`wakes/${id}`, strings.npcs[id].wakes);
         break;
       }
       case S.HIT: {
@@ -598,7 +641,16 @@ async function boot() {
         break;
       }
       case S.GROUND_GONE: removeThing(m[1]); break;
-      case S.PACK: panels.setPack(m[1], m[2], m[3]); refreshQuests(); if (m[2] && content.items[m[2]].id === 'hammer') tasks.tick('hammer', !joined); break;
+      case S.PACK: {
+        panels.setPack(m[1], m[2], m[3]); refreshQuests();
+        if (m[2] && content.items[m[2]].id === 'hammer') tasks.tick('hammer', !joined);
+        // the first of what a node gives, from a node with a line for it (the inspectors' tins)
+        if (joined && m[2] && myAct?.act === ACT.GATHER) {
+          const kind = content.nodeKinds[map.nodes.kind[myAct.target]];
+          if (kind?.item === m[2] && strings.nodes[kind.id]?.first) narration.once(`node/${kind.id}`, strings.nodes[kind.id].first);
+        }
+        break;
+      }
       case S.XP: if (xpSeen.has(m[1]) && m[2] > xpSeen.get(m[1])) audio.play('gate', { i: m[2] });
         xpSeen.set(m[1], m[2]); panels.setXp(m[1], m[2]); break;
       case S.WORN: {
@@ -663,6 +715,13 @@ async function boot() {
         fx.windup(who, Math.max(300, (at - hostNow()) * tickMs));
         break;
       }
+      case S.DIVE: {
+        // it went under and came up elsewhere: the page has its new place from the NPC message
+        const e = view.ents.get(m[1]);
+        const text = e && npcStrings(e).dive;
+        if (text) { e.said = text; e.saidAt = performance.now(); panels.narrate(text); }
+        break;
+      }
       case S.USED: {
         const [, who, a, target] = m;
         if (who === you) popText(target >= NPC_BASE ? target : you, classAbilityText(a)?.name || '');
@@ -683,6 +742,7 @@ async function boot() {
     if (d.t === 'playing') {
       playing = d.entry;
       tasks.start(playing.mode === 'fly' ? null : playing.id);
+      narration.start(playing.mode === 'fly' ? null : playing.id);
       front.hide();
       input.pause(false);
       audio.mood.title = 0;
@@ -775,6 +835,13 @@ async function boot() {
     if (t.vat) { send([C.GROW, 0]); return; }
     me.stop(performance.now());
     if (t.npc !== undefined) { waitRelease = input.held(); send([C.ATTACK, 0, t.npc]); return; }
+    // a thing to read: its words, here; the rules have nothing to give for it
+    if (t.node !== undefined && content.nodeKinds[map.nodes.kind[t.node]].read) {
+      const w = nodeWords(t.node);
+      panels.dialog(w.name || '', fill((w.read || []).join('\n\n')), '');
+      dialogWho = -1;
+      return;
+    }
     waitRelease = input.held();
     if (t.node !== undefined) send([C.USE, 0, 0, map.nodes.x[t.node], map.nodes.y[t.node], 0]);
     else send([C.TAKE, 0, t.thing]);
@@ -958,6 +1025,7 @@ async function boot() {
     const t = hostNow();
     for (const [n, until] of nodeUntil) { const ready = t >= until; scene.setNode(n, ready); if (ready) nodeUntil.delete(n); }
 
+    if (!aboard && frames % 15 === 0) narrate(px, pz);
     const target = myAct === null && !aboard ? nearest() : null;
     if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.fleet ? 0.5 : target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
     const hintFor = (t) => (t.fleet ? t.fleet.label : t.vat ? ui.grow : t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${nodeWords(t.node).verb || ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);

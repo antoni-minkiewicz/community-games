@@ -46,8 +46,9 @@
       { "go": "wreck.door" },
       { "go": "wreck.store" },
       { "kill": "lodger", "count": 1 },
+      { "have": "store-tins", "count": 3 },
       { "talk": "light" },
-      { "talk": "fen" }
+      { "bring": "store-tins", "count": 3, "to": "fen" }
     ],
     "reward": { "xp": { "salvage": 300 }, "items": { "ration-tin": 3, "goggles": 1 }, "classXp": 400, "sets": "wreck-woke" }
   },
@@ -58,6 +59,7 @@
       { "go": "ferry.quay" },
       { "talk": "oda" }
     ],
-    "reward": { "items": { "rain-hat": 1 }, "classXp": 300 }
+    "onAccept": { "items": { "rain-hat": 1 } },
+    "reward": { "classXp": 300 }
   }
 }

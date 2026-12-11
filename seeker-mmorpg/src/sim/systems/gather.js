@@ -29,6 +29,7 @@ export function useNode(world, ch, p, n, tick) {
   const P = world.players.cols;
   const map = world.content.map;
   const kind = world.content.nodeKinds[map.nodes.kind[n]];
+  if (kind.read) return; // a thing to read: the page shows its words, there is nothing to take
   const lvl = levelOf(world.content.levels, P.xp[p * world.players.fields.find((f) => f[0] === 'xp')[1] + kind.skill]);
   if (lvl < kind.level) { tell(ch, p, [S.NOTE, NOTE.LEVEL]); return; }
   const how = motionOf(P, p);

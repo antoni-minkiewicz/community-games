@@ -552,6 +552,21 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     clearTimeout(noteTimer);
     noteTimer = setTimeout(() => e.classList.remove('on'), 2600);
   }
+  // Narration: a line with no speaker, low on the screen for a while, and in the talk log.
+  let captionTimer = 0;
+  function narrate(text) {
+    const c = $('caption');
+    c.textContent = text;
+    c.classList.add('on');
+    clearTimeout(captionTimer);
+    captionTimer = setTimeout(() => c.classList.remove('on'), 4000 + text.length * 45);
+    const p = document.createElement('p');
+    p.className = 'narr';
+    p.textContent = text;
+    log.append(p);
+    while (log.children.length > 30) log.firstChild.remove();
+    log.scrollTop = log.scrollHeight;
+  }
   const log = $('log'), say = $('say');
   function said(name, text) {
     const p = document.createElement('p');
@@ -584,7 +599,7 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     },
     togglePack, toggleChar,
     countItem(it) { let c = 0; for (const s of pack) if (s && s[0] === it) c += s[1]; return c; },
-    setXp, setHp, setQuests, dialog, closeDialog, answer, escapeDialog, setClass, setBar, barState, setMeters, roll, setSpirit, toggleSpirit, get spiritOpen() { return spiritOpen(); }, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, setWay,
+    setXp, setHp, setQuests, dialog, closeDialog, answer, escapeDialog, setClass, setBar, barState, setMeters, roll, setSpirit, toggleSpirit, get spiritOpen() { return spiritOpen(); }, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, narrate, setWay,
     // the keys, each as a key cap beside its word: [[key, word], ...]
     keys(e, list) { e.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },
