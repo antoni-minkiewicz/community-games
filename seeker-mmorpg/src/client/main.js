@@ -17,6 +17,7 @@ import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
 import { createFleet } from './fleet.js';
 import { createTasks, HOLLOW } from './tasks.js';
+import { KIND, abilityFacts } from './abilities.js';
 import { dress, portrait } from './gfx/gear/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -129,7 +130,7 @@ async function boot() {
   });
   const menu = createMenu({
     tasks,
-    s: settings, apply: applySettings, audio, input, touch, escape: () => fleet?.escape(),
+    s: settings, apply: applySettings, audio, input, touch, escape: () => (panels?.spiritOpen ? (panels.toggleSpirit(false), true) : fleet?.escape()),
     atTitle: () => !!front?.on,
     save: { export: () => link.control({ t: 'export' }) },
     toTitle: () => { $('trouble').hidden = true; link.control({ t: 'menu' }); },
@@ -204,7 +205,32 @@ async function boot() {
     const L = myLevel(), a = classXpFor(L), b = classXpFor(L + 1);
     panels.setClass(c?.name || '', L, (klass.cxp - a) / (b - a), !!klass.bonded);
     const ab = myClass();
-    panels.setBar(myBar().map((i) => ({ a: i, name: ab.abilities[i] && (classAbilityText(i)?.name || ab.abilities[i].id), kind: ab.abilities[i].kind, about: classAbilityText(i)?.about || '' })));
+    const bar = myBar();
+    panels.setBar(bar.map((i) => {
+      const t = classAbilityText(i);
+      return { a: i, name: ab.abilities[i] && (t?.name || ab.abilities[i].id), kind: ab.abilities[i].kind, about: t?.about || '', kindWord: t ? KIND[t.kind] : '', facts: t ? abilityFacts(t, factWords) : [] };
+    }));
+    panels.setSpirit(spiritModel(bar));
+  }
+  // The spirit panel (P): your class, how far along, and every ability of levels 1 to 9.
+  const factWords = { beat, pieceName: (id) => (strings.items?.[id]?.name || id).toLowerCase() };
+  function spiritModel(bar = myBar()) {
+    const t = myClassText(), c = myClass();
+    if (!t) return null;
+    const L = myLevel(), a = classXpFor(L), b = classXpFor(L + 1);
+    const open = { S: 0, T: 0 };
+    for (const [l, k] of t.slots || []) if (l <= L && klass.bonded) open[k]++;
+    const next = klass.bonded ? (t.slots || []).find(([l]) => l > L) || null : null;
+    return {
+      name: t.name, spirit: t.spirit, line: t.line, level: L, bonded: !!klass.bonded, xp: klass.cxp - a, need: b - a,
+      bondBack: t.bondBack || 0, cool: t.cool || 0, open, next, trees: t.trees,
+      // every ability as the class's words list it, the plain attack too (the rules keep that apart)
+      abilities: (c?.answers ? t.abilities : []).map((w) => {
+        const i = c.abilities.findIndex((x) => x.id === w.id), ab = c.abilities[i];
+        const learned = w.kind === 'plain' || (klass.bonded ? w.level <= L : bar.includes(i));
+        return { name: w.name, kind: w.kind, level: w.level, about: w.about || '', facts: abilityFacts(w, factWords), key: i >= 0 ? bar.indexOf(i) + 1 : 0, learned, noPiece: !!ab && ab.kind === AB.TECH && !panels.countItem(ab.piece) };
+      }),
+    };
   }
   const classAbilityText = (i) => myClassText()?.abilities?.find((x) => x.id === myClass()?.abilities[i]?.id);
 
@@ -593,7 +619,7 @@ async function boot() {
   front = createFront({
     scene, audio, touch, ask,
     start: [content.rules.start[0] + 2.2, content.rules.start[1] + 1.4], // beside the fire, not in it
-    data: { classes, looks, ships: content.raw.ships, shipWords: strings.ships, pad: content.ships.pad },
+    data: { classes, looks, ships: content.raw.ships, shipWords: strings.ships, itemWords: strings.items, pad: content.ships.pad },
     hooks: {
       play: (c) => link.control({ t: 'play', id: c.id }),
       fly: (design, level) => { fleet.flyWhenAboard(); link.control({ t: 'fly', design, level }); },
@@ -706,6 +732,7 @@ async function boot() {
     else if (/^Digit[1-8]$/.test(code)) castSlot(Number(code.slice(5)) - 1);
     else if (code === 'KeyB' || code === 'KeyI') panels.togglePack();
     else if (code === 'KeyC') panels.toggleChar();
+    else if (code === 'KeyP') { panels.setSpirit(spiritModel()); panels.toggleSpirit(); }
     else if (ROLL_KEYS[code]) panels.roll(ROLL_KEYS[code]);
   };
   // A click on a shrub or a thing on the ground: use it if it is within reach.
@@ -827,6 +854,7 @@ async function boot() {
       if (!e || Math.hypot(e.rx - px, e.ry - pz) * UNIT > content.rules.talkReach * 1.6) { panels.closeDialog(); dialogWho = -1; }
     }
     if (frames % 120 === 0) refreshQuests();
+    if (panels.spiritOpen && frames % 30 === 0) panels.setSpirit(spiritModel()); // the pack changes what can be used
     for (const [who, f] of figs) if (!view.ents.has(who)) { scene.drop(f); figs.delete(who); labels.get(who)?.remove(); labels.delete(who); }
 
     const t = hostNow();

@@ -310,6 +310,8 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
 
   // ---------------------------------------------------------------- the class and the bar
   // A row under health: the class, its level and the way to the next as ten steps.
+  $('clsRow').addEventListener('click', () => toggleSpirit());
+  $('clsRow').title = 'Your spirit (P)';
   function setClass(name, level, frac, bonded) {
     $('clsRow').hidden = !name;
     if (!name) return;
@@ -331,7 +333,9 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     $('barSlots').replaceChildren(...list.map((x, i) => {
       const b = document.createElement('button');
       b.className = 'ab ' + (x.kind === 2 ? 'tech' : 'spirit');
-      b.title = `${x.name}: ${x.about}`;
+      b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') abilityTip(x, i, e); });
+      b.addEventListener('pointermove', moveTip);
+      b.addEventListener('pointerleave', hideTip);
       const k = document.createElement('span'); k.className = 'kc'; k.textContent = String(i + 1);
       const n = document.createElement('b'); n.textContent = x.name;
       const w = document.createElement('u');
@@ -341,6 +345,97 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
       return b;
     }));
   }
+  // What an ability on the bar is, on hovering it: its name and kind, what it does, what it costs.
+  function abilityTip(x, i, e) {
+    const lines = [el('span', 'n', x.name)];
+    const k = el('span', 'k');
+    k.append(el('span', x.kind === 2 ? 'tk' : 'sk', x.kindWord || ''), el('span', '', `${ui.key || 'Key'} ${i + 1}`));
+    lines.push(k);
+    if (x.about) lines.push(el('span', 'a', x.about));
+    if (x.facts?.length) lines.push(el('span', 'h', x.facts.join(' · ')));
+    tip.replaceChildren(...lines.flatMap((l) => [l, el('br')]).slice(0, -1));
+    tip.hidden = false;
+    moveTip(e);
+  }
+
+  // ---------------------------------------------------------------- the spirit: your class, its levels and abilities (P)
+  // m: { name, spirit, level, bonded, xp, need, bondBack, cool, open: { S, T }, next: [level, kind] | null,
+  //      abilities: [{ name, kind ('plain' | 'S' | 'T'), level, about, facts, key, learned, noPiece }], trees, line }
+  let spiritKey = '', spiritPeek = -1, spiritModel = null;
+  const spiritOpen = () => !$('spirit').hidden;
+  $('spiritClose').textContent = '×';
+  $('spiritClose').title = (ui.close || 'Close') + ' (P)';
+  $('spiritClose').addEventListener('click', () => toggleSpirit(false));
+  function toggleSpirit(on = !spiritOpen()) {
+    $('spirit').hidden = !on;
+    if (on) { spiritKey = ''; drawSpirit(); }
+  }
+  function setSpirit(m) {
+    spiritModel = m;
+    if (spiritOpen()) drawSpirit();
+  }
+  const KIND_WORD = { plain: 'Attack', S: 'Spirit', T: 'Tech' };
+  function drawSpirit() {
+    const m = spiritModel, body = $('spiritBody');
+    const key = JSON.stringify(m) + '|' + spiritPeek;
+    if (key === spiritKey) return;
+    spiritKey = key;
+    $('spiritTitle').textContent = m ? m.name : (ui.spirit || 'Spirit');
+    body.replaceChildren();
+    if (!m) { body.append(el('p', 'muted', ui.noSpirit || 'No spirit has called you yet.')); return; }
+    const add = (tag, cls, text, to = body) => { const e = el(tag, cls, text); to.append(e); return e; };
+
+    // who, and how far along
+    const who = add('div', 'sphead');
+    add('span', 'splv', m.bonded ? `${ui.levelUp || 'Level'} ${m.level}` : ui.notBonded, who);
+    add('span', 'muted', m.spirit, who);
+    if (m.line) add('p', 'spline muted', m.line);
+    const track = add('div', 'sptrack');
+    const k = m.bonded ? Math.floor(Math.max(0, Math.min(1, m.xp / m.need)) * 20) : 0;
+    for (let i = 0; i < 20; i++) add('i', i < k ? 'on' : '', undefined, track);
+    add('p', 'muted', m.bonded ? `${m.xp} / ${m.need} to level ${m.level + 1}` : (ui.bondFirst || 'Stand the trial at its cairn to bond with it.'));
+
+    // what feeds the abilities, and the bar's slots
+    const facts = add('div', 'spfacts');
+    const fact = (cls, a, b) => { const f = add('div', 'spfact ' + cls, undefined, facts); add('b', '', a, f); add('span', 'muted', b, f); };
+    fact('bond', `${ui.bond} +${m.bondBack}`, 'a beat · spirit abilities spend it');
+    fact('heat', `${ui.heat} −${m.cool}`, 'a beat · tech abilities build it');
+    const slots = add('p', 'muted spslots');
+    slots.textContent = `On the bar: ${m.open.S} spirit, ${m.open.T} tech` + (m.next ? ` · another ${KIND_WORD[m.next[1]].toLowerCase()} slot at level ${m.next[0]}` : '');
+
+    // the ladder of abilities
+    const sec = add('div', 'spsec');
+    add('span', '', 'Abilities', sec);
+    add('span', 'muted', 'levels 1 to 9', sec);
+    const lad = add('div', 'splad');
+    if (spiritPeek < 0 || spiritPeek >= m.abilities.length) spiritPeek = Math.max(0, m.abilities.findIndex((a) => a.key));
+    m.abilities.forEach((a, i) => {
+      const row = add('div', 'sprung k' + a.kind + (a.learned ? '' : ' locked') + (i === spiritPeek ? ' sel' : ''), undefined, lad);
+      add('span', 'flv', String(a.level), row);
+      add('span', 'fan', a.name, row);
+      add('span', 'fkind', KIND_WORD[a.kind], row);
+      const st = add('span', 'spst', undefined, row);
+      if (a.kind === 'plain') st.textContent = 'always';
+      else if (!a.learned) st.textContent = `at level ${a.level}`;
+      else if (a.key) { const c = el('span', 'kc', String(a.key)); st.append(c); if (a.noPiece) st.append(el('span', 'bad', ' no piece')); }
+      else st.textContent = 'no slot free';
+      const look = () => { if (spiritPeek !== i) { spiritPeek = i; drawSpirit(); } };
+      row.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') look(); });
+      row.addEventListener('click', look);
+    });
+    const a = m.abilities[spiritPeek];
+    if (a) {
+      const box = add('div', 'spabout k' + a.kind);
+      const h = add('div', 'fabh', undefined, box);
+      add('span', '', a.name, h);
+      add('span', 'muted', `${KIND_WORD[a.kind]} · level ${a.level}`, h);
+      add('p', '', a.about, box);
+      add('p', 'muted', a.facts.join(' · '), box);
+      if (a.noPiece && a.learned) add('p', 'bad', ui.grow || 'Grow its piece at the vat.', box);
+    }
+    if (m.trees?.length) add('p', 'muted spout', 'From level 10: ' + m.trees.map(([n, w]) => `${n}, ${w}`).join('; ') + '.');
+  }
+
   // Each frame: how much of each slot's wait is left (0 to 1), and whether it can be used.
   function barState(i, wait, off) {
     const s = barButtons[i];
@@ -485,7 +580,7 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     },
     togglePack, toggleChar,
     countItem(it) { let c = 0; for (const s of pack) if (s && s[0] === it) c += s[1]; return c; },
-    setXp, setHp, setQuests, dialog, closeDialog, answer, setClass, setBar, barState, setMeters, roll, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
+    setXp, setHp, setQuests, dialog, closeDialog, answer, setClass, setBar, barState, setMeters, roll, setSpirit, toggleSpirit, get spiritOpen() { return spiritOpen(); }, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
     // the keys, each as a key cap beside its word: [[key, word], ...]
     keys(e, list) { e.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },

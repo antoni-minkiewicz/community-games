@@ -12,6 +12,7 @@ import { Ship } from './gfx/ship/ship.js';
 import { shipById } from './gfx/ship/designs.js';
 import { UNIT } from '../sim/motion.js';
 import { GUIDE } from './guide.js';
+import { KIND, abilityFacts, fightsFrom } from './abilities.js';
 import { MAX_CHARS, NAME_MAX, nameProblem, cleanName, rollTest, parseRoll, newSeed, defaultLook, storyChars } from '../roster.js';
 
 const el = (tag, cls, parent, text) => {
@@ -44,6 +45,10 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
   const designs = Object.keys(data.ships.designs);
   const most = Math.max(...Object.values(data.ships.upgrades).map((t) => t.length)); // the top of an upgrade track
   const clsOf = (id) => classes.find((c) => c.id === id);
+  const most8 = Math.max(...classes.map((c) => c.health || 0)); // the hardiest, for the health bar
+  // the spirit in a word: "The Stone spirit" is Stone, "The spirit in the sickbay" is Sickbay
+  const shortSpirit = (c) => { const w = (/^The (\w+) spirit$/.exec(c.spirit)?.[1] || c.spirit.split(' ').pop()); return w[0].toUpperCase() + w.slice(1); };
+  const pieceName = (id) => (data.itemWords?.[id]?.name || id).toLowerCase();
   const root = el('div', 'front', document.body);
   const left = el('div', 'fleft', root);
   const right = el('div', 'fright', root);
@@ -82,6 +87,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
   const test = { seed: newSeed(), pins: {}, card: null, typing: '' };
   const flight = { design: 0, level: 0 }; // Fly: the ship last chosen, and its upgrades
   let doomed = null, doomText = ''; // the character being deleted, and what has been typed
+  let peek = 0, peekFor = null; // choosing a spirit: the ability looked at, and whose
 
   function reroll(seed = newSeed(Date.now(), test.seed)) {
     test.seed = seed;
@@ -118,7 +124,12 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       case 'delete': return [];
       case 'guide': return GUIDE.map((g) => ({ label: g.title, guide: g, act: () => {} }));
       case 'create':
-        if (made.step === 0) return classes.map((c) => ({ label: c.name, dim: !c.answers, cls: c, act: () => { if (c.answers) { made.cls = c.id; next(); } } }));
+        if (made.step === 0) return classes.map((c) => ({
+          label: c.name, detail: c.answers ? shortSpirit(c) : 'silent', dim: !c.answers, cls: c,
+          act: () => { if (c.answers) { made.cls = c.id; next(); } },
+          // left and right look through its abilities
+          change: (d) => { const n = c.abilities?.length || 0; if (n) peek = (peek + d + n) % n; },
+        }));
         if (made.step === 1) return [
           choice('Height', looks.heights, 'height'),
           choice('Build', looks.builds, 'build'),
@@ -252,6 +263,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (screen === 'fly' && list[sel]?.ship !== undefined) flight.design = list[sel].ship;
     left.replaceChildren(); right.replaceChildren(); foot.replaceChildren();
     root.dataset.screen = screen;
+    root.dataset.step = screen === 'create' ? made.step : '';
     root.classList.toggle('devmode', screen === 'guide');
     field = null;
 
@@ -344,17 +356,7 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
     if (screen === 'create' && made.step === 0) {
       const c = r?.cls || clsOf(made.cls);
       if (!c) { p.remove(); return; }
-      el('div', 'fhead', p, c.name);
-      el('p', 'fspirit', p, `${c.spirit}, ${c.where}.`);
-      if (c.line) el('p', 'fline', p, c.line);
-      const mt = el('div', 'fmt', p);
-      el('span', 'muted', mt, 'Magic');
-      const bar = el('span', 'fbar', mt);
-      for (let i = 0; i < 8; i++) el('i', i < c.magic ? 'm' : i < c.magic + c.tech ? 't' : '', bar);
-      el('span', 'muted', mt, 'Tech');
-      for (const [name, what] of c.trees) { const t = el('div', 'ftree desc', p); el('span', null, t, name); el('span', 'muted', t, ' · ' + what); }
-      el('p', 'muted fout', p, `Outside fights: ${c.outside.toLowerCase()}.`);
-      if (!c.answers) el('p', 'fnote', p, 'This spirit does not answer yet.');
+      drawSpirit(p, c);
       return;
     }
     if (screen === 'create' && made.step === 2) {
@@ -407,6 +409,62 @@ export function createFront({ scene, start, data, ask, audio, touch, hooks }) {
       return;
     }
     p.remove();
+  }
+
+  // Choosing a spirit: who it is, how the class fights, and the abilities of its first nine
+  // levels, one of them opened up (left and right, or the pointer, choose which).
+  function drawSpirit(p, c) {
+    p.classList.add('fspiritplate');
+    if (peekFor !== c.id) { peekFor = c.id; peek = 0; }
+    const h = el('div', 'fhead', p);
+    el('span', null, h, c.name);
+    if (c.answers) el('span', 'fchip', h, fightsFrom(c));
+    el('p', 'fspirit', p, `${c.spirit}, ${c.where}.`);
+    if (c.line) el('p', 'fline', p, c.line);
+
+    const stats = el('div', 'fstats', p);
+    const stat = (name) => { el('span', 'muted', stats, name); return el('span', 'fsv', stats); };
+    if (c.health) {
+      const v = stat('Health'), bar = el('span', 'fbar', v);
+      const k = Math.max(1, Math.round((c.health / most8) * 8));
+      for (let i = 0; i < 8; i++) el('i', i < k ? 'h' : '', bar);
+    }
+    const mt = stat('Magic');
+    const bar = el('span', 'fbar', mt);
+    for (let i = 0; i < 8; i++) el('i', i < c.magic ? 'm' : i < c.magic + c.tech ? 't' : '', bar);
+    el('span', 'muted', mt, 'Tech');
+    el('span', null, stat('Outside fights'), c.outside);
+
+    if (!c.answers) {
+      el('div', 'fsec', p, 'Later, from level 10');
+      for (const [name, what] of c.trees) { const t = el('div', 'ftree desc', p); el('span', null, t, name); el('span', 'muted', t, ' · ' + what); }
+      el('p', 'fnote', p, 'This spirit does not answer yet.');
+      return;
+    }
+
+    const sec = el('div', 'fsec', p);
+    el('span', null, sec, 'Levels 1 to 9');
+    if (!touch) { const k = el('span', 'muted', sec); el('span', 'kc', k, '‹ ›'); k.append('look'); }
+    const lad = el('div', 'flad', p);
+    c.abilities.forEach((a, i) => {
+      const row = el('div', 'frung' + (i === peek ? ' sel' : '') + ' k' + a.kind, lad);
+      el('span', 'flv', row, String(a.level));
+      el('span', 'fan', row, a.name);
+      el('span', 'fkind', row, KIND[a.kind]);
+      const look = () => { if (peek !== i) { peek = i; drawSide(rows()[sel]); } };
+      row.onpointerenter = (e) => { if (e.pointerType === 'mouse') look(); };
+      row.onclick = look;
+    });
+    const a = c.abilities[peek];
+    const box = el('div', 'fabout k' + a.kind, p);
+    const bh = el('div', 'fabh', box);
+    el('span', null, bh, a.name);
+    el('span', 'muted', bh, `${KIND[a.kind]} · level ${a.level}`);
+    el('p', null, box, a.about);
+    el('p', 'muted', box, abilityFacts(a, { pieceName }).join(' · '));
+
+    const later = el('p', 'muted fout', p, 'From level 10: ' + c.trees.map(([n, w]) => `${n}, ${w}`).join('; ') + '.');
+    later.title = 'Not open yet';
   }
 
   // Buttons along the bottom: what the chosen row allows, with its key.
