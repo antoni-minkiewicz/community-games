@@ -1,6 +1,6 @@
 // The interface, as ordinary page elements: the backpack and its pockets (with the skill last
 // used at its head), the character (what is worn, the skills), what an item is on hovering
-// it, the talk, short notes from the host, the small map. Text stays sharp and buttons are
+// it, the talk, short notes from the host. (The maps are atlas.js.) Text stays sharp and buttons are
 // real buttons. The look is Low Pass's (style.css).
 //
 // Items: a click chooses one (its words and what can be done with it below the backpack), a
@@ -10,7 +10,8 @@
 
 import { levelOf } from '../sim/content.js';
 import { WEAR_PLACES } from '../sim/kinds.js';
-import { PAL, ICON, css } from './gfx/palette.js';
+import { ICON, css } from './gfx/palette.js';
+import { arrowIcon } from './atlas.js';
 import { iconOf } from './gfx/gear/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,7 +22,7 @@ const DOLL = { left: ['head', 'coat', 'back', 'hands'], right: ['belt', 'legs', 
 
 const ROLLED = 'seeker-mmorpg-rolled';
 
-export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequip, onEat, onCast, portrait }) {
+export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequip, onEat, onCast, onTrack, portrait }) {
   const strings = content.raw.strings, ui = strings.ui;
   const n = content.rules.slots, main = content.rules.packSlots;
   const pack = new Array(n).fill(null); // [item, amount]
@@ -457,18 +458,41 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
   // ---------------------------------------------------------------- quests
   $('questsTitle').textContent = strings.ui.quests;
   // list: [{ name, goal, done }]
+  // list: [{ q, name, goal, done, on }]; the followed one (on) has the way under its goal,
+  // which setWay keeps pointing. A click on a quest follows it.
+  let wayArrow = null, wayText = null, wayKey = '';
   function setQuests(list) {
     const el = $('questList');
     el.textContent = '';
+    wayArrow = wayText = null; wayKey = '';
     for (const q of list) {
       const d = document.createElement('div');
-      if (q.done) d.className = 'done';
+      d.className = (q.done ? 'done' : '') + (q.on ? ' on' : '');
       const b = document.createElement('b'); b.textContent = q.name;
-      const sp = document.createElement('span'); sp.textContent = q.goal;
-      d.append(b, sp);
+      d.append(b);
+      if (q.goal) { const sp = document.createElement('span'); sp.textContent = q.goal; d.append(sp); }
+      if (q.q === -1) d.classList.add('mark');
+      if (q.on && !q.done) {
+        const w = document.createElement('div'); w.className = 'way'; w.hidden = true;
+        wayArrow = document.createElement('canvas'); wayText = document.createElement('i');
+        w.append(wayArrow, wayText); d.append(w);
+      }
+      if (q.q !== undefined && !q.done) d.onclick = () => onTrack?.(q.q);
       el.append(d);
     }
     $('quests').hidden = !list.length;
+  }
+  // angle: radians on screen, 0 straight ahead; null: here, or nowhere to point
+  function setWay(angle, text) {
+    if (!wayArrow) return;
+    const step = angle === null ? -1 : Math.round(angle / (Math.PI / 8)) & 15;
+    const key = step + text;
+    if (key === wayKey) return;
+    wayKey = key;
+    wayArrow.parentElement.hidden = !text;
+    wayArrow.hidden = step < 0;
+    if (step >= 0) arrowIcon(wayArrow, step * Math.PI / 8);
+    wayText.textContent = text;
   }
 
   // ---------------------------------------------------------------- talking with someone
@@ -544,42 +568,6 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     else if (e.key === 'Escape') { say.value = ''; say.blur(); }
   });
 
-  // ---------------------------------------------------------------- the small map
-  const mini = $('mini');
-  const map = content.map;
-  mini.width = map.w; mini.height = map.h;
-  const mg = mini.getContext('2d');
-  const base = mg.createImageData(map.w, map.h);
-  for (let i = 0; i < map.w * map.h; i++) {
-    const d = content.raw.legend.tiles[map.tileNames[map.tile[i]]];
-    let c = PAL[d.color] ?? 0x808080;
-    if (map.prop[i]) c = PAL.tundra3;
-    if (map.nodeAt[i] >= 0) c = content.nodeKinds[map.nodes.kind[map.nodeAt[i]]].id === 'debris' ? PAL.stone5 : PAL.berry;
-    base.data[i * 4] = c >> 16; base.data[i * 4 + 1] = (c >> 8) & 255; base.data[i * 4 + 2] = c & 255; base.data[i * 4 + 3] = 255;
-  }
-  // goal: [x, y] in tiles, where the opening sends you next (a gold mark), or null
-  function drawMini(x, y, yaw, others, goal = null) {
-    mg.putImageData(base, 0, 0);
-    if (goal) {
-      mg.fillStyle = '#b9a87b';
-      mg.fillRect(Math.floor(goal[0]) - 2, Math.floor(goal[1]) - 2, 5, 5);
-      mg.fillStyle = '#04060a';
-      mg.fillRect(Math.floor(goal[0]) - 1, Math.floor(goal[1]) - 1, 3, 3);
-      mg.fillStyle = '#b9a87b';
-      mg.fillRect(Math.floor(goal[0]), Math.floor(goal[1]), 1, 1);
-    }
-    for (const e of others) {
-      if (e.downAt) continue;
-      const k = e.npc ? content.npcKinds[e.npc.kind] : null;
-      mg.fillStyle = !k ? css(PAL.moss7) : k.talk ? '#d8c58f' : k.hit ? (k.aggro ? '#e0623a' : '#d9a07a') : '#c4ced4';
-      mg.fillRect(Math.floor(e.rx) - 1, Math.floor(e.ry) - 1, 2, 2);
-    }
-    mg.strokeStyle = '#fff'; mg.lineWidth = 1;
-    mg.beginPath(); mg.moveTo(x, y); mg.lineTo(x - Math.sin(yaw) * 5, y - Math.cos(yaw) * 5); mg.stroke();
-    mg.fillStyle = '#fff';
-    mg.fillRect(Math.floor(x) - 1, Math.floor(y) - 1, 3, 3);
-  }
-
   drawStats();
   return {
     setPack(slot, it, amt) {
@@ -596,7 +584,7 @@ export function createPanels(content, { onDrop, onSay, onMove, onEquip, onUnequi
     },
     togglePack, toggleChar,
     countItem(it) { let c = 0; for (const s of pack) if (s && s[0] === it) c += s[1]; return c; },
-    setXp, setHp, setQuests, dialog, closeDialog, answer, escapeDialog, setClass, setBar, barState, setMeters, roll, setSpirit, toggleSpirit, get spiritOpen() { return spiritOpen(); }, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, drawMini,
+    setXp, setHp, setQuests, dialog, closeDialog, answer, escapeDialog, setClass, setBar, barState, setMeters, roll, setSpirit, toggleSpirit, get spiritOpen() { return spiritOpen(); }, rollKeys: KEYS, get dialogOpen() { return dialogOpen; }, note, said, setWay,
     // the keys, each as a key cap beside its word: [[key, word], ...]
     keys(e, list) { e.replaceChildren(...list.map(([k, w]) => { const s = document.createElement('span'); const c = document.createElement('span'); c.className = 'kc'; c.textContent = k; s.append(c, w); return s; })); },
     focusSay() { say.focus(); },

@@ -19,6 +19,8 @@ import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
 import { createFleet } from './fleet.js';
 import { createTasks, HOLLOW } from './tasks.js';
+import { createTrail, nearestArea } from './trail.js';
+import { createAtlas } from './atlas.js';
 import { KIND, abilityFacts } from './abilities.js';
 import { dress, portrait } from './gfx/gear/index.js';
 import { testMapName, withTestMap } from '../test-map.js';
@@ -76,7 +78,7 @@ async function boot() {
 
   let link = null, dead = false;
   const lost = () => { dead = true; link?.close(); panels?.trouble(ui.lost, true); };
-  let panels = null;
+  let panels = null, atlas = null;
   if (!testMapName(location.search)) await oneTab(strings, lost); // a test map keeps no save
 
   const scene = createScene($('world'), content);
@@ -113,6 +115,7 @@ async function boot() {
     onEat: (slot) => send([C.EAT, 0, slot]),
     portrait: drawSitter,
     onCast: (i) => castSlot(i),
+    onTrack: (q) => track(q),
   });
   for (const [id, key] of [['packTitle', 'backpack'], ['packToggle', 'backpack'], ['drop', 'drop'], ['troubleClose', 'close'], ['jump', 'jump']]) $(id).textContent = ui[key];
   $('say').placeholder = ui.talk;
@@ -140,7 +143,7 @@ async function boot() {
   });
   const menu = createMenu({
     tasks,
-    s: settings, apply: applySettings, audio, input, touch, escape: () => (panels?.spiritOpen ? (panels.toggleSpirit(false), true) : fleet?.escape() || panels.escapeDialog()),
+    s: settings, apply: applySettings, audio, input, touch, escape: () => (atlas?.close() ? true : panels?.spiritOpen ? (panels.toggleSpirit(false), true) : fleet?.escape() || panels.escapeDialog()),
     atTitle: () => !!front?.on,
     save: { export: () => link.control({ t: 'export' }) },
     toTitle: () => { $('trouble').hidden = true; link.control({ t: 'menu' }); },
@@ -308,21 +311,45 @@ async function boot() {
     else if (step.type === STEP.BRING) goal += ` (${Math.min(step.count, panels.countItem(step.item))}/${step.count})`;
     return goal;
   }
-  // Where the opening sends you next, in tiles: the person to talk to, your spirit's spot, the vat.
-  function goalSpot() {
-    const q = content.questId.opening;
-    if (q === undefined) return null;
-    const st = stageOf(q), quest = content.quests[q];
-    if (st < 1 || st > quest.steps.length) return null;
-    const step = quest.steps[st - 1];
-    if (step.type === STEP.TALK) {
-      for (const e of view.ents.values()) if (e.npc?.kind === step.npc && !e.downAt) return [e.rx, e.ry];
-      const sp = content.spawns.find((x) => x.kind === step.npc);
-      return sp ? [sp.x + 0.5, sp.y + 0.5] : null;
-    }
-    if (step.type === STEP.GO || step.type === STEP.TRIAL) { const sp = content.opening?.spots[klass.cls - 1]; return sp ? [sp.x / UNIT, sp.y / UNIT] : null; }
-    if (step.type === STEP.GROW) return vatAt;
-    return null;
+  // ---------------------------------------------------------------- the quest trail and the maps
+  // Where each quest leads (trail.js), which one is followed (a click on it in the list or on
+  // the map; -1 is your own mark on the map; null, the first), and the maps (atlas.js).
+  const trail = createTrail(content);
+  let tracked = null, mark = null;
+  const trailWords = {
+    npc: (kind) => strings.npcs?.[content.npcKinds[kind].id]?.name || '',
+    item: (i) => itemName(i),
+    node: (kind) => strings.nodes[content.nodeKinds[kind].id]?.name || '',
+    get spot() { return fill('{Spirit}'); },
+    vat: ui.vat || 'The vat',
+  };
+  const activeQuests = () => content.quests.map((_, q) => q).filter((q) => stageOf(q) >= 1 && !questDone(q)).sort((a, b) => content.quests[b].auto - content.quests[a].auto);
+  const followed = () => {
+    if (tracked === -1 && mark) return -1;
+    const list = activeQuests();
+    return list.includes(tracked) ? tracked : list[0] ?? (mark ? -1 : null);
+  };
+  function track(q) { tracked = q; refreshQuests(); }
+  atlas = createAtlas({
+    content, heightAt: scene.groundY,
+    words: {
+      map: ui.map, place: strings.place, touch, close: ui.close, here: ui.mapHere, mark: ui.yourMark, markHelp: ui.markHelp,
+      noQuests: ui.noQuests, quests: ui.quests, keys: touch ? ui.mapKeysTouch : ui.mapKeys, legend: ui.mapLegend,
+      node: (kind) => trailWords.node(kind),
+    },
+    onTrack: track,
+    onMark: (p) => { mark = p; tracked = p ? -1 : tracked === -1 ? null : tracked; refreshQuests(); },
+  });
+  function trailModel() {
+    const ents = [...view.ents.values()];
+    const ctx = {
+      ents, words: trailWords, have: (i) => panels.countItem(i), vat: vatAt,
+      spot: (() => { const sp = klass.cls && content.opening?.spots[klass.cls - 1]; return sp ? [sp.x / UNIT, sp.y / UNIT] : null; })(),
+    };
+    const quests = activeQuests().map((q) => ({ q, name: questStrings(q).name, goal: goalOf(q), target: trail.where(q, stageOf(q), ctx) }));
+    const offers = [];
+    content.npcKinds.forEach((k, kind) => { if (k?.talk && questMark(kind) === '!') offers.push(kind); });
+    return { ents, quests, givers: trail.givers(ents, offers) };
   }
   function refreshQuests() {
     const list = [];
@@ -331,9 +358,10 @@ async function boot() {
       const st = stageOf(q);
       if (st < 1) continue;
       if (questDone(q)) { if (now - (questDoneAt.get(q) ?? -1e9) < 10000) list.push({ name: questStrings(q).name, goal: ui.questDone, done: true }); continue; }
-      list.push({ name: questStrings(q).name, goal: goalOf(q) });
+      list.push({ q, name: questStrings(q).name, goal: goalOf(q), on: q === followed() });
       if (content.quests[q].auto) list.unshift(list.pop()); // the opening first
     }
+    if (mark) list.push({ q: -1, name: ui.yourMark, goal: '', on: followed() === -1 });
     panels.setQuests(list);
   }
   function rewardText(q) {
@@ -770,6 +798,7 @@ async function boot() {
     else if (/^Digit[1-8]$/.test(code)) castSlot(Number(code.slice(5)) - 1);
     else if (code === 'KeyB' || code === 'KeyI') panels.togglePack();
     else if (code === 'KeyC') panels.toggleChar();
+    else if (code === 'KeyM') atlas.toggle();
     else if (code === 'KeyP') { panels.setSpirit(spiritModel()); panels.toggleSpirit(); }
     else if (ROLL_KEYS[code]) panels.roll(ROLL_KEYS[code]);
   };
@@ -919,14 +948,27 @@ async function boot() {
         panels.barState(i, wait, off);
       });
     }
-    const goal = goalSpot();
-    scene.beacon(goal && !klass.trial ? goal[0] : null, goal ? goal[1] : 0);
-    if (frames++ % 6 === 0) panels.drawMini(px, pz, input.yaw, view.ents.values(), goal);
+    // the quest trail: the maps, the beam over where the followed quest leads, its arrow
+    if (frames++ % 3 === 0 || atlas.isOpen) {
+      const tm = trailModel(), f = followed();
+      atlas.update({ x: px, y: pz, yaw: input.yaw, ents: tm.ents, quests: tm.quests, tracked: f ?? -2, givers: tm.givers, mark });
+      const goal = f === -1 ? { x: mark[0], y: mark[1], name: ui.yourMark } : tm.quests.find((q) => q.q === f)?.target;
+      scene.beacon(goal && !goal.areas && !klass.trial ? goal.x : null, goal ? goal.y : 0);
+      if (!goal || klass.trial) panels.setWay(null, '');
+      else {
+        const near = goal.areas ? nearestArea(goal.areas, px, pz) : null;
+        const gx = near ? near.area.x : goal.x, gy = near ? near.area.y : goal.y;
+        const d = near ? near.d : Math.hypot(gx - px, gy - pz);
+        // on the screen, 0 is straight ahead (where the camera looks)
+        const angle = Math.atan2(gx - px, -(gy - pz)) + input.yaw;
+        panels.setWay(d < 1.5 ? null : angle, (d < 1.5 ? ui.here : Math.round(d * 1.5) + ' m') + (f === -1 ? '' : ` · ${goal.name}`));
+      }
+    }
   }
   requestAnimationFrame(frame);
   await front.show(params);
 
-  if (params.has('debug')) window.game = { content, view, scene, fx, input, audio, menu, settings, fleet, front, ask, tasks, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
+  if (params.has('debug')) window.game = { content, view, scene, fx, input, audio, menu, settings, fleet, front, ask, tasks, atlas, trail, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }) };
 }
 
 boot().catch((e) => {

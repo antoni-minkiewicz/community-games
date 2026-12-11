@@ -17,6 +17,7 @@ export const GUIDE = [
       ['The camp', 'Its people keep the fire, wander and talk. Hares, martens and thornbacks live around it. Fights go on a beat, and you wake by the fire if you fall.'],
       ['Conversations', 'People have answers to choose from (a number key or a click). They remember what you told them, greet you as you pass, and talk among themselves.'],
       ['Quests', 'Three chained from Ise, and an errand for Tam. You can turn an offer down.'],
+      ['The map', 'M, or a click on the small map, lays the whole map out: the people and grounds of your quests, who has a quest for you, and a mark of your own. Click a quest to follow it: an arrow and how far, a beam, a pointer at the small map\'s edge.'],
       ['Gathering and gear', 'Shrubs, salvage and heaps to pick through. Things to wear, held in one hand or both, and pockets on the back and belt. C shows your character.'],
       ['Ships', 'Built at the bench by the landing pad from salvage, then upgraded, mended, boarded, flown and landed. Walk about the cabin in flight.'],
       ['Test and Fly', 'Test drops you in as a rolled character at level 40 to 50, with gear and a ship. Fly puts any ship in the air, in a world that is not kept.'],

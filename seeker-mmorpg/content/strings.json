@@ -313,6 +313,10 @@
         "spirit"
       ],
       [
+        "M",
+        "map"
+      ],
+      [
         "Drag",
         "look"
       ],
@@ -481,7 +485,80 @@
     "answers": {
       "back": "Something else.",
       "bye": "Goodbye."
-    }
+    },
+    "map": "Map",
+    "mapHere": "Where I am",
+    "here": "here",
+    "vat": "The vat",
+    "yourMark": "Your mark",
+    "markHelp": "Where you marked the map. Click it there to take it away.",
+    "noQuests": "No quests yet. Someone with a quest for you has a mark over their head.",
+    "mapKeys": [
+      [
+        "Click",
+        "set a mark, or follow a quest"
+      ],
+      [
+        "Right click",
+        "take the mark away"
+      ],
+      [
+        "Drag",
+        "move the map"
+      ],
+      [
+        "Wheel",
+        "come closer or step back"
+      ],
+      [
+        "M",
+        "open and close the map"
+      ]
+    ],
+    "mapKeysTouch": [
+      [
+        "Tap",
+        "set a mark, or follow a quest"
+      ],
+      [
+        "Drag",
+        "move the map"
+      ]
+    ],
+    "mapLegend": [
+      [
+        "you",
+        "You"
+      ],
+      [
+        "people",
+        "People"
+      ],
+      [
+        "beast",
+        "Creatures"
+      ],
+      [
+        "foe",
+        "Creatures that come for you"
+      ],
+      [
+        "giver",
+        "Has a quest for you"
+      ],
+      [
+        "goal",
+        "Where a quest leads"
+      ],
+      [
+        "area",
+        "Where a quest's work is"
+      ],
+      [
+        "mark",
+        "Your mark"
+      ]
+    ]
   },
   "npcs": {
     "olun": {

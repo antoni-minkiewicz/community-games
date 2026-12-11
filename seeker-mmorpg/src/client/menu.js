@@ -150,7 +150,7 @@ export function createMenu({ s, apply, audio, input, save, touch, escape, atTitl
   };
   const KEYS = touch
     ? [['Left thumb', 'move'], ['Drag', 'look'], ['Pinch', 'come closer or step back'], ['Tap', 'pick or take what you tap, when it is near'], ['Jump', 'jump'], ['Menu', 'this menu']]
-    : [['W A S D', 'move (W is away from the camera)'], ['Space', 'jump'], ['E', 'pick, take, talk or fight what is nearest'], ['1 - 6', 'your abilities, on what you fight or the nearest creature'], ['1 - 9', 'in a conversation, choose an answer'], ['Esc', 'in a conversation, go back, then say goodbye'], ['Enter', 'talk'], ['T B J K', 'roll up the talk, the backpack, the quests, the skills'], ['Drag', 'look around'], ['Wheel', 'come closer or step back, all the way to your own eyes'], ['Click', 'pick or take what you click, when it is near'], ['F', 'full screen'], ['H', 'hide the interface'], ['Esc', 'this menu']];
+    : [['W A S D', 'move (W is away from the camera)'], ['Space', 'jump'], ['E', 'pick, take, talk or fight what is nearest'], ['1 - 6', 'your abilities, on what you fight or the nearest creature'], ['1 - 9', 'in a conversation, choose an answer'], ['Esc', 'in a conversation, go back, then say goodbye'], ['Enter', 'talk'], ['M', 'the map: where your quests lead, and your own mark'], ['Click a quest', 'follow it: an arrow, a beam, a place on the map'], ['T B J K', 'roll up the talk, the backpack, the quests, the skills'], ['Drag', 'look around'], ['Wheel', 'come closer or step back, all the way to your own eyes'], ['Click', 'pick or take what you click, when it is near'], ['F', 'full screen'], ['H', 'hide the interface'], ['Esc', 'this menu']];
 
   function render() {
     panel.replaceChildren();
