@@ -1,8 +1,11 @@
 # The lore under the opening story
 
-Status: written on 2026-12-11 with the script in this folder. Nothing here is approved.
-It records what the story stands on and what the story made up along the way, so that
-later writing does not have to guess.
+Status: written on 2026-12-11 with the script in this folder, and revised the same day
+after the check against canon (section 6). Four things in it were decided with the user:
+the life of the strip, who answers to whom, how the canon travellers come in, and that
+some of the people are not human. The rest is still a proposal. It records what the story
+stands on and what the story made up along the way, so that later writing does not have
+to guess.
 
 It has four layers, and they must not be mixed up:
 
@@ -27,6 +30,10 @@ against both. What that check found is in section 6. These are the lore page's f
 - **The Codex** is Theorem's shared archive. A Seeker reaches it through the visor, to
   scan, record and analyse.
 - **Attunement** is the ability to sense the frequencies and structures of other beings.
+  Seekers learn it "through training, collaboration, and meditation before setting out
+  alone".
+- **What Seekers chase** are "permutations of existence": ways of being, and above all
+  combinations of them that nobody has felt before.
 - **The planet** is icy. Its surface is frozen and exposed. Life shelters where the
   planet's own heat reaches. A Seeker comes to it because they "feel a pull unlike
   anything before".
@@ -37,7 +44,8 @@ against both. What that check found is in section 6. These are the lore page's f
 - **Guardians**, ancient alien demigods, watch over the planet. Their origins are a
   mystery, and we leave them one.
 - **Travellers** live on the planet: the Vagrant and their yak, the Collector, the Monk,
-  the Exiled.
+  the Exiled. Canon gives them a name and a drawn figure each and says nothing more, so
+  whatever they say here is ours.
 - **Everything is tuned around 12**: 48 Hz, 90 beats a minute.
 
 The lore page also names the questions the universe is about. The story leans on four:
@@ -48,6 +56,13 @@ The lore page also names the questions the universe is about. The story leans on
 | Giving without a transaction: "Nothing pays it back in secret" | The cell in the hull, Sorrel's lamp, the warm stone, the word carried for Hale. See the rule below |
 | Can a Seeker stop seeking? | The Vagrant on the climb, and the gold light beyond the far gate |
 | What do the planet's inhabitants know that Theorem doesn't? | Olun, Ine and Bren know how to live beside a spirit. No book in the south does |
+
+Since the revision it leans on two more:
+
+| The canon's question | Where the opening asks it |
+| --- | --- |
+| Expansion and simplicity: "One path leads toward more... The other leads toward less: humility, service, and letting go. Both should feel genuinely appealing" | Each class's two trees ([classes-lore.md](../classes-lore.md)). The Collector and the Monk, who are the two paths as people. The cell in the hull |
+| Who benefits: "Who gains from the knowledge Theorem gathers, and at what cost?" | The glass. Theorem's Survey made it to read the planet, and the court uses it to enforce the Law. See "Who answers to whom" |
 
 **The giving rule.** Canon is plain about it, and the script follows it everywhere: when
 the player gives something up, the game does not pay them back. No experience, no item,
@@ -105,6 +120,83 @@ is gone (land.md). The south remembers enough of that to be afraid.
 The Law is **not Theorem's**. Theorem makes small thinking machines of its own (the
 seekers). Whether that is why "Theorem stopped making us", as one of them says in Low
 Pass, nobody here knows. Maro wonders about it once.
+
+### Who answers to whom
+
+Decided with the user on 2026-12-11. The script used to leave this open.
+
+| Who | What it is | Answers to |
+| --- | --- | --- |
+| **Theorem** | Far away, and vast. It wants the planet known | Nobody on this planet |
+| **The Survey Office** | Theorem's arm on this planet: ships, posts, pilots, surveyors. It works out of the low country's ports | Theorem, and the court's licence |
+| **The court** | The low country's government. It wrote the Law | Itself |
+| **The inspectors** | Officers of the court. One sailed on every ship north | The court |
+| **A Seeker** | One person, sent alone. Not the Office's staff. The Office may ask a Seeker a favour and cannot give one an order | Theorem, loosely, and whatever pulls them |
+
+**The licence.** The court let the Survey Office in on three conditions. It makes nothing
+that thinks on this world, so Theorem's small machine seekers do not land in the south.
+It lodges the design of every instrument with the court. And every ship it sends north
+carries one of the court's inspectors.
+
+**So the glass is the Survey's.** It was built to read the planet into the Codex. The
+court took the design as the price of the licence and found a second use for it. The
+inspector's glass on its tripod and the long glass of the *Patience* are one instrument in
+two hands. Nobody on the shore says this. Maro knows it, and it is most of what is wrong
+with Maro.
+
+**The ships.** The supply ships were chartered by the Office to keep its post at the camp,
+and each carried an inspector because the licence said so. When the Fog closed the sea it
+stopped both at once.
+
+**The wreck was the Office's ship, and everybody knows it.** What nobody on the shore
+knows is why it fell. The Office says weather. This replaces "nobody knows whose ship it
+was" in the outline and in Part 1.
+
+**What this gives the story.** Canon's question "who benefits?" now has a body: knowledge
+gathered in good faith became the thing that breaks what it was gathered about. The player
+carries a small glass on their face, and so does Maro. Theorem is not the villain and the
+court is not either. The court is afraid for a reason it has half forgotten, and the
+Office wanted to know.
+
+### The life of the strip: old names, strange bodies
+
+Decided with the user on 2026-12-11. The check found the strip was Earth: martens, hares,
+boars, rams, wolves, birch. **The names stay and the bodies change.** The settlers came
+north from the low country and named what they found after what it reminded them of.
+Nobody on the shore finds a ram strange. A player should, a little, every time.
+
+Rules for writing and drawing them:
+
+- A creature or plant is described once, plainly, by what it does. Nobody explains it.
+- Canon's materials: ice, mineral, shell, fungal thread, a pale light. No fur that is
+  only fur, no leaves that are only leaves.
+- Each one still has a reason to be where it is. None exists only as an enemy.
+- The visor gives the Codex's entry, which is where the true shape is said aloud (see
+  "You, the Seeker"). The old name stays on top.
+
+| Called | What it is |
+| --- | --- |
+| Hare | A pale leaper the length of a forearm. No ears: two long fronds that taste the fog for warmth. Grey as the fog, and seen only when it moves |
+| Marten | Long and low on six short legs, in a coat of fine fungal thread that holds fog water. The "pelt" is that mat of thread |
+| Crab | A plated thing that builds its shell from the sea's mineral and never stops. The Lodger is one that found a room large enough |
+| Heron | A tall still wader on three thin legs. It stands exactly like a glass on its tripod, and nobody on the shore likes to look at one long |
+| Adder | A legless ribbon that lies on warm stone. Clear as ice when it is cold, dark when it is warm |
+| Boar | A low heavy rooter with a plate of grown mineral over its face. Its hide is a thick felt |
+| Ram | A climber in a spiralled shell. The "horns" are the shell's front turns and the "wool" is a white fibre that grows between the plates. Ketil combs it out |
+| Goat | The same kind as a ram, smaller, kept. They ring: the bells are their own shells |
+| Wolf | A pale pack animal with no eyes. It hunts by warmth and by the hum, which is why it comes to the Watch's wall and the beacon |
+| Thornback | Grown, and not born (see "The fall"). Already the planet's own |
+| Lantern moth | From kinetic bounce. Already the planet's own |
+| Pine | A dark scaled column with needle fronds that comb water out of the fog. Its "wood" is dense fungal fibre, and it burns slow and clean |
+| Birch | White stalks with a mineral crust that peels in sheets. The first thing to rise on burnt ground |
+| Juniper | A dark low mound. The "berries" are hard blue beads |
+| Frost shrub | As built. Its berries are cold in the hand in a warm place |
+| Reed, kelp, fern, moss | Pale, wet and soft. Close enough to the old words that nobody thinks about it |
+| Oak | Not from here. The far gate's timbers were shipped up from the low country, which is the point of them |
+
+What it changes in built content: nothing has to be renamed. "Snow hare" becomes "Fog
+hare" (the script already asks for that), the descriptions in `strings.json` change, and
+the looks change when the art is next touched.
 
 ### The inspectors and the glass
 
@@ -193,21 +285,81 @@ bay. What everyone knows is in story-opening.md. What the story adds:
 
 ### The people, and what canon would call them
 
-| Who | Canon's word | Came from |
+Revised on 2026-12-11. The fourteen stay. Four of them now have a tie to Theorem's Survey,
+one to the court, and two are not human (the user left the choice of who to the writer).
+
+| Who | Canon's word | Came from | Tie, or kind |
+| --- | --- | --- | --- |
+| Olun | Caretaker | The low country, thirty years ago | **The court.** Lamp man on the first inspector's ship (truth 6). Bonded with the Vent |
+| Ise | Caretaker | Born at Ferry | Bonded with the Stone, quietly. She is a Warden in the class's sense, and the ring is the Stone's |
+| Maro | Scientist | The Survey Office, six years ago | **The Survey.** Its surveyor at this post. Knows whose glass the inspectors carry |
+| Fen | Opportunist, mildly | The low country, on a supply ship, for the pay | **The Survey.** The post's storeman. The crates and the count are the Office's, and he still keeps its ledger |
+| Tam | None. Tam is just here | The camp | **Not human.** Grown, and not born (truth 9). Also the Survey's, in the sense that the bed was |
+| Oda, Hale | Caretakers | Ferry. Hale remembers the fall | None |
+| Sorrel | Caretaker | The fog road. Her family has kept the lamps for three lives | None |
+| Dov | Opportunist | Kiln, then wherever there was hull to strip | Sold to the inspectors, so to the court |
+| Bren | Caretaker | Kiln | None. Not bonded |
+| Marl | Opportunist, cheerfully | Kiln | None |
+| Ine | Worshipper | The shore. Walked inland | Bonded with the Tide. A cantor in the class's sense |
+| Ketil | None. Ketil has rams | The high ground | **Not human.** His kind were on the high ground before the towns |
+| Aun | Caretaker | The Watch. His mother kept the beacon before him | **The Survey.** The beacon is one of its relays, and the Office paid his mother to keep it. The pay stopped. He kept on |
+
+**Tam.** Smaller than a grown person and not a child. Tam has been "about twelve" for as
+long as Fen has been at the camp, and Fen has stopped counting that. Hands a little too
+even, a voice a little too level, never cold, never afraid. Each time a ship came in, Ise
+sent Tam to the far posts with a hammer, and nobody at the camp has ever said why aloud.
+Tam is cheerful about all of it. The script never says the word for what Tam is. Under the
+Law, Tam is the first thing on the shore that would be read.
+
+**Ketil.** Tall, grey, slow to turn his head, four long fingers on each hand, and older
+than the huts. He speaks the shore's language plainly and with no accent, and he has "a
+low opinion of everybody", which so far has meant people. Nobody remarks on what he is.
+Marl says "a herder", the same as of anyone. He is the first sign that "up" belongs to
+someone else.
+
+**Titles.** A class's name (Augur, Outrider, Cantor, Duelist, Warden, Stoker, Surgeon,
+Lancer) is only ever the title of someone who carries that bond. So Ine is a cantor and
+Ise is a warden, and both are true. **Bren is no longer "stoker"**: he keeps a furnace
+and has no bond with the Vent, so he is Bren, furnace keeper. Olun stays "keeper" by his
+own choice, though he could be called a stoker and once was.
+
+### The travellers
+
+Canon's four. Each is met once, gives no quest and no reward, and is not one of the
+fourteen. Decided with the user on 2026-12-11.
+
+| Who | Where | What they are in the story |
 | --- | --- | --- |
-| Olun | Caretaker | The low country, thirty years ago |
-| Ise | Caretaker | Born at Ferry |
-| Maro | Scientist | The Survey Office, six years ago |
-| Fen | Opportunist, mildly | The low country, on a supply ship, for the pay |
-| Tam | None. Tam is just here | Born at the camp |
-| Oda, Hale | Caretakers | Ferry. Hale remembers the fall |
-| Sorrel | Caretaker | The fog road. Her family has kept the lamps for three lives |
-| Dov | Opportunist | Kiln, then wherever there was hull to strip |
-| Bren | Caretaker | Kiln |
-| Marl | Opportunist, cheerfully | Kiln |
-| Ine | Worshipper | The shore. Walked inland |
-| Ketil | None. Ketil has rams | The high ground |
-| Aun | Caretaker | The Watch. His mother kept the beacon before him |
+| **The Vagrant** and the yak | The climb, Part 4 | As written. Had a visor once. Sings a direction |
+| **The Collector** | The hull field, Part 3, before the choice at the cell | The path of more, as a person. Has one of everything and wants the next thing. Has carried things that answer north, away from the glass, for years, and keeps them. Whether that is rescue or only having, the Collector does not say and may not know |
+| **The Monk** | Kiln, Part 3, sitting inside one of the eleven cold furnaces | The path of less, as a person. Owns a bowl. Feeds no fire and asks for nothing. Has been at Kiln since the furnaces went out and has not said why |
+| **The Exiled** | The far gate, Part 4, a voice through the timbers before the gold light | Put out of the town beyond the pass, and only as far as the gate, because since it shut there is no further out. Will not open it, will not say who is in there, and is glad of someone to talk to |
+
+How to write them: few words, no history, nothing explained. The Collector and the Monk
+must each be good company. A player who likes one better than the other has learned
+something about their own trees, and the game does not say which.
+
+### You, the Seeker
+
+The check found that the player was "hardly a Seeker". These are the fixes. All are light.
+
+- **Sent alone.** You came to the planet on the pull, as every Seeker does (canon). You
+  were in the low country when the second call came (truth 2). Nobody sent you north.
+- **The Office asked a favour.** Its post on the north shore has been silent a season. If
+  you get there, say what you find. So Maro's first words to a Seeker are the ones nobody
+  else asks: *"Did the Office send you? Are they coming?"* Neither answer is a comfort.
+- **The visor is a small glass.** It reads creatures, growth and old works into the Codex:
+  the old name, then what the thing is. This is ordinary Seeker's work and it harms
+  nothing. Pointed at a spirit it returns *no entry*, people nearby go quiet, and the
+  spirit keeps still until you look away (truth 8). The game lets you. It says nothing.
+- **The bond is attunement**, the thing you trained for and the Office's glass cannot do.
+  The meter called Bond is that.
+- **What you were** ([classes-lore.md](../classes-lore.md): Archivist, Surveyor, Keeper,
+  Pilgrim, Novice) is spoken to once each, by one person, and gives nothing.
+- **The gold cloak is our choice.** In canon the hooded gold figure is the main game's own
+  Seeker, and "any other Seeker can look like anything". Here it is the travelling cloak
+  Theorem issues, so every Seeker on this shore wears it. The gold light beyond the far
+  gate is the *Patience*'s Seeker, who is ours, and is not the main game's.
 
 ### Customs
 
@@ -291,6 +443,13 @@ stop seeking?" with a person, and the next strip can ask whether they were right
 for the Fog's reason. They are the crew's children and the village that walked up the fog
 road. They are closed in the way the coast is closed.
 
+**Truth 9. Tam.** Thornbacks are what a spilled bed grows when nobody asks it for
+anything. Tam is what one grew the one time somebody did. Who asked, and for what, is not
+decided: a dying crew member who did not want to be the last one there is the kindest
+guess, and Olun, in his first winter, is the hardest. Tam does not know and has not asked.
+The glass has been in the camp a hundred times and never found Tam, because Ise saw to it
+that it never looked.
+
 **Truth 6. Olun.** He came north on the first inspector's ship as its lamp man. He held
 the lamp while the first cell was read. He did not go back with the ship. The coal his
 fire was lit from was the ship's galley coal. "Written by people who were never cold" is a
@@ -305,6 +464,24 @@ he reads the thing in it, and it keeps still until he looks away. "It will stop 
 that in a moment. It always does" is him hurting something every morning and half knowing.
 His quest ends with him choosing to write "I do not know" and stop measuring the shard.
 That is the kindest thing he does in the opening.
+
+### How much of each truth the opening shows
+
+The check found three truths told outright. The rule now: **each truth gets things to
+notice and no one who explains it.** A person may say what they saw. Nobody says what it
+means.
+
+| Truth | Stays in the opening | Goes |
+| --- | --- | --- |
+| 1. Why the Fog closed the sea | Dov's ledger, with one line in the last inspector's hand about "a larger instrument, next season". The fog thicker each evening | Dov, Ine and the Fog each saying why. Ine's account of where the eleven furnaces' spirits went becomes "It says they were asked. It will not say by whom" |
+| 2. Why Seekers were called | "There you are." "Something at the top is waiting for an answer" | Nothing was told. Keep it so |
+| 3. The *Patience* read itself | The one page that names the ship. The reckoner saying "we". Maro not writing what he thinks | Nothing was told. Keep it so |
+| 4. The gold light | The light itself. The Exiled, who will not say | Ine's lines after Scene 7 ("there was one of you on the ship"). All of them |
+| 5. Who shut the gate | The bar on the far side. The Exiled, who is the bar's keeper | Nothing |
+| 6. Olun | The galley coal in his fire, which a player can look at. "Written by people who were never cold" | Olun telling it to anyone who answered "for the spirits". He takes them aside and says less: that he came on a ship and did not go back |
+| 7. The boatman | He will not step ashore | Nothing was told |
+| 8. Maro's visor | "It always does." His choice to stop measuring | Nothing was told |
+| 9. Tam | The far posts on ship days. "About twelve" | Never told |
 
 **Left open on purpose, even for writers:** the watchers at the treeline that Ise will not
 go and ask. Why the village walked. What the Fog wants in the end. Anything about the
@@ -344,40 +521,61 @@ and are quoted correctly.
 - The Law, the word "spirit" and a fallen Survey ship are all additions that canon leaves
   room for. Canon says nothing against any of them.
 
-**What does not fit yet** (each is a decision, none is fixed in the script)
+**What did not fit, and what was decided on 2026-12-11.** Each point is as the check
+found it, followed by its state.
 
 1. **The surface is Earth.** Canon's planet is alien: ice, mineral, fungal, shell, "shapes
    nobody can name". The strip has martens, hares, crabs, herons, adders, boars, rams,
    wolves, goats, pine, birch, juniper and an oak gate. Only the thornback and the lantern
    moth are the planet's own.
+   **Decided:** old names, strange bodies. See "The life of the strip".
 2. **The people are a northern fishing village.** Names and trades (net mender, potter,
    herder, cooper) carry no trace of Theorem, of the Survey, or of anyone who is not
    human. Canon's Seekers are "humans, aliens, and machines alike", and it names four
    travellers. Only the Vagrant appears.
+   **Decided:** four people tied to the Survey and one to the court, Tam and Ketil not
+   human, and the Collector, the Monk and the Exiled each met once. See "The people" and
+   "The travellers".
 3. **The player is hardly a Seeker.** They have the cloak and the visor, and nobody asks
    what Theorem sent them for. Nothing they do uses the Codex.
+   **Decided:** see "You, the Seeker", and the lore section of each class file.
 4. **Who answers to whom is not settled.** Theorem, the Survey Office, the low country's
    court and its inspectors all appear, and the script never says how they stand to each
    other. Maro is a Survey man at a post the Survey supplies, beside a Survey ship, and
    "nobody knows whose ship it was". The inspectors' glass and the *Patience*'s long glass
    are the same instrument in two different hands.
+   **Decided:** the Survey is Theorem's, under the court's licence. See "Who answers to
+   whom".
 5. **The giving scenes have a right answer.** No reward is hidden, which keeps canon's
    rule. But canon also asks that neither path be "obviously right", that there be no
    "moral lectures", and that those who receive do not "exist to test the giver". Taking
    the cell is met by the light's "Oh.", every mote going out, and reproach from Ine, Aun,
    Olun and Sorrel in turn. That is a virtue meter written as dialogue. The same holds for
    the wolf's pelt and for walking past Edda's hatch.
+   **Decided:** every giving scene is rewritten so that both paths have a reason and
+   nobody reproaches either. The rule for writers: after a choice, people say what
+   changed for *them*, and nobody says what the player should have done. For the cell:
+   the light is fading whichever you do. Leave it and it fades where it has always been.
+   Take it and the light comes with the cell, and fades in your pack having seen the road
+   up, which it asked about. The motes do not go out. The Collector gives the taking a
+   voice and the Monk gives the leaving one, before the choice and not after it.
 6. **The gold cloak is one Seeker's in canon.** The Codex says the hooded gold figure is
    the main game's protagonist and "any other Seeker can look like anything". Here every
    player wears it and "gold belongs to the Seeker alone". That is allowed, and it should
    be said to be our choice, so that the gold light is not taken for the main game's
    Seeker.
+   **Decided:** said. See "You, the Seeker".
 7. **The hidden truths are not hidden.** Truth 1 is told outright by Dov, the ledger, Ine
    and the Fog between them. Truth 4 is told by Ine after Scene 7 ("there was one of you
    on the ship... it thought that one was dead"), which answers the ending's question one
    walk later. Truth 6 is told by Olun to anyone who answered "for the spirits".
+   **Decided:** see "How much of each truth the opening shows".
 8. **The beat is off the tuning.** A combat beat of 1.5 seconds is 40 beats a minute,
    which is not in canon's series. 1.33 seconds (every second beat at 90) is.
+   **Proposed, not built:** a beat of 1.33 seconds, and levels 1 to 48 with the trees at
+   12 (classes.md). The built game counts a beat as five ticks of 250 ms. To land on the
+   grid the tick would become a third or a sixth of a second, which is the engine's to
+   decide.
 
 **Errors found in the script and their state**
 
@@ -385,17 +583,17 @@ and are quoted correctly.
 - Fixed: Hale's "nine last spring" against the ten he names as having left, plus Oda and
   himself. It is twelve.
 - Fixed: the spirit's first task claimed to teach the level 4 ability. Only the Fog's does.
-- Open: "Thorns in the south" sends you to a south valley, and south of the camp is now
-  the sea. It is a built line from when the camp was inland.
-- Open: boss health is on the built game's scale (a thornback has 16). classes.md gives a
-  plain creature 80 at level 1, so every boss here is weaker than one ordinary creature
-  would be under the class rules.
-- Open: Ketil counts "nine up this season". The people the script sends up come to eight
-  with you.
-- Open: the Lamp Moth drinks every lamp on the road and leaves Alder's hand lamp, lit,
-  at its feet for eight days.
-- Open: Olun "knew one who wore that colour", but he landed a season after that Seeker
-  had gone over the pass.
+- Fixed in the revision: "Thorns in the south" sent you to a south valley, and south of
+  the camp is the sea. It is now "Thorns up the scar", and the nests are inland.
+- Fixed in the revision: boss health was on the built game's scale (a thornback has 16).
+  Each boss is now written in **measures** (classes.md: a plain creature of your level has
+  80 at level 1), so it grows with the class rules.
+- Fixed in the revision: Ketil's count of who went up this season did not match the
+  people the script sends up. It now does.
+- Fixed in the revision: the Lamp Moth left Alder's hand lamp lit at its feet for eight
+  days. The lamp is now out and dry, and lighting it is the player's act.
+- Fixed in the revision: Olun "knew one who wore that colour", though he landed a season
+  after that Seeker had gone over the pass. He was told of one.
 
 **Not to touch:** what calls from the core, what the Guardians are, how the main story
 ends, what Theorem is for. One line in Part 4 points at "older watchers" on the mountain
