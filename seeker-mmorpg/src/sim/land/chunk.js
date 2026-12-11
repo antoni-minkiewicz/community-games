@@ -394,7 +394,7 @@ export function chunkHomes(land, legend, cx, cy, kinds) {
 }
 
 export function homesOf(k, land, cx, cy, kinds) {
-  const out = [], X0 = cx * CHUNK, Y0 = cy * CHUNK, gid = land.groundId;
+  const out = [], X0 = cx * CHUNK, Y0 = cy * CHUNK, gid = land.groundId, taken = new Set();
   for (const [name, r] of Object.entries(land.ranges)) {
     if (name.startsWith('_') || !kinds.has(r.kind)) continue;
     const regions = (r.regions || []).reduce((m, v) => m | (1 << v), 0);
@@ -405,11 +405,14 @@ export function homesOf(k, land, cx, cy, kinds) {
       const t = ty * CHUNK + tx, g = (ty + M) * G + tx + M, x = X0 + tx, y = Y0 + ty;
       if (dice(land.seed, x, y, p) % odds >= count) continue;
       if (k.blocked[k.ch[t]] || k.stamped[t] || !((regions >> k.reg[g]) & 1)) continue;
-      if (k.road[t] < (r.road | 0)) continue;
+      if (k.road[t] < (r.road | 0) || (r.road_max !== undefined && k.road[t] > r.road_max)) continue;
       if (r.heat_min !== undefined && k.heat[g] < r.heat_min) continue;
       let ok = (ground >> k.cls[g]) & 1;
       for (const [w, [lo, hi]] of also) { const d = near(k, land, w, tx, ty); if (d >= lo && d <= hi) ok = 1; }
       if (!ok) continue;
+      // two rows of one kind (a hare, and a hare by the road) on one tile: one home
+      if (taken.has(`${r.kind}@${x},${y}`)) continue;
+      taken.add(`${r.kind}@${x},${y}`);
       for (let n = 0; n < (r.group || 1); n++) out.push({ kind: r.kind, x, y, id: `${r.kind}@${x},${y}` + (n ? `#${n + 1}` : '') });
     }
   }

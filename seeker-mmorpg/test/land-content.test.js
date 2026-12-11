@@ -114,13 +114,18 @@ test('growth.json: one rule per row of the growth table, in whole numbers', () =
 
 test('ranges.json: one range per creature row, in whole numbers', () => {
   const rows = Object.keys(ranges).filter((k) => !k.startsWith('_'));
-  assert.deepEqual(rows.sort(), ['adder', 'boar', 'crab', 'hare', 'heron', 'marten', 'ram', 'thornback', 'wolf']);
+  // strip.md's creature table, the creatures taken from "More to choose from", and rows that
+  // put more of a kind by the road (road_max), so no stretch of it is long and empty
+  assert.deepEqual(rows.sort(), ['adder', 'boar', 'crab', 'crow', 'fox', 'grouse', 'grouse by the road', 'gull', 'hare', 'hare by the road', 'heron',
+    'marmot', 'marten', 'marten by the road', 'ram', 'salamander', 'thornback', 'wolf']);
   const npcs = JSON.parse(read('content/npcs.json')).kinds;
   for (const k of rows) {
     const e = ranges[k];
     checkWhere(k, e);
     assert.ok(e.ground && e.ground.length, `${k}: no ground`);
     assert.ok(whole(e.count) && e.count > 0 && whole(e.area) && e.area > 0 && whole(e.road), `${k}: count, area, road`);
+    if ('road_max' in e) assert.ok(whole(e.road_max) && e.road_max > e.road && e.road_max <= 44, `${k}: road_max (a chunk sees a road 44 tiles off)`);
+    if (e.attacks) assert.ok(!('road_max' in e), `${k}: nothing that attacks first is put by the road`);
     if (e.exists) assert.ok(npcs[e.kind], `${k}: says it exists but npcs.json has no "${e.kind}"`);
   }
   assert.equal(ranges.wolf.group, 2);

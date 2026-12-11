@@ -6,6 +6,7 @@
 @mark kiln.gate 9 49
 @mark kiln.furnace 30 13
 @mark kiln.stone 51 8
+# The offering stone (j) beside the camp fire: leave a thing on it and it is gone.
 ---
 __________________h__h_hhhh__hh___h_h_h_h_____--____________
 __________________h_h_h_hhhhhhhhhhh_hhhh_hh__---____________
@@ -36,7 +37,7 @@ _hmhhhhhhhhhm.....m....m+++++++++++++hm....mhhhhhhhhhhhhmhhh
 hhmhhhhhhhhhm.....mmmmmm+++++++++++++mmmmmmmhhhhhhhhhhhhmhhh
 hhmhhhhhhhhhm.....mhhhhh+++++++++++++m.....mhhhhhhhhhhhhmhh_
 hhmhhhmmmmmmm.....mhhhhh++++++++++f++m.....mhhhhhhhhhhhhmhhh
-hhmhhhm.....m.....mhhh+++++++++++++++m.....mhhhhhhhhhhhhmhhh
+hhmhhhm.....m.....mhhh++++++++++++++jm.....mhhhhhhhhhhhhmhhh
 hhmhhhm.....mmmmmmmhh++++++++++++++++m.....mhhhhhhhhhVhhmhh_
 hhmhhhm.....mhhhhhh++++mmmmmmmmmm.mmmmmmmmmmhhhhhhhhhhhhmhhh
 hhmhhhm.....mhhhhh+++++m......m......mhhhhhhhhhhhhhhhhhhmhhh

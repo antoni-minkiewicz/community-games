@@ -1,0 +1,14 @@
+{
+  "_about": "Camps (plans/strip.md, Places and marks): a fire, a rest, and where you wake. Each stands at a mark of the land; the fire is the one drawn in that place's stamp nearest the mark, and the offering stone the 'offering stone' prop beside it. Resting by a camp's fire makes it where you wake when you fall. reach: tiles from the fire within which you may rest or leave an offering. offer: ticks an offering lies on the stone before it is gone. A map without these marks (a test map) has no camps, and you wake at the start.",
+  "reach": 4,
+  "offer": 480,
+  "camps": [
+    { "id": "settlement", "at": "start.fire" },
+    { "id": "ferry", "at": "ferry.fire" },
+    { "id": "fogroad", "at": "fogroad.hut" },
+    { "id": "hullfield", "at": "hull.camp" },
+    { "id": "kiln", "at": "kiln.yard" },
+    { "id": "lasthut", "at": "hut.door" },
+    { "id": "watch", "at": "watch.gate" }
+  ]
+}

@@ -239,7 +239,7 @@
     "3": "There is nothing left to pick here.",
     "4": "That did not work.",
     "5": "Your level is too low for that.",
-    "6": "You were knocked down. You wake by the fire.",
+    "6": "You were knocked down. You wake by the last fire you rested at.",
     "7": "You are not hurt.",
     "8": "You cannot eat that.",
     "9": "Too far away.",
@@ -259,6 +259,10 @@
     "23": "That will not go there.",
     "36": "Dev: the ship stands beside you.",
     "37": "Dev: the hull is set.",
+    "38": "You rest by the fire. When you fall, you will wake here.",
+    "39": "There is no fire near enough to rest by.",
+    "40": "You leave it on the offering stone. It will be gone soon.",
+    "41": "Not in the middle of a fight.",
     "24": "Not enough Bond.",
     "25": "Your tech is too hot. Let it cool.",
     "26": "Not ready yet.",
@@ -471,6 +475,7 @@
     "hot": "too hot",
     "notBonded": "not yet bonded",
     "grow": "Grow a piece at the vat",
+    "rest": "Rest by the fire",
     "growing": "Growing",
     "learned": "Learned",
     "levelUp": "Level",
@@ -661,6 +666,109 @@
     },
     "thornback": {
       "name": "Thornback"
+    },
+    "crab": { "name": "Shore crab" },
+    "heron": { "name": "Grey heron" },
+    "gull": { "name": "Gull" },
+    "crow": { "name": "Crow" },
+    "fox": { "name": "Fox" },
+    "salamander": { "name": "Salamander" },
+    "marmot": { "name": "Marmot" },
+    "grouse": { "name": "Grouse" },
+    "goat": { "name": "Ketil's goat" },
+    "adder": { "name": "Adder" },
+    "boar": { "name": "Boar" },
+    "ram": { "name": "Ram" },
+    "wolf": { "name": "Wolf" },
+    "oda": {
+      "name": "Oda",
+      "chatter": [
+        "The boat does not sail. It has not sailed in my time, and I have been here a long time.",
+        "If you want Kiln, follow the river up. The road keeps to it most of the way.",
+        "Warm yourself at the fire. Rest a while. It will still be here when you wake."
+      ],
+      "barks": ["The tide is turning.", "Nobody crosses today.", "Hm."],
+      "greets": ["A traveller. We do not get many.", "Come off the road a while.", "The fire is lit."]
+    },
+    "hale": {
+      "name": "Hale",
+      "chatter": [
+        "Most of them went up the valley. A few went out on the water. Neither came back to say how it was.",
+        "Keep to the cairns in the fog. Each one is in sight of the next, if you stand still and look.",
+        "These nets have not caught anything worth the mending. I mend them all the same."
+      ],
+      "barks": ["Another knot.", "My hands are cold.", "Hm. Hm."],
+      "greets": ["Sit, if your legs want it.", "You came along the shore.", "Mind the nets."]
+    },
+    "sorrel": {
+      "name": "Sorrel",
+      "chatter": [
+        "Step off the line of cairns and you are on your own. I will not come looking.",
+        "I light the lamp, I walk the line, I stack what has fallen. That is the whole of it.",
+        "There is a fire by my door. Rest there before the village. Nothing in the village will keep you warm."
+      ],
+      "barks": ["One more stone.", "The fog is in.", "Keep to the line."],
+      "greets": ["You kept to the cairns. Good.", "Stand by the fire a while.", "Still walking."]
+    },
+    "dov": {
+      "name": "Dov",
+      "chatter": [
+        "The pieces get larger towards the sea. This one is the largest I can reach.",
+        "Something still has power in there. I hear it at night, through the plate.",
+        "Sleep by my fire if you mean to go in. You will want to have rested first."
+      ],
+      "barks": ["Loose plate.", "Hear that?", "Still warm."],
+      "greets": ["Off the scar, then.", "Mind the edges. They cut.", "You are not here for salvage. Nobody is."]
+    },
+    "bren": {
+      "name": "Bren",
+      "chatter": [
+        "One furnace is kept lit. All the others went cold, one by one, and this one did not.",
+        "We feed it and it keeps burning. Nobody is sure which of us started that.",
+        "Do not stand too close. It is not the heat."
+      ],
+      "barks": ["More charcoal.", "Steady.", "Easy now."],
+      "greets": ["Not too close.", "You found Kiln.", "Keep your sleeves back."]
+    },
+    "marl": {
+      "name": "Marl",
+      "chatter": [
+        "The road to the pass goes on past the last hut and up into the fog. Above the fog it is clear.",
+        "Up there are rams on the scree, and wolves where the snow starts. Keep to the road.",
+        "Sleep in the yard if you need to. The ground is warm, and the fire keeps."
+      ],
+      "barks": ["Wet clay.", "Not yet.", "Turn, turn."],
+      "greets": ["Mind the pots.", "Walked up from the shore?", "Sit. You look it."]
+    },
+    "ine": {
+      "name": "Ine",
+      "chatter": [
+        "There is a spirit in the furnace. It does not speak. I speak for it, when it needs me to.",
+        "Near one, be quiet. Do not take what is near it. Do not ask it to be anything.",
+        "It has watched this valley longer than we have had a name for it."
+      ],
+      "barks": ["Quiet.", "Listen.", "Not so loud."],
+      "greets": ["Be still a moment.", "You feel it too.", "Welcome."]
+    },
+    "ketil": {
+      "name": "Ketil",
+      "chatter": [
+        "The fog has a top. Go up in daylight and you will come out above it.",
+        "The goats know the way better than I do. Follow their bells if you lose the road.",
+        "Rest at my fire before the climb. The next one is at the Watch, and the climb is long."
+      ],
+      "barks": ["Here, here.", "Come on, then.", "Where is the brown one?"],
+      "greets": ["Up from Kiln?", "Mind the goats.", "The fire is yours."]
+    },
+    "aun": {
+      "name": "Aun",
+      "chatter": [
+        "I keep the beacon. It is seen from far below, they tell me. I have never been down to look.",
+        "The far gate is shut. It was shut before me, and I mean to leave it so.",
+        "You came all the way up. Rest by the fire at the gate. You have earned the warmth."
+      ],
+      "barks": ["Bright tonight.", "Hold.", "Still burning."],
+      "greets": ["You climbed it.", "Few come this far.", "Warm yourself."]
     },
     "crawler": {
       "name": "Crawler"

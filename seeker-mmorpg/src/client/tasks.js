@@ -24,6 +24,7 @@ export const TASKS = [
   ['hammer', 'Find Tam\'s hammer', 'Ask Tam about it first. Someone else has it.'],
   ['quest', 'Finish a quest', 'Ise and Maro have work, once the opening is done.'],
   ['level', 'Reach level 5 with your spirit', 'Creatures give your spirit experience. Thornbacks give the most.'],
+  ['rest', 'Rest at a camp on the road', 'Each place on the road has a fire. Rest by one, and you wake there when you fall. Drop a thing by it to leave it on the offering stone.'],
   ['fall', 'Fall, and wake by the fire', 'The thornbacks on the burn of the scar, north of the wreck, will see to it.'],
   ['build', 'Build a ship', 'At the bench by the landing pad, from salvage. The Dev page has a kit.'],
   ['fly', 'Take a ship into the air', 'Board it by the ramp, then take off.'],

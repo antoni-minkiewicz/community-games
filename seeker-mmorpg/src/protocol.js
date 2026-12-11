@@ -8,4 +8,4 @@
 export { C, S, ACT, NOTE, NPC, NPC_BASE, DIALOG, SHIP_DO, SHIP_STATE, WEAR, WEAR_PLACES, TRIAL_IS, BARK } from './sim/kinds.js';
 
 // Bump when a message changes shape. A client and host that differ refuse each other.
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;

@@ -128,7 +128,8 @@ async function boot() {
     return portrait(sitter.g, 120, 200);
   };
   panels = createPanels(content, {
-    onDrop: (slot) => send([C.DROP, 0, slot]),
+    // by a camp's fire, what is dropped is left on its offering stone
+    onDrop: (slot) => send(campBy(me?.m.x, me?.m.y)?.stone ? [C.OFFER, 0, slot] : [C.DROP, 0, slot]),
     onSay: (text) => send([C.SAY, 0, text]),
     onMove: (a, b) => send([C.MOVE, 0, a, b]),
     onEquip: (slot) => { send([C.EQUIP, 0, slot]); audio.foley.step({ gain: 0.4 }); },
@@ -626,6 +627,7 @@ async function boot() {
         panels.note(strings.notes[m[1]] || '');
         if (m[1] === NOTE.DOWN) tasks.tick('fall');
         else if (m[1] === NOTE.BUILT) tasks.tick('build');
+        else if (m[1] === NOTE.RESTED) tasks.tick('rest');
         break;
       case S.SHIP: fleet.onShip(m); break;
       case S.HANGAR: fleet.onHangar(m); if (m[8] === SHIP_STATE.FLYING) tasks.tick('fly', !joined); break;
@@ -736,6 +738,15 @@ async function boot() {
   const nodeName = (n) => nodeWords(n).name || '';
   const itemName = (i) => strings.items[content.items[i].id]?.name || '';
 
+  // The camp whose fire is within reach of a point (units), or null.
+  function campBy(x, y) {
+    const c = content.camps;
+    if (x === undefined || !c?.list.length) return null;
+    let best = null, bd = c.reach + 1;
+    c.list.forEach((k, i) => { const d = dist(x, y, k.x, k.y); if (d < bd) { bd = d; best = { ...k, i, d }; } });
+    return best;
+  }
+
   // The nearest thing within reach: a node with something on it, something on the ground, or
   // someone to talk to or fight.
   function nearest() {
@@ -759,6 +770,9 @@ async function boot() {
       const d = dist(x, y, mid(a), mid(b));
       if (d <= reach && d < bd) { bd = d; best = { node: n, x: mid(a), y: mid(b) }; }
     }
+    // a camp's fire, to rest by, when nothing else is at hand
+    const camp = best ? null : campBy(x, y);
+    if (camp) best = { camp: camp.i, x: camp.x, y: camp.y };
     return best;
   }
   function use(t) {
@@ -766,6 +780,7 @@ async function boot() {
     if (t.fleet) { me.stop(performance.now()); t.fleet.go(); return; }
     if (t.npc !== undefined && t.talk) { talkedAt = performance.now(); send([C.TALK, 0, t.npc]); return; }
     if (t.vat) { send([C.GROW, 0]); return; }
+    if (t.camp !== undefined) { me.stop(performance.now()); send([C.REST, 0]); return; }
     me.stop(performance.now());
     if (t.npc !== undefined) { waitRelease = input.held(); send([C.ATTACK, 0, t.npc]); return; }
     waitRelease = input.held();
@@ -947,8 +962,8 @@ async function boot() {
     for (const [n, until] of nodeUntil) { const ready = t >= until; scene.setNode(n, ready); if (ready) nodeUntil.delete(n); }
 
     const target = myAct === null && !aboard ? nearest() : null;
-    if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.fleet ? 0.5 : target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
-    const hintFor = (t) => (t.fleet ? t.fleet.label : t.vat ? ui.grow : t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${nodeWords(t.node).verb || ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
+    if (target) scene.mark(target.x / UNIT, target.y / UNIT, target.fleet || target.camp !== undefined ? 0.5 : target.npc !== undefined ? 0.45 : target.node !== undefined ? 0.6 : 0.3); else scene.mark(null);
+    const hintFor = (t) => (t.fleet ? t.fleet.label : t.vat ? ui.grow : t.camp !== undefined ? ui.rest : t.npc !== undefined ? `${t.talk ? ui.talkTo : ui.attack} ${t.name}` : t.node !== undefined ? `${nodeWords(t.node).verb || ui.pick} ${nodeName(t.node)}` : `${ui.take} ${itemName(t.item)}`);
     if (aboard) { const h = fleet.hint(); panels.hint(h, h && !touch ? 'E' : ''); }
     else panels.hint(myAct ? (myAct.act === ACT.FIGHT ? ui.fighting : nodeWords(myAct.target).doing || ui.picking) : target ? hintFor(target) : '', !myAct && target && !touch ? 'E' : '');
 
