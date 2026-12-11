@@ -7,7 +7,7 @@
   "packSlots": 28,
   "chunk": 32,
   "sayLength": 80,
-  "start": [31, 47],
+  "start": "start.landing",
   "hp": 20,
   "hpPerLevel": 2,
   "regen": 24,

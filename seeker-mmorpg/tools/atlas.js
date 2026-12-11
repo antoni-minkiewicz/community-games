@@ -3,11 +3,13 @@
 //
 // The hook for later: setChunkView(fn). When set, a click on the map calls
 // fn(land, cx, cy) for that chunk (32 x 32 tiles) and shows what it returns in the chunk
-// panel: a canvas (drawn large, pixel for pixel) or text. Until chunk.js exists the panel
-// shows the fields under the chunk. `land` is what loadLand() returns.
+// panel: a canvas (drawn large, pixel for pixel) or text. startAtlas sets it to the tiles
+// src/sim/land/chunk.js makes (atlas-chunks.js); until those are loaded the panel shows the
+// fields under the chunk. `land` is what loadLand() returns.
 
 import { decodePng, inflateBrowser } from '../src/sim/land/png.js';
 import { COLOURS, HEIGHT, ramp, shade } from './land/colours.js';
+import { chunkView as tileView } from './atlas-chunks.js';
 
 const CHUNK = 32;
 let chunkView = null;
@@ -54,6 +56,7 @@ function picture(land, name) {
 
 export async function startAtlas(canvas) {
   const land = await loadLand();
+  tileView().then(setChunkView, (e) => console.warn('no tile view:', e.message));
   const { N, cell: T, plan, lines, sites } = land, size = N * T;
   const ctx = canvas.getContext('2d');
   const pics = {};
@@ -147,7 +150,7 @@ export async function startAtlas(canvas) {
       const i = Math.floor(y / T) * N + Math.floor(x / T);
       cells.add(`${land.fields.ground[land.ground[i]]}, ${Math.round(land.h[i])} m`);
     }
-    body.textContent = [...cells].join('; ') + '. The tile view comes with src/sim/land/chunk.js (setChunkView).';
+    body.textContent = [...cells].join('; ') + '. The tiles are still loading.';
   }
 
   // input

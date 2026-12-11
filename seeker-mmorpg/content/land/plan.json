@@ -11,7 +11,7 @@
     { "id": 2, "name": "the hot ground", "x": 7168, "y": 10192, "w": 2000, "h": 2000 },
     { "id": 3, "name": "the climb", "x": 7168, "y": 8192, "w": 2000, "h": 2000 }
   ],
-  "window": { "x": 7968, "y": 13632, "w": 512, "h": 512 },
+  "window": { "x": 7936, "y": 13504, "w": 512, "h": 512 },
   "sketch": {
     "size": 128,
     "about": "one character per 128 tiles; each character is a height in metres before the water cuts",

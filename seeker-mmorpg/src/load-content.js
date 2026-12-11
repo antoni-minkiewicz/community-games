@@ -1,18 +1,27 @@
 // Reads the content files with whatever reader the caller has (fetch in a browser, the disk
-// in Node) and compiles them for the rules.
+// in Node) and compiles them for the rules. With readBytes and inflate given, and a land whose
+// plan.json has a window, the map is that window of the land (src/sim/land/); otherwise, or
+// when plan.json cannot be read, it is maps/start.map.txt.
 
 import { compileContent } from './sim/content.js';
+import { loadLand } from './sim/land/land.js';
 
 export const CONTENT_FILES = ['legend.json', 'items.json', 'skills.json', 'nodes.json', 'rules.json', 'strings.json', 'npcs.json', 'quests.json'];
 
-export async function loadRawContent(read) {
-  const [legend, items, skills, nodes, rules, strings, npcs, quests, map] = await Promise.all([
+export async function loadRawContent(read, readBytes = null, inflate = null) {
+  const wantLand = async () => {
+    if (!readBytes) return null;
+    const plan = await read('land/plan.json').then(JSON.parse, () => null);
+    return plan?.window ? loadLand(read, readBytes, inflate) : null;
+  };
+  const [legend, items, skills, nodes, rules, strings, npcs, quests, land] = await Promise.all([
     ...CONTENT_FILES.map(async (f) => JSON.parse(await read(f))),
-    read('maps/start.map.txt'),
+    wantLand(),
   ]);
-  return { legend, items, skills, nodes, rules, strings, npcs, quests, map };
+  const map = land ? null : await read('maps/start.map.txt');
+  return { legend, items, skills, nodes, rules, strings, npcs, quests, map, land };
 }
 
-export async function loadContent(read) {
-  return compileContent(await loadRawContent(read));
+export async function loadContent(read, readBytes, inflate) {
+  return compileContent(await loadRawContent(read, readBytes, inflate));
 }

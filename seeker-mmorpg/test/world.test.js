@@ -1,19 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { content } from './helpers.js';
+import { content, startContent } from './helpers.js';
 import { createWorld, step, enterWorld, newChanges, hashWorld, toSave, fromSave, packSave, unpackSave, C } from '../src/sim/index.js';
 import { rows } from '../src/sim/table.js';
 import { parseMap } from '../src/sim/map.js';
 import { hits, advance, travel, norm, isqrt, UNIT } from '../src/sim/motion.js';
 import { makeBot, toIntent } from '../tools/bot.mjs';
 
-function setup(nBots, seed = 3) {
-  const world = createWorld(content, seed);
+function setup(nBots, seed = 3, c = content) {
+  const world = createWorld(c, seed);
   const ch = newChanges();
   const ps = [];
   for (let i = 0; i < nBots; i++) ps.push(enterWorld(world, ch, 'bot' + i, 'Bot ' + i));
-  const bots = ps.map((p, i) => makeBot(content, seed * 1000 + i));
+  const bots = ps.map((p, i) => makeBot(c, seed * 1000 + i));
   return { world, ps, bots };
 }
 
@@ -36,7 +36,7 @@ test('the same intents give the same world (recorded fixture)', () => {
   assert.equal(hashWorld(world), fx.hash, 'the rules changed: if on purpose, update the hash in the fixture');
 });
 
-test('random play keeps the invariants for 50 000 ticks, and repeats', () => {
+function randomPlay(content, ticks, fights) {
   const items = new Map(); // item -> total ever made is bounded by what was gathered
   const check = (world) => {
     const P = world.players.cols, n = content.rules.packSlots, map = content.map;
@@ -56,8 +56,8 @@ test('random play keeps the invariants for 50 000 ticks, and repeats', () => {
       assert.ok(P.hurt[p] >= 0 && P.hurt[p] < 20 + 2 * 98, 'health stays between none and whole');
     }
   };
-  const a = setup(6, 11);
-  run(a.world, a.ps, a.bots, 50000, 5, (w) => { if (w.tick % 10 === 0) check(w); });
+  const a = setup(6, 11, content);
+  run(a.world, a.ps, a.bots, ticks, 5, (w) => { if (w.tick % 10 === 0) check(w); });
   const total = (w) => { let s = 0; const P = w.players.cols; for (let i = 0; i < P.packAmt.length; i++) s += P.packAmt[i]; for (const g of rows(w.ground)) s += w.ground.cols.amt[g]; return s; };
   const w = content.skills.length, forage = content.skillId.forage;
   const xpSum = [...rows(a.world.players)].reduce((s, p) => s + a.world.players.cols.xp[p * w + forage], 0);
@@ -65,11 +65,15 @@ test('random play keeps the invariants for 50 000 ticks, and repeats', () => {
   assert.ok(total(a.world) <= xpSum / 25 * 2 + 2000, 'no item exists that was not gathered or earned');
   assert.ok(xpSum > 0, 'somebody gathered something');
   const fought = [...rows(a.world.players)].reduce((s, p) => s + a.world.players.cols.xp[p * w + content.skillId.fight], 0);
-  assert.ok(fought > 0, 'somebody fought something');
-  const b = setup(6, 11);
-  run(b.world, b.ps, b.bots, 50000, 5);
+  if (fights) assert.ok(fought > 0, 'somebody fought something');
+  const b = setup(6, 11, content);
+  run(b.world, b.ps, b.bots, ticks, 5);
   assert.equal(hashWorld(a.world), hashWorld(b.world));
-});
+}
+
+// The old map has creatures by its start to fight; the land's window is checked too, shorter.
+test('random play keeps the invariants for 50 000 ticks, and repeats (the old map)', () => randomPlay(startContent, 50000, true));
+test('random play keeps the invariants on the land\'s window, and repeats', () => randomPlay(content, 8000, false));
 
 test('stop and carry on: save and reload mid-run gives the same world', () => {
   const a = setup(4, 5);
@@ -86,7 +90,7 @@ test('stop and carry on: save and reload mid-run gives the same world', () => {
 
 test('an old save (format 1) still loads', () => {
   const text = readFileSync(new URL('./fixtures/save-format-1.txt', import.meta.url), 'utf8');
-  const world = fromSave(content, unpackSave(text));
+  const world = fromSave(startContent, unpackSave(text)); // on the map it was made on
   const p = world.playerByKey.get('solo');
   assert.ok(p !== undefined);
   const P = world.players.cols;
@@ -94,6 +98,20 @@ test('an old save (format 1) still loads', () => {
   assert.deepEqual([P.x[p], P.y[p]], [33 * 256 + 128, 44 * 256 + 128], 'a tile became the middle of that tile');
   assert.deepEqual([P.fx[p], P.fy[p]], [0, -1024], 'facing north became a heading');
   assert.equal(world.ground.cols.x[0], 30 * 256 + 128);
+});
+
+test('a save from the old start map, or another land, wakes at the landing and starts the world fresh', () => {
+  const text = readFileSync(new URL('./fixtures/save-format-1.txt', import.meta.url), 'utf8');
+  const world = fromSave(content, unpackSave(text));
+  const p = world.playerByKey.get('solo'), P = world.players.cols;
+  const [sx, sy] = content.rules.start;
+  assert.deepEqual([P.x[p], P.y[p]], [sx * 256 + 128, sy * 256 + 128], 'at start.landing');
+  assert.equal(P.packAmt[p * 28], 3, 'with what they carried');
+  assert.equal(world.ground.count, 0, 'what lay on the old ground is gone');
+  // a save of this land keeps its place
+  const again = fromSave(content, unpackSave(packSave(toSave(world))));
+  assert.match(packSave(toSave(world)), new RegExp(`"land":"${content.landId}"`));
+  assert.equal(hashWorld(again), hashWorld(world));
 });
 
 test('a save from a newer game is refused', () => {
@@ -134,8 +152,8 @@ test('a mover never ends inside anything, from any start, in any direction', () 
 test('a heading is held, a wall is slid along, a tree is walked around', () => {
   const map = content.map;
   const [sx, sy] = content.rules.start;
-  // open ground: a tick moves exactly the speed
-  const a = mover(mid(sx), mid(sy), ...norm(3, 4));
+  // open ground: a tick moves exactly the speed (north, up the pier from the landing)
+  const a = mover(mid(sx), mid(sy), ...norm(0, -1));
   advance(map, SPEED, R, a);
   assert.ok(Math.abs(isqrt((a.x - mid(sx)) ** 2 + (a.y - mid(sy)) ** 2) - SPEED) <= 2);
   // a small room with a tree in it
@@ -156,22 +174,22 @@ test('the host walks to where the page says it is, and no faster', () => {
   const { world, ps } = setup(1);
   const p = ps[0], P = world.players.cols;
   const x0 = P.x[p], y0 = P.y[p];
-  // the page is already 300 units east and heading east
-  step(world, [[p, C.GO, 0, x0 + 300, y0, 0, 5, 0]]);
-  assert.equal(P.x[p], x0 + SPEED, 'one tick of walking, not a jump');
+  // the page is already 300 units north and heading north, up the pier from the landing
+  step(world, [[p, C.GO, 0, x0, y0 - 300, 0, 0, -5]]);
+  assert.equal(P.y[p], y0 - SPEED, 'one tick of walking, not a jump');
   step(world, []);
-  assert.equal(P.x[p], x0 + 2 * SPEED, 'through the point and on along the heading');
+  assert.equal(P.y[p], y0 - 2 * SPEED, 'through the point and on along the heading');
   // stop a little ahead: it walks there and stands
-  step(world, [[p, C.GO, 0, P.x[p] + 100, y0, 0, 0, 0]]);
-  const stopAt = P.x[p];
+  step(world, [[p, C.GO, 0, x0, P.y[p] - 100, 0, 0, 0]]);
+  const stopAt = P.y[p];
   for (let t = 0; t < 5; t++) step(world, []);
-  assert.equal(P.x[p], stopAt);
+  assert.equal(P.y[p], stopAt);
   assert.equal(P.nextAt[p], 0, 'a standing player is not visited');
   // a point too far away, or inside a cliff, is refused and the player is told where they are
-  for (const claim of [[p, C.GO, 0, P.x[p] + 5000, y0, 0, 1, 0], [p, C.GO, 0, 10, 10, 0, 1, 0]]) {
+  for (const claim of [[p, C.GO, 0, x0, P.y[p] - 5000, 0, 0, -1], [p, C.GO, 0, 10, 10, 0, 1, 0]]) {
     const ch = step(world, [claim]);
     assert.ok(ch.player.get(p).some((m) => m[0] === 105), 'told where the host has them');
-    assert.equal(P.x[p], stopAt);
+    assert.equal(P.y[p], stopAt);
   }
 });
 

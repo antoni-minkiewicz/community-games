@@ -15,6 +15,7 @@ import { createView } from './view.js';
 import { createMenu, loadSettings } from './menu.js';
 import { Audio } from './audio/audio.js';
 import { testMapName, withTestMap } from '../test-map.js';
+import { inflateBrowser } from '../sim/land/png.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -40,12 +41,17 @@ function oneTab(strings, lost) {
 }
 
 async function boot() {
-  const read = withTestMap(async (f) => {
+  const get = async (f) => {
     const r = await fetch(new URL('../../content/' + f, import.meta.url));
     if (!r.ok) throw new Error('could not load ' + f);
-    return r.text();
-  }, new URL('../../', import.meta.url), testMapName(location.search));
-  const content = await loadContent(read);
+    return r;
+  };
+  const read = withTestMap(async (f) => (await get(f)).text(), new URL('../../', import.meta.url), testMapName(location.search));
+  const readBytes = async (f) => new Uint8Array(await (await get(f)).arrayBuffer());
+  // the map: the land's window, built here as the worker builds it (src/sim/land/)
+  const t0 = performance.now();
+  const content = await loadContent(read, readBytes, inflateBrowser);
+  console.info(`content and map in ${Math.round(performance.now() - t0)} ms`);
   const strings = content.raw.strings, ui = strings.ui, map = content.map;
   document.title = strings.game;
 

@@ -5,11 +5,17 @@
 // ready is not saved. Things are remembered by where they are, so editing the map does not
 // shift them. Every file carries a format number; loading runs the migrations from it.
 //
+// The world's first line also names the land the map was cut from (content.landId). A save
+// made on another land, or on the old start map (no name), cannot trust its positions: the
+// characters wake at the start, and the people, creatures, used nodes and things on the
+// ground start fresh.
+//
 //   toSave(world)         -> { world: text, players: { key: text } }
 //   fromSave(content, s)  -> world
 
 import { saveTable, loadTable } from './table.js';
 import { createWorld, rebuild, settle, NPC_FIELDS } from './world.js';
+import { UNIT } from './motion.js';
 
 export const FORMAT = 3;
 
@@ -57,6 +63,7 @@ const lines = (recs) => recs.map(stableStringify).join('\n') + '\n';
 
 export function toSave(world) {
   const recs = [{ format: FORMAT, seed: world.seed, tick: world.tick }];
+  if (world.content.landId) recs[0].land = world.content.landId;
   const map = world.content.map;
   for (let n = 0; n < world.nodeReady.length; n++) {
     const ready = world.nodeReady[n] > world.tick ? world.nodeReady[n] : 0;
@@ -111,11 +118,12 @@ export function fromSave(content, save) {
   const world = createWorld(content, worldRecs[0].seed);
   world.tick = worldRecs[0].tick;
   const map = content.map;
+  const moved = (worldRecs[0].land || '') !== (content.landId || '');
   const groundRecs = [];
   const N = world.npcs.cols;
   const spawnRow = Object.fromEntries(content.spawns.map((sp, i) => [sp.id, i]));
   const loadedNpc = new Set();
-  for (const r of worldRecs.slice(1)) {
+  for (const r of moved ? [] : worldRecs.slice(1)) {
     if (r.npc !== undefined) {
       const n = spawnRow[r.npc];
       if (n === undefined) continue; // no longer in the world
@@ -157,6 +165,10 @@ export function fromSave(content, save) {
       rec.questN = content.quests.map((x) => (q[x.id] ? q[x.id][1] | 0 : 0));
     }
     if (rec.healAt && rec.healAt < world.tick) rec.healAt = world.tick;
+    if (moved) { // another land: wake at the start, standing
+      const [sx, sy] = content.rules.start;
+      Object.assign(rec, { x: sx * UNIT + UNIT / 2, y: sy * UNIT + UNIT / 2, place: 0, rides: 0, hx: 0, hy: 0, wOn: 0, wx: 0, wy: 0, goal: 0, goalT: 0, act: 0, actTarget: 0, actSince: 0, nextAt: 0 });
+    }
     if (rec.row < P.count && P.alive[rec.row]) rec.row = firstFree(P);
     loadTable(P, [rec]);
     world.keys[rec.row] = key;

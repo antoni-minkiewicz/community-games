@@ -60,7 +60,7 @@ test('the tool run twice gives the same bytes, and the same as what is committed
   const dirs = [mkdtempSync(join(tmpdir(), 'land-a-')), mkdtempSync(join(tmpdir(), 'land-b-'))];
   try {
     await Promise.all(dirs.map((d) => run(process.execPath, ['tools/land.mjs', '--no-previews', '--out', d], { cwd: root })));
-    const names = files(world);
+    const names = files(world).filter((f) => f !== 'marks.json'); // tools/marks.mjs makes that one
     assert.deepEqual(files(dirs[0]), names);
     assert.deepEqual(files(dirs[1]), names);
     for (const f of names) {

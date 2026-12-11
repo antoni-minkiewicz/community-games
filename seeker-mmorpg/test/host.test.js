@@ -35,9 +35,9 @@ test('each player gets only news from the chunks around them', () => {
   const host = createHost({ world: createWorld(content, 1) });
   const a = host.join('ana'), b = host.join('ben');
   const na = news(a);
-  // Ben walks far to the north-east, out of Ana's 3 x 3 chunks? The map is 3 x 3, so everyone
-  // sees everything: check the sorting instead through a chunk Ana does not watch.
-  assert.equal(a.chunks.size, 6); // the start is on the west edge: 2 x 3 chunks
+  // Both start at the landing, so Ben is in Ana's 3 x 3 chunks: check the sorting through a
+  // chunk Ana does not watch.
+  assert.equal(a.chunks.size, 9); // the landing is inside the map: 3 x 3 chunks
   b.send([C.SAY, 1, 'hello']);
   host.tick();
   assert.ok(na.some((m) => m[0] === S.SAID && m[2] === 'hello'));
