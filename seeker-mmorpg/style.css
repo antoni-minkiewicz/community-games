@@ -78,6 +78,8 @@ button { font: inherit; color: inherit; text-shadow: inherit; background: none; 
 #atlasBody { flex: 1; min-height: 0; display: flex; gap: calc(var(--u) * 4); }
 #atlasWrap { position: relative; flex: 1; min-width: 0; overflow: hidden; background: #04060a; border: var(--u) solid var(--line); display: grid; place-items: center; }
 #atlasMap { image-rendering: pixelated; display: block; cursor: crosshair; touch-action: none; }
+#atlasZoom { position: absolute; right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); display: flex; flex-direction: column; gap: calc(var(--u) * 2); z-index: 1; }
+#atlasZoom .btn { width: calc(var(--u) * 16); height: calc(var(--u) * 16); display: grid; place-items: center; padding: 0; background: rgba(4, 6, 10, 0.85); font-size: 2em; line-height: 1; }
 #atlasTags { position: absolute; inset: 0; pointer-events: none; display: grid; place-items: center; }
 #atlasTags > div { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; color: var(--gold); background: var(--soft); clip-path: var(--cut1); padding: 0 calc(var(--u) * 2); }
 #atlasTags > div.goal { color: var(--text); background: rgba(4, 6, 10, 0.85); }
@@ -185,6 +187,16 @@ body:has(#fps:not([hidden])) #left { top: calc(var(--gap) + var(--st) + var(--lh
 #dialogFoot .btn .kc { margin-right: calc(var(--u) * 2); }
 body:has(#dialog:not([hidden])) #hint { visibility: hidden; }
 #dialogClose { margin-left: auto; }
+#dialogNext { margin-left: auto; color: var(--glow); }
+#dialogText { cursor: pointer; min-height: 2.6em; }
+#dialog.you b { color: var(--glow); }
+#dialog.you #dialogText { color: var(--muted); font-style: italic; }
+/* a conversation's close shot: the words over heads and the use hint step aside */
+body.talking #labels, body.talking #hint { visibility: hidden; }
+/* on a wide screen the words stand to the right, so their face stays clear on the left */
+@media (min-aspect-ratio: 6/5) {
+  body.talking #dialog { left: auto; right: calc(var(--gap) * 2); top: 50%; bottom: auto !important; transform: translateY(-50%); width: min(calc(var(--u) * 170), 38vw); }
+}
 
 
 /* ---------------------------------------------------------------- talk */

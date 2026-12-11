@@ -422,6 +422,46 @@ export function createScene(canvas, content) {
     return false;
   }
 
+  // A conversation's close shot: through your eyes on to their face, a step nearer them when
+  // you stand off, so they fill the view. s blends it over the camera aim() left (0 to 1).
+  const shotEye = new THREE.Vector3(), shotFace = new THREE.Vector3(), shotWas = new THREE.Vector3(), shotLook = new THREE.Vector3();
+  // The view narrows a little too, and comes back when s is 0 again.
+  let shotFov = null;
+  function talkShot(x, z, nx, nz, tall, s) {
+    if (s <= 0) {
+      if (shotFov !== null) { camera.fov = shotFov; camera.updateProjectionMatrix(); shotFov = null; }
+      return;
+    }
+    if (shotFov === null) shotFov = camera.fov;
+    camera.fov = shotFov * (1 - 0.25 * s); camera.updateProjectionMatrix();
+    const dx = (nx - x) * M, dz = (nz - z) * M, d = Math.hypot(dx, dz) || 1;
+    const k = Math.max(0, d - 1.5) / d; // come within 1.5 m of them
+    const ex = x + (dx * k) / M, ez = z + (dz * k) / M;
+    // their face (tall is where the name hangs, a hand over the head), a little under it so
+    // the face sits just above the middle
+    const face = groundY(nx, nz) + tall * 0.63;
+    shotFace.set(nx * M, face - 0.12, nz * M);
+    // eyes level with theirs, but never under the ground between
+    shotEye.set(ex * M, Math.max(groundY(ex, ez) + 0.6, face + 0.08), ez * M);
+    // where the camera looked, as far off as the face is from it
+    camera.getWorldDirection(shotLook);
+    shotWas.copy(camera.position).addScaledVector(shotLook, camera.position.distanceTo(shotFace));
+    // they stand left of the middle (the words are on the right), and the view drifts a very
+    // little, as a held head does: a few centimetres, slowly, never the same twice
+    const fx = shotFace.x - shotEye.x, fz = shotFace.z - shotEye.z, fl = Math.hypot(fx, fz) || 1;
+    const rx = -fz / fl, rz = fx / fl, wide = camera.aspect > 1.2 ? 0.42 : 0;
+    const t = performance.now() / 1000;
+    const swayX = Math.sin(t * 0.37) * 0.018 + Math.sin(t * 0.91 + 1.3) * 0.007;
+    const swayY = Math.sin(t * 0.53 + 0.6) * 0.012 + Math.sin(t * 1.27) * 0.004;
+    shotEye.x += rx * swayX; shotEye.z += rz * swayX; shotEye.y += swayY;
+    shotFace.x += rx * (wide + swayX * 0.4); shotFace.z += rz * (wide + swayX * 0.4); shotFace.y += swayY * 0.5;
+    camera.position.lerp(shotEye, s);
+    shotWas.lerp(shotFace, s);
+    camera.up.copy(UP);
+    camera.lookAt(shotWas);
+    if (s > 0.5) U.uSee.value.w = 0;
+  }
+
   const v = new THREE.Vector3();
   // Where a point (x, z in tiles, y in meters) is on the screen, or null when it is behind the camera.
   function toScreen(x, y, z) {
@@ -497,5 +537,5 @@ export function createScene(canvas, content) {
     back.scene.add(horizonMesh);
   }
   const isCritter = (look) => !!CRITTERS[look];
-  return { terrain, groundY, setNode, mark, lockOn, beacon, spiritLight, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, toScreen, render, settings, look, onFoot, canopy, horizon, studio, three: scene, camera, M };
+  return { terrain, groundY, setNode, mark, lockOn, beacon, spiritLight, figure, wear, portraitFigure, critter, isCritter, fall, pose, hop, hopHeight, strike, hurt, drop, thing, removeThing, aim, talkShot, toScreen, render, settings, look, onFoot, canopy, horizon, studio, three: scene, camera, M };
 }

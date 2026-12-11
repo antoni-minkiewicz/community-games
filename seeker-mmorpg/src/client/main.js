@@ -17,6 +17,7 @@ import { createView } from './view.js';
 import { createMenu, loadSettings } from './menu.js';
 import { createFront } from './front.js';
 import { Audio } from './audio/audio.js';
+import { createBabble } from './audio/babble.js';
 import { createFleet } from './fleet.js';
 import { createTasks, hollowOf } from './tasks.js';
 import { createNarration } from './narration.js';
@@ -117,6 +118,7 @@ async function boot() {
   const input = createInput($('world'), $('stick'));
   // Low Pass's music and wind: started by the first key or touch, as browsers ask.
   const audio = new Audio();
+  const babble = createBabble(audio); // the voices in a conversation
   if (params.has('mute')) audio.unlock = () => {};
   const wake = () => { audio.unlock(); audio.mood.title = front?.on ? 1 : 0; audio.mood.fog = 1; audio.mood.night = 0.6; };
   let front = null;
@@ -143,6 +145,7 @@ async function boot() {
     portrait: drawSitter,
     onCast: (i) => castSlot(i),
     onTrack: (q) => track(q),
+    onBlip: (page) => babble.blip(page.name, page.you),
   });
   for (const [id, key] of [['packTitle', 'backpack'], ['packToggle', 'backpack'], ['drop', 'drop'], ['troubleClose', 'close'], ['jump', 'jump']]) $(id).textContent = ui[key];
   $('say').placeholder = ui.talk;
@@ -164,6 +167,7 @@ async function boot() {
     input.look = st.look;
     Object.assign(audio.vol, { master: st.master, music: st.music, sfx: st.sfx, ambience: st.ambience });
     audio.applyVolumes();
+    babble.on = st.voices;
   };
   applySettings(settings);
   // Things to do (tasks.js), ticked from what the host tells the page.
@@ -618,14 +622,14 @@ async function boot() {
     // taking a quest on or finishing one ends the talk: their last word over their head and
     // in the talk log, what it means in a note
     if (what === DIALOG.ACCEPT || what === DIALOG.DONE) {
-      panels.closeDialog(); dialogWho = -1;
-      if (text) { panels.said(e.name, text); e.said = text; e.saidAt = performance.now(); }
-      if (goal) panels.note(goal);
+      if (text) panels.said(e.name, text);
+      if (text) { panels.dialog(e.name, text, goal, [], { end: true, onClose: () => { dialogWho = -1; if (goal) panels.note(goal); } }); dialogWho = who; }
+      else { panels.closeDialog(); dialogWho = -1; if (goal) panels.note(goal); }
       return;
     }
     // the answers: to a quest offered, or those of the node the talk is at
     const answers = [];
-    const pick = (i, said) => () => { talkedAt = performance.now(); panels.said(strings.you, said); send([C.CHOOSE, 0, who, i]); };
+    const pick = (i, said) => () => { talkedAt = performance.now(); panels.said(strings.you, said); panels.youSay(strings.you, said); send([C.CHOOSE, 0, who, i]); };
     if (node === -2) {
       answers.push({ text: qs.accept || ui.accept, pick: pick(0, qs.accept || ui.accept) });
       answers.push({ text: qs.decline || ui.decline, pick: pick(1, qs.decline || ui.decline) });
@@ -1042,6 +1046,7 @@ async function boot() {
     return t;
   }
   function onUse() {
+    if (panels.dialogOpen) { panels.dialogNext(); return; }
     if (!me?.known || fleet.use()) return;
     const t = eTarget();
     if (!t && lockedEnt()) { engaged = true; panels.note(ui.tooFar); return; }
@@ -1092,6 +1097,7 @@ async function boot() {
   }
   // A hop: yours at once, and the host tells those nearby. It changes nothing in the game.
   const jump = () => {
+    if (panels.dialogOpen) { panels.dialogNext(); return; }
     if (!me?.known || fleet.aboard || scene.hopHeight(myFig, performance.now()) > 0) return;
     scene.hop(myFig, performance.now());
     audio.foley.step({ gain: 0.5 });
@@ -1100,7 +1106,7 @@ async function boot() {
   input.onJump = jump;
   $('jump').onclick = jump;
   $('hint').onclick = onUse;
-  input.onChat = () => panels.focusSay();
+  input.onChat = () => (panels.dialogOpen ? panels.dialogNext() : panels.focusSay());
   const ROLL_KEYS = { KeyT: 'chat', KeyJ: 'quests', KeyK: 'skills' };
   input.onKey = (code) => {
     if (fleet.key(code)) return;
@@ -1150,7 +1156,8 @@ async function boot() {
 
   function label(who, e, x, z, now, tall = 2.15) {
     let el = labels.get(who);
-    const talking = e.said && now - e.saidAt < 6000;
+    // a word over a head stays long enough to read: longer the longer it is
+    const talking = e.said && now - e.saidAt < Math.max(6000, 2500 + e.said.length * 75);
     const k = kindOfEnt(e);
     // a creature's health shows while it is hurt or fighting
     const bar = k && k.hp && !e.downAt && (e.npc.hp < k.hp || e.npc.state === NPC.FIGHT || who === locked) ? Math.round((e.npc.hp / k.hp) * 100) : -1;
@@ -1176,6 +1183,7 @@ async function boot() {
 
   // ---------------------------------------------------------------- every frame
   let last = performance.now(), frames = 0, helped = false;
+  let talkS = 0, shotOn = null; // how far in the conversation's close shot is, and on whom
   let fpsAt = last, fpsN = 0;
   function frame(now) {
     if (dead) return;
@@ -1206,7 +1214,15 @@ async function boot() {
     else if (myAct?.act === ACT.FIGHT && view.ents.get(myAct.target)) { const t = view.ents.get(myAct.target); myFace = Math.atan2(t.rx - px, t.ry - pz); }
     else if (me.moving) myFace = Math.atan2(me.m.hx, me.m.hy);
     const first = aboard ? true : scene.aim(px, pz, input.yaw, input.pitch, input.dist, dt, scene.hopHeight(myFig, now));
-    myFig.g.visible = !first;
+    // talking: the camera comes in to their face, and back out after
+    const talkTo = !aboard && panels.dialogOpen && dialogWho >= 0 ? view.ents.get(dialogWho) : null;
+    if (talkTo) shotOn = talkTo.who;
+    talkS += ((talkTo ? 1 : 0) - talkS) * Math.min(1, dt / 260);
+    const shotE = shotOn !== null ? view.ents.get(shotOn) : null;
+    if (talkS < 0.005 || !shotE || aboard) { talkS = talkTo ? talkS : 0; if (!talkTo) shotOn = null; scene.talkShot(0, 0, 0, 0, 0, 0); }
+    else { const u = talkS * talkS * (3 - 2 * talkS); scene.talkShot(px, pz, shotE.rx, shotE.ry, figs.get(shotOn)?.tall ?? 2, u); }
+    document.body.classList.toggle('talking', !!talkTo || talkS > 0.5);
+    myFig.g.visible = !first && talkS < 0.4;
     scene.pose(myFig, px, pz, myFace, Math.hypot(me.m.x - bx, me.m.y - by) / UNIT, myAct?.act === ACT.FIGHT ? 'fight' : myAct ? 'gather' : false, now, dt);
     if (myFig.stepped) audio.foley.step({ gain: 0.7 });
     if (myFig.landed) audio.foley.step({ gain: 1 });
@@ -1227,6 +1243,8 @@ async function boot() {
       if (foe) f.face = Math.atan2(foe[0] - e.rx, foe[1] - e.ry);
       else if (e.act === ACT.GATHER) f.face = Math.atan2(map.nodes.x[e.target] + 0.5 - e.rx, map.nodes.y[e.target] + 0.5 - e.ry);
       else if (sp > 0.002) f.face = Math.atan2(e.vx, e.vy);
+      // whoever you talk with turns to you
+      if (e.who === shotOn && talkS > 0) f.face = Math.atan2(px - e.rx, pz - e.ry);
       const acting = e.npc ? !!foe && 'fight' : e.act === ACT.FIGHT ? 'fight' : e.act ? 'gather' : false;
       scene.pose(f, e.rx, e.ry, f.face, sp, acting, now, dt);
       if (e.downAt) scene.fall(f, (now - e.downAt) / 1000);
@@ -1326,7 +1344,7 @@ async function boot() {
   requestAnimationFrame(frame);
   await front.show(params);
 
-  if (params.has('debug')) window.game = { content, view, scene, fx, input, audio, menu, settings, fleet, front, ask, tasks, atlas, trail, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }), go: (x, y) => link.control({ t: 'dev', what: 'go', x, y }) };
+  if (params.has('debug')) window.game = { content, view, scene, fx, input, audio, menu, panels, settings, fleet, front, ask, tasks, atlas, trail, get me() { return me; }, get myFig() { return myFig; }, hostNow, things, nodeUntil, send, kit: () => link.control({ t: 'kit' }), go: (x, y) => link.control({ t: 'dev', what: 'go', x, y }) };
 }
 
 boot().catch((e) => {

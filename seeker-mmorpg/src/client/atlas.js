@@ -25,6 +25,22 @@ import { createSeen, markSeen, sightAt, unpackSeen, joinSeen, isSeen, SEEN_CELL 
 const DARK = '#04060a', GOLD = '#b9a87b', GOLD_HI = '#e6d6a6', GLOW = '#91cbde', GLOW2 = '#d6edf5';
 const MINI = 60; // the small map's pixels a side
 const MINI_ZOOM = [1, 2, 3, 4]; // pixels a tile
+// The wheel, made calm: a trackpad sends dozens of small events a gesture and a mouse one big one a
+// notch, so the scroll is gathered and spent a zoom step at a time, and no faster than a step in 180 ms.
+// Returns a function of a wheel event: +1 to come closer, -1 to go out, 0 for nothing yet.
+function wheelSteps(per = 120, gap = 180) {
+  let sum = 0, last = 0, quiet = 0;
+  return (e) => {
+    const now = performance.now();
+    if (now - quiet > 300) sum = 0; // a new gesture starts from nothing
+    quiet = now;
+    sum += e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 400 : 1);
+    if (Math.abs(sum) < per || now - last < gap) return 0;
+    const d = sum < 0 ? 1 : -1;
+    sum = 0; last = now;
+    return d;
+  };
+}
 const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 // A triangle filled pixel by pixel (no soft edges): a pixel is in if its middle is.
@@ -420,7 +436,8 @@ export function createAtlas({ content, heightAt, words, tileM = 1.5, onTrack, on
     if (whereEl) { const w = whereText(); if (whereEl.textContent !== w) whereEl.textContent = w; }
   }
   mini.addEventListener('click', () => open());
-  mini.addEventListener('wheel', (e) => { e.preventDefault(); zoomMini(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+  const miniWheel = wheelSteps();
+  mini.addEventListener('wheel', (e) => { e.preventDefault(); const d = miniWheel(e); if (d) zoomMini(d); }, { passive: false });
   $('miniIn').onclick = (e) => { e.stopPropagation(); zoomMini(1); };
   $('miniOut').onclick = (e) => { e.stopPropagation(); zoomMini(-1); };
   $('miniKey').hidden = !!words.touch; $('miniWord').textContent = words.map;
@@ -610,15 +627,22 @@ export function createAtlas({ content, heightAt, words, tileM = 1.5, onTrack, on
     drawBig(); drawSide();
   });
   big.addEventListener('contextmenu', (e) => e.preventDefault());
-  big.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    const p = toTile(e), k0 = view.k;
-    view.k = zoomStep(view.k, e.deltaY < 0 ? 1 : -1);
+  // one zoom step, keeping the tile at p (or the middle) where it is
+  function zoomBig(d, p = [view.x, view.y]) {
+    const k0 = view.k;
+    view.k = zoomStep(view.k, d);
     if (view.k === k0) return;
-    // keep the tile under the pointer where it is
     view.x = p[0] - (p[0] - view.x) * k0 / view.k; view.y = p[1] - (p[1] - view.y) * k0 / view.k;
     clampView(); drawBig();
+  }
+  const bigWheel = wheelSteps();
+  big.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const d = bigWheel(e);
+    if (d) zoomBig(d, toTile(e));
   }, { passive: false });
+  $('atlasIn').onclick = () => zoomBig(1);
+  $('atlasOut').onclick = () => zoomBig(-1);
   $('atlasClose').onclick = close;
   $('atlasHere').textContent = words.here;
   $('atlasHere').onclick = () => { follow = !!state.flying; view.x = state.x; view.y = state.y; clampView(); drawBig(); };
