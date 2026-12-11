@@ -128,17 +128,33 @@ last week was a person. Your visor has been someone the whole time.
 
 ## 7. What it would take
 
-Not costed. The sim code was not read for this, only the plans.
+Read against the code on 2026-12-11 (the sim, the host, the client's view and materials).
+Judged, not measured. Multiplayer is not built yet (stage 2 is a plan), and that decides
+most of it.
 
-| Cost | Which |
-| --- | --- |
-| Cheap: a rule of view or movement | Still things, likeness-distance, the shared skin, the window as size |
-| Medium | Never-forgetting needs stored walks (the recorder may be a start). The lodger, the fog and the law are a different seat on the same world: what the sim sends you and what you may send back. They need a second player, or a character standing in |
-| Hard | Twelve bodies needs a new way to steer. "No now" needs the sim to run ahead, and other players make that unpredictable |
+**The switches themselves** are small: a set of bits on the character, one message to flip
+one, a tag on a spawn saying which dimension it lives in, and one check where a creature
+looks for a player (`systems/npc.js`). The page is already told everything in the nine
+chunks around you, so in solo what a layer shows is the page's choice.
 
-**A first proof, if we want one:** two dimensions in the opening strip, still-things and
-likeness-distance, each with one thing that only lives there, and one place that only the
-pair opens. Then the lodger, with two players.
+| When | Which | Why |
+| --- | --- | --- |
+| **Now, in solo** | Still things | The page already keeps each figure's speed (`client/view.js`), and all materials share one set of lighting values (`gfx/materials.js`), so one value can darken what does not move |
+| | Near means close, as doors | `place()` in `systems/ship.js` already puts a player somewhere at once and tells both sides. Fires are already known spots. Redrawing the whole map by likeness is a different and much larger job |
+| | You end at your skin, as a look | Drawing every figure in your cloak is the page's alone. Pooling the clearing's health is a change to `systems/fight.js` |
+| | There is no now | The past is free: the page has the positions. The future is possible because the dice are a function of seed, tick and who (`sim/rng.js`): a copy of the world stepped ahead with nobody acting shows where each creature will go. True in solo. A guess once other players act |
+| | You forget nothing | Your own walks and the creatures' can be kept from today. The recorder (`host/recorder.js`) is a debugging tool that keeps ten minutes and is not saved, so this needs its own small store |
+| | The window as size, real stillness | A resize and an idle clock. The microphone asks the player's leave |
+| **With stage 2** | The lodger, the song, the gap, the distance, the fog, as players | Each is a seat: what the host sends a session and what it accepts back (`host/areas.js`, `protocol.js`). There is nobody to be made of until there are two players. In solo a character can stand in: a visor that edits your own interface is the page's alone |
+| | Two players sharing only their overlap | Needs the host to hold back what a session has switched off, which solo does not |
+| | The swarm as twelve tabs | Each tab runs its own world today. Twelve bodies in one world is twelve sessions |
+| **Hard at any time** | You are the hill | The tick is one speed for the whole world. A fast day for one player only works alone, or as a replay |
+| | Twelve bodies steered at once | A session is one character. A new way to steer and to send intents |
+| | The law | The page runs the same movement code as the host with the same rules (`client/view.js`). A rule that differs in one spot must differ on both sides at the same tick |
+
+**A first proof:** the switches, then two dimensions in the opening strip, still-things
+and fire doors, each with one thing that only lives there, and one place that only the
+pair opens. After that, no-now's future ribbons, which is the strangest thing solo can do.
 
 ## 8. Open questions
 
