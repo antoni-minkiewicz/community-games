@@ -24,6 +24,13 @@
     "shade": { "look": "shade", "trial": true, "speed": 30, "hp": 1, "false": 2, "leash": 40 },
     "wraith": { "look": "shade", "trial": true, "thread": true, "speed": 40, "hp": 5, "hit": 2, "defence": 2, "accuracy": 26000, "leash": 40, "xp": 20 }
   },
+  "landSpawns": [
+    ["olun", "start.olun"],
+    ["ise", "start.ise"],
+    ["maro", "start.maro"],
+    ["fen", "start.fen"],
+    ["tam", "start.tam"]
+  ],
   "spawns": [
     ["olun", 29, 45],
     ["ise", 33, 44],

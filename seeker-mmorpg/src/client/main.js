@@ -23,7 +23,8 @@ import { createTrail, nearestArea } from './trail.js';
 import { createAtlas } from './atlas.js';
 import { KIND, abilityFacts } from './abilities.js';
 import { dress, portrait } from './gfx/gear/index.js';
-import { testMapName, withTestMap } from '../test-map.js';
+import { testMapName, withTestMap, useLand } from '../test-map.js';
+import { inflateBrowser } from '../sim/land/png.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -49,12 +50,18 @@ function oneTab(strings, lost) {
 }
 
 async function boot() {
-  const read = withTestMap(async (f) => {
+  const get = async (f) => {
     const r = await fetch(new URL('../../content/' + f, import.meta.url));
     if (!r.ok) throw new Error('could not load ' + f);
-    return r.text();
-  }, new URL('../../', import.meta.url), testMapName(location.search));
-  const [content, classes, looks] = await Promise.all([loadContent(read), read('classes.json').then((t) => JSON.parse(t).classes), read('looks.json').then(JSON.parse)]);
+    return r;
+  };
+  const read = withTestMap(async (f) => (await get(f)).text(), new URL('../../', import.meta.url), testMapName(location.search));
+  // ?land plays on the land's window (src/sim/land/), built here as the worker builds it. Off by
+  // default: the opening is still laid out on maps/start.map.txt.
+  const readBytes = useLand(location.search) ? async (f) => new Uint8Array(await (await get(f)).arrayBuffer()) : null;
+  const t0 = performance.now();
+  const [content, classes, looks] = await Promise.all([loadContent(read, readBytes, inflateBrowser), read('classes.json').then((t) => JSON.parse(t).classes), read('looks.json').then(JSON.parse)]);
+  console.info(`content and map in ${Math.round(performance.now() - t0)} ms`);
   const strings = content.raw.strings, ui = strings.ui, map = content.map;
   document.title = strings.game;
   // The Dev page's places to go to, in tiles: the camp, each spirit's cairn, the creatures,
@@ -647,7 +654,7 @@ async function boot() {
     }
   }
 
-  link = connect({ lag: Number(params.get('lag')) || 0, map: testMapName(location.search) });
+  link = connect({ lag: Number(params.get('lag')) || 0, map: testMapName(location.search), land: useLand(location.search) });
   // Questions to the worker answered in turn: the roster, a character made, back at the menu.
   const waiting = [];
   const ask = (msg) => new Promise((ok) => { waiting.push(ok); link.control(msg); });

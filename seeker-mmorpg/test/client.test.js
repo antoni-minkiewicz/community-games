@@ -47,7 +47,7 @@ function play(ms, lag, steer, restMs = 2500) {
 
 for (const lag of [0, 150, 400]) {
   test(`the host ends where the page is, ${lag} ms away: a straight run`, () => {
-    const r = play(4000, lag, () => [1, 0.3]);
+    const r = play(4000, lag, () => [0.1, -1]); // from the end of the pier, up it to the settlement
     assert.deepEqual(r.host, r.me);
     assert.deepEqual(r.seen, r.me, 'and another page watching sees the same');
     assert.equal(r.fixes, 0);

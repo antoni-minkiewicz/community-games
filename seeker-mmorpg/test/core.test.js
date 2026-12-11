@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { content } from './helpers.js';
+import { startContent } from './helpers.js';
 import { createTable, addRow, removeRow, saveTable, loadTable, hashTable, copyTable } from '../src/sim/table.js';
 import { rand } from '../src/sim/rng.js';
 import { parseMap, printMap } from '../src/sim/map.js';
@@ -24,7 +24,7 @@ test('dice have no memory', () => {
 
 test('the map prints back to the same characters', () => {
   const text = readFileSync(new URL('../content/maps/start.map.txt', import.meta.url), 'utf8');
-  assert.equal(printMap(content.map, content.raw.legend), text.trimEnd());
+  assert.equal(printMap(startContent.map, startContent.raw.legend), text.trimEnd());
 });
 
 // The slow, obviously correct search: breadth first on objects and text keys.
@@ -72,8 +72,8 @@ test('paths match the slow search on 1 000 random maps', () => {
 });
 
 test('a click on water snaps to the nearest reachable tile', () => {
-  const map = content.map;
-  const [sx, sy] = content.rules.start;
+  const map = startContent.map; // the old map's lake
+  const [sx, sy] = startContent.rules.start;
   const lake = map.chars.findIndex((l) => l.includes('~~~~~~~~~~'));
   const tx = map.chars[lake].indexOf('~~~~~~~~~~') + 5;
   const p = pathTo(map, sx, sy, tx, lake);
@@ -85,7 +85,8 @@ test('a click on water snaps to the nearest reachable tile', () => {
 test('the simulation is pure', () => {
   const dir = new URL('../src/sim/', import.meta.url);
   const files = readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.js'));
-  const forbidden = /Math\.random|\bDate\b|performance|setTimeout|setInterval|\bwindow\b|\bdocument\b|\bprocess\b|\bfetch\b/;
+  // (a property or a file of the same name, plan.window or land/window.js, is not the browser's global)
+  const forbidden = /Math\.random|\bDate\b|performance|setTimeout|setInterval|(?<![./])\bwindow\b|\bdocument\b|\bprocess\b|\bfetch\b/;
   for (const f of files) {
     const src = readFileSync(new URL(f, dir), 'utf8').replace(/\/\/.*$/gm, '');
     assert.ok(!forbidden.test(src), `${f} uses something outside the rules: ${src.match(forbidden)}`);

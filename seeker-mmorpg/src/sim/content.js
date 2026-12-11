@@ -4,6 +4,8 @@
 import { parseMap, walkable } from './map.js';
 import { hashString } from './table.js';
 import { WEAR, WEAR_PLACES } from './kinds.js';
+import { buildWindow } from './land/window.js';
+import { CHUNK_VERSION } from './land/chunk.js';
 
 const KINDS = ['made', 'grown', 'kept', 'named'];
 
@@ -42,11 +44,16 @@ export function compileContent(raw) {
       rareIn: n.rare ? n.rare.in | 0 : 0,
     });
   }
-  const map = parseMap(raw.map, raw.legend, nodeKindId);
-  const { npcKinds, npcKindId, spawns } = compileNpcs(raw, itemId);
+  // the map: a window of the land when there is one, else a map file (the old start, a test map)
+  const land = raw.land;
+  const map = land ? buildWindow(land, raw.legend, nodeKindId, land.plan.window, Object.keys(raw.npcs?.kinds || {}))
+    : parseMap(raw.map, raw.legend, nodeKindId);
+  const { npcKinds, npcKindId, spawns } = compileNpcs(raw, itemId, map);
   const { quests, questId } = compileQuests(raw, itemId, skillId, npcKindId);
   const { classes, classId, abilityMax } = compileClasses(raw, itemId);
-  const opening = compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map);
+  // The opening's spots and trials are laid out on maps/start.map.txt; on the land they wait
+  // until they are placed at its marks.
+  const opening = land ? null : compileOpening(raw, itemId, npcKindId, spawns, classes, classId, map);
   const ships = compileShips(raw, itemId);
   for (const k of npcKinds) if (k) k.gives = quests.map((q, i) => (q.giver === npcKindId[k.id] ? i : -1)).filter((i) => i >= 0);
   const { flags, flagId, exchanges } = compileDialogue(raw, { itemId, skillId, npcKindId, npcKinds, questId, quests });
@@ -84,7 +91,7 @@ export function compileContent(raw) {
       kit,
       chunk: r.chunk | 0,
       sayLength: r.sayLength | 0,
-      start: r.start,
+      start: startOf(land ? r.landStart || r.start : r.start, map), // the land starts at a mark
       hp: r.hp | 0,
       hpPerLevel: r.hpPerLevel | 0,
       regen: r.regen | 0,
@@ -94,7 +101,9 @@ export function compileContent(raw) {
       classHealth: r.classHealth | 0 || 120,
     },
     levels: levelTable(),
-    hash: hashString(0x811c9dc5, JSON.stringify(raw)),
+    // which land the map was cut from, and where: a save made on another starts again at the start
+    landId: land ? `${land.version}.${CHUNK_VERSION} ${land.plan.window.x},${land.plan.window.y}` : '',
+    hash: hashString(0x811c9dc5, JSON.stringify({ ...raw, land: land ? land.version : undefined })),
   };
 }
 
@@ -133,9 +142,24 @@ function compileItems(raw, skillId) {
   return { items, itemId };
 }
 
-// The people and creatures. A kind says what it is; a spawn says where one of them lives.
-// A spawn's id (its kind, and a number after the first) is what the save remembers it by.
-function compileNpcs(raw, itemId) {
+// rules.start: a tile [x, y], or the name of a mark. A map with no marks (a test map) starts
+// on the open tile nearest its middle.
+function startOf(start, map) {
+  if (Array.isArray(start)) return start;
+  if (map.marks?.[start]) return map.marks[start];
+  if (map.marks) throw new Error(`rules.start names the mark "${start}", which is not in the map`);
+  const cx = map.w >> 1, cy = map.h >> 1;
+  for (let r = 0; r < Math.max(map.w, map.h); r++) for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+    if (walkable(map, x, y)) return [x, y];
+  }
+  return [cx, cy];
+}
+
+// The people and creatures. A kind says what it is; a spawn says where one of them lives:
+// [kind, x, y], or [kind, "mark"] to stand at a mark. A spawn's id (its kind, and a number
+// after the first) is what the save remembers it by. On a land window the creatures come from
+// the window's homes, each with its own id (kind@x,y in land tiles).
+function compileNpcs(raw, itemId, map) {
   const npcKinds = [null];
   const npcKindId = {};
   const strings = raw.strings?.npcs || {};
@@ -171,12 +195,26 @@ function compileNpcs(raw, itemId) {
   }
   const spawns = [];
   const seen = {};
-  for (const [kind, x, y] of raw.npcs?.spawns || []) {
+  // On the land the people stand at marks (landSpawns) and the creatures come from its homes.
+  for (let [kind, x, y] of (raw.land ? raw.npcs?.landSpawns : raw.npcs?.spawns) || []) {
     if (!npcKindId[kind]) throw new Error(`a spawn names "${kind}", which is not an npc kind`);
     if (npcKinds[npcKindId[kind]].trial) throw new Error(`a spawn names "${kind}", which only lives in a trial (opening.json)`);
+    if (typeof x === 'string') {
+      const at = map.marks?.[x];
+      if (!at) {
+        // a mark elsewhere in the land lives outside the window; a map without marks has none
+        if (raw.land && !raw.land.marks[x]) throw new Error(`a spawn names the mark "${x}", which is not in the land`);
+        continue;
+      }
+      [x, y] = at;
+    }
     seen[kind] = (seen[kind] || 0) + 1;
     spawns.push({ id: seen[kind] === 1 ? kind : `${kind}-${seen[kind]}`, kind: npcKindId[kind], x: x | 0, y: y | 0 });
   }
+  // homes the start cannot be walked to from (across a river, say) wait for a later window
+  const start = map.homes?.length ? startOf(raw.rules.start, map) : null;
+  const area = start && map.label[start[1] * map.w + start[0]];
+  for (const o of map.homes || []) if (map.label[o.y * map.w + o.x] === area) spawns.push({ id: o.id, kind: npcKindId[o.kind], x: o.x, y: o.y });
   return { npcKinds, npcKindId, spawns };
 }
 

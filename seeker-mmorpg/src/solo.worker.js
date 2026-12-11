@@ -25,18 +25,21 @@ import { loadContent } from './load-content.js';
 import { createWorld, fromSave, unpackSave, toSave, packSave } from './sim/index.js';
 import { createHost } from './host/host.js';
 import * as R from './roster.js';
-import { testMapName, withTestMap } from './test-map.js';
+import { testMapName, withTestMap, useLand } from './test-map.js';
+import { inflateBrowser } from './sim/land/png.js';
 
 const KEY = 'solo';
 const TICK_MS = 250;
 const CATCH_UP = 1200; // ticks run at once after the browser held the timer back: five minutes
 
 const TEST = testMapName(self.location.search); // a test map: no save is read or written
-const read = withTestMap(async (f) => {
+const fetchContent = async (f) => {
   const r = await fetch(new URL('../content/' + f, import.meta.url));
   if (!r.ok) throw new Error('could not load ' + f);
-  return r.text();
-}, new URL('../', import.meta.url), TEST);
+  return r;
+};
+const read = withTestMap(async (f) => (await fetchContent(f)).text(), new URL('../', import.meta.url), TEST);
+const readBytes = useLand(self.location.search) ? async (f) => new Uint8Array(await (await fetchContent(f)).arrayBuffer()) : null;
 
 function db() {
   return new Promise((ok, no) => {
@@ -66,7 +69,9 @@ const early = [];
 const now = () => Date.now();
 
 async function start() {
-  content = await loadContent(read);
+  const t0 = performance.now();
+  content = await loadContent(read, readBytes, inflateBrowser);
+  console.info(`worker: content and map in ${Math.round(performance.now() - t0)} ms`);
   classes = JSON.parse(await read('classes.json')).classes;
   roster = await get('roster');
   if (!roster) {

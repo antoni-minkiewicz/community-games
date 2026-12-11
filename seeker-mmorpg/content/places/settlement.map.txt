@@ -3,7 +3,9 @@
 # Around it, the outdoor places of the class spirits: the fog line (north),
 # the fog pines (north-east), the rocks (north-west), the steam vents (west,
 # at the water), the shore (the flat) and the headland with its markers (east).
-@anchor 37 37
+# The anchor is 24 rows above the landing, so the pier reaches the land's shore: the site is
+# where the tool found the coast, before it levelled the settlement's ground.
+@anchor 37 13
 @mark spirit.vents 8 29
 @mark spirit.headland 63 40
 @mark spirit.shore 49 33
