@@ -4,7 +4,8 @@ import * as THREE from '../three.js';
 import { clamp, damp, lerp, smooth } from '../core/math.js';
 const f = new THREE.Vector3(), r = new THREE.Vector3(), u = new THREE.Vector3(), t = new THREE.Vector3(), z = new THREE.Vector3(), m = new THREE.Matrix4();
 export class Eye {
-  constructor() { this.eye = [0, 0, 0]; this.q = new THREE.Quaternion(); this.dist = 4.6; this.want = 4.6; this.first = 0; this.side = 0.55; this.sit = 0; this.drift = 0; this.bob = 0; this.fov = 62; this.sway = 0; this.lead = new THREE.Vector3(); this.sm = [0, 0, 0]; this.at = [0, 0, 0]; this.free = 1; this.close = false; this.duck = this.rise = 0; this.H = [0, 0, 0]; this.B = [0, 0, 0]; this.fresh = true; }
+  constructor() { this.eye = [0, 0, 0]; this.q = new THREE.Quaternion(); this.dist = 4.6; this.want = 4.6; this.first = 0; this.side = 0.55; this.sit = 0; this.drift = 0; this.bob = 0; this.fov = 62; this.sway = 0; this.lead = new THREE.Vector3(); this.sm = [0, 0, 0]; this.at = [0, 0, 0]; this.free = 1; this.close = false; this.duck = this.rise = 0; this.H = [0, 0, 0]; this.B = [0, 0, 0]; this.fresh = true; this.nk = 0; this.nat = [0, 0, 0]; }
+  // o.near: null | { eye }: a place close to something, for as long as it is given (game/cutting.js); nk: how far it is on its way there, 0..1
   // o: { firstPerson, sitting, target (bool: something held), zoom, reduce }
   update(dt, w, env, o) {
     if (o.wheel) { this.want = clamp(this.want * Math.exp(o.wheel * 0.09), 1.2, 11); if (this.want < 1.5 && o.wheel < 0) o.onFirst?.(true); }
@@ -22,6 +23,8 @@ export class Eye {
     if (d > 0.3) { const h = env.floor(E, true).h + lerp(0.45, 0.3, this.sit), l = env.level(E), need = Math.max(0, h - l); this.rise = this.rise > need ? damp(this.rise, need, 8, dt) : env.f?.surface === 'metal' ? need : 0; const k2 = Math.max(need, this.rise); if (k2 > 0) { E[0] += u.x * k2; E[1] += u.y * k2; E[2] += u.z * k2; } env.push(E, 0.3, true); }
     if (env.meet) { const B = this.B; for (let i = 0; i < 3; i++) B[i] = E[i] - u.getComponent(i) * 1.1; const k = this.duck = damp(this.duck, w.inside || d > 0.9 ? 0 : env.meet(E, B, 0.35, true) * 1.1 * smooth(0.9, 0.3, d), 14, dt); if (k > 1e-3) for (let i = 0; i < 3; i++) E[i] -= u.getComponent(i) * k; }      // under the belly one ducks
     if (o.sitting && !o.touched) { this.drift += dt * 0.012; }
+    if (w.inside) this.nk = 0; this.nk = damp(this.nk, o.near ? 1 : 0, o.reduce ? 14 : o.near ? 7 : 5, dt); if (o.near) for (let i = 0; i < 3; i++) this.nat[i] = o.near.eye[i];
+    if (this.nk > 0.002) { const N = this.nn || (this.nn = [0, 0, 0]), k = smooth(0, 0.98, this.nk); for (let i = 0; i < 3; i++) N[i] = this.nat[i]; const up = Math.max(0, env.floor(N, true).h + 0.25 - env.level(N)); for (let i = 0; i < 3; i++) E[i] = lerp(E[i], N[i] + u.getComponent(i) * up, k); }
     // look a little above the shoulder line
     z.copy(f).negate(); r.crossVectors(u, z).normalize(); t.crossVectors(z, r); m.makeBasis(r, t, z); this.q.setFromRotationMatrix(m); this.fov = damp(this.fov, (o.zoom ? 18 : o.fov ?? 62) + (w.speed > 8 && !o.reduce ? 5 : 0) - this.sit * 8, o.zoom ? 6 : 3, dt);
   }

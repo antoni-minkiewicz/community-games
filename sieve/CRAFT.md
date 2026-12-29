@@ -8,8 +8,11 @@ tools open what could not be taken before; everything shown, not told; it all lo
 **See it. Cut it. Carry it home. The analyser shows a shape with an empty place. Find what fits. Make it. Now you can take what you could not.**
 
 - **Hands**: flowers, caps, reeds, small bushes come with one short press.
-- **The cutter**: hold the key and a thin beam runs from the tool to a tree, a stone, a vein of metal, a crystal. A bright **seam** wanders
-  over the thing. Keep the beam on the seam and it goes much faster and gives more. Then a tree comes down; a stone falls apart. The pieces fly to you.
+- **The cutter**: hold the key and a thin beam runs from the tool to a tree, a stone, a vein of metal, a crystal. The picture comes near and there are
+  **cut lines** on the thing: one short line for a loose stone, more and more winding ones for what is harder or larger. Aim along the line. Each line is graded
+  rough, clean or perfect, and good cuts are quicker and give more pieces. Letting go pauses and what is cut stays cut; R (pad: left, touch: a button) starts the line again.
+  With Settings > Mining on simple there are no lines and the picture stays back: a bright **seam** wanders over the thing, and keeping the beam on it goes faster and gives more.
+  Then a tree comes down; a stone falls apart. The pieces fly to you.
 - **Bands** show how hard a thing is: 1 to 4 short lines, on the thing's mark and on the tool itself. Too few on the tool: the beam **glances off**
   in sparks with a dull sound, the thing's upper lines blink, nothing else. No words.
 - **The scanner** (F): a wave runs out over the ground, and what can be taken near you shows its mark for a while; what fits an empty place comes first.
@@ -82,6 +85,7 @@ Whoever gives a visiting animal a plant three times keeps it. No goal and no mes
 |---|---|
 | `cut-start` `cut-stop` | `{ pos, spec, band, tool }`; `{ done }` the beam goes on, or off |
 | `cut` | every frame while it runs: `{ pos, seam:[x,y,z], on: bool (the beam is on the seam), k: 0..1 how far, spec }` |
+| `cut-grade` | `{ grade, i, n, pos }` after every line, advanced mining only |
 | `cut-glance` | `{ pos, band, tool }` too hard: several times a second while held |
 | `felled` | `{ pos, spec, size, item, n }` it is down, or apart |
 | `picked` | `{ pos, item }` taken by hand |
@@ -95,7 +99,7 @@ Whoever gives a visiting animal a plant three times keeps it. No goal and no mes
 ```
 toolGeometry(gear) -> { geometry, tip:[x,y,z], grip:[x,y,z], length }     any plan's thing, from its parts: their tints are its colours, their kinds its
    materials, its seed its shape. Bands glow on a cutter as that many short lines. parts: [] is the old worn one. Used in the hand, by the analyser and the shelf
-new CutView({ stage, bus, planet, body }) .setTool(gear) .show(bool) .beam({ from, to, on, k } | null) .glance(pos) .fell(hit, dir) .pick(hit) .light .update(dt, t, player) .dispose()
+new CutView({ stage, bus, planet, body }) .setTool(gear) .show(bool) .beam({ from, to, on, k, close, eye } | null) .glance(pos) .fell(hit, dir) .pick(hit) .light .update(dt, t, player) .dispose()
    fell: a tree tips over, slowly, along dir, and comes apart in dust and light when it meets the ground; a stone or crystal cracks and falls into pieces; then
    the pieces (few, pretty, in the thing's own colours) fly into the satchel
 ```
