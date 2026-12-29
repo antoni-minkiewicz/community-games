@@ -29,7 +29,7 @@ const REACH = 3.4, SEE = 13, HARD = new Set(['tree', 'giant', 'stone', 'crystal'
 const FAR_METAL = 150, LONG = 9, RINGS = 38;                                    // seconds a mark stays after a scan; how fast the wave runs, m/s
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 export class Work {
-  constructor(game, saved) { this.g = game; game.potions = new Potions(game, saved?.potions); this.C = new Craft(saved); this.on = null; this.half = new Map(); this.cutting = new Cutting(this); this.found = []; this.view = null; this.late = []; this.glint = 0; this.shown = 0; this.changed = true; this.apply(); if (this.early) this._oneBag(); game.bus?.on('seek-press', () => this.showList()); }
+  constructor(game, saved) { this.g = game; game.potions = new Potions(game, saved?.potions); this.C = new Craft(saved); this.on = null; this.half = new Map(); this.cutting = new Cutting(this); this.found = []; this.view = null; this.late = []; this.glint = 0; this.changed = true; this.apply(); if (this.early) this._oneBag(); game.bus?.on('seek-press', () => this.showList()); }
   // what an older journey kept in the storage of the ship is carried too
   _oneBag() { const g = this.g; for (const it of g.shelf?.splice(0) || []) { const same = g.satchel.find((x) => x.kind === it.kind && (x.species ?? x.seed) === (it.species ?? it.seed)); if (same) same.count = (same.count || 1) + (it.count || 1); else g.satchel.push(it); } }
   get simple() { return this.g.ui?.settings?.mining === 'simple'; }
@@ -76,7 +76,7 @@ export class Work {
     this.view?.beam?.({ from: hand, to: to3, seam, on, k: o.k, spec: T.spec }); g.bus.emit('cut', { pos: to3, seam, on, k: o.k, spec: T.spec }); if (o.k >= 1) { const share = o.good / Math.max(0.1, o.all); this._done(o, { f, more: 0.75 + 0.5 * share, good: o.all > 2 && share > 0.6 }); }; return true;
   }
   _done(o, r) {
-    const g = this.g, T = o.T, h = T.hit, n = lootOf(T.spec, T.spec.size * Math.min(1.5, h.scale), this.C.stat('cutter', 'gain', 1) * r.more), dir = r.f.map((c) => -c); this.stop(true); if (r.good ?? r.more >= 1.2) g.face.did('seam'); const wait = this.view?.fell?.(h, dir)?.home ?? 1; this.take(T); const item = this.gain(T.spec, n, wait); g.bus.emit('felled', { pos: h.pos.slice(), spec: T.spec, size: T.tall, item, n }); if (T.spec.role === 'giant') g.jolt = 0.6;
+    const g = this.g, T = o.T, h = T.hit, n = lootOf(T.spec, T.spec.size * Math.min(1.5, h.scale), this.C.stat('cutter', 'gain', 1) * r.more), dir = r.f.map((c) => -c); this.stop(true); if (r.good ?? r.more >= 1.2) g.face.did('seam'); const job = { n, all: 0, in: 0, said: 0, say: null }, wait = this.view?.fell?.(h, dir, job)?.home ?? 1; this.take(T); const item = this.gain(T.spec, n, wait, job); g.bus.emit('felled', { pos: h.pos.slice(), spec: T.spec, size: T.tall, item, n }); if (T.spec.role === 'giant') g.jolt = 0.6;
   }
   // a creature, held in the light of the scanner until it is known
   _life(o, dt) {
@@ -86,8 +86,9 @@ export class Work {
 
   // ---- what one has
   matter(spec, n) { const g = this.g, w = g.body.world; return { uid: hash3(spec.id, g.satchel.length, Math.floor(g.t * 10)), kind: kindOf(spec), seed: spec.seed, species: spec.id, chord: spec.chord, depth: 1, tone: ranked(spec.chord)[0], veil: spec.veil, from: { n: w.n, sun: w.sun }, hour: g.sky.clock.hour, sky: g.sky.weather.sky, clean: 1, count: n, tint: tintOf(spec, w), colors: spec.colors, props: propsOf(spec), band: bandOf(spec), ...(spec.find ? { find: true } : {}), ...(spec.grade ? { grade: spec.grade } : {}), name: g.face.nameSpecies(spec, w) }; }
-  gain(spec, n, wait = 0) {
-    const g = this.g, S = g.satchel, k = kindOf(spec); let it = S.find((x) => x.species === spec.id && x.kind === k); const first = !g.known[`s${spec.id}`]; g.known[`s${spec.id}`] = 1; if (it) { it.count += n; it.band ??= bandOf(spec); } else { it = this.matter(spec, n); S.push(it); } this.changed = true; if (first) g.ledger.add({ type: 'gather', n: g.body.world.n, kind: k, species: spec.id, seed: spec.seed, depth: 1, self: g.self.seed }); const ideas = this.C.meet(it); this.later(wait, () => { g.face.gain(it, n, { first }); this.shown = 7; g.bus.emit('gather', { item: it, spec, world: g.body?.world, first }); }); this.ideas(ideas, wait + 1.1); g.save(); return it;
+  // job: { n, all, in, said }, filled in by craft/view.js as its pieces land: each adds its share to the row at once. Without one, several are counted up one after another
+  gain(spec, n, wait = 0, job = null) {
+    const g = this.g, S = g.satchel, k = kindOf(spec); let it = S.find((x) => x.species === spec.id && x.kind === k); const first = !g.known[`s${spec.id}`]; g.known[`s${spec.id}`] = 1; if (it) { it.count += n; it.band ??= bandOf(spec); } else { it = this.matter(spec, n); S.push(it); } this.changed = true; if (first) g.ledger.add({ type: 'gather', n: g.body.world.n, kind: k, species: spec.id, seed: spec.seed, depth: 1, self: g.self.seed }); const ideas = this.C.meet(it); let told = 0; const say = (m) => { if (m > 0) { told += m; g.face.gain(it, m, { first, left: n - told }); } }; if (job) { job.say = say; this.later(wait + 1, () => { const m = n - job.said; job.said = n; say(m); }); } else { const q = Math.min(n, 8); for (let i = 0; i < q; i++) this.later(wait + i * 0.07, () => say(Math.floor(n * (i + 1) / q) - Math.floor(n * i / q))); } this.later(wait, () => { g.bus.emit('gather', { item: it, spec, world: g.body?.world, first }); }); this.ideas(ideas, wait + 1.1); g.save(); return it;
   }
   // something that is no species of this world: scrap, or what one has refined. It goes to its own heap. There is always room: a satchel that fills up only gets in the way
   keep(item) {
@@ -112,7 +113,7 @@ export class Work {
   // the request one met last in this world and has not answered, for the corner of the screen; what one carries counts
   get asked() { const L = this.g.body && this.g.place?.memory.asks; let b = null; if (L) for (const id in L) if (!L[id].done && (!b || L[id].t >= b.t)) b = L[id]; if (!b) return null; const q = { prop: b.p, v: b.v }, have = this.g.satchel.reduce((s, x) => s + (fitsAsk(q, x) ? x.count || 1 : 0), b.k); return { prop: b.p, v: b.v, n: b.n, have: Math.min(have, b.n) }; }
   later(s, f) { this.late.push({ s, f }); }
-  ideas(L, wait) { if (L.length) this.later(wait, () => { this.glint = 12; this.shown = 12; this.changed = true; for (const plan of L) this.g.bus.emit('idea', { plan }); this.g.bus.emit('notice', { text: `New in the workshop: ${L.map((p) => PLANS[p].name).join(', ')}` }); }); }
+  ideas(L, wait) { if (L.length) this.later(wait, () => { this.glint = 12; this.changed = true; for (const plan of L) this.g.bus.emit('idea', { plan }); this.g.bus.emit('notice', { text: `New in the workshop: ${L.map((p) => PLANS[p].name).join(', ')}` }); }); }
 
   // ---- the scanner
   scan() {
@@ -212,6 +213,6 @@ export class Work {
     this.cutting.hud(s, dt); s.ask = null; if (out) for (const m of g.place?.parts.ruins?.machines?.(g.walker.pos, 16, this._ms || (this._ms = [])) || []) { const a = this.ask(m); if (a.done) continue; const p = g.face.screen(m.pos.map((c, i) => c + m.up[i] * 2.5)); if (p) { const q = this._aq || (this._aq = {}); q.x = p.x; q.y = p.y; q.prop = a.p; q.v = a.v; q.n = a.n; q.have = a.k; s.ask = q; } }
     s.stuck = null; if (out && g.place?.parts.build && !g.build.on) { if ((this._kt = (this._kt || 0) - dt) < 0) { this._kt = 0.5; g.place.parts.build.stuck(g.walker.pos, 14, this._ks || (this._ks = [])); } const L = this._ko || (this._ko = []); L.length = 0; for (const m of this._ks || []) { const p = g.face.screen(m.pos); if (p && L.length < 4) { m.x = p.x; m.y = p.y; L.push(m); } } if (L.length) s.stuck = L; }
     if (out) { const L = this._f || (this._f = []); L.length = 0; this.g.hunt?.signs(L); for (const f of this.found) { const a = clamp((f.t - f.d / RINGS) * 3, 0, 1) * (f.sign ? 1 : clamp((LONG * this.fed.stay + f.d / RINGS - f.t) / 1.5, 0, 1)); if (a <= 0) continue; const p = g.face.screen(f.pos); if (!p) continue; const q = f.o || (f.o = {}); q.x = p.x; q.y = p.y; q.a = a; q.kind = f.kind; q.band = f.band; q.tool = tool; q.tint = f.tint; q.want = f.want; q.sign = f.sign; q.use = f.use; L.push(q); } if (L.length) s.found = L; }
-    if (out) s.seek = this._seek(dt); this.shown = Math.max(0, this.shown - dt); this.glint = Math.max(0, this.glint - dt); const n = this.goal(); if (n && (out || g.walker.inside) && !g.ui.busy) { const p = this._p || (this._p = {}); p.plan = n.plan; p.ready = n.ready && n.better; p.owned = n.owned; p.fresh = this.shown > 0; p.slots = n.slots.map((q) => ({ takes: q.takes, have: q.have, n: q.n, tint: q.best?.tint || null })); this.a = damp(this.a || 0, 1, 3, dt); p.a = this.a; if (this.a > 0.03) s.plan = p; } else this.a = 0; if (s.cut?.live) s.plan = s.found = s.seek = null;      // near a thing, nothing stands before its lines
+    if (out) s.seek = this._seek(dt); this.glint = Math.max(0, this.glint - dt); const n = this.goal(); if (n && (out || g.walker.inside) && !g.ui.busy) { const p = this._p || (this._p = {}); p.plan = n.plan; p.ready = n.ready && n.better; p.owned = n.owned; this.a = damp(this.a || 0, 1, 3, dt); p.a = this.a; if (this.a > 0.03) s.plan = p; } else this.a = 0; if (s.cut?.live) s.plan = s.found = s.seek = null;      // near a thing, nothing stands before its lines
   }
 }

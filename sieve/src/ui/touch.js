@@ -5,7 +5,7 @@
 //   Without it: use / ring from state.touch, and jump.
 import { el, clear } from './dom.js';
 
-const TAPS = '.plansign, .planname, .seek, .fslot, .bpiece, .bldpart, .bldtabs > span, .cutagain';
+const TAPS = '.planname, .seek, .fslot, .bpiece, .bldpart, .bldtabs > span, .cutagain';
 export class Touch {
   constructor(ui) {
     this.ui = ui; this.root = el('div', 'touch', ui.root); this.pad = el('div', 'tpad', this.root); this.stick = el('div', 'tstick', this.root); this.nub = el('i', '', this.stick); this.btns = el('div', 'tbtns', this.root); this.more = el('div', 'tmore', this.root); this.f = new Map(); this.k = ''; this.ship = this._btn(this.root, 'alt2', 'ship'); this.ship.classList.add('tship');
