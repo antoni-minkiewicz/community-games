@@ -6,7 +6,7 @@
 import { el, clear, button, holdButton, key as cap1 } from './dom.js';
 import { heading, footing } from './frame.js';
 import { Pix, bayer, canvas } from './pix.js';
-import { propMark } from './signs.js';
+import { propMark, typeMark } from './signs.js';
 import { ABOUT, UPGRADE, ROWS, GROUPS, groupOf, wanted, betterBy } from '../craft/uses.js';
 import { nameOfItem, cap } from './text.js';
 import { PLANS } from '../craft/plans.js';
@@ -15,6 +15,7 @@ import { rank, bestPicks } from '../craft/rank.js';
 import { toolGeometry } from '../craft/tool-model.js';
 import { formOf, Table, inkOf, plate, LEAN, yawOf } from './form.js';
 import { chips, picture, typeTag, inView } from './shelf.js';
+import { MOST } from '../craft/search.js';
 
 const MORE = { hard: 'Harder', light: 'Lighter', springy: 'Springier', live: 'More electric', clear: 'Clearer' }, ORDER = Object.keys(PLANS), COLD = [104, 118, 138], plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 export class Bench {
@@ -48,16 +49,16 @@ export class Bench {
     if (this.step === 'review') this._go('part', this.slots.length - 1); else if (this.edit) { this.edit = false; this._go('review'); } else if (this.i) this._go('part', this.i - 1); else this._go('choose'); return true;
   }
   main() { if (this.done) this.next(); else if (this.step === 'part') this.useBest(); else if (this.step === 'choose') { const a = document.activeElement; if (this.body.contains(a)) a.click(); } else this._no(); }          // Space
-  key(c, e) { if (c !== 'Space' || this.done || this.step !== 'review' || !this.can) return false; if (!e.repeat) { this.go.press(); this.ui.nav.held = this.go; } return true; }
+  key(c, e) { if (c === 'KeyF' && this.step === 'part' && !this.done) { if (!e.repeat) this.seekB?.click(); return true; } if (c !== 'Space' || this.done || this.step !== 'review' || !this.can) return false; if (!e.repeat) { this.go.press(); this.ui.nav.held = this.go; } return true; }
   _no(why = '') { this.ui.bus.emit('ui-no', {}); if (why && this.note) { this.note.textContent = why; this.said = 3; } }
 
   // ---- 1: what to make
   _choose() {
-    const { ui, craft: C } = this, L = this._list(groupOf(this.plan)), box = el('div', 'w-cards', this.body); if (!L.length) { el('p', 'empty', box, 'Gather something and look again'); this._foot([]); return; } this.small = new Table(52);
+    const { ui, craft: C } = this, L = this._list(groupOf(this.plan)), box = el('div', 'w-cards', this.body); if (!L.length) { el('p', 'empty', box, 'Gather something and look again'); this._foot([]); return; } this.small = new Table(52); this._listed(box);
     this.cards = L.map((s) => {
       const b = button(box, `w-card ${s.ready && s.better ? 'w-can' : ''}`, null, () => { ui.pick(); this.start(s.plan); }); b._plan = s.plan; b._cv = canvas(54); b._P = new Pix(54); b.append(b._cv); const w = el('span', 'w-cardtext', b); el('b', '', w, cap(PLANS[s.plan].name)); el('span', 'w-does', w, ABOUT[s.plan] || ''); const basic = s.plan === 'cutter' && C.basic;
-      const st = el('span', 'w-state', w), miss = s.slots.filter((q) => !q.full); if (s.ready && s.better) st.textContent = s.owned ? 'Ready to improve' : 'Ready to make'; else if (s.ready) st.textContent = 'You have it. Nothing better at hand'; else { if (s.owned) el('i', '', st, basic ? 'Basic version. ' : 'You have it. '); const q = miss[0]; el('i', '', st, `Needs ${q.n - q.have} ${q.have ? 'more ' : ''}${wanted(q).text}${miss.length > 1 ? ` and ${plural(miss.length - 1, 'other part')}` : ''}`); }
-      const fresh = s.fresh ? el('em', 'w-new', w, 'new') : null; if (fresh) this.craft.seen.add(s.plan); if (s.plan === this.plan) b.setAttribute('data-first', ''); b.setAttribute('aria-label', `${PLANS[s.plan].name}. ${st.textContent}`); inView(b); return b;
+      const st = el('span', 'w-state', w), miss = s.slots.filter((q) => !q.full); if (s.ready && s.better) st.textContent = s.owned ? 'Ready to improve' : 'Ready to make'; else if (s.ready) st.textContent = 'You have it. Nothing better at hand'; else { st.textContent = `${s.owned ? (basic ? 'Basic version. ' : 'You have it. ') : ''}Still needs ${plural(miss.length, 'part')}`; const N = el('span', 'w-lacks', w); for (const q of s.slots) { const r = el('span', `w-lack ${q.full ? 'w-ok' : ''}`, N); el('i', '', r, cap(q.slot)); el('b', '', r, q.full ? '\u2713' : `${q.have} / ${q.n}`); if (q.full) continue; const t = el('span', 'w-of2', r); if (q.takes !== 'any') for (const id of q.takes) t.append(typeMark(id)); el('span', '', t, cap(wanted(q).text)); } }
+      const fresh = s.fresh ? el('em', 'w-new', w, 'new') : null; if (fresh) this.craft.seen.add(s.plan); if (s.plan === this.plan) b.setAttribute('data-first', ''); b.setAttribute('aria-label', `${PLANS[s.plan].name}. ${st.textContent}${s.ready ? '' : `: ${miss.map((q) => `${q.slot}, ${q.n - q.have} ${wanted(q).text}`).join('; ')}`}`); inView(b); return b;
     });
     this._foot([['E', 'choose']]);
   }
@@ -76,20 +77,29 @@ export class Bench {
     const { ui, plan, right: R, slot: s } = this, L = this.L = rank(plan, this.i, this.items, this.picks), best = L.find((r) => r.best), h = el('header', 'w-need', R); el('div', 'w-of', h, `Part ${this.i + 1} of ${this.slots.length}`); el('h2', '', h, cap(s.id));
     const n = el('div', 'w-wants', h); el('span', '', n, 'You need'); el('b', 'w-count', n, String(s.n)); if (s.takes === 'any') el('span', 'typetag w-any', n, 'Any one material'); else s.takes.forEach((t, k) => { if (k) el('span', 'w-or', n, 'or'); typeTag(n, t); });
     const B = betterBy(plan, s.id), tip = el('div', 'w-tip', h); if (s.takes === 'any') el('span', '', tip, 'What it has most of decides the damage, and whom it hurts most'); else if (!B.length) el('span', '', tip, 'Any of them works just as well'); else for (const q of B.slice(0, 2)) { const t = el('span', '', tip); t.append(propMark(q.prop)); el('span', '', t, `${MORE[q.prop]}: better ${q.labels.slice(0, 2).join(' and ').toLowerCase()}`); }
+    const have = L.filter((r) => !r.reserved).reduce((a, r) => (!a || r.have > a.have ? r : a), null), hunt = el('div', `w-hunt ${best ? '' : 'w-lack1'}`, R); if (!best) { el('b', '', hunt, have?.have ? `Look for ${s.n - have.have} more ${nameOfItem(have.item)}` : `Look for ${s.n} ${wanted(s).text}`); el('span', '', hunt, `${have?.have ? `Or ${s.n} of another ${wanted(s).text}. ` : ''}${cap(wanted(s).from)}. One kind for the whole part.`); }
+    this.seekB = this._seekButton(hunt, { plan, slot: s.id }, best ? '+ search for a better one' : '+ add to search list', true);
     const list = el('div', 'w-options', R); this.rows = []; const part = (name, X, cls = '') => { if (!X.length) return; el('h4', cls, list, name); for (const r of X) this._row(list, r, cls); };
     const far = this._known(L, best); part('Best from what you have', L.filter((r) => r.best), 'w-top'); part('Also works', L.filter((r) => r.enough && !r.best && !r.reserved)); part(best ? 'Good, but you need more' : 'You need more of these', [...L.filter((r) => !r.enough && !r.reserved), ...far].sort((a, b) => b.score - a.score), 'w-short'); part('Keep for levels', L.filter((r) => r.reserved), 'w-saved');
-    if (!L.length) { const e = el('div', 'w-nothing', R); list.before(e); el('p', '', e, `You have no ${wanted(s).text} yet`); el('p', 'w-soft', e, cap(wanted(s).from)); }
     if (this.rows[0]) { const b = this.rows.find((x) => x._r.item === this.picks[s.id]) || this.rows[0]; b.setAttribute('data-first', ''); this._look(b._r.item); } this.note = el('p', 'w-note', R); this.note.setAttribute('role', 'status'); const all = bestPicks(plan, this.items), whole = this.slots.every((q) => all[q.id]);
-    if (whole && !this.edit) { const b = button(R, 'act main w-allbest', null, () => this.useBest()); if (!ui.touchscreen) cap1(b, 'Space'); el('span', '', b, 'use the best for every part'); } else if (!best && this.i < this.slots.length - 1) { const b = button(R, 'act main w-allbest', 'look at the next part', () => { ui.pick(); this._go('part', this.i + 1); }); if (!this.rows.length) b.setAttribute('data-first', ''); } this._foot(best ? [['E', 'use this']] : []);
+    if (whole && !this.edit) { const b = button(R, 'act main w-allbest', null, () => this.useBest()); if (!ui.touchscreen) cap1(b, 'Space'); el('span', '', b, 'use the best for every part'); } else if (!best && this.i < this.slots.length - 1) { const b = button(R, 'act main w-allbest', 'look at the next part', () => { ui.pick(); this._go('part', this.i + 1); }); if (!this.rows.length) b.setAttribute('data-first', ''); } this._foot([...(best ? [['E', 'use this']] : []), ['F', 'search list']]);
   }
   // what one has met before, has none of now, and would be better than the best at hand
   _known(L, best) { const had = new Set(this.items.map((x) => String(x.species ?? x.seed))), K = Object.entries(this.craft.known).filter(([id, q]) => q.props && !had.has(id)).map(([id, q]) => ({ ...q, species: Number(id), seed: Number(id), chord: [1, 0, 0, 0, 0, 0, 0, 0], count: 0 })).filter((x) => takes(this.slot, x)); return rank(this.plan, this.i, K, this.picks).filter((r) => !r.reserved && (!best || r.score > best.score + 0.05)).slice(0, 3); }
   // the one or two numbers this part changes most, as they would be with that material
   _gives(r) { const B = betterBy(this.plan, this.slot.id), names = [...new Set(B.flatMap((q) => q.labels))], rows = ROWS[this.plan].filter((q) => names.includes(q.label)).slice(0, 2); if (this.slot.takes === 'any') rows.splice(1, 1, ROWS[this.plan].find((q) => q.key === 'good')); return rows.map((q) => [q.label, q.say(r.stats[q.key])]); }
   _row(list, r, cls) {
-    const { ui, slot: s } = this, it = r.item, b = button(list, `w-option ${cls}${r.enough ? '' : ' w-few'}${this.picks[s.id] === it ? ' w-chosen' : ''}`, null, () => { this._look(it); this.put(r); }); b._r = r; const p = el('span', 'w-art', b); p.append(picture(ui, it, cls === 'w-top' ? 2 : 1)); const w = el('span', 'w-who', b); el('b', '', w, cap(nameOfItem(it))); chips(w, it);
+    if (!r.enough) list = el('div', 'w-line', list); const { ui, slot: s } = this, it = r.item, b = button(list, `w-option ${cls}${r.enough ? '' : ' w-few'}${this.picks[s.id] === it ? ' w-chosen' : ''}`, null, () => { this._look(it); this.put(r); }); b._r = r; const p = el('span', 'w-art', b); p.append(picture(ui, it, cls === 'w-top' ? 2 : 1)); const w = el('span', 'w-who', b); el('b', '', w, cap(nameOfItem(it))); chips(w, it);
     const g = el('span', 'w-gives', b); for (const [k, v] of this._gives(r)) { const q = el('span', '', g); el('i', '', q, k); el('b', '', q, v); } const m = el('span', 'w-have', b), c = el('span', 'w-nums', m); el('b', '', c, String(r.have)); el('i', '', c, `/ ${s.n}`); const bar = el('i', 'w-meter', m); el('i', '', bar).style.width = `${Math.min(1, r.have / s.n) * 100}%`; el('span', '', m, r.enough ? 'enough' : `${s.n - r.have} more`);
-    if (!r.have) { const at = this.d.matter?.(it)?.where; if (at) el('i', 'w-where', w, cap(at)); } b.setAttribute('aria-label', `${nameOfItem(it)}, have ${r.have}, need ${s.n}. ${this._gives(r).map((x) => x.join(' ')).join(', ')}`); inView(b); b._sel = () => this._look(it); b.addEventListener('focus', b._sel); b.addEventListener('pointerenter', () => this._look(it)); this.rows.push(b);
+    if (!r.have) { const at = this.d.matter?.(it)?.where; if (at) el('i', 'w-where', w, cap(at)); } b.setAttribute('aria-label', `${nameOfItem(it)}, have ${r.have}, need ${s.n}. ${this._gives(r).map((x) => x.join(' ')).join(', ')}`); inView(b); b._sel = () => this._look(it); b.addEventListener('focus', b._sel); b.addEventListener('pointerenter', () => this._look(it)); this.rows.push(b); if (!r.enough) this._seekButton(list, { species: it.species ?? it.seed }, '+ search');
+  }
+  // ---- the search list: a button that puts something on it and takes it off again
+  _seekButton(at, e, text, cap = false) {
+    const { ui, craft: C } = this, b = button(at, 'w-seek', null, () => { const r = C.seek(e); if (r === null) this._no(`The search list is full: ${MOST} at most`); else { ui.pick(); draw(); this.note.textContent = r ? 'On your search list. Press F outside to scan for it' : 'Off your search list'; if (ui.touchscreen && r) this.note.textContent = 'On your search list. Scan outside to find it'; this.said = 4; if (r) C.showing = true; } }), draw = () => { const on = C.seeks(e); clear(b); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); if (cap && !ui.touchscreen) cap1(b, 'F'); el('span', '', b, on ? '\u2713 on search list' : text); }; draw(); inView(b); return b;
+  }
+  // what is on it, over the things one can make: a press takes it off
+  _listed(box) {
+    const C = this.craft; if (!C.search.length) return; const r = el('div', 'w-listed', box); el('span', 'w-soft', r, 'Search list'); for (const e of [...C.search]) { const name = e.plan ? `${PLANS[e.plan].name} ${e.slot}` : C.known[e.species]?.name || 'material', b = button(r, 'w-seek on', null, () => { C.seek(e); this.ui.pick(); b.remove(); if (!C.search.length) r.remove(); (this.cards.find((c) => c._plan === this.plan) || this.cards[0])?.focus(); }); el('span', '', b, cap(name)); el('i', '', b, '\u00d7'); b.setAttribute('aria-label', `${name}, take off the search list`); }
   }
   _look(it) { if (this.over === it) return; this.over = it; this._form(); }
   put(r) {

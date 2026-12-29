@@ -13,6 +13,8 @@ import { askOf, fitsAsk, giftOf, pick } from '../craft/asks.js';
 import { perks, matterOf } from '../craft/finds.js';
 import { whereIs, PLACE } from '../craft/grades.js';
 import { cavernAll } from '../caves/species.js';
+import { fromWhere, typeWords } from '../craft/types.js';
+import { keyOf, wants, findIn, lead, slotOf } from '../craft/search.js';
 import { START } from './home-sun.js';
 import { Craft, fits } from '../craft/bench.js';
 import { Potions } from './potions.js';
@@ -24,10 +26,9 @@ import { ranked } from '../essence/essence.js';
 
 const REACH = 3.4, SEE = 13, HARD = new Set(['tree', 'giant', 'stone', 'crystal']);      // how far the beam goes, how close a creature must be
 const FAR_METAL = 150, LONG = 9, RINGS = 38;                                    // seconds a mark stays after a scan; how fast the wave runs, m/s
-const PLAIN = new Set(['wood', 'heart', 'stone', 'metal', 'crystal', 'fibre']);      // said beside the name of the kind it came from
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 export class Work {
-  constructor(game, saved) { this.g = game; game.potions = new Potions(game, saved?.potions); this.C = new Craft(saved); this.on = null; this.half = new Map(); this.found = []; this.view = null; this.late = []; this.glint = 0; this.shown = 0; this.changed = true; this.apply(); if (this.early) this._oneBag(); }
+  constructor(game, saved) { this.g = game; game.potions = new Potions(game, saved?.potions); this.C = new Craft(saved); this.on = null; this.half = new Map(); this.found = []; this.view = null; this.late = []; this.glint = 0; this.shown = 0; this.changed = true; this.apply(); if (this.early) this._oneBag(); game.bus?.on('seek-press', () => this.showList()); }
   // what an older journey kept in the storage of the ship is carried too
   _oneBag() { const g = this.g; for (const it of g.shelf?.splice(0) || []) { const same = g.satchel.find((x) => x.kind === it.kind && (x.species ?? x.seed) === (it.species ?? it.seed)); if (same) same.count = (same.count || 1) + (it.count || 1); else g.satchel.push(it); } }
   get early() { return this.C.stat('scanner', 'level', 1) < 4; }
@@ -82,7 +83,7 @@ export class Work {
   // ---- what one has
   matter(spec, n) { const g = this.g, w = g.body.world; return { uid: hash3(spec.id, g.satchel.length, Math.floor(g.t * 10)), kind: kindOf(spec), seed: spec.seed, species: spec.id, chord: spec.chord, depth: 1, tone: ranked(spec.chord)[0], veil: spec.veil, from: { n: w.n, sun: w.sun }, hour: g.sky.clock.hour, sky: g.sky.weather.sky, clean: 1, count: n, tint: tintOf(spec, w), colors: spec.colors, props: propsOf(spec), band: bandOf(spec), ...(spec.find ? { find: true } : {}), ...(spec.grade ? { grade: spec.grade } : {}), name: g.face.nameSpecies(spec, w) }; }
   gain(spec, n, wait = 0) {
-    const g = this.g, S = g.satchel, k = kindOf(spec); let it = S.find((x) => x.species === spec.id && x.kind === k); const first = !g.known[`s${spec.id}`]; g.known[`s${spec.id}`] = 1; if (it) { it.count += n; it.band ??= bandOf(spec); } else { it = this.matter(spec, n); S.push(it); } this.changed = true; if (first) g.ledger.add({ type: 'gather', n: g.body.world.n, kind: k, species: spec.id, seed: spec.seed, depth: 1, self: g.self.seed }); const ideas = this.C.meet(it); this.later(wait, () => { g.face.gain(it, n, { first, sub: PLAIN.has(k) ? k : '' }); this.shown = 7; g.bus.emit('gather', { item: it, spec, world: g.body?.world, first }); }); this.ideas(ideas, wait + 1.1); g.save(); return it;
+    const g = this.g, S = g.satchel, k = kindOf(spec); let it = S.find((x) => x.species === spec.id && x.kind === k); const first = !g.known[`s${spec.id}`]; g.known[`s${spec.id}`] = 1; if (it) { it.count += n; it.band ??= bandOf(spec); } else { it = this.matter(spec, n); S.push(it); } this.changed = true; if (first) g.ledger.add({ type: 'gather', n: g.body.world.n, kind: k, species: spec.id, seed: spec.seed, depth: 1, self: g.self.seed }); const ideas = this.C.meet(it); this.later(wait, () => { g.face.gain(it, n, { first }); this.shown = 7; g.bus.emit('gather', { item: it, spec, world: g.body?.world, first }); }); this.ideas(ideas, wait + 1.1); g.save(); return it;
   }
   // something that is no species of this world: scrap, or what one has refined. It goes to its own heap. There is always room: a satchel that fills up only gets in the way
   keep(item) {
@@ -120,14 +121,52 @@ export class Work {
     for (const h of P.parts.scrap?.near(p, R, []) || []) F.push({ id: h.id, pos: h.pos.slice(), d: far(h.pos, p), t: 0, kind: 'scrap', band: 0, tint: scrapItem(h.prop).tint, want: true, heap: h });
     for (const b of P.parts.herd?.near?.(p, R) || []) if (b.spec && !this.C.known[`b${b.spec.id}`] && !per.has(b.spec.id)) { per.set(b.spec.id, 1); F.push({ id: b.id, pos: b.pos, d: far(b.pos, p), t: 0, kind: 'life', band: 0, tint: b.spec.colors?.mark || [0.6, 0.6, 0.6] }); if (F.length >= 12) break; }
   }
-  // what one looks for, metal while that is the goal, or the material chosen in the book: the nearest pieces of it, further off than the
-  // scanner reaches else, each under a large sign with its name
-  get looking() { return this.g.goals?.at?.id === 'metal' ? 'metal' : this.C.track || ''; }
+  // what one looks for: metal while that is the goal, and what is on the search list: the nearest pieces of it, further off than the
+  // scanner reaches else, each under a large sign with its name and what it is for
+  looks(q) { return q === 'metal' ? this.g.goals?.at?.id === 'metal' : this.C.search.some((e) => keyOf(e) === q); }
   _look(p) {
-    const g = this.g, F = this.found, q = this.looking, P = g.place.planet; if (!q) return; const mine = (h) => (q === 'metal' ? h.spec.ore : h.spec.id === q), e = g.place.eco, s = q === 'metal' ? null : [...e.flora, ...e.minerals, ...cavernAll(g.body.world)].find((x) => x.id === q); if (q !== 'metal' && !s) return; const word = s ? g.face.nameSpecies(s, g.body.world) : 'metal', L = [...P.near(p, FAR_METAL, [], 'cut'), ...(s ? P.near(p, FAR_METAL, []) : [])].filter(mine).sort((a, b) => a.d - b.d).slice(0, 3); if (s && !L.length) { g.bus.emit('notice', { text: `None near here: ${whereOf(s, g.body.world)}` }); return; }
-    for (const h of L) { const u = norm(h.pos), up = (h.sp.height || h.spec.size) * h.scale + 0.25; F.push({ id: h.id, pos: h.pos.map((c, i) => c + u[i] * up), d: h.d, t: 0, kind: kindOf(h.spec), band: 0, tint: tintOf(h.spec, g.body.world), sign: word, q }); } if (!L.length) g.bus.emit('notice', { text: 'No metal near here. Mountains have the most' });
+    const g = this.g, F = this.found, W = g.body.world, P = g.place.planet, list = this.C.search; if (this.looks('metal')) this._metal(p); if (!list.length) return;
+    const near = new Map(), put = (it, o) => { const a = near.get(it.species); if (a) a.at.push(o); else near.set(it.species, { it, at: [o] }); }, items = this.all;
+    for (const h of [...P.near(p, FAR_METAL, [], 'cut'), ...P.near(p, FAR_METAL, [])]) { const s = h.spec, u = norm(h.pos), up = (h.sp.height || s.size) * h.scale + 0.25; put(near.get(s.id)?.it || this._piece(s), { id: h.id, d: h.d, pos: h.pos.map((c, i) => c + u[i] * up) }); }
+    for (const o of g.place.parts.finds?.near(p, FAR_METAL, []) || []) if (o.type === 'vein') { const m = matterOf(o.kind); put(this._piece(m), { id: o.id, d: far(o.pos, p), pos: o.pos.map((c, i) => c + o.up[i] * 2.6), brief: true }); }
+    for (const h of g.place.parts.scrap?.near(p, FAR_METAL, []) || []) put(scrapItem(h.prop, h.n), { id: h.id, d: far(h.pos, p), pos: h.pos.slice(), heap: h });
+    const about = [...near.values()].map((x) => x.it), can = about.filter((x) => (x.band || 0) <= this.band), said = [], done = new Set(); let hard = null;
+    for (const e of list) {
+      const r = this._row(e, items); if (r.done) continue; const it = findIn(e, can, r.species); if (!it) { hard = hard || findIn(e, about); continue; } if (done.has(it.species)) { said.push([it, 0, e]); continue; } done.add(it.species); const at = near.get(it.species).at.filter((o, i, A) => A.findIndex((x) => x.id === o.id) === i).sort((x, y) => x.d - y.d);
+      for (const o of at.slice(0, 2)) { const i = F.findIndex((x) => x.id === o.id); if (i >= 0) F.splice(i, 1); F.push({ ...o, t: 0, kind: it.kind, band: 0, tint: it.tint, sign: this._called(it), use: e.plan ? `for the ${PLANS[e.plan].name} ${e.slot}` : 'on your list', q: keyOf(e), species: it.species }); } said.push([it, at[0].d, e]);
+    }
+    this._st0 = 0; const L = said.filter((x) => x[1]), names = L.slice(0, 2).map(([it, d]) => `${this._called(it)}, ${Math.round(d)} m`); if (L.length) g.bus.emit('notice', { text: `On your list: ${names.join('. ')}${L.length > 2 ? `. And ${L.length - 2} more` : ''}` });
+    else if (hard) g.bus.emit('notice', { text: `${this._called(hard)} is near, but it needs a cutter of level ${hard.band}` }); else if (list.some((e) => !this._row(e, items).done)) g.bus.emit('notice', { text: this._nowhere(list) });
   }
-  scanned(dt) { const F = this.found; for (let i = F.length - 1; i >= 0; i--) { F[i].t += dt; if ((F[i].sign ? this.looking !== F[i].q || F[i].t > 60 : F[i].t > LONG * this.fed.stay + F[i].d / RINGS) || this.g.place?.planet.taken.has(F[i].id) || F[i].heap && !F[i].heap.mesh) F.splice(i, 1); } }
+  _piece(s) { return { kind: kindOf(s), species: s.id, seed: s.seed, chord: s.chord, props: propsOf(s), band: bandOf(s), tint: tintOf(s, this.g.body.world), count: 99, ...(s.grade ? { grade: s.grade } : {}), ...(s.find ? { find: true, name: s.name } : {}), spec: s }; }
+  _called(it) { const n = it.name || (it.spec && this.g.face.nameSpecies(it.spec, this.g.body.world)) || it.kind; return n[0].toUpperCase() + n.slice(1); }
+  _nowhere(list) { const e = list.length === 1 && !list[0].plan ? this._grows().find((x) => wants(list[0], x)) : null; return e ? `None near here: ${whereOf(e.spec, this.g.body.world)}` : 'Nothing from your list is near here'; }
+  // everything that grows or lies on this world, as pieces
+  _grows() { const g = this.g, e = g.place?.eco; if (!e) return []; if (this._gw !== e) { this._gl = [...e.flora, ...e.minerals, ...cavernAll(g.body.world)].filter((s) => s.role !== 'tuft' && !(s.veil >= 0) && !s.medium).map((s) => this._piece(s)); this._gw = e; } return this._gl; }
+  _metal(p) {
+    const g = this.g, F = this.found, L = g.place.planet.near(p, FAR_METAL, [], 'cut').filter((h) => h.spec.ore).sort((a, b) => a.d - b.d).slice(0, 3);
+    for (const h of L) { const u = norm(h.pos), up = (h.sp.height || h.spec.size) * h.scale + 0.25; F.push({ id: h.id, pos: h.pos.map((c, i) => c + u[i] * up), d: h.d, t: 0, kind: kindOf(h.spec), band: 0, tint: tintOf(h.spec, g.body.world), sign: 'metal', q: 'metal' }); } if (!L.length) g.bus.emit('notice', { text: 'No metal near here. Mountains have the most' });
+  }
+  // ---- the search list, as the corner of the screen tells it. A part is told by one material, not by a type: what one has begun with, else the best one knows here
+  _row(e, items) {
+    if (!e.plan) { const K = this.C.known[e.species], x = items.find((i) => wants(e, i)), here = this._grows().find((i) => wants(e, i)); return { key: keyOf(e), head: '', name: x?.name || K?.name || 'material', have: x?.count || 0, n: 0, done: false, species: e.species, look: here ? whereOf(here.spec, this.g.body.world) : K?.find || K?.refined || K?.kind === 'scrap' ? '' : 'Not on this world' }; }
+    const q = this.C.places(e.plan, items).find((s) => s.slot === e.slot), begun = q.have > 0 ? q.best : null, it = lead(e, begun, this._grows().filter((x) => this.C.known[x.species] && x.band <= this.band)), spec = it && this._grows().find((x) => x.species === it.species)?.spec, s = slotOf(e);
+    return { key: keyOf(e), head: PLANS[e.plan].name, name: e.slot, have: q.have, n: q.n, done: q.full, species: it ? it.species : null, look: it ? `${this._called(it)}${spec ? `: ${whereOf(spec, this.g.body.world)}` : ''}` : `${typeWords(s)}: ${fromWhere(s)}` };
+  }
+  _seek(dt) {
+    const C = this.C, o = this._so || (this._so = { open: true, rows: [], ready: [] }); if (!C.search.length) return null; o.open = C.showing; if ((this._st0 = (this._st0 || 0) - dt) > 0) return o; this._st0 = 0.4; const items = this.all, p = this.g.walker.pos, rows = C.search.map((e) => this._row(e, items)); rows.sort((a, b) => (a.head ? 0 : 1) - (b.head ? 0 : 1) || (a.head < b.head ? -1 : a.head > b.head ? 1 : 0));
+    for (const r of rows) { let d = 1e9, f = null; for (const x of this.found) if (x.sign && (x.q === r.key || (r.species !== null && x.species === r.species))) { const k = far(x.pos, p); if (k < d) { d = k; f = x; } } r.near = f ? `${f.sign}, ${Math.max(5, Math.round(d / 5) * 5)} m away` : ''; }
+    o.rows = rows; o.ready = [...new Set(C.search.filter((e) => e.plan).map((e) => e.plan))].filter((id) => C.places(id, items).every((q) => q.full)).map((id) => PLANS[id].name); return o;
+  }
+  // O, or a press on the corner: up comes the list, with the parts of what one is about to make on it; and away again
+  showList() {
+    const C = this.C, g = this.g; if (C.search.length && C.showing) C.showing = false; else { C.showing = true; const n = this.goal(); if (n && !n.ready && !C.search.some((e) => e.plan === n.plan)) C.seekPlan(n.plan, this.all); if (!C.search.length) { g.bus.emit('notice', { text: 'Nothing to look for. Add something in the Workshop' }); return; } } this._st0 = 0; g.bus.emit('ui-move', {}); g.save();
+  }
+  // what a piece that has just come in is good for, by the list
+  helps(it) {
+    const items = this.all, x = items.find((i) => i.kind === it.kind && i.species === it.species) || it, have = x.count || 1; let out = null; for (const e of this.C.search) { if (!wants(e, it)) continue; if (!e.plan) { out = out || { text: 'On your search list', full: false }; continue; } const n = slotOf(e).n, q = this.C.places(e.plan, items).find((s) => s.slot === e.slot); if (q.full && q.best !== x) continue; return { text: `${PLANS[e.plan].name} ${e.slot} ${Math.min(q.best === x ? q.have : have, n)} / ${n}`, full: q.full }; } return out;
+  }
+  scanned(dt) { const F = this.found; for (let i = F.length - 1; i >= 0; i--) { F[i].t += dt; if ((F[i].sign && !F[i].brief ? !this.looks(F[i].q) || F[i].t > 60 : F[i].t > LONG * this.fed.stay + F[i].d / RINGS) || this.g.place?.planet.taken.has(F[i].id) || F[i].heap && !F[i].heap.mesh) F.splice(i, 1); } }
 
   // ---- the analyser
   next() { if (this.changed) { this.changed = false; const all = this.all; const q = this.g.goals?.at?.plan, C = this.C, S = C.sign(all), own = C.goal && C.goal !== q && !C.gear[C.goal]?.parts?.length; this._goal = q && !own ? C.shapes(all).find((s) => s.plan === q) || S : (own && C.shapes(all).find((s) => s.plan === C.goal)) || S;          /* the goal on the screen, unless one chose another thing in the workshop */ const n = this._next = this.C.wants(all); this.g.ship?.analyser?.set?.(n && { plan: n.plan, ready: n.ready, fresh: n.fresh, slots: n.slots }); } return this._next; }
@@ -164,11 +203,11 @@ export class Work {
 
   // ---- signs
   hud(s, dt) {
-    const g = this.g, T = g.acts.target, o = this.on, out = g.mode === 'foot' && !g.walker.inside && !g.scene; s.mark = s.plan = s.found = s.ask = null; if (!this.early && !o || !out) { if (g.mode === 'helm' || g.scene) return; } const tool = this.band, at = o?.T || (T?.type === 'cut' || T?.type === 'life' ? T : null);
+    const g = this.g, T = g.acts.target, o = this.on, out = g.mode === 'foot' && !g.walker.inside && !g.scene; s.mark = s.plan = s.found = s.ask = s.seek = null; if (!this.early && !o || !out) { if (g.mode === 'helm' || g.scene) return; } const tool = this.band, at = o?.T || (T?.type === 'cut' || T?.type === 'life' ? T : null);
     if (out && at) { const p = g.face.screen(at.type === 'life' ? (() => { const b = at.being, u = norm(b.pos); return b.pos.map((c, i) => c + u[i] * (b.height || b.spec.size) * 0.55); })() : at.pos), m = this._m || (this._m = {}); if (p) { m.x = p.x; m.y = p.y; m.band = at.band || 0; m.tool = tool; m.k = o && !o.dull ? o.k : this.half.get(at.hit?.id) || null; m.dull = !!o?.dull; m.life = at.type === 'life'; s.mark = m; } }
     s.ask = null; if (out) for (const m of g.place?.parts.ruins?.machines?.(g.walker.pos, 16, this._ms || (this._ms = [])) || []) { const a = this.ask(m); if (a.done) continue; const p = g.face.screen(m.pos.map((c, i) => c + m.up[i] * 2.5)); if (p) { const q = this._aq || (this._aq = {}); q.x = p.x; q.y = p.y; q.prop = a.p; q.v = a.v; q.n = a.n; q.have = a.k; s.ask = q; } }
     s.stuck = null; if (out && g.place?.parts.build && !g.build.on) { if ((this._kt = (this._kt || 0) - dt) < 0) { this._kt = 0.5; g.place.parts.build.stuck(g.walker.pos, 14, this._ks || (this._ks = [])); } const L = this._ko || (this._ko = []); L.length = 0; for (const m of this._ks || []) { const p = g.face.screen(m.pos); if (p && L.length < 4) { m.x = p.x; m.y = p.y; L.push(m); } } if (L.length) s.stuck = L; }
-    if (out) { const L = this._f || (this._f = []); L.length = 0; this.g.hunt?.signs(L); for (const f of this.found) { const a = clamp((f.t - f.d / RINGS) * 3, 0, 1) * (f.sign ? 1 : clamp((LONG * this.fed.stay + f.d / RINGS - f.t) / 1.5, 0, 1)); if (a <= 0) continue; const p = g.face.screen(f.pos); if (!p) continue; const q = f.o || (f.o = {}); q.x = p.x; q.y = p.y; q.a = a; q.kind = f.kind; q.band = f.band; q.tool = tool; q.tint = f.tint; q.want = f.want; q.sign = f.sign; L.push(q); } if (L.length) s.found = L; }
-    this.shown = Math.max(0, this.shown - dt); this.glint = Math.max(0, this.glint - dt); const n = this.goal(); if (n && (out || g.walker.inside) && !g.ui.busy) { const p = this._p || (this._p = {}); p.plan = n.plan; p.ready = n.ready && n.better; p.owned = n.owned; p.fresh = this.shown > 0; p.slots = n.slots.map((q) => ({ takes: q.takes, have: q.have, n: q.n, tint: q.best?.tint || null })); this.a = damp(this.a || 0, 1, 3, dt); p.a = this.a; if (this.a > 0.03) s.plan = p; } else this.a = 0;
+    if (out) { const L = this._f || (this._f = []); L.length = 0; this.g.hunt?.signs(L); for (const f of this.found) { const a = clamp((f.t - f.d / RINGS) * 3, 0, 1) * (f.sign ? 1 : clamp((LONG * this.fed.stay + f.d / RINGS - f.t) / 1.5, 0, 1)); if (a <= 0) continue; const p = g.face.screen(f.pos); if (!p) continue; const q = f.o || (f.o = {}); q.x = p.x; q.y = p.y; q.a = a; q.kind = f.kind; q.band = f.band; q.tool = tool; q.tint = f.tint; q.want = f.want; q.sign = f.sign; q.use = f.use; L.push(q); } if (L.length) s.found = L; }
+    if (out) s.seek = this._seek(dt); this.shown = Math.max(0, this.shown - dt); this.glint = Math.max(0, this.glint - dt); const n = this.goal(); if (n && (out || g.walker.inside) && !g.ui.busy) { const p = this._p || (this._p = {}); p.plan = n.plan; p.ready = n.ready && n.better; p.owned = n.owned; p.fresh = this.shown > 0; p.slots = n.slots.map((q) => ({ takes: q.takes, have: q.have, n: q.n, tint: q.best?.tint || null })); this.a = damp(this.a || 0, 1, 3, dt); p.a = this.a; if (this.a > 0.03) s.plan = p; } else this.a = 0;
   }
 }

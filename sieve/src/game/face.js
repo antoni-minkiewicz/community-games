@@ -54,7 +54,7 @@ export class Face {
 
   // ---- windows
   sources(UI) {
-    const g = this.g; UI.source('satchel', () => ({ items: g.satchel, place: (it) => this.placeName(it.from?.n), actions: (it) => this.actions(it), onAction: (id, it) => this.action(id, it), matter: (it) => this.matter(it) })); UI.source('materials', () => ({ list: this.materials(), track: g.work.C.track, onTrack: (s) => { g.work.C.track = s; g.work.found.length = 0; g.save(); } }));
+    const g = this.g; UI.source('satchel', () => ({ items: g.satchel, place: (it) => this.placeName(it.from?.n), actions: (it) => this.actions(it), onAction: (id, it) => this.action(id, it), matter: (it) => this.matter(it) })); UI.source('materials', () => ({ list: this.materials(), craft: g.work.C, onSeek: () => { g.work._st0 = 0; g.save(); } }));
     this.late = !g.early; if (this.late) UI.source('you', () => ({ self: g.self, figure: this.figure(), pairInfo: (a, b) => { const e = g.known[`p${Math.min(a, b)}.${Math.max(a, b)}`] && g.mods.pairs?.PAIRS?.find((x) => Math.min(x.a, x.b) === Math.min(a, b) && Math.max(x.a, x.b) === Math.max(a, b)); return e ? { name: e.name, line: e.line } : null; }, buttons: g.self.buttons || [], dose: g.self.dose || null, path: g.path, from: (r) => r.where || '', parts: (r) => r.parts || [], canLetGo: g.self.rings.length > 0 && this.nearWater(), onLetGo: () => { const c = g.acts.letGo(); if (c) UI.close(); } }));
     UI.source('worlds', () => ({ worlds: this.visited(), course: g.toCourse || null, onCourse: (n, kind, sun) => this.courseTo(n, kind, sun) })); UI.source('life', () => ({ species: this.species().filter((s) => !g.early || alive(s.spec)) })); if (this.late) UI.source('words', () => ({ remainders: (g.read || []).slice().reverse(), letter: this.letter() })); if (this.late) UI.source('elsewhere', () => ({ echoes: g.echoes.slice().reverse() }));
     UI.source('terminal', () => ({ aboard: g.crew ? g.crew.aboard.map((x) => x.token) : [], out: g.crew?.companion?.token ?? null, wallet: g.wallet || null, onInvite: (t) => { g.crew?.invite(t); g.ledger.add({ type: 'invite', token: t }); g.bus.emit('invite', { token: t }); g.save(); }, onDismiss: (t) => { g.crew?.dismiss(t); g.ledger.add({ type: 'dismiss', token: t }); g.bus.emit('dismiss', { token: t }); g.save(); }, onWalk: (t) => { if (g.crew) g.crew.walkWith ? g.crew.walkWith(t) : (g.crew.companion = g.crew.aboard.find((x) => x.token === t) || null); } }));
@@ -169,7 +169,10 @@ export class Face {
   }
   tell(text) { this.gotIt = { t: this.g.t + 2.2 + text.length * 0.045, text: text[0].toUpperCase() + text.slice(1) }; }
   // something came into the satchel: a row in the list at the right (ui/feed.js). sub: a word about it
-  gain(it, n = 1, { first = false, sub = '' } = {}) { const top = it.props && Object.entries(it.props).reduce((a, x) => (x[1] > a[1] ? x : a)); this.g.ui?.feed.put({ key: `${it.kind} ${it.species ?? it.seed}`, item: it, name: it.name || 'Something', n, sub: [first ? 'new' : '', sub, top && top[1] > 0 ? `${word(top[0])} ${top[1]}` : ''].filter(Boolean).join(', '), good: first }); }
+  gain(it, n = 1, { first = false, sub = '' } = {}) {
+    const g = this.g, told = it.props && it.kind !== 'water', x = g.satchel?.find((y) => y.kind === it.kind && (y.species ?? y.seed) === (it.species ?? it.seed)), help = told ? g.work?.helps?.(it) : null;
+    g.ui?.feed.put({ key: `${it.kind} ${it.species ?? it.seed}`, item: it, name: it.name || 'Something', n, sub, good: false, told, first, now: x?.count || 0, help: help?.text || '', full: !!help?.full });
+  }
   // what you just got, and the first few times what it is for
   got(it, n, first) {
     const g = this.g, size = it.kind === 'fish' && it.spec?.size ? `${it.spec.size < 1 ? `${Math.round(it.spec.size * 100)} cm` : `${it.spec.size.toFixed(1)} m`}` : '';

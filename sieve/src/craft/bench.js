@@ -13,15 +13,16 @@ import { takes, mineLevel } from './types.js';
 import { rank } from './rank.js';
 import { upOf } from './refine.js';
 import { levelOf, lifted, priceOf, fill, canLevel, FROM } from './grades.js';
+import { clean, toggle, has } from './search.js';
 import { hash2, hashStr } from '../core/hash.js';
 
 export const fits = takes;
 export class Craft {
   constructor(d = null) {
-    this.gear = { ...JSON.parse(JSON.stringify(GEAR0)), ...(d?.gear || {}) }; this.ideas = Array.isArray(d?.ideas) ? d.ideas.filter((k) => PLANS[k]) : Object.keys(PLANS).filter((k) => PLANS[k].idea === 'start'); this.known = d?.known || {}; this.levels = d?.levels || {}; this.cores = d?.cores || {}; this._full = new Map(); this.rack = Array.isArray(d?.rack) ? d.rack : []; this.seen = new Set(d?.seen || []); this.goal = PLANS[d?.goal] ? d.goal : null; this.passed = new Set(); this.up = null; this.track = d?.track || null;      // track: the material one looks for (ui/materials.js)
+    this.gear = { ...JSON.parse(JSON.stringify(GEAR0)), ...(d?.gear || {}) }; this.ideas = Array.isArray(d?.ideas) ? d.ideas.filter((k) => PLANS[k]) : Object.keys(PLANS).filter((k) => PLANS[k].idea === 'start'); this.known = d?.known || {}; this.levels = d?.levels || {}; this.cores = d?.cores || {}; this._full = new Map(); this.rack = Array.isArray(d?.rack) ? d.rack : []; this.seen = new Set(d?.seen || []); this.goal = PLANS[d?.goal] ? d.goal : null; this.passed = new Set(); this.up = null; this.search = clean(d?.search || (d?.track ? [{ species: d.track }] : [])); this.showing = d?.showing ?? true;      // search: what one looks for (craft/search.js); showing: is the list up while one is out
     this._think((i) => i?.made && this.gear[i.made]?.parts.length > 0);      // a journey begun before some of these were there
   }
-  save() { return { gear: this.gear, ideas: this.ideas, known: this.known, rack: this.rack, seen: [...this.seen], goal: this.goal, track: this.track, levels: this.levels, cores: this.cores }; }
+  save() { return { gear: this.gear, ideas: this.ideas, known: this.known, rack: this.rack, seen: [...this.seen], goal: this.goal, search: this.search, showing: this.showing, levels: this.levels, cores: this.cores }; }
   // what it is made of, and the levels it has on top of that (craft/grades.js): those are never lost, whatever it is made of anew
   stat(id, k, no = 0) { return this.full(id)?.[k] ?? no; }
   full(id) { const s = this.gear[id]?.stats, e = this.levels[id] || 0, k = this.cores[id] || 0; if (!s || (!e && !k)) return s; const c = this._full.get(id); if (c && c.s === s && c.e === e && c.k === k) return c.o; const o = lifted(id, s, e, k); this._full.set(id, { s, e, k, o }); return o; }
@@ -33,9 +34,17 @@ export class Craft {
   _think(test) { const out = []; for (const p of Object.values(PLANS)) if (!this.ideas.includes(p.id) && test(p.idea)) { this.ideas.push(p.id); out.push(p.id); } return out; }
   meet(item) { const id = item.species ?? item.seed, p = propsOf(item); if (this.known[id]) return []; this.known[id] = { kind: item.kind, props: p, ...(mineLevel(item) === null ? {} : { band: mineLevel(item) }), name: item.name || '', tint: item.tint || null, ...(item.find ? { find: true } : {}), ...(item.refined ? { refined: item.refined, plain: item.plain, of: item.of, up: upOf(item), root: item.root } : {}) }; return this._think((i) => i?.prop && p[i.prop] >= i.least); }
   scanned(role) { return this._think((i) => i?.scan === role); }
+  // for every place of a thing the piece to take, or what one has most of, and how much of it there is
+  places(id, items) {
+    const got = {}; return PLANS[id].slots.map((slot, i) => { const F = rank(id, i, items, got), q = F.find((x) => x.best) || F.filter((x) => !x.reserved).reduce((a, x) => (!a || x.have > a.have ? x : a), null), best = q?.item || null, have = q ? Math.min(slot.n, q.have) : 0; got[slot.id] = best; return { slot: slot.id, takes: slot.takes, n: slot.n, fits: F.map((x) => x.item), best, have, full: have >= slot.n }; });
+  }
+  // on the search list and off it again; what is made is no longer looked for
+  seek(e) { return toggle(this.search, e); }
+  seeks(e) { return has(this.search, e); }
+  seekPlan(id, items) { const L = this.places(id, items).filter((q) => !q.full); for (const q of L) { const e = { plan: id, slot: q.slot }; if (!has(this.search, e)) toggle(this.search, e); } return L.length; }
   shapes(items) {
     const L = this.ideas.map((id) => {
-      const plan = PLANS[id], got = {}, slots = plan.slots.map((slot, i) => { const F = rank(id, i, items, got), q = F.find((x) => x.best) || F.filter((x) => !x.reserved).reduce((a, x) => (!a || x.have > a.have ? x : a), null), best = q?.item || null, have = q ? Math.min(slot.n, q.have) : 0; got[slot.id] = best; return { slot: slot.id, takes: slot.takes, n: slot.n, fits: F.map((x) => x.item), best, have, full: have >= slot.n }; });
+      const slots = this.places(id, items);
       const ready = slots.every((s) => s.full), picks = Object.fromEntries(slots.map((s) => [s.slot, s.best])), now = this.full(id), then = ready ? this.preview(id, picks) : null, better = !now ? true : ready ? Object.keys(then).some((k) => k !== 'good' && then[k] > now[k] + 1e-6) : false; return { plan: id, fresh: !this.seen.has(id), slots, ready, better, owned: !!this.gear[id] };
     });
     const at = (s) => (s.plan === 'cutter' && this.basic ? -9 : 0) + (s.ready && s.better ? 0 : s.ready ? 3 : 1) + (s.owned && !s.ready ? 0.5 : 0) - s.slots.reduce((a, q) => a + q.have / q.n, 0) / s.slots.length * 0.9; return L.sort((a, b) => at(a) - at(b));
@@ -44,7 +53,7 @@ export class Craft {
   preview(id, picks) { return lifted(id, PLANS[id].does(this.parts(id, picks)), this.levels[id], this.cores[id]); }
   can(id, picks) { const need = new Map(); for (const s of PLANS[id].slots) { const x = picks?.[s.id]; if (!x || !fits(s, x)) return false; need.set(x, (need.get(x) || 0) + s.n); } return [...need].every(([x, n]) => (x.count || 1) >= n); }
   make(id, picks, items) {
-    if (!this.can(id, picks)) return null; const parts = this.parts(id, picks), gear = { id, parts, stats: PLANS[id].does(parts), seed: parts.reduce((h, p) => hash2(h, p.species), hashStr(id)) }, was = this.gear[id] || null, used = []; if (this.goal === id) this.goal = null;
+    if (!this.can(id, picks)) return null; const parts = this.parts(id, picks), gear = { id, parts, stats: PLANS[id].does(parts), seed: parts.reduce((h, p) => hash2(h, p.species), hashStr(id)) }, was = this.gear[id] || null, used = []; if (this.goal === id) this.goal = null; this.search = this.search.filter((e) => e.plan !== id);
     for (const s of PLANS[id].slots) { const x = picks[s.id]; x.count = (x.count || 1) - s.n; used.push({ item: x, n: s.n }); } if (items) for (let i = items.length - 1; i >= 0; i--) if ((items[i].count ?? 1) <= 0) items.splice(i, 1);
     if (was?.parts?.length) this.rack.push(was); this.gear[id] = gear; this.seen.add(id); const ideas = this._think((i) => i?.made === id); return { gear, was, used, ideas };
   }
