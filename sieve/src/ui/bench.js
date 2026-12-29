@@ -5,7 +5,8 @@
 // What fits is craft/types.js, what is best craft/rank.js, words and numbers craft/uses.js. Says `bench-put` { kind, slot }, `bench-make` { plan }, `ui-no` {} on the bus.
 import { el, clear, button, holdButton, key as cap1 } from './dom.js';
 import { heading, footing } from './frame.js';
-import { Pix, bayer, canvas } from './pix.js';
+import { Pix, bayer, canvas, css } from './pix.js';
+import { painter } from './art.js';
 import { propMark, typeMark } from './signs.js';
 import { ABOUT, UPGRADE, ROWS, GROUPS, groupOf, wanted, betterBy } from '../craft/uses.js';
 import { nameOfItem, cap } from './text.js';
@@ -127,13 +128,23 @@ export class Bench {
   update(dt, t) {
     if (!this.plan) return; const calm = this.ui.calm; this.k = this.done ? 1 : (parseFloat(this.bar?.style.width) || 0) / 100; if (!calm) this.turn += dt * (this.done ? 0.8 : 0.45 + this.k * 3); if (this.said > 0 && (this.said -= dt) <= 0) this.note.textContent = ''; if (this.done) this.done.t += dt; const f = Math.floor(t * 24); if (f === this.frame || (calm && this.drawn && !this.k)) return; this.frame = f; if (this.step === 'choose') this._small(calm ? 0 : t); else this._field(calm ? 0 : t); this.drawn = true;
   }
+  // in the drawn look: the thing itself, as it will be, on glass and light. What is missing of it is only an outline
+  _drawn(A, t) {
+    const { S, mw, mh } = this, cx = mw / 2, whole = !!this.done || this.slots.every((s) => this.picks[s.id]), glow = this.R.find(Boolean)?.[3] || COLD, hot = this.done ? Math.exp(-this.done.t * 3) : 0, k = this.done ? 0 : this.k, pc = whole ? glow : COLD;
+    this.P.clear().vec((c) => {
+      const R = S * (0.58 + hot * 0.3), q = (whole ? 0.2 + 0.05 * Math.sin(t * 2) + k * 0.2 : 0.09) + hot * 0.6, h = c.createRadialGradient(cx, S / 2, 0, cx, S / 2, R); h.addColorStop(0, css(pc, Math.min(1, q))); h.addColorStop(0.5, css(pc, q * 0.35)); h.addColorStop(1, css(pc, 0)); c.fillStyle = h; c.fillRect(0, 0, mw, mh);
+      const r = S * 0.36; c.save(); c.translate(cx, mh - 9); c.scale(1, 0.2); c.lineWidth = 1.4; c.strokeStyle = css(pc, whole ? 0.75 : 0.4); c.setLineDash([r * 0.105, r * 0.052]); c.lineDashOffset = -t * 4; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke(); const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, css(pc, whole ? 0.34 : 0.14)); g.addColorStop(1, css(pc, 0)); c.fillStyle = g; c.fill(); c.restore();
+      A.tool(c, this.form, cx - S / 2, 0, S, { yaw: yawOf(this.plan, this.turn), lean: LEAN[this.plan] || 0, has: this.slots.map((_, i) => !!this.R[i]), lit: this.slots.map((_, i) => !this.done && this.step === 'part' && i === this.i), whole, solid: k, hot, t: this.ui.calm ? 0 : t });
+    }).into(this.cv);
+  }
   _field(t) {
+    const A = painter(); if (A) return this._drawn(A, t);
     const P = this.P.clear(), { S, mw, mh, table: T } = this, cx = mw >> 1, ox = cx - (S >> 1), whole = !!this.done || this.slots.every((s) => this.picks[s.id]), glow = this.R.find(Boolean)?.[3] || COLD, hot = this.done ? Math.exp(-this.done.t * 3) : 0, lit = this.slots.map((_, i) => this.step === 'part' && i === this.i); plate(P, cx, mh - 9, S * 0.36, whole ? glow : COLD, whole ? 1 : 0.5, t);
     if (whole) { const R = S * (0.5 + hot * 0.3), k = 0.3 + 0.08 * Math.sin(t * 2) + this.k * 0.2 + hot; for (let y = 0; y < mh; y++) for (let x = Math.max(0, Math.floor(cx - R)); x < Math.min(mw, cx + R); x++) { const d = Math.hypot(x - cx, y - S / 2) / R; if (d < 1 && (1 - d) * (1 - d) * k * 1.5 > bayer(x & 63, y & 63)) P.set(x, y, glow, 0.5); } }
     T.cast(this.form, yawOf(this.plan, this.turn), LEAN[this.plan] || 0); T.draw(P, ox, 0, { R: this.R, lit, solid: this.k, whole: this.step === 'review' && whole, t, calm: this.ui.calm }); P.into(this.cv);
   }
   // the one under the hand turns, the others wait
   _small(t) {
-    const a = document.activeElement; for (const b of this.cards || []) { const on = b === a; if (this.drawn && !on) continue; const p = b._plan, s = this.shape(p), P = b._P.clear(), n = this.small.n, picks = Object.fromEntries(s.slots.map((q) => [q.slot, q.best])); this.small.cast(formOf(this.model, p, picks, this.craft.gear[p]?.stats), yawOf(p, on ? t * 0.7 + 0.5 : 0.7), LEAN[p] || 0, 0.98); this.small.draw(P, 1, 1, { R: s.slots.map((q) => (q.have ? inkOf(q.best) : null)), whole: s.ready, calm: true, plain: true }); P.into(b._cv); }
+    const a = document.activeElement; for (const b of this.cards || []) { const on = b === a; if (this.drawn && !on) continue; const p = b._plan, s = this.shape(p), P = b._P.clear(), n = this.small.n, picks = Object.fromEntries(s.slots.map((q) => [q.slot, q.best])), form = formOf(this.model, p, picks, this.craft.gear[p]?.stats), yaw = yawOf(p, on ? t * 0.7 + 0.5 : 0.7), A = painter(); if (A) { P.vec((c) => A.tool(c, form, 1, 1, n, { yaw, lean: LEAN[p] || 0, room: 0.98, has: s.slots.map((q) => !!q.have), whole: s.ready })).into(b._cv); continue; } this.small.cast(form, yaw, LEAN[p] || 0, 0.98); this.small.draw(P, 1, 1, { R: s.slots.map((q) => (q.have ? inkOf(q.best) : null)), whole: s.ready, calm: true, plain: true }); P.into(b._cv); }
   }
 }

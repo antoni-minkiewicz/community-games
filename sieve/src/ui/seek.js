@@ -5,6 +5,7 @@
 import { el, clear, key } from './dom.js';
 import { cap } from './text.js';
 import { fade } from './signs.js';
+import { PLANS } from '../craft/plans.js';
 
 const PHONE = 3;
 export class SeekList {
@@ -23,5 +24,14 @@ export class SeekList {
       const q = el('div', `seekrow ${x.done ? 'done' : ''} ${x.head ? '' : 'alone'}`, r); el('b', '', q, cap(x.name)); el('u', '', q, x.done ? '\u2713' : x.n ? `${x.have} / ${x.n}` : `have ${x.have}`); if (!x.done && x.look) el('span', '', q, cap(x.look)); if (!x.done && x.near) el('em', '', q, x.near);
     }
     if (glass && todo.length > PHONE) el('div', 'seekmore', r, `and ${todo.length - PHONE} more`); if (glass && !todo.length) el('div', 'seekthing good', r, 'You have it all. Go to the workshop');
+  }
+}
+// What to make next, in one small line in the corner, and under it the key that tells what it still wants. s: null | { plan, ready, owned, a }
+export class PlanAsk {
+  constructor(hud) { this.hud = hud; this.root = el('div', 'planname', hud.root); this.root.setAttribute('role', 'status'); this.what = el('div', '', this.root); this.ask = el('div', 'planask', this.root); this.root.addEventListener('pointerdown', () => hud.ui.bus.emit('seek-press', {})); this.k = ''; }
+  get high() { return this.root._on ? 30 : 0; }
+  update(s, seek) {
+    const { ui } = this.hud, on = !!s && s.a > 0.02; fade(this.root, on); if (!on) return; const by = ui.touchscreen ? 'tap' : ui.input?.last === 'pad' ? 'LB + Y' : 'O', say = s.ready || seek?.open ? '' : seek ? 'show your search list' : 'see what you need', k = `${s.plan}|${s.ready}|${s.owned}|${by}|${say}`;
+    if (k !== this.k) { this.k = k; this.what.textContent = `${s.ready ? (s.owned ? 'Can be improved' : 'Can be built') : s.owned ? 'To improve' : 'To build'}: ${PLANS[s.plan]?.name || s.plan}`; clear(this.ask); if (say) { key(this.ask, by); el('span', '', this.ask, say); } } const o = Math.min(1, s.a).toFixed(2); if (o !== this.o) this.root.style.opacity = this.o = o;
   }
 }

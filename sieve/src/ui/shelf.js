@@ -5,6 +5,7 @@
 //   chips(parent, item)         type, rarity and level in words       badge(type)  the sign alone, in its box
 import { el, clear, button } from './dom.js';
 import { typeMark } from './signs.js';
+import { artIcon } from './art.js';
 import { nameOfItem, cap } from './text.js';
 import { TYPES, TYPE, typeOf, RARITY, rarityOf, levelWords } from '../craft/types.js';
 
@@ -14,7 +15,7 @@ export function typeTag(parent, type) { const t = el('span', 'typetag', parent);
 export function rareTag(parent, it) { const r = rarityOf(it), t = el('span', 'raretag', parent); t.style.setProperty('--ink', RARITY[r].ink); const d = el('i', 'stars', t); for (let i = 0; i < 5; i++) el('i', i <= r ? 'on' : '', d); el('span', '', t, RARITY[r].name); return t; }
 export function chips(parent, it) { const c = el('div', 'chips', parent); typeTag(c, typeOf(it)); rareTag(c, it); const l = levelWords(it); if (l) el('span', 'leveltag', c, l); return c; }
 // a thing's picture, k times as large as elsewhere
-export function picture(ui, it, k = 2) { const c = ui.icon(it); c.style.width = c.style.height = `calc(var(--u) * ${24 * k})`; return c; }
+export function picture(ui, it, k = 2) { const c = (k > 1 && artIcon(it, 24 * k)) || ui.icon(it); c.style.width = c.style.height = `calc(var(--u) * ${24 * k})`; return c; }
 // a button one comes to by key is brought into view
 export const inView = (b) => b.addEventListener('focus', () => b.scrollIntoView({ block: 'nearest' }));
 
