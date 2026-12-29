@@ -86,6 +86,8 @@ export class Craft {
   }
   // done: it lets go into what falls. Not done: it sinks a little, and is gone
   cutStop(d) { const B = this.beam; if (!B) return; this.beam = null; const G = B.G, now = this.now; G.on = false; G.quietAt = now; to(G.out.gain, 0, now, d.done ? 0.13 : 0.055); if (!d.done) for (const o of [G.a, G.b]) to(o.detune, -90, now, 0.09); }
+  // a line is through: a knock when it was rough, one clear tone when it was clean, two when it was perfect
+  grade(d) { const now = this.now, pan = this.S._pan(d) * 0.4; this.shot('tap', { gain: 0.09, rate: d.grade ? 1.25 : 0.8, lp: d.grade ? 2600 : 900, pan }); for (let i = 0; i < d.grade; i++) petal(this.K, near(GLASS, 700) * (i ? 1.5 : 1), { when: now + 0.02 + i * 0.09, a: 0.01, r: 0.7, gain: 0.03, pan, bright: 2600, hall: 0.8, wave: 'hum', two: false, dest: this.K.here }); }
   // not with this: a dull knock, and something glassy that finds no hold and skids off. Held on, it says so more quietly
   glance(d) {
     const now = this.now, r = this.r, K = this.K; if (this.beam) { this.beam.at = now; to(this.beam.G.out.gain, this.beam.G.M.gain * 0.12, now, 0.03); } if (now - this.dullAt < 0.15) return; this.dulls = now - this.dullAt < 0.9 ? this.dulls + 1 : 0; this.dullAt = now;
