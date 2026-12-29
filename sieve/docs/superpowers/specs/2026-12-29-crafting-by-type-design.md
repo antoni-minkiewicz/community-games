@@ -54,6 +54,16 @@ In the building menu, the frames of the two larger domes, the collector and the 
 A poor material may give a weak result, but never a broken one: the formulas in `plans.js` are clamped so that no number is worse than not having the thing,
 and a cutter always has at least 1 band.
 
+### Level and rarity
+Two separate numbers, shown as words on every material:
+- **Level**: what cutter takes it. "By hand", or Level 1 to 12. It is the hardness lines and the grades the game already has, under one name.
+- **Rarity**: how good it is overall, by the sum of its five properties, the same measure for every type, so that any two materials can be compared:
+  Common to 8, Uncommon 9 to 11, Rare 12 to 14, Epic 15 and 16, Legendary from 17. What is hard to get is never called common: rich veins and fine creature
+  parts are at least Rare, grades 5 to 8 at least Epic, grade 9 and up Legendary; what others left behind is at least Uncommon.
+  Refining raises the sum, so it can raise the rarity.
+
+Neither decides what is best for a part: a Legendary clear crystal can make a poor engine. The page says both.
+
 ## The Workshop
 Three steps. Each fills the page alone. Back goes one step back, and choices are kept.
 
@@ -62,14 +72,20 @@ what it does, and one state: *Ready to make*, *Can be improved*, *Built*, or wha
 
 **2. One part at a time.** The model stands at the side with this part lit. Above it: "Part 1 of 3".
 
-    HOVERBIKE                                   Part 2 of 3
-    Engine: 3 metal or crystal
+    ENGINE                                     Part 2 of 3
+    You need  3 x  METAL or CRYSTAL
     More electric: higher top speed
 
-    BEST   amber ore      METAL     have 8, need 3    81 km/h
-           ice quartz     CRYSTAL   have 4, need 3    72 km/h
-           blue shard     CRYSTAL   have 1, need 3    2 more needed
+    BEST FROM WHAT YOU HAVE
+      amber ore     Metal, Rare, Level 2       8 / 3   Top speed 90 km/h
+    ALSO WORKS
+      ice shard     Crystal, Common, Level 3   4 / 3   Top speed 81 km/h
+    GOOD, BUT YOU NEED MORE
+      storm quartz  Crystal, Epic, Level 3     1 / 3   Top speed 99 km/h   2 more
+    KEEP FOR LEVELS
+      deep iron     Metal, Rare, Level 4       9 / 3   Top speed 81 km/h
 
+- "Good, but you need more" also names up to three materials one has met before, has none of now, and that would beat the best.
 - Only what fits is listed. If nothing fits, it says what type to find and where.
 - Each choice shows what it does to the finished thing, not its five property numbers. Those are one key away.
 - E takes the chosen one and goes on to the next part. **Use best for everything** fills all parts and goes to step 3.
@@ -79,10 +95,10 @@ Hold to make, as now. Pressing a part goes back to it.
 
 ### What "best" means
 1. Heaps with enough pieces come before heaps with too few. Pieces another part already takes do not count.
-2. Then by the real effect: the thing's numbers are worked out with each material, and the thing's first number counts double.
+2. Then by the real effect: the thing's numbers are worked out with each material, and the thing's first number decides. The others only decide between equals.
 3. Then the heap with more pieces.
 
-Rare matter (grade 4 and up, needed for levels) is listed with a *rare* mark but is never BEST and never filled in by itself, so nobody spends it by accident.
+Matter of grade 4 and up, needed for levels, is listed under *Keep for levels* but is never BEST and never filled in by itself, so nobody spends it by accident.
 If the best result is no better than what one owns, it says so.
 
 ## The inventory
@@ -90,10 +106,10 @@ If the best result is no better than what one owns, it says so.
 - Pictures twice the present size, with the name and the amount under each.
 - Each type has its own sign and colour, on the heading and as a badge on every picture. The sign matters as much as the colour, for the colour-blind.
 - Scrolls instead of turning pages. Keys, pad and touch all work.
-- The Materials page, Refine and the ship's storage use the same grouped list. The cooker gets only the badges.
+- The Materials page, Refine and the ship's storage use the same grouped list. The cooker stays as it is: it already keeps plants, creature parts and minerals apart.
 
 ## Code
-- `src/craft/types.js` (new, pure): `TYPES`, `typeOf(item)`, `takes(slot, item)`, `wantedText(slot)`. The only place that knows types.
+- `src/craft/types.js` (new, pure): `TYPES`, `typeOf(item)`, `takes(slot, item)`, `typeWords(slot)`, `mineLevel(item)`, `rarityOf(item)`. The only place that knows types.
 - `src/craft/plans.js`: slots become `{ id, takes: [types] | 'any', n }`; `needs`, `not` and `any` go.
 - `src/craft/rank.js` (new, pure): `rank(plan, slot, items, picks) -> [{ item, have, enough, stats, rare, best }]`.
 - `src/craft/bench.js`: `fits`, `shapes`, `preview`, `can` use the two above.

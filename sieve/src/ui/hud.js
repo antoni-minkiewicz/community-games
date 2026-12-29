@@ -14,7 +14,7 @@
 //   compass     null | { heading, marks:[{ kind, bearing, dist, label }] }   while Tab is held. radians, clockwise
 //   flight      null | { speed, height, target:{ name, dist, x, y, on }, land:{ ok, text, key }, hint }
 //   fishing     null | { tension 0..1, slack: bool, bite: bool }
-//   plan        null | { plan, slots:[{ needs, have, n, tint }], ready, a:0..1 }     at the foot of the screen, aside: the shape nearest to being made, its parts filling; whole, it shines beside the ship
+//   plan        null | { plan, slots:[{ takes, have, n, tint }], ready, a:0..1 }     at the foot of the screen, aside: the shape nearest to being made, its parts filling; whole, it shines beside the ship
 //   mark        null | { x, y, band, tool, k:0..1|null, dull }     on the thing you look at: its lines (1..4), those your tool has bright; k: how far it is cut; dull: too hard, those you lack blink
 //   found       null | [{ x, y, a, kind, band, tool, tint }]     after a scan, up to 24: what each thing gives, and its lines (x y CSS pixels)
 //   potions     null | { on: [{ id, k, left, secs }] at work, belt: [{ potion, n } | null x2], show: may one drink here }     what is at work runs out at the left edge; the belt is in the bar of ui/fight.js

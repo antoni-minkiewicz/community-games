@@ -5,10 +5,11 @@
 //   ROWS[plan]       [{ key, label, say(value) -> text, by: [properties of the parts that raise it] }]
 //   none(plan, key)  what the number is without the thing: what one compares the first one with
 //   fromWhat(prop, least)    the kinds of things to look for
-//   wanted(slot)     what a place takes: { need, from, text }. need is '' where every piece of that kind will do, so nobody has to compare numbers
+//   wanted(slot)     what a place takes, in words: { text: 'metal or crystal', from: where to look }      betterBy(plan, slot)  which properties make the thing better there
 //   GROUPS           the pages of the workshop      groupOf(plan)
 import { PLANS } from './plans.js';
 import { word } from './matter.js';
+import { takes, typeWords, fromWhere } from './types.js';
 
 const more = (v, base = 1) => { const p = Math.round((v / base - 1) * 100); return p === 0 ? 'normal' : `${p > 0 ? '+' : ''}${p}%`; };
 export const CUTS = ['', 'soft wood, loose stone', 'hard wood, rock, metal', 'hard crystal', 'giant trees', 'blue garnet', 'black opal', 'brine crystal', 'abyss iron', 'red iridium', 'star opal', 'dark iridium', 'violet diamond'];
@@ -50,8 +51,9 @@ const BARE = { reach: 0, pick: 0, range: 0, long: 1, rich: 1, makes: 2, glide: 0
 export const none = (plan, key) => (key === 'reach' && WEAPONS.has(plan) ? 1 : plan === 'bike' ? { speed: 6.8, leap: 0 }[key] : BARE[key] ?? 1);
 // where such matter usually comes from
 export const fromWhat = (prop, n) => ({ hard: n > 3 ? 'metal' : 'loose stone', light: 'plants', springy: 'wood, reeds', live: 'metal, crystal', clear: 'crystal' }[prop]);
-const ANY = { 'hard 3': 'loose stone or metal', 'hard 4': 'any metal', 'live 2': 'any metal or crystal' };          // no metal is less than hard 4 and live 2, no crystal less than live 2
-export function wanted(s) { if (s.any) return { need: '', from: 'anything', text: 'anything, its highest number counts' }; const [p, v] = Object.entries(s.needs)[0], any = ANY[`${p} ${v}`], need = any ? '' : `${word(p)} ${v}`, from = any || fromWhat(p, v); return { need, from, text: any || `${from}, ${need}` }; }
+export const wanted = (s) => ({ text: typeWords(s), from: fromWhere(s) });
+// what a place gets better by: [{ prop, label }], what counts most first. Empty where any piece of the type does the same
+export function betterBy(plan, slot) { const out = []; for (const q of ladder(plan, slot)) { const o = out.find((x) => x.prop === q.prop); if (o) o.labels.push(q.label); else out.push({ prop: q.prop, labels: [q.label] }); } return out; }
 // in which places a species grows or lies, by what its niche says (essence/ecology.js), in the fewest words
 export function whereOf(s, w) {
   if (s.cave) return 'in caves';
@@ -62,10 +64,10 @@ export const groupOf = (plan) => PLANS[plan]?.group || 'tools';
 // ---- what a number does, said with the game's own numbers. props: { hard, light, ... } of a piece, kind: what it is
 //   ladder(plan, slot, picks)      for a place of a plan, with what is in the others: [{ prop, key, label, least, steps: [text at least .. 5] }]. Only what changes something
 //   tells(it, ideas)               -> { prop: text }: for every property it has, the plainest use of it among what one knows how to make
-const REST = { hard: 0, light: 0, springy: 0, live: 0, clear: 0 }, least = (s) => ({ ...REST, ...s.needs }), can = (s, it) => !s.not?.includes(it.kind) && Object.entries(s.needs).every(([p, v]) => (it.props[p] || 0) >= v);
-const stats = (plan, props) => PLANS[plan].does(PLANS[plan].slots.map((s) => ({ slot: s.id, props: { ...REST, ...(props[s.id] || least(s)) } })));
+const REST = { hard: 0, light: 0, springy: 0, live: 0, clear: 0 }, can = takes;
+const stats = (plan, props) => PLANS[plan].does(PLANS[plan].slots.map((s) => ({ slot: s.id, props: { ...REST, ...props[s.id] } })));
 export function ladder(plan, slot, picks = {}) {
-  const s = PLANS[plan].slots.find((x) => x.id === slot), own = picks[slot] || least(s), out = []; for (const prop of Object.keys(REST)) { const from = s.needs[prop] || 0, L = []; for (let v = from; v < 6; v++) L.push(stats(plan, { ...picks, [slot]: { ...own, [prop]: v } })); for (const q of ROWS[plan]) { const steps = L.map((x) => q.say(x[q.key])); if (new Set(steps).size > 1) out.push({ prop, key: q.key, label: q.label, least: from, steps, main: from > 0 }); } } return out.sort((a, b) => b.main - a.main);
+  const s = PLANS[plan].slots.find((x) => x.id === slot), own = picks[slot] || REST, out = []; for (const prop of Object.keys(REST)) { const from = 0, L = []; for (let v = from; v < 6; v++) L.push(stats(plan, { ...picks, [slot]: { ...own, [prop]: v } })); for (const q of ROWS[plan]) { const steps = L.map((x) => q.say(x[q.key])); if (new Set(steps).size > 1) out.push({ prop, key: q.key, label: q.label, least: from, steps, main: prop === s.by }); } } return out.sort((a, b) => b.main - a.main);
 }
 // where each is looked for first: the thing whose number says it best
 const FIRST = { hard: ['cutter head', 'cooker plate', 'jets nozzle', 'refinery drum'], live: ['bike engine', 'drive core', 'scooter motor', 'cutter head', 'lamp core', 'builder core'], springy: ['boots sole', 'bike seat', 'glove palm', 'wing spar', 'cutter grip', 'rod shaft'], light: ['bike frame', 'boots strap', 'cutter grip', 'wing skin', 'glove thread', 'rod line'], clear: ['scanner lens', 'radar lens', 'lamp glass', 'cutter head'] };
@@ -74,8 +76,8 @@ const num = (t) => (t === 'normal' ? [0, '%'] : (/^([+-]?[\d.]+)(.*)$/.exec(t) |
 export function changed(a, b) { const f = (t) => /^(.*?: .*?)([+-]?[\d.]+)(.*)$/.exec(t || ''), x = f(a), y = f(b); return x && y && x[1] === y[1] && x[3] === y[3] && x[2] !== y[2] ? `${x[1]}${x[2]} \u2192 ${y[2]}${y[3]}` : b; }
 export function tells(it, ideas) {
   const out = {}; for (const p in REST) {
-    const v = it.props[p] || 0; if (!v) continue; let said = '', want = ''; for (const at of FIRST[p]) { const [plan, slot] = at.split(' ');
-      if (!ideas.includes(plan)) continue; const s = PLANS[plan].slots.find((x) => x.id === slot), name = `${PLANS[plan].name} ${slot}`; if (s.not?.includes(it.kind)) continue; if (!can(s, it)) { if (s.needs[p] > v && !want) want = `${name} needs ${s.needs[p]}`; continue; }
-      const q = ladder(plan, slot, Object.fromEntries(PLANS[plan].slots.filter((x) => can(x, it)).map((x) => [x.id, it.props]))).find((x) => x.prop === p); if (!q) { if (s.needs[p] && !said) said = `good for the ${name}`; continue; } const now = q.steps[v - q.least]; said = `${name}: ${q.label.toLowerCase()} ${q.main ? now : more2(q.steps[0], now)}`; want = ''; break; }
-    out[p] = [said, want].filter(Boolean).join('. ') || ''; } return out;
+    const v = it.props[p] || 0; if (!v) continue; let said = ''; for (const at of FIRST[p]) { const [plan, slot] = at.split(' ');
+      if (!ideas.includes(plan)) continue; const s = PLANS[plan].slots.find((x) => x.id === slot), name = `${PLANS[plan].name} ${slot}`; if (!can(s, it)) continue;
+      const q = ladder(plan, slot, Object.fromEntries(PLANS[plan].slots.filter((x) => can(x, it)).map((x) => [x.id, it.props]))).find((x) => x.prop === p); if (!q) continue; const now = q.steps[v - q.least]; said = `${name}: ${q.label.toLowerCase()} ${q.main ? now : more2(q.steps[0], now)}`; break; }
+    out[p] = said; } return out;
 }

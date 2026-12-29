@@ -2,7 +2,7 @@
 // ui.open('refine', { items, onRefine(base, add) -> item | null, tabs: [[id, name]], onTab(id), onClose })
 import { el, clear, button, holdButton, key as cap1 } from './dom.js';
 import { heading, footing } from './frame.js';
-import { Grid } from './grid.js';
+import { Shelf } from './shelf.js';
 import { cap, nameOfItem } from './text.js';
 import { bars } from './matter.js';
 import { propsOf } from '../craft/matter.js';
@@ -14,15 +14,14 @@ export class Refine {
     this.ui = ui; this.d = d; const items = this.items = (d.items || []).filter((x) => helps(x)), r = this.root = el('section', ''); r.setAttribute('aria-label', 'Refine'); const top = heading(ui, r, 'Workshop'), T = d.tabs || []; for (const [id, name] of T) { const b = button(top, `tab ${id === 'refine' ? 'here' : ''}`, name, () => { if (id !== 'refine') { ui.pick(); d.onTab?.(id); } }); b.tabIndex = -1; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(id === 'refine')); } if (T.length > 1 && !ui.touchscreen) cap1(top, 'Tab');
     this.page = (n) => { const i = T.findIndex(([id]) => id === 'refine'); if (T.length > 1) d.onTab?.(T[(i + n + T.length) % T.length][0]); };
     this.base = items.includes(keep?.base) ? keep.base : null; this.add = items.includes(keep?.add) ? keep.add : null; this.got = keep?.got || null;
-    const body = el('div', 'body two refine', r), left = el('div', 'left', body), right = el('div', 'right', body), cols = ui.tall ? Math.floor((ui.W - 24) / 30) : Math.min(8, Math.floor((ui.W * 0.45 - 24) / 30)), rows = ui.tall ? 4 : Math.min(8, Math.floor((ui.H - 84) / 30));
-    this.grid = new Grid(ui, left, { cols, rows, cell: 30, quick: true, ones: true, items, sel: keep?.sel || 0, draw: (x) => ui.icon(x), label: nameOfItem, count: (x) => x.count, onSelect: (x) => { this.it = x; }, onChoose: (x) => this.put(x) }); const fill = this.grid.fill.bind(this.grid); this.grid.fill = () => { fill(); this._mark(); }; if (!items.length) el('p', 'empty', left, 'Nothing gathered yet');
+    const body = el('div', 'body two refine', r), left = el('div', 'left', body), right = el('div', 'right', body), width = ui.tall ? ui.W - 48 : Math.min(380, Math.floor(Math.min(ui.W, 700) * 0.5 - 24)), height = ui.tall ? Math.floor(ui.H * 0.4 - 40) : ui.H - 84;
+    this.grid = new Shelf(ui, left, { width, height, quick: true, items, sel: keep?.sel, count: (x) => x.count || 1, onSelect: (x) => { this.it = x; }, onChoose: (x) => this.put(x) }); const fill = this.grid.fill.bind(this.grid); this.grid.fill = () => { fill(); this._mark(); }; if (!items.length) el('p', 'empty', left, 'Nothing gathered yet');
     el('p', 'use', right, `${NEEDS} pieces of one material and ${ADDS} of another make ${d.makes || MAKES} better ones.`); const m = el('div', 'melt', right), box = (name, n, f) => { const b = f ? button(m, 'mbox', null, f) : el('div', 'mbox', m); b._ic = el('div', 'pic', b); el('i', '', b, name); b._n = el('span', 'n', b, `${n}`); return b; }; this.A = box('material', NEEDS, () => { this.base = null; this._show(); }); el('span', 'msign', m, '+'); this.B = box('adds', ADDS, () => { this.add = null; this._show(); }); el('span', 'msign', m, '\u2192'); this.C = box('result', d.makes || MAKES, null); for (const b of [this.A, this.B]) b.tabIndex = -1;
     this.name = el('h3', '', right); this.props = el('div', 'pbars', right); const acts = el('div', 'acts', right); this.go = holdButton(acts, 'act main', null, 0.9, () => this.make(), ui.bus); const bar = this.go.querySelector('.bar'); if (!ui.touchscreen) { el('span', '', this.go, 'hold'); cap1(this.go, 'Space'); } el('span', '', this.go, ui.touchscreen ? 'hold to refine' : 'refine'); if (bar) this.go.append(bar); this.lack = el('p', 'lack', acts); this.lack.setAttribute('role', 'status');
     footing(ui, r, items.length ? [['E', 'put in, take out']] : []); this._show(!!this.got);
   }
   dark = (x, y) => 0.86 + 0.12 * Math.abs(x - 0.5) + 0.05 * Math.abs(y - 0.5);
   keep() { return { base: this.base, add: this.add, sel: this.grid.sel, got: this.got }; }
-  move(d) { return this.grid.move(d); }
   key(c, e) { if (c !== 'Space' || !this.can) return false; if (!e.repeat) { this.go.press(); this.ui.nav.held = this.go; } return true; }
   main() { if (!this.can) this.ui.bus.emit('ui-no', {}); else this.go.focus({ preventScroll: true }); }
   put(x) {

@@ -18,15 +18,17 @@ tools open what could not be taken before; everything shown, not told; it all lo
   dark with the sign of what they want (hard, light, springy, live, clear) and how much. What it is made of decides what it can do, and how it looks.
 - **The sign**: small, at the foot of the screen: the shape nearest to being made, its places filling up as you gather. When it is whole it glows,
   and a small ship beside it says: aboard.
-- **Said plainly.** (Changed 2026-12-23, after a playtest: signs alone were not understood.) The machine is called the Workshop and has three pages, Tools, Vehicles
-  and Ship. Every thing says in one line what it is for, every number has a name, a value now and after, and the signs of what raises it; every place says what it
+- **Said plainly.** (Changed 2026-12-23, after a playtest: signs alone were not understood.) The machine is called the Workshop and goes one thing at a time (`src/ui/bench.js`):
+  what to make, then its parts one after another, each with what one has for it, the best on top, then the whole with its numbers before and after. What one has is shown by type everywhere (`src/ui/shelf.js`). Every thing says in one line what it is for, every number has a name, a value now and after, and the signs of what raises it; every place says what it
   wants and where that usually comes from. All those words are in `src/craft/uses.js`, and `dev/bench.test.mjs` checks that each number shown can really be raised that way.
   The world itself is still not explained: only one's own gear is.
 - **Nothing without a use.** What does nothing for the player yet (the still, the empty trays) cannot be touched and the still's glass is put away. The glass at the back
   is the engine: E there opens the ship's page.
 
 ## Rules, done: `src/craft/matter.js` `plans.js` `bench.js` (read their headers), `dev/craft.test.mjs`
-Kinds: wood, heart (of a giant), stone, metal, crystal, fibre, flower, fungus, kelp, fish. Properties 0..5: hard, light, springy, live, clear. On the screen `live` is called electric (`word()` in matter.js); a place that every metal or crystal fits names only the kind (`wanted()` in uses.js).
+Kinds: wood, heart (of a giant), stone, metal, crystal, fibre, flower, fungus, kelp, fish. Properties 0..5: hard, light, springy, live, clear. On the screen `live` is called electric (`word()` in matter.js).
+**Type decides what fits, properties only how good it gets** (2026-12-29, `src/craft/types.js`). Eight types: wood, fibre, plants, stone, metal, crystal, sea, creature parts. A place of a plan says `takes: [types]` and nothing else; there is no least property and no hidden exception, and no material of the right type may make a thing worse than none (`dev/types.test.mjs`).
+Every material shows two numbers beside its type: its **level**, the cutter it takes (`mineLevel`: the bands to 4, then the grades), and its **rarity**, how good it is overall (`rarityOf`: the sum of its properties, with a floor for what is hard to get). Neither says what is best for a part: that is `src/craft/rank.js`, which works out the finished thing with each material. What the levels ask for (grade 4 and up) is never chosen by itself.
 Starting gear: a cutter of 1 band, a scanner of level 1, a dim lamp. Plans now: cutter, rod, lamp, scanner, boots, wing; vehicles `bike`, `scooter`;
 parts of the ship `drive` (flies faster), `jets` (climbs, brakes, turns, lands faster). A plan may come from another: `idea: { made }`.
 The satchel has no end: a limit only got in the way. There is no storage aboard; what an older journey kept there is carried (`Work._oneBag()`).

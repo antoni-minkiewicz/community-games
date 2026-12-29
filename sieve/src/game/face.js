@@ -17,7 +17,7 @@ import { ABOARD } from './acts.js';
 import { isGift } from '../craft/asks.js';
 import { PLANS, mixOf } from '../craft/plans.js';
 import { fits } from '../craft/bench.js';
-import { kindOf, propsOf, tintOf, word } from '../craft/matter.js';
+import { bandOf, kindOf, propsOf, tintOf, word } from '../craft/matter.js';
 import { whereOf, tells } from '../craft/uses.js';
 import { helps, strongest } from '../craft/refine.js';
 import { BASES, modOf } from '../fight/shots.js';
@@ -81,8 +81,8 @@ export class Face {
   species() { const g = this.g, out = [], E = g.ledger.events; for (let i = E.length - 1; i >= 0; i--) { const e = E[i]; if (e.type !== 'gather') continue; if (e.type === 'gather' && e.species) { if (out.some((o) => o.spec.id === e.species)) continue; const [w, eco] = this._eco(e.n); if (!w) continue; const s = [...eco.flora, ...eco.minerals, ...eco.fauna, ...eco.fish, eco.singular, ...cavernAll(w)].find((x) => x && x.id === e.species); if (s) out.push({ spec: s, name: this.nameSpecies(s, w), place: w.name, world: w, line: '' }); if (out.length > 240) break; } } return out; }      // the newest first
   // everything one has had in hand, the newest first, as the book tells it: what grows or lies in worlds, what others left, what one has made
   materials() {
-    const g = this.g, C = g.work.C, here = g.body?.world, out = [], had = new Set(); for (const s of this.species()) { if (!s.world || alive(s.spec)) continue; const k = kindOf(s.spec); had.add(String(s.spec.id)); out.push({ item: { kind: k, seed: s.spec.seed, species: s.spec.id, chord: s.spec.chord, colors: s.spec.colors, tint: tintOf(s.spec, s.world), props: propsOf(s.spec), name: s.name }, where: `${s.place}, ${whereOf(s.spec, s.world)}`, here: !!here && here.seed === s.world.seed }); }
-    const made = []; for (const [id, x] of Object.entries(C.known)) if (x.props && !had.has(id) && (x.refined || x.kind === 'scrap' || x.find)) made.push({ item: { kind: x.kind, seed: +id, species: +id, chord: [1, 0, 0, 0, 0, 0, 0, 0], tint: x.tint, props: x.props, name: x.name, refined: x.refined, up: x.up, root: x.root }, where: x.kind === 'scrap' ? leftBy(+id) : x.find ? WHERE[x.name] || '' : '', of: x.of || null, here: false });
+    const g = this.g, C = g.work.C, here = g.body?.world, out = [], had = new Set(); for (const s of this.species()) { if (!s.world || alive(s.spec)) continue; const k = kindOf(s.spec); had.add(String(s.spec.id)); out.push({ item: { kind: k, seed: s.spec.seed, species: s.spec.id, chord: s.spec.chord, colors: s.spec.colors, tint: tintOf(s.spec, s.world), props: propsOf(s.spec), band: bandOf(s.spec), name: s.name }, where: `${s.place}, ${whereOf(s.spec, s.world)}`, here: !!here && here.seed === s.world.seed }); }
+    const made = []; for (const [id, x] of Object.entries(C.known)) if (x.props && !had.has(id) && (x.refined || x.kind === 'scrap' || x.find)) made.push({ item: { kind: x.kind, seed: +id, species: +id, chord: [1, 0, 0, 0, 0, 0, 0, 0], tint: x.tint, props: x.props, band: x.band, name: x.name, refined: x.refined, up: x.up, root: x.root }, where: x.kind === 'scrap' ? leftBy(+id) : x.find ? WHERE[x.name] || '' : '', of: x.of || null, here: false });
     return [...made.reverse(), ...out].map((x) => ({ ...x, ...this.good(x.item) }));
   }
   good(it) { const C = this.g.work.C, uses = C.ideas.filter((id) => PLANS[id].slots.some((s) => fits(s, it))).map((id) => PLANS[id].name), p = propsOf(it), top = strongest(it); return { uses: uses.length > 4 ? [...uses.slice(0, 4), `${uses.length - 4} more`] : uses, does: tells({ kind: it.kind, props: p }, C.ideas), gives: helps(it) && p[top] > 2 ? `${word(top)}, up to ${p[top]}` : '' }; }

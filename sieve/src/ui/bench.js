@@ -1,180 +1,129 @@
-// The workshop: tools, vehicles and parts of the ship, made of what one has found. On the left what can be made, in the middle the thing
-// itself in light, with places in it, on the right what it is for, what its numbers would be, and what one has to make it of.
-//   ui.open('bench', { craft, items, plan (to open at), model: toolGeometry, onMake(plan, picks), onPlan(plan), onClose })      craft: craft/bench.js. onMake makes it and
-//     may hand back what craft.make() does; without it the page makes it itself. picks: { slotId: item }
-// The words and the numbers are in craft/uses.js. Says `bench-put` { kind, slot }, `bench-make` { plan }, `ui-no` {} on the bus.
+// The workshop, one thing at a time: first what to make, then its parts one after another, each with what one has for it, the best on top, and last the whole
+// thing with its numbers before and after.
+//   ui.open('bench', { craft, items, plan (to open at), step: 'choose' | 'part', model: toolGeometry, matter(item) -> { where }, tabs, onTab(id), onMake(plan, picks), onPlan(plan), onClose })
+//     craft: craft/bench.js. onMake makes it and may hand back what craft.make() does; without it the page makes it itself. picks: { slotId: item }
+// What fits is craft/types.js, what is best craft/rank.js, words and numbers craft/uses.js. Says `bench-put` { kind, slot }, `bench-make` { plan }, `ui-no` {} on the bus.
 import { el, clear, button, holdButton, key as cap1 } from './dom.js';
 import { heading, footing } from './frame.js';
-import { Grid } from './grid.js';
-import { Pix, bayer, ramp, canvas } from './pix.js';
-import { itemIcon } from './icons.js';
-import { drawProp, drawLines, drawPips, propMark } from './signs.js';
-import { ABOUT, UPGRADE, ROWS, GROUPS, groupOf, wanted, ladder } from '../craft/uses.js';
+import { Pix, bayer, canvas } from './pix.js';
+import { propMark } from './signs.js';
+import { ABOUT, UPGRADE, ROWS, GROUPS, groupOf, wanted, betterBy } from '../craft/uses.js';
 import { nameOfItem, cap } from './text.js';
 import { PLANS } from '../craft/plans.js';
-import { PROPS, propsOf, word } from '../craft/matter.js';
-import { fits } from '../craft/bench.js';
-import { recipeFor, upOf } from '../craft/refine.js';
+import { takes } from '../craft/types.js';
+import { rank, bestPicks } from '../craft/rank.js';
 import { toolGeometry } from '../craft/tool-model.js';
-import { shift, toLab } from '../core/color.js';
-import { hash2, hashStr } from '../core/hash.js';
-import { clamp, smooth } from '../core/math.js';
+import { formOf, Table, inkOf, plate, LEAN, yawOf } from './form.js';
+import { chips, picture, typeTag, inView } from './shelf.js';
 
-const TAU = Math.PI * 2, PALE = [240, 242, 232], VOID = [7, 8, 12], COLD = [104, 118, 138], MINT = [171, 227, 217], RED = [224, 112, 92], BEAM = [0.32, 0.55, 0.66];
-const LEAN = { rod: 0.62, cutter: 0.32, scanner: 0.2, bike: 0.08, scooter: 0.12, drive: 0.1 };          // long things lie across the picture
-const FLAT = { cutter: 0.75, scanner: 0.8, rod: 0.9, wing: 0.7 }, yawOf = (plan, a) => (FLAT[plan] ? Math.sin(a) * FLAT[plan] : a);          // flat ones swing to and fro, so that they are never a mere edge
-const px = [0, 0, 0], mixed = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-const lift = (c) => { const l = toLab(c)[0]; return shift(c, { l: l < 0.58 ? 0.58 - l : 0, c: 1.45 }); }, inks = new Map();
-const inkOf = (it) => { const c = it?.tint || [0.4, 0.42, 0.45], k = c.join(); if (!inks.has(k)) inks.set(k, ramp(lift(c), { hi: 0.7 })); return inks.get(k); };
-
-// ---- a model taken apart into triangles that know which place they belong to: it is built once more for every
-// place with another colour there, and whatever changed colour is that place's
-const forms = new Map();
-// a place that takes anything shows what the thing in it is most of, or one property after another
-const anyOf = (it, t) => { const K = ['hard', 'light', 'springy', 'live', 'clear']; if (!it) return K[Math.floor(t * 1.2) % 5]; const p = propsOf(it); return K.reduce((a, k) => (p[k] > p[a] ? k : a)); };
-export function formOf(model, plan, picks, stats) {
-  const S = PLANS[plan].slots, parts = S.map((s) => { const x = picks[s.id]; return x ? { slot: s.id, kind: x.kind, species: x.species ?? x.seed, tint: x.tint || [0.4, 0.42, 0.45], props: propsOf(x), up: upOf(x) } : { slot: s.id, kind: 'none', species: 0, tint: [0.2, 0.22, 0.25], props: {} }; });
-  const id = `${plan}|${parts.map((p) => `${p.kind}${p.species}`).join('|')}|${stats?.band || 0}`; if (forms.has(id)) return forms.get(id);
-  const seed = parts.reduce((h, p) => hash2(h, p.species), hashStr(plan)), make = (n) => model({ id: plan, seed, stats: stats || {}, parts: parts.map((p, i) => (i === n ? { ...p, tint: p.tint[0] > p.tint[2] ? [0.05, 0.08, 0.7] : [0.7, 0.08, 0.05] } : p)) }).geometry, f = take(make(-1));
-  S.forEach((_, i) => { const g = make(i), q = g.index.array, c = g.attributes.color.array; for (let k = 0; k < q.length && k < f.n * 3; k++) { const a = q[k] * 3; if (Math.abs(c[a] - f.col[k * 3]) + Math.abs(c[a + 1] - f.col[k * 3 + 1]) + Math.abs(c[a + 2] - f.col[k * 3 + 2]) > 0.004) f.slot[(k / 3) | 0] = i; } g.dispose?.(); }); if (forms.size > 60) forms.clear(); forms.set(id, f); return f;
-}
-function take(g) {
-  const I = g.index.array, n = I.length / 3, P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, M = g.attributes.mat.array, b = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9], f = { n, pos: new Float32Array(n * 9), nor: new Float32Array(n * 9), col: new Float32Array(n * 9), glow: new Float32Array(n * 3), slot: new Int8Array(n).fill(-1), r: 0, h: 0 };
-  for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { b[k * 2] = Math.min(b[k * 2], P[i + k]); b[k * 2 + 1] = Math.max(b[k * 2 + 1], P[i + k]); } const c = [0, 1, 2].map((k) => (b[k * 2] + b[k * 2 + 1]) / 2); f.h = (b[3] - b[2]) / 2;
-  for (let k = 0; k < I.length; k++) { const a = I[k] * 3, o = k * 3; for (let j = 0; j < 3; j++) { f.pos[o + j] = P[a + j] - c[j]; f.nor[o + j] = N[a + j] / 127; f.col[o + j] = C[a + j]; } f.glow[k] = M[I[k] * 4] / 64; f.r = Math.max(f.r, Math.hypot(f.pos[o], f.pos[o + 2])); } g.dispose?.(); return f;
-}
-// ---- the light table: triangles into a small picture, and that picture as light, as matter, or something between
-export class Table {
-  constructor(n) { this.n = n; const q = n * n; this.z = new Float32Array(q); this.s = new Int8Array(q); this.nz = new Float32Array(q); this.l = new Float32Array(q); this.c = new Float32Array(q * 3); this.g = new Float32Array(q); this.t = new Float32Array(18); this.mid = [0, 1, 2, 3].map(() => [0, 0, 0]); }
-  cast(f, yaw, lean, room = 0.94, tip = 0.16) {
-    const { n, z, s, nz, l, c, g, t: T } = this, cy = Math.cos(yaw), sy = Math.sin(yaw), cl = Math.cos(lean), sl = Math.sin(lean), ct = Math.cos(tip), st = Math.sin(tip), H = f.h * ct + f.r * st, k = n / 2 * room / Math.max(f.r * cl + H * Math.abs(sl), H * cl + f.r * Math.abs(sl)); z.fill(-1e9); s.fill(-2);
-    for (let i = 0; i < f.n; i++) {
-      for (let v = 0; v < 3; v++) { const o = i * 9 + v * 3, x = f.pos[o] * cy + f.pos[o + 2] * sy, w = -f.pos[o] * sy + f.pos[o + 2] * cy, y = f.pos[o + 1] * ct - w * st, d = f.pos[o + 1] * st + w * ct, p = f.nor[o] * cy + f.nor[o + 2] * sy, q = -f.nor[o] * sy + f.nor[o + 2] * cy, r = f.nor[o + 1] * ct - q * st; T[v * 6] = n / 2 + (x * cl + y * sl) * k; T[v * 6 + 1] = n / 2 - (y * cl - x * sl) * k; T[v * 6 + 2] = d * k; T[v * 6 + 3] = p * cl + r * sl; T[v * 6 + 4] = r * cl - p * sl; T[v * 6 + 5] = f.nor[o + 1] * st + q * ct; }
-      const ax = T[0], ay = T[1], bx = T[6], by = T[7], ex = T[12], ey = T[13], area = (bx - ax) * (ey - ay) - (by - ay) * (ex - ax); if (area >= -1e-6) continue; const o = i * 9, x0 = Math.max(0, Math.floor(Math.min(ax, bx, ex))), x1 = Math.min(n - 1, Math.ceil(Math.max(ax, bx, ex))), y0 = Math.max(0, Math.floor(Math.min(ay, by, ey))), y1 = Math.min(n - 1, Math.ceil(Math.max(ay, by, ey)));
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const X = x + 0.5, Y = y + 0.5, a = ((bx - X) * (ey - Y) - (by - Y) * (ex - X)) / area, b = ((ex - X) * (ay - Y) - (ey - Y) * (ax - X)) / area, e = 1 - a - b; if (a < -0.001 || b < -0.001 || e < -0.001) continue; const d = a * T[2] + b * T[8] + e * T[14], q = y * n + x; if (d <= z[q]) continue; z[q] = d; s[q] = f.slot[i];
-        const N0 = a * T[3] + b * T[9] + e * T[15], N1 = a * T[4] + b * T[10] + e * T[16], N2 = a * T[5] + b * T[11] + e * T[17], L = Math.hypot(N0, N1, N2) || 1; nz[q] = Math.abs(N2 / L); l[q] = Math.max(0, (-0.5 * N0 + 0.68 * N1 + 0.54 * N2) / L); g[q] = a * f.glow[i * 3] + b * f.glow[i * 3 + 1] + e * f.glow[i * 3 + 2]; for (let m = 0; m < 3; m++) c[q * 3 + m] = a * f.col[o + m] + b * f.col[o + 3 + m] + e * f.col[o + 6 + m];
-      }
-    }
-    const M = this.mid; for (const m of M) m.fill(0); for (let i = 0; i < n * n; i++) if (s[i] >= 0) { const m = M[s[i]]; m[0] += i % n; m[1] += (i / n) | 0; m[2]++; } for (let j = 0; j < 4; j++) { const m = M[j]; if (!m[2]) continue; const Y = Math.round(m[1] / m[2]); m[1] = Y; let a = n, b = -1; for (let y = Math.max(0, Y - 4); y <= Math.min(n - 1, Y + 4); y++) for (let x = 0; x < n; x++) if (s[y * n + x] === j) { a = Math.min(a, x); b = Math.max(b, x); } m[0] = b < 0 ? m[0] / m[2] : j % 2 ? b - 3 : a + 3; }          // where the thread from its place takes hold: on the near side of it
-  }
-  // R: for every place its colours, or null while it is empty; lit: which places are called for; solid: 0 light .. 1 matter; whole: all of it is there
-  draw(P, ox, oy, { R, lit = [], solid = 0, whole = false, t = 0, a = 1, calm = false, plain = false }) {
-    const { n, z, s, nz, l, c, g } = this, own = whole ? inkOf({ tint: BEAM }) : null, sweep = calm ? -99 : ((t * 0.32) % 1.5) * n, half = n / 2, shut = (1 - solid) * half;
-    for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i++) {
-      const q = s[i]; if (q < -1) continue; const X = ox + x, Y = oy + y, h = bayer(X & 63, Y & 63), far = Math.abs(y + 0.5 - half);
-      if (solid > 0 && far >= shut) { const k = Math.floor((0.2 + l[i] * 0.95 + Math.pow(1 - nz[i], 3) * 0.25) * 7 + h) / 7 + g[i] * 1.1, hot = solid < 1 && far - shut < 2; for (let m = 0; m < 3; m++) px[m] = hot ? 255 : Math.min(255, 255 * Math.pow(c[i * 3 + m] * k * 1.35 + 0.004, 0.4545)); P.set(X, Y, px, a); continue; }
-      const up = y ? s[i - n] : -2, dn = y < n - 1 ? s[i + n] : -2, lf = x ? s[i - 1] : -2, rt = x < n - 1 ? s[i + 1] : -2, rim = up < -1 || dn < -1 || lf < -1 || rt < -1, fold = !rim && (up !== q || lf !== q || z[i] - z[i - 1] > 3 || z[i] - z[i - n] > 3), r = q < 0 ? own : R[q], on = lit[q] ? 0.5 + 0.5 * Math.sin(t * 5) : 0, band = Math.abs(y - sweep) < 1.2;
-      if (!r) { if (rim || fold) { if (on || plain || ((x + y) & 1)) P.set(X, Y, on ? mixed(COLD, PALE, on) : COLD, (rim ? 0.95 : 0.6) * a); } else P.set(X, Y, band ? COLD : VOID, 0.5 * a); continue; }
-      const v = rim ? 1 : fold ? 0.85 : 0.2 + (1 - nz[i]) * 0.55 + l[i] * 0.22 + g[i] * 0.4 + (band ? 0.35 : 0) + on * 0.2 - (y & 1 ? 0.1 : 0); P.set(X, Y, r[clamp(Math.floor(v * 4.2 + h * 0.9 - 0.2), 0, 4)], (rim || fold ? 1 : 0.86) * a);
-    }
-  }
-}
-// where the shape hangs: a ring of light on the plate under it, turning
-function plate(P, cx, y, r, c, k, t) {
-  for (let j = Math.floor(-r * 0.2); j <= r * 0.2; j++) for (let i = Math.floor(-r); i <= r; i++) { const d = Math.hypot(i / r, j / (r * 0.2)); if (d < 1 && (1 - d) * 0.5 * k > bayer((cx + i) & 63, (y + j) & 63)) P.set(cx + i, y + j, c, 0.5); }
-  for (let i = 0; i < 90; i++) { const a = i / 90 * TAU + t * 0.2; if (i % 3 === 0) P.set(cx + Math.cos(a) * r, y + Math.sin(a) * r * 0.2, c, i % 15 ? 0.45 : 1); }
-}
+const MORE = { hard: 'Harder', light: 'Lighter', springy: 'Springier', live: 'More electric', clear: 'Clearer' }, ORDER = Object.keys(PLANS), COLD = [104, 118, 138], plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 export class Bench {
   constructor(ui, d, keep) {
-    this.ui = ui; this.d = d; this.model = d.model || toolGeometry; const C = this.craft = d.craft, items = this.items = (d.items || []).filter((x) => x.kind !== 'water' && x.kind !== 'brew'), r = this.root = el('section', ''); r.setAttribute('aria-label', 'Workshop'); const top = heading(ui, r, 'Workshop'); this.k = 0; this.no = 0; this.turn = 0.5; this.over = null;
-    const A = this.shapes = C.shapes(items), sign = C.sign?.(items); this.fresh = new Set(A.filter((s) => s.fresh).map((s) => s.plan)); this.all = {}; for (const s of A) this.all[s.plan] = this._picks(s, keep?.all?.[s.plan]);
-    const first = [keep?.plan, d.plan, C.basic ? 'cutter' : null, sign?.plan, A[0]?.plan].find((p) => A.some((s) => s.plan === p)), group = groupOf(first), order = Object.keys(PLANS); this.L = A.filter((s) => groupOf(s.plan) === group).sort((a, b) => order.indexOf(a.plan) - order.indexOf(b.plan));
-    const G = GROUPS.filter(([id]) => A.some((s) => groupOf(s.plan) === id)); if (G.length > 1) for (const [id, name] of G) { const b = button(top, `tab ${id === group ? 'here' : ''}`, name, () => { if (id === group || this.done) return; ui.pick(); const p = A.filter((s) => groupOf(s.plan) === id).sort((a, b) => order.indexOf(a.plan) - order.indexOf(b.plan))[0].plan; this.plan = p; d.onPlan?.(p); ui.reopen(); }); b.tabIndex = -1; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(id === group)); }
-    if (d.tabs?.some(([id]) => id === 'refine')) { if (G.length < 2) button(top, 'tab here', G[0][1], null).tabIndex = -1; const b = button(top, 'tab', 'Refine', () => { if (this.done) return; ui.pick(); d.onTab('refine'); }); b.tabIndex = -1; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', 'false'); G.push(['refine']); }
-    this.page = (n) => { const i = G.findIndex(([id]) => id === group), b = top.querySelectorAll('.tab')[(i + n + G.length) % G.length]; b?.click(); }; if (G.length > 1 && !ui.touchscreen) cap1(top, 'Tab');
-    const tall = ui.tall, body = this.body = el('div', 'body making', r), W = Math.min(ui.W, 700) - (tall ? 24 : 48), H = ui.H - 82, some = true, F = tall ? Math.min(38, Math.floor(W / this.L.length)) : Math.min(34, Math.floor(H / this.L.length)), wide = tall ? F : 100, cols = tall ? Math.floor(W / 30) : ui.W < 620 ? 5 : 6, side = tall ? 0 : cols * 30;
-    const mw = this.mw = tall ? W : W - side - wide - 24, S = this.S = Math.max(81, Math.min(tall ? 101 : 171, mw - 104, tall ? H - 344 : H - 60)) | 1, mh = this.mh = S + 14;
-    this.formsBox = el('div', 'forms', body); this.small = new Table(F - 6);
-    this.fb = this.L.map((s) => { const b = button(this.formsBox, 'form', null, () => { ui.pick(); this.select(s.plan); }); b._cv = canvas(F - 2); b._P = new Pix(F - 2); b.append(b._cv); b._plan = s.plan; b.style.height = `${(F - 2) / 10}rem`; b.style.width = `${(wide - 2) / 10}rem`; if (!tall) { const w = el('span', 'fname', b); el('span', '', w, cap(PLANS[s.plan].name)); el('i', s.ready && s.better ? 'can' : '', w, s.ready && s.owned && s.better ? 'can be improved' : s.ready && s.better ? 'can be built' : s.owned ? (s.plan === 'cutter' && C.basic ? 'basic version' : 'built') : 'missing parts'); } b.setAttribute('aria-label', PLANS[s.plan].name); b.addEventListener('focus', () => { if (ui.root.classList.contains('bykeys')) this.select(s.plan); }); return b; });
-    const mid = el('div', 'field', body); mid.style.width = `${mw / 10}rem`; mid.style[tall ? 'top' : 'left'] = `${(wide + (tall ? 4 : 8)) / 10}rem`; this.cv = canvas(mw, mh); mid.append(this.cv); this.P = new Pix(mw, mh); this.table = new Table(S); this.places = el('div', 'places', mid); this.label = el('div', 'label', mid); this.acts = el('div', 'acts', mid); this._go();
-    const right = this.right = el('div', 'right', body); right.style.width = `${(cols * 30) / 10}rem`; if (tall) { right.style.top = `${(F + 4 + mh + (ui.touchscreen ? 88 : 84)) / 10}rem`; right.style.left = `${(W - cols * 30) / 20}rem`; } this.use = el('p', 'use', right); this.table2 = el('div', 'rows', right);
-    const rows = tall ? 2 : clamp(Math.ceil(items.length / cols), 1, Math.max(1, Math.min(4, Math.floor((H - 168) / 30)))), f = first ? this.fill(first) : [], S0 = first ? PLANS[first].slots : []; if (!items.length) el('p', 'empty', right, 'Nothing gathered yet');
-    this.grid = new Grid(ui, right, { cols, rows, cell: 30, quick: true, ones: true, items, sel: keep ? keep.sel : Math.max(0, items.findIndex((x) => S0.some((s, i) => !f[i].full && fits(s, x)))), draw: (it) => ui.icon(it), label: nameOfItem, count: (it) => it.count, onSelect: (it) => { this.it = it; this._about(); }, onChoose: (it) => this.put(it), onHover: (it) => { this.over = it; this._about(); } }); this.grid.root.hidden = false; const fill = this.grid.fill.bind(this.grid); this.grid.fill = () => { fill(); this._mark(); };
-    this.of = el('div', 'of', right); this.ofName = el('div', 'label', this.of); this.ofHas = el('div', 'has', this.of); footing(ui, r, items.length ? [['E', 'put in']] : []); this.it = items[this.grid.sel] || null; if (first) this.select(first, true); if (this.can && !keep) { this.go.setAttribute('data-first', ''); for (const c of this.grid.cells) c.removeAttribute('data-first'); }
+    this.ui = ui; this.d = d; this.model = d.model || toolGeometry; this.craft = d.craft; this.items = (d.items || []).filter((x) => x.kind !== 'water' && x.kind !== 'brew'); this.turn = 0.5; this.k = 0; this.over = null; this.done = null;
+    this.shapes = this.craft.shapes(this.items); const sign = this.craft.sign?.(this.items), first = [keep?.plan, d.plan, this.craft.basic ? 'cutter' : null, sign?.plan, this.shapes[0]?.plan].find((p) => this.shapes.some((s) => s.plan === p));
+    this.plan = first || null; this.i = keep?.i || 0; this.step = keep?.step || (first && d.step === 'part' ? 'part' : 'choose'); this.picks = {}; for (const s of this.slots) { const x = keep?.picks?.[s.id]; this.picks[s.id] = x && this.items.includes(x) ? x : null; } this.edit = !!keep?.edit; if (!keep && this.step === 'part') d.onPlan?.(this.plan);
+    const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Workshop'); this._tabs(heading(ui, r, 'Workshop')); this.body = el('div', 'body workshop', r); this._show(true);
   }
-  dark = (x, y) => 0.92 - 0.2 * Math.max(0, 1 - Math.hypot((x - 0.4) * 1.9, (y - 0.42) * 1.5) * 1.7) + 0.05 * Math.abs(y - 0.5);
-  get picks() { return this.all[this.plan] || {}; } get slots() { return PLANS[this.plan]?.slots || []; }
-  keep() { return { plan: this.plan, all: this.all, sel: this.grid.sel }; }
-  move(d) { return this.done ? true : this.grid.move(d); }
-  _picks(s, was) { const o = {}; s.slots.forEach((q, i) => { const w = was?.[q.slot]; o[q.slot] = w && this.items.includes(w) && fits(PLANS[s.plan].slots[i], w) ? w : q.have > 0 ? q.best : null; }); return o; }
-  // how much of what each place asks for is there: one heap may have to serve two places
-  fill(plan = this.plan) { const used = new Map(); return PLANS[plan].slots.map((s) => { const x = this.all[plan]?.[s.id]; if (!x) return { have: 0, full: false }; const have = clamp((x.count || 1) - (used.get(x) || 0), 0, s.n); used.set(x, (used.get(x) || 0) + have); return { have, full: have >= s.n }; }); }
-  _go() {
-    const glass = this.ui.touchscreen; this.go = holdButton(this.acts, 'act main', null, 1.5, () => this.make(), this.ui.bus); this.bar = this.go.querySelector('.bar'); if (!glass) { el('span', '', this.go, 'hold'); cap1(this.go, 'Space'); } this.goW = el('span', '', this.go); this.go.append(this.bar); this.lack = el('div', 'lack', this.acts); this.lack.setAttribute('role', 'status');
-    this.end = button(this.acts, 'act main', null, () => this.next()); if (!glass) cap1(this.end, 'E'); el('span', '', this.end, 'done'); this.end.hidden = true;
+  dark = (x, y) => 0.92 - 0.12 * Math.max(0, 1 - Math.hypot((x - 0.18) * 2.4, (y - 0.45) * 1.7) * 1.7) + 0.05 * Math.abs(y - 0.5);
+  get slots() { return PLANS[this.plan]?.slots || []; }
+  get slot() { return this.slots[this.i]; }
+  shape(plan = this.plan) { return this.shapes.find((s) => s.plan === plan); }
+  keep() { return { plan: this.plan, step: this.done ? 'choose' : this.step, i: this.i, picks: this.picks, edit: this.edit }; }
+  _tabs(top) {
+    const { ui, d } = this, group = groupOf(this.plan), G = GROUPS.filter(([id]) => this.shapes.some((s) => groupOf(s.plan) === id)).map(([id, name]) => [id, name, () => { this.plan = this._list(id)[0].plan; this.step = 'choose'; ui.reopen(); }]); if (d.tabs) for (const [id, name] of d.tabs) if (!GROUPS.some(([g]) => g === id)) G.push([id, name, () => d.onTab?.(id)]);
+    const go = (g) => { if (this.done || (g[0] === group && this.step === 'choose')) return; ui.pick(); if (g[0] === group) this._go('choose'); else g[2](); }; if (G.length > 1) for (const g of G) { const b = button(top, `tab ${g[0] === group ? 'here' : ''}`, g[1], () => go(g)); b.tabIndex = -1; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g[0] === group)); } if (G.length > 1 && !ui.touchscreen) cap1(top, 'Tab');
+    this.page = (n) => { const i = G.findIndex(([id]) => id === group), g = G[(i + n + G.length) % G.length]; if (g && g[0] !== group) go(g); };
   }
-  key(c, e) { if (c !== 'Space' || this.done || !this.can) return false; if (!e.repeat) { this.go.press(); this.ui.nav.held = this.go; } return true; }
-  main() { if (this.done) this.next(); else if (this.can) this.go.focus({ preventScroll: true }); else this._refuse(); }
-  _refuse(why = '') { this.no = 0.9; this.ui.bus.emit('ui-no', {}); if (why) { this.said = 3; this.label.textContent = why; this.label.classList.add('why'); } }
-  // what is still missing, in words, where the button will be: a heap that is too small, or nothing at all
-  _lacks() { const L = clear(this.lack), S = this.slots; if (this.can || this.done) return; if (this.idle) { el('p', '', L, this.idle); return; } const told = new Set(); S.forEach((s, i) => { const f = this.f[i], it = this.picks[s.id]; if (f.full) return;
-    /* one heap for two places: what both take of it, or it would look as if what one carries did not count */ const heap = it || this.items.find((x) => fits(s, x) && S.some((q) => this.picks[q.id] === x)), of = heap ? S.filter((q) => q === s || this.picks[q.id] === heap) : []; if (of.length > 1 && !this.items.some((x) => x !== heap && this._enough(i, x))) { if (told.has(heap)) return; told.add(heap); const n = of.reduce((a, q) => a + q.n, 0); el('p', '', L, `${cap(nameOfItem(heap))}: ${heap.count || 1} of ${n} for ${of.map((q) => q.id).join(' and ')}. Find ${n - (heap.count || 1)} more`); return; } const other = this.items.some((x) => x !== it && fits(s, x)); el('p', '', L, it && f.have ? `${cap(nameOfItem(it))}: ${f.have} of ${s.n}. ${this.items.some((x) => x !== it && this._enough(i, x)) ? 'Or use another material' : `Find ${s.n - f.have} more${other ? ' of the same kind' : ''}`}` : `${cap(s.id)}: find ${s.n}, ${wanted(s).text}`); if (!f.have && this.d.tabs?.some(([id]) => id === 'refine')) { const q = recipeFor(this.items, (x) => fits(s, x)); if (q) el('p', 'soft', L, `Or refine ${nameOfItem(q.base)} with ${nameOfItem(q.add)}`); } }); }
-  // would this heap fill that place, beside what the other places take?
-  _enough(i, it) { const S = this.slots, was = this.picks[S[i].id]; if (!fits(S[i], it)) return false; this.picks[S[i].id] = it; const f = this.fill(); this.picks[S[i].id] = was; return f[i].full && S.every((s, j) => j === i || f[j].full || !this.f?.[j]?.full); }
-  select(plan, first = false) {
-    if (!first && plan === this.plan) return; this.plan = plan; if (!first) this.d.onPlan?.(plan); this.look = 0; this.born = first ? 1 : 0; this.flash = null; for (const b of this.fb) { b.classList.toggle('here', b._plan === plan); b.setAttribute('aria-pressed', String(b._plan === plan)); } clear(this.places); const S = this.slots, rows = Math.ceil(S.length / 2);
-    this.pb = S.map((s, i) => { const b = button(this.places, 'place', null, () => { this.ui.pick(); this.swap(i); }); b._cv = canvas(46, 70); b._P = new Pix(46, 70); b.append(b._cv); b._ic = el('div', 'in', b); b._x = clamp(Math.round(this.mw / 2 + (i % 2 ? 1 : -1) * (this.S / 2 + 29)) - 23, 0, this.mw - 46); b._y = rows > 1 && this.mh < 180 ? (i >> 1) * 90 : Math.round(this.mh * ((i >> 1) + 0.5) / rows - 35); b.style.left = `${b._x / 10}rem`; b.style.top = `${b._y / 10}rem`; { const w = wanted(s), q = el('span', 'slotwant', b); el('span', '', q, s.id); if (w.need) el('i', '', q, w.need); el('i', '', q, w.from.replace('any metal or', 'metal or')); } return b; }); this.label.textContent = cap(PLANS[plan].name); this.use.textContent = (ABOUT[plan] || '') + (plan === 'cutter' && this.craft.basic ? ` ${UPGRADE}` : ''); this.change();
+  _list(group) { const at = (s) => (s.ready && s.better ? 0 : s.owned ? 2 : 1); return this.shapes.filter((s) => groupOf(s.plan) === group).sort((a, b) => at(a) - at(b) || ORDER.indexOf(a.plan) - ORDER.indexOf(b.plan)); }
+
+  // ---- from step to step
+  _go(step, i = 0) { this.step = step; this.i = i; this._show(); }
+  _foot(list) { this.foot?.remove(); this.foot = footing(this.ui, this.root, list, this.step === 'choose' ? 'back' : this.step === 'part' && !this.i || this.done ? 'all things' : 'step back'); }
+  _show(first = false) {
+    clear(this.body); this.over = null; this.go = null; this.cards = this.rows = null; this.side = null; this.body.className = `body workshop at-${this.done ? 'done' : this.step}`; if (this.step === 'choose') this._choose(); else { this._side(); this.right = el('div', 'bench-right', this.body); if (this.step === 'part') this._part(); else this._review(); } this.drawn = false;
+    if (!first) (this.root.querySelector('[data-first]') || this.root.querySelector('.workshop button:not([disabled])'))?.focus({ preventScroll: false });
   }
-  // into a place it fits: one that still lacks something comes first
-  put(it) { if (!it || this.done || !this.plan) return; const S = this.slots, f = this.fill(), free = S.map((s, i) => i).filter((i) => fits(S[i], it) && this.picks[S[i].id] !== it), i = free.find((j) => !f[j].full) ?? free[0]; if (i === undefined) { this._refuse(); return; } if (f[i].full && !this._enough(i, it)) { this._refuse(`Only ${it.count || 1}, ${S[i].n} needed`); return; } this._put(it, i); }
-  swap(i) { if (this.done) return; const s = this.slots[i], F = this.items.filter((x) => fits(s, x)), E = F.filter((x) => this._enough(i, x)), L = E.length ? E : F, it = L[(L.indexOf(this.picks[s.id]) + 1) % L.length]; if (!it || it === this.picks[s.id]) { this._refuse(); return; } this._put(it, i); }
-  _put(it, i) { this.picks[this.slots[i].id] = it; this.flash = [i, 0]; this.ui.bus.emit('bench-put', { kind: it.kind, slot: this.slots[i].id }); this.change(); }
-  change() {
-    const { craft: C, plan } = this, f = this.f = this.fill(), S = this.slots; this.can = C.can(plan, this.picks); this.was = C.full(plan) || null; this.then = S.every((s) => this.picks[s.id]) ? C.preview(plan, this.picks) : null; { const a = this.was, b = this.then, K = a && b ? Object.keys(b) : []; this.idle = !this.can || !a ? '' : K.some((k) => b[k] > (a[k] ?? 0) + 1e-6 || (k === 'good' && b[k] !== a[k])) ? '' : K.some((k) => b[k] < (a[k] ?? 0) - 1e-6) ? 'Yours is better. Try other materials' : 'You already have this one. Try other materials'; if (this.idle) this.can = false; this.goW.textContent = `${this.ui.touchscreen ? 'hold to ' : ''}${a ? 'improve' : 'make'}`; } this.go.disabled = !this.can; this.go.classList.toggle('off', !this.can); this.form = formOf(this.model, plan, this.picks, (this.can && this.then) || C.gear[plan]?.stats); this.R = S.map((s) => (this.picks[s.id] ? inkOf(this.picks[s.id]) : null));
-    S.forEach((s, i) => { const b = this.pb[i], it = this.picks[s.id]; clear(b._ic); b._ic.classList.toggle('ghost', !it); if (it) b._ic.append(this.ui.icon(it)); else { const k = Object.entries(C.known).find(([, q]) => q.props && fits(s, q)); if (k) b._ic.append(itemIcon({ kind: k[1].kind, seed: Number(k[0]) || 1, tint: k[1].tint, name: k[1].name, refined: k[1].refined, up: k[1].up, root: k[1].root })); } b.setAttribute('aria-label', `${s.id}: ${it ? nameOfItem(it) : 'empty'}, ${f[i].have} of ${s.n}. ${wanted(s).text}`); });          // an empty one: the shadow of something met before that would do
-    this._lacks(); this._name(); this._mark(); this._about(); this._stats();
+  back() {
+    if (this.done) { this.next(); return true; } if (this.step === 'choose') return false; this.ui.bus.emit('ui-move', {});
+    if (this.step === 'review') this._go('part', this.slots.length - 1); else if (this.edit) { this.edit = false; this._go('review'); } else if (this.i) this._go('part', this.i - 1); else this._go('choose'); return true;
   }
-  _name() { this.said = 0; this.label.textContent = cap(PLANS[this.plan].name); this.label.classList.remove('why'); }
-  // its numbers: what one has now, what it would be, and the signs of what raises each
-  _stats() {
-    const T = clear(this.table2), was = this.done ? this.before : this.was, now = this.then; for (const q of ROWS[this.plan] || []) {
-      const a = was ? was[q.key] : null, b = now ? now[q.key] : null, x = was ? q.say(a) : '', y = b === null ? '' : q.say(b), r = el('div', 'stat', T), l = el('span', 'what', r); el('span', '', l, q.label); for (const p of q.by) l.append(propMark(p)); const long = Math.max(x.length, y.length) > 12, v = el('span', `val ${long ? 'long' : ''}`, r);
-      if (!y || x === y) el('b', '', v, x || '-'); else { if (!long && x) { el('i', '', v, x); el('i', 'to', v, '\u2192'); } el('b', a === null ? '' : b > a ? 'up' : 'dn', v, y); }
-    }
+  main() { if (this.done) this.next(); else if (this.step === 'part') this.useBest(); else if (this.step === 'choose') { const a = document.activeElement; if (this.body.contains(a)) a.click(); } else this._no(); }          // Space
+  key(c, e) { if (c !== 'Space' || this.done || this.step !== 'review' || !this.can) return false; if (!e.repeat) { this.go.press(); this.ui.nav.held = this.go; } return true; }
+  _no(why = '') { this.ui.bus.emit('ui-no', {}); if (why && this.note) { this.note.textContent = why; this.said = 3; } }
+
+  // ---- 1: what to make
+  _choose() {
+    const { ui, craft: C } = this, L = this._list(groupOf(this.plan)), box = el('div', 'w-cards', this.body); if (!L.length) { el('p', 'empty', box, 'Gather something and look again'); this._foot([]); return; } this.small = new Table(52);
+    this.cards = L.map((s) => {
+      const b = button(box, `w-card ${s.ready && s.better ? 'w-can' : ''}`, null, () => { ui.pick(); this.start(s.plan); }); b._plan = s.plan; b._cv = canvas(54); b._P = new Pix(54); b.append(b._cv); const w = el('span', 'w-cardtext', b); el('b', '', w, cap(PLANS[s.plan].name)); el('span', 'w-does', w, ABOUT[s.plan] || ''); const basic = s.plan === 'cutter' && C.basic;
+      const st = el('span', 'w-state', w), miss = s.slots.filter((q) => !q.full); if (s.ready && s.better) st.textContent = s.owned ? 'Ready to improve' : 'Ready to make'; else if (s.ready) st.textContent = 'You have it. Nothing better at hand'; else { if (s.owned) el('i', '', st, basic ? 'Basic version. ' : 'You have it. '); const q = miss[0]; el('i', '', st, `Needs ${q.n - q.have} ${q.have ? 'more ' : ''}${wanted(q).text}${miss.length > 1 ? ` and ${plural(miss.length - 1, 'other part')}` : ''}`); }
+      const fresh = s.fresh ? el('em', 'w-new', w, 'new') : null; if (fresh) this.craft.seen.add(s.plan); if (s.plan === this.plan) b.setAttribute('data-first', ''); b.setAttribute('aria-label', `${PLANS[s.plan].name}. ${st.textContent}`); inView(b); return b;
+    });
+    this._foot([['E', 'choose']]);
   }
-  _mark() { if (!this.pb) return; const inside = Object.values(this.picks); for (const c of this.grid.cells) { const it = this.grid.o.items[c._i]; c.classList.toggle('dim', !this.slots.some((s) => fits(s, it))); c.classList.toggle('few', this.slots.some((s) => fits(s, it)) && !this.slots.some((s, i) => this.picks[s.id] === it ? this.f?.[i]?.full : this._enough(i, it))); c.classList.toggle('used', inside.includes(it)); } }
-  // the thing the hand is on, in the place it would take: what every number of that property gives there, its own marked, the next one an upgrade away
-  _about() {
-    if (!this.ofHas) return; const it = this.over || this.it, H = clear(this.ofHas); this.ofName.textContent = it ? cap(nameOfItem(it)) + (it.boxed ? `, ${it.boxed} in boxes` : '') : ''; if (!it) return; const p = propsOf(it), S = this.slots, F = S.filter((q) => fits(q, it)), picks = {}; for (const q of S) if (this.picks[q.id]) picks[q.id] = propsOf(this.picks[q.id]);
-    const line = (k, words) => { const r = el('div', 'rung', H); r.append(propMark(k)); el('b', '', r, `${word(k)} ${p[k]}`); if (words) el('span', '', r, words); return r; };
-    if (!F.length) { for (const q of S) { if (q.not?.includes(it.kind)) continue; const [k, v] = Object.entries(q.needs)[0]; line(k, `${q.id} needs ${v}`).classList.add('off'); } return; }
-    const L = F.flatMap((s) => ladder(this.plan, s.id, { ...picks, [s.id]: p }).filter((q) => q.main || p[q.prop] > 0).map((q) => ({ ...q, id: s.id }))).sort((a, b) => b.main - a.main).slice(0, 2);
-    for (const q of L) { line(q.prop, `${q.id}: ${q.label.toLowerCase()}`); const r = el('div', 'steps', H); q.steps.forEach((t, i) => { const v = i + q.least, c = el('span', v === p[q.prop] ? 'on' : v === p[q.prop] + 1 ? 'next' : '', r); el('i', '', c, `${v}`); el('span', '', c, t); }); } if (!L.length) line(Object.keys(F[0].needs)[0], `good for the ${F[0].id}`);
+  start(plan) { if (!this.shape(plan)) return; this.plan = plan; this.picks = Object.fromEntries(this.slots.map((s) => [s.id, null])); this.edit = false; this.d.onPlan?.(plan); this._go('part', 0); }
+  select(plan) { this.start(plan); }
+
+  // ---- the thing itself, at the side, and how far one is with it
+  _side() {
+    const { ui } = this, tall = ui.tall, s = this.side = el('div', 'bench-side', this.body), S = this.S = (tall ? 81 : ui.H < 330 ? 91 : 131) | 1; this.mw = tall ? S + 10 : 150; this.mh = S + 12; el('h3', 'w-plan', s, cap(PLANS[this.plan].name)); this.cv = canvas(this.mw, this.mh); s.append(this.cv); this.P = new Pix(this.mw, this.mh); this.table = new Table(S);
+    const L = this.track = el('ol', 'w-track', s); this.slots.forEach((q, i) => { const x = this.picks[q.id], here = this.step === 'part' && i === this.i, li = el('li', `${here ? 'w-here' : ''} ${x ? 'w-full' : ''}`, L), b = button(li, 'w-trackb', null, () => { if (this.done || here) return; ui.pick(); this.edit = this.step === 'review' || this.edit; this._go('part', i); }); b.tabIndex = -1; el('i', 'w-dot', b, x ? '\u2713' : String(i + 1)); const w = el('span', '', b); el('b', '', w, cap(q.id)); el('span', '', w, x ? nameOfItem(x) : `${q.n} ${wanted(q).text}`); }); this._form();
+  }
+  _form() { const picks = { ...this.picks }; if (this.step === 'part' && this.over) picks[this.slot.id] = this.over; this.form = formOf(this.model, this.plan, picks, this.craft.gear[this.plan]?.stats); this.R = this.slots.map((s) => (picks[s.id] ? inkOf(picks[s.id]) : null)); this.drawn = false; }
+
+  // ---- 2: one part
+  _part() {
+    const { ui, plan, right: R, slot: s } = this, L = this.L = rank(plan, this.i, this.items, this.picks), best = L.find((r) => r.best), h = el('header', 'w-need', R); el('div', 'w-of', h, `Part ${this.i + 1} of ${this.slots.length}`); el('h2', '', h, cap(s.id));
+    const n = el('div', 'w-wants', h); el('span', '', n, 'You need'); el('b', 'w-count', n, String(s.n)); if (s.takes === 'any') el('span', 'typetag w-any', n, 'Any one material'); else s.takes.forEach((t, k) => { if (k) el('span', 'w-or', n, 'or'); typeTag(n, t); });
+    const B = betterBy(plan, s.id), tip = el('div', 'w-tip', h); if (s.takes === 'any') el('span', '', tip, 'What it has most of decides the damage, and whom it hurts most'); else if (!B.length) el('span', '', tip, 'Any of them works just as well'); else for (const q of B.slice(0, 2)) { const t = el('span', '', tip); t.append(propMark(q.prop)); el('span', '', t, `${MORE[q.prop]}: better ${q.labels.slice(0, 2).join(' and ').toLowerCase()}`); }
+    const list = el('div', 'w-options', R); this.rows = []; const part = (name, X, cls = '') => { if (!X.length) return; el('h4', cls, list, name); for (const r of X) this._row(list, r, cls); };
+    const far = this._known(L, best); part('Best from what you have', L.filter((r) => r.best), 'w-top'); part('Also works', L.filter((r) => r.enough && !r.best && !r.reserved)); part(best ? 'Good, but you need more' : 'You need more of these', [...L.filter((r) => !r.enough && !r.reserved), ...far].sort((a, b) => b.score - a.score), 'w-short'); part('Keep for levels', L.filter((r) => r.reserved), 'w-saved');
+    if (!L.length) { const e = el('div', 'w-nothing', R); list.before(e); el('p', '', e, `You have no ${wanted(s).text} yet`); el('p', 'w-soft', e, cap(wanted(s).from)); }
+    if (this.rows[0]) { const b = this.rows.find((x) => x._r.item === this.picks[s.id]) || this.rows[0]; b.setAttribute('data-first', ''); this._look(b._r.item); } this.note = el('p', 'w-note', R); this.note.setAttribute('role', 'status'); const all = bestPicks(plan, this.items), whole = this.slots.every((q) => all[q.id]);
+    if (whole && !this.edit) { const b = button(R, 'act main w-allbest', null, () => this.useBest()); if (!ui.touchscreen) cap1(b, 'Space'); el('span', '', b, 'use the best for every part'); } else if (!best && this.i < this.slots.length - 1) { const b = button(R, 'act main w-allbest', 'look at the next part', () => { ui.pick(); this._go('part', this.i + 1); }); if (!this.rows.length) b.setAttribute('data-first', ''); } this._foot(best ? [['E', 'use this']] : []);
+  }
+  // what one has met before, has none of now, and would be better than the best at hand
+  _known(L, best) { const had = new Set(this.items.map((x) => String(x.species ?? x.seed))), K = Object.entries(this.craft.known).filter(([id, q]) => q.props && !had.has(id)).map(([id, q]) => ({ ...q, species: Number(id), seed: Number(id), chord: [1, 0, 0, 0, 0, 0, 0, 0], count: 0 })).filter((x) => takes(this.slot, x)); return rank(this.plan, this.i, K, this.picks).filter((r) => !r.reserved && (!best || r.score > best.score + 0.05)).slice(0, 3); }
+  // the one or two numbers this part changes most, as they would be with that material
+  _gives(r) { const B = betterBy(this.plan, this.slot.id), names = [...new Set(B.flatMap((q) => q.labels))], rows = ROWS[this.plan].filter((q) => names.includes(q.label)).slice(0, 2); if (this.slot.takes === 'any') rows.splice(1, 1, ROWS[this.plan].find((q) => q.key === 'good')); return rows.map((q) => [q.label, q.say(r.stats[q.key])]); }
+  _row(list, r, cls) {
+    const { ui, slot: s } = this, it = r.item, b = button(list, `w-option ${cls}${r.enough ? '' : ' w-few'}${this.picks[s.id] === it ? ' w-chosen' : ''}`, null, () => { this._look(it); this.put(r); }); b._r = r; const p = el('span', 'w-art', b); p.append(picture(ui, it, cls === 'w-top' ? 2 : 1)); const w = el('span', 'w-who', b); el('b', '', w, cap(nameOfItem(it))); chips(w, it);
+    const g = el('span', 'w-gives', b); for (const [k, v] of this._gives(r)) { const q = el('span', '', g); el('i', '', q, k); el('b', '', q, v); } const m = el('span', 'w-have', b), c = el('span', 'w-nums', m); el('b', '', c, String(r.have)); el('i', '', c, `/ ${s.n}`); const bar = el('i', 'w-meter', m); el('i', '', bar).style.width = `${Math.min(1, r.have / s.n) * 100}%`; el('span', '', m, r.enough ? 'enough' : `${s.n - r.have} more`);
+    if (!r.have) { const at = this.d.matter?.(it)?.where; if (at) el('i', 'w-where', w, cap(at)); } b.setAttribute('aria-label', `${nameOfItem(it)}, have ${r.have}, need ${s.n}. ${this._gives(r).map((x) => x.join(' ')).join(', ')}`); inView(b); b._sel = () => this._look(it); b.addEventListener('focus', b._sel); b.addEventListener('pointerenter', () => this._look(it)); this.rows.push(b);
+  }
+  _look(it) { if (this.over === it) return; this.over = it; this._form(); }
+  put(r) {
+    if (!r || this.done) return; const s = this.slot; if (!r.enough) { this._no(`${s.n - r.have} more ${nameOfItem(r.item)} needed`); return; } this.picks[s.id] = r.item; this.ui.bus.emit('bench-put', { kind: r.item.kind, slot: s.id }); this.ui.pick(); if (this.edit || this.i >= this.slots.length - 1) { this.edit = false; this._go('review'); } else this._go('part', this.i + 1);
+  }
+  useBest() { const all = bestPicks(this.plan, this.items); if (!this.slots.every((q) => all[q.id])) { this._no('Not enough for every part yet'); return; } this.picks = all; this.edit = false; this.ui.bus.emit('bench-put', { kind: Object.values(all)[0].kind, slot: this.slots[0].id }); this._go('review'); }
+
+  // ---- 3: the whole of it
+  _review() {
+    const { ui, plan, craft: C, right: R } = this, S = this.slots; this.can = !this.done && C.can(plan, this.picks); if (!this.done) { this.was = C.full(plan) || null; this.then = S.every((s) => this.picks[s.id]) ? C.preview(plan, this.picks) : null; } const a = this.was, b = this.then, K = a && b ? Object.keys(b) : [], up = K.some((k) => b[k] > (a[k] ?? 0) + 1e-6 || (k === 'good' && b[k] !== a[k])), down = K.some((k) => b[k] < (a[k] ?? 0) - 1e-6), why = this.done || !this.can || !a || up ? '' : down ? 'Yours is better. Try other materials' : 'You already have this one. Try other materials'; if (why) this.can = false;
+    const h = el('header', 'w-need', R); el('div', 'w-of', h, this.done ? 'Made' : 'Ready?'); el('h2', '', h, cap(PLANS[plan].name)); el('p', 'w-soft', h, (ABOUT[plan] || '') + (plan === 'cutter' && C.basic ? ` ${UPGRADE}` : ''));
+    const box = el('div', 'w-whole', R); if (!this.done) { const P = el('div', 'w-parts', box); S.forEach((s, i) => { const x = this.picks[s.id], q = button(P, 'w-option', null, () => { ui.pick(); this.edit = true; this._go('part', i); }), p = el('span', 'w-art', q); if (x) p.append(picture(ui, x, 1)); const w = el('span', 'w-who', q); el('b', '', w, x ? cap(nameOfItem(x)) : 'Nothing yet'); el('i', '', w, `${cap(s.id)}, ${s.n} of ${x ? x.count || 1 : 0}`); el('span', 'w-change', q, 'change'); inView(q); }); }
+    const T = el('div', 'rows', box); for (const q of ROWS[plan] || []) { const va = a ? a[q.key] : null, vb = b ? b[q.key] : null, x = a ? q.say(va) : '', y = b ? q.say(vb) : '', r = el('div', 'stat', T), l = el('span', 'what', r); el('span', '', l, q.label); const v = el('span', `val ${Math.max(x.length, y.length) > 14 ? 'long' : ''}`, r); if (!y || x === y) el('b', '', v, x || '-'); else { if (x) { el('i', '', v, x); el('i', 'to', v, '\u2192'); } el('b', va === null || q.key === 'good' ? '' : vb > va ? 'up' : 'dn', v, y); } }
+    const acts = el('div', 'acts', R); this.note = el('p', 'w-note', R); this.note.setAttribute('role', 'status'); if (this.done) { const e = button(acts, 'act main', null, () => this.next()); if (!ui.touchscreen) cap1(e, 'E'); el('span', '', e, 'done'); e.setAttribute('data-first', ''); this._foot([]); return; }
+    this.go = holdButton(acts, 'act main', null, 1.5, () => this.make(), ui.bus); this.bar = this.go.querySelector('.bar'); if (!ui.touchscreen) { el('span', '', this.go, 'hold'); cap1(this.go, 'Space'); } el('span', '', this.go, `${ui.touchscreen ? 'hold to ' : ''}${a ? 'improve' : 'make'}`); this.go.append(this.bar); this.go.disabled = !this.can; this.go.classList.toggle('off', !this.can); if (this.can) this.go.setAttribute('data-first', ''); else this.note.textContent = why || 'There is not enough for every part. Choose another material'; this._foot([['E', 'change a part']]);
   }
   make() {
-    const { plan, picks, d, craft: C } = this; if (this.done || !this.can || !C.can(plan, picks)) return; this.before = C.gear[plan] ? { ...C.full(plan) } : null; this.done = { t: 0 }; this.ui.bus.emit('bench-make', { plan }); const got = d.onMake ? d.onMake(plan, { ...picks }) : C.make(plan, picks, d.items); if (this.ui.win !== this) return;       // whoever made it has closed the page
-    this.then = C.full(plan) || this.then; this.body.classList.add('finished'); this.go.hidden = true; this.end.hidden = false; this.end.focus({ preventScroll: true }); this._stats();
+    const { plan, picks, d, craft: C } = this; if (this.done || !this.can || !C.can(plan, picks)) return; const was = C.gear[plan] ? { ...C.full(plan) } : null; this.done = { t: 0 }; this.ui.bus.emit('bench-make', { plan }); const form = this.form, ink = this.R; if (d.onMake) d.onMake(plan, { ...picks }); else C.make(plan, picks, d.items); if (this.ui.win !== this) return;          // whoever made it has closed the page
+    this.was = was; this.then = C.full(plan) || this.then; this._show(); this.form = form; this.R = ink;
   }
-  next() { if (!this.done) return; this.done = null; this.ui.pick(); this.all[this.plan] = {}; this.ui.reopen(); }
+  next() { if (!this.done) return; this.done = null; this.step = 'choose'; this.picks = {}; this.ui.pick(); this.ui.reopen(); }
   refresh(d) { this.d = d; if (!this.done) this.ui.reopen(); }
+
+  // ---- every frame
   update(dt, t) {
-    if (!this.plan) return; const calm = this.ui.calm; this.k = this.done ? 1 : (parseFloat(this.bar.style.width) || 0) / 100; if (!calm) this.turn += dt * (this.done ? 0.8 : 0.45 + this.k * 3); this.no = Math.max(0, this.no - dt); if (this.said > 0 && (this.said -= dt) <= 0) this._name(); if (this.look < 1.5 && this.look + dt >= 1.5 && !this.done) this.d.onPlan?.(this.plan); this.look += dt; this.born = Math.min(1, this.born + dt * 2.5); if (this.done) this.done.t += dt; if (this.flash && (this.flash[1] += dt * 2.2) > 1) this.flash = null; if (this.look > 0.9 && this.fresh.delete(this.plan)) this.craft.seen.add(this.plan);
-    const f = Math.floor(t * 24); if (f === this.frame) return; this.frame = f; this._field(calm ? 0 : t); if (f % 2 === 0 || !this.drawn) { this.drawn = true; this._places(t); this._small(calm ? 0 : t); }
+    if (!this.plan) return; const calm = this.ui.calm; this.k = this.done ? 1 : (parseFloat(this.bar?.style.width) || 0) / 100; if (!calm) this.turn += dt * (this.done ? 0.8 : 0.45 + this.k * 3); if (this.said > 0 && (this.said -= dt) <= 0) this.note.textContent = ''; if (this.done) this.done.t += dt; const f = Math.floor(t * 24); if (f === this.frame || (calm && this.drawn && !this.k)) return; this.frame = f; if (this.step === 'choose') this._small(calm ? 0 : t); else this._field(calm ? 0 : t); this.drawn = true;
   }
-  get near() { return this.over || (this.grid.root.contains(document.activeElement) ? this.it : null); }          // what the hand is on
   _field(t) {
-    const P = this.P.clear(), { S, mw, mh, table: T } = this, cx = mw >> 1, ox = cx - (S >> 1), can = this.can || !!this.done, it = this.done ? null : this.near, lit = this.slots.map((s) => !!it && fits(s, it) && this.picks[s.id] !== it), glow = this.R.find(Boolean)?.[3] || COLD, hot = this.done ? Math.exp(-this.done.t * 3) : 0; plate(P, cx, mh - 10, S * 0.36, can ? glow : COLD, can ? 1 : 0.5, t);
-    if (can) { const R = S * (0.5 + hot * 0.3), k = 0.3 + 0.08 * Math.sin(t * 2) + this.k * 0.2 + hot, c = hot > 0.1 ? mixed(glow, [255, 255, 255], hot) : glow; for (let y = 0; y < mh; y++) for (let x = Math.max(0, Math.floor(cx - R)); x < Math.min(mw, cx + R); x++) { const d = Math.hypot(x - cx, y - S / 2) / R; if (d < 1 && (1 - d) * (1 - d) * k * 1.5 > bayer(x & 63, y & 63)) P.set(x, y, c, 0.5); } }
-    T.cast(this.form, yawOf(this.plan, this.turn), LEAN[this.plan] || 0); if (!this.done) this.slots.forEach((s, i) => this._lead(P, i, ox, t, lit[i])); T.draw(P, ox, 0, { R: this.R, lit, solid: this.k, whole: can, t, a: smooth(0, 1, this.born), calm: this.ui.calm }); if (!this.done && !this.k) this.slots.forEach((s, i) => this._dot(P, i, ox));
-    if (this.k > 0 && !this.done) for (const s of [-1, 1]) { const y = Math.round(S / 2 + s * (1 - this.k) * S / 2), w = Math.round(S * 0.42); for (let x = -w; x < w; x++) if (1.2 - Math.abs(x) / w > bayer((cx + x) & 63, y & 63)) P.set(cx + x, y, [250, 252, 246], 0.85); } P.into(this.cv);
+    const P = this.P.clear(), { S, mw, mh, table: T } = this, cx = mw >> 1, ox = cx - (S >> 1), whole = !!this.done || this.slots.every((s) => this.picks[s.id]), glow = this.R.find(Boolean)?.[3] || COLD, hot = this.done ? Math.exp(-this.done.t * 3) : 0, lit = this.slots.map((_, i) => this.step === 'part' && i === this.i); plate(P, cx, mh - 9, S * 0.36, whole ? glow : COLD, whole ? 1 : 0.5, t);
+    if (whole) { const R = S * (0.5 + hot * 0.3), k = 0.3 + 0.08 * Math.sin(t * 2) + this.k * 0.2 + hot; for (let y = 0; y < mh; y++) for (let x = Math.max(0, Math.floor(cx - R)); x < Math.min(mw, cx + R); x++) { const d = Math.hypot(x - cx, y - S / 2) / R; if (d < 1 && (1 - d) * (1 - d) * k * 1.5 > bayer(x & 63, y & 63)) P.set(x, y, glow, 0.5); } }
+    T.cast(this.form, yawOf(this.plan, this.turn), LEAN[this.plan] || 0); T.draw(P, ox, 0, { R: this.R, lit, solid: this.k, whole: this.step === 'review' && whole, t, calm: this.ui.calm }); P.into(this.cv);
   }
-  // a thread of light from the place to the part it is
-  _lead(P, i, ox, t, lit) {
-    const b = this.pb[i], m = this.table.mid[i]; if (!m?.[2]) return; const left = b._x < this.mw / 2, s = left ? 1 : -1, x0 = left ? b._x + 42 : b._x + 3, y0 = b._y + 20, x1 = ox + m[0], c = this.R[i]?.[3] || (lit ? PALE : COLD), on = !!this.R[i] || lit, knee = x0 + s * 8, n = Math.max(1, Math.round(Math.abs(x1 - knee))); for (let q = 0; q < 8; q++) P.set(x0 + s * q, y0, c, 0.8);
-    for (let q = 0; q <= n; q++) { const run = on && ((q - t * 14) % 12 + 12) % 12 < 3; if (on || q % 3 === 0) P.set(knee + (x1 - knee) * q / n, y0 + (m[1] - y0) * q / n, run ? PALE : c, run ? 0.9 : 0.55); }
-  }
-  _dot(P, i, ox) { const m = this.table.mid[i]; if (!m?.[2]) return; const x = Math.round(ox + m[0]), y = Math.round(m[1]), c = this.R[i] ? PALE : COLD; for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) { const e = Math.max(Math.abs(p), Math.abs(q)); P.set(x + p, y + q, e === 1 ? c : VOID, e === 2 ? 0.7 : 1); } }
-  _places(t) {
-    if (this.done) return; const it = this.near, blink = Math.floor(t * 6) % 2 === 0; this.slots.forEach((s, i) => {
-      const b = this.pb[i], P = b._P.clear(), x = this.picks[s.id], R = this.R[i], ok = !!it && fits(s, it), c = R ? R[3] : ok ? PALE : COLD, fl = this.flash?.[0] === i ? 1 - this.flash[1] : 0, full = this.f[i].full;
-      for (let y = -19; y <= 19; y++) for (let q = -19; q <= 19; q++) { const r = Math.hypot(q, y); if (r > 18.6) continue; if (r > 17.4) { const a = Math.atan2(y, q) / TAU + 0.5; if (full || (ok && !x ? Math.floor(a * 12 + t) : Math.floor(a * 24 + (x || this.ui.calm ? 0 : t * 0.8))) % 2 === 0) P.set(23 + q, 20 + y, fl ? mixed(c, [255, 255, 255], fl) : c, full ? 1 : 0.85); } else P.set(23 + q, 20 + y, R && (1 - r / 18) * 0.34 + fl * 0.6 > bayer(q + 32, y + 32) ? R[1] : [10, 12, 17], 0.92); }
-      const w = s.n * 5 - 1, N = s.any ? [[anyOf(x || it, t), 0]] : Object.entries(s.needs), two = N.length > 1, own = x || it, p = own ? propsOf(own) : null; drawPips(P, 23 - (w >> 1), 42, s.n, this.f[i].have, c, { k: 4, miss: x && !full ? mixed(COLD, [255, 184, 119], 0.5 + 0.5 * Math.sin(t * 4)) : COLD });
-      N.forEach(([k, v], j) => { const h = p ? p[k] : 0, bad = !x && !!it && h < v, sx = two ? 23 - N.length * 11 + j * 22 : 7, miss = (bad || this.no > 0) && blink ? RED : COLD; drawProp(P, k, sx, two ? 53 : 50, undefined, { k: two ? 1 : 2 }); drawLines(P, sx + (two ? 11 : 21), two ? 61 : 68, { need: v, have: h, c: x ? R[3] : ok ? PALE : [150, 156, 166], k: two ? 1 : 3, w: two ? 5 : 10, miss }); }); P.into(b._cv);
-    });
-  }
+  // the one under the hand turns, the others wait
   _small(t) {
-    if (this.done) return; for (const b of this.fb) { const p = b._plan, picks = this.all[p], f = this.fill(p), S = PLANS[p].slots, can = f.every((q) => q.full), P = b._P.clear(), n = this.small.n, h = P.w / 2, fresh = this.fresh.has(p); if (can) { const c = inkOf(picks[S[0].id])[2]; for (let y = 0; y < P.h; y++) for (let x = 0; x < P.w; x++) if ((1 - Math.hypot(x - h, y - h) / h) * 0.55 > bayer(x, y)) P.set(x, y, c, 0.6); } if (fresh) { const q = (t * 0.7) % 1; P.circle(h, h, 4 + q * (h - 5), [255, 184, 119], 1 - q * 0.7); }
-      this.small.cast(formOf(this.model, p, picks, this.craft.gear[p]?.stats), yawOf(p, t * 0.5 + 0.5), LEAN[p] || 0, 0.98); this.small.draw(P, (P.w - n) >> 1, (P.h - n) >> 1, { R: S.map((s, i) => (f[i].have ? inkOf(picks[s.id]) : null)), whole: can, calm: true, plain: true, a: p === this.plan || can || fresh ? 1 : 0.75 }); P.into(b._cv); }
+    const a = document.activeElement; for (const b of this.cards || []) { const on = b === a; if (this.drawn && !on) continue; const p = b._plan, s = this.shape(p), P = b._P.clear(), n = this.small.n, picks = Object.fromEntries(s.slots.map((q) => [q.slot, q.best])); this.small.cast(formOf(this.model, p, picks, this.craft.gear[p]?.stats), yawOf(p, on ? t * 0.7 + 0.5 : 0.7), LEAN[p] || 0, 0.98); this.small.draw(P, 1, 1, { R: s.slots.map((q) => (q.have ? inkOf(q.best) : null)), whole: s.ready, calm: true, plain: true }); P.into(b._cv); }
   }
 }
