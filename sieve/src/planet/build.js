@@ -119,6 +119,7 @@ export class Builder {
   }
   // toward the end of where they can live, high up and at the poles, trees are low and few, less so where the white is wide
   _hard(s, o, x, y, z) { const L = this.world.land; return L.edges ? Math.max(0.36, (1 - 0.6 * S(0.5, 1, o.high / s.niche.high[1])) * (L.cap === undefined ? 1 : 1 - (L.cap < 0.86 ? 0.34 : 0.55) * S(0.25, 0.75, this.T.cap(x, y, z)))) : 1; }
+  // niche.stand: not strewn, but where the landform of the type says (own.js, T.mine.stand)
   // niche.own [lo, hi]: only where the landform of the type has set T.mark between these. hover [lo, hi]: so many meters over the ground. way: all turned with the wind, give or take so many radians
   // plants of one class standing on one node: for each species a Float32Array of 8 per plant: x y z (from the node's centre) scale, yaw tint hash slot
   scatter(face, level, ix, iy, species) {
@@ -126,7 +127,7 @@ export class Builder {
     dirOf(face, (ix + 0.5) / n * 2 - 1, (iy + 0.5) / n * 2 - 1, d); const a0 = T.sample(d[0], d[1], d[2]).alt; for (let i = 0; i < 3; i++) C[i] = d[i] * (R + a0);
     const seed = hash4(this.world.seed, face * 32 + level, ix, iy), lay = species.some((s) => s.niche.at) ? this._lay(face, n, ix, iy) : null;
     species.forEach((s) => {
-      const h0 = hash2(seed, s.id), N = s.niche; const geo = N.geo && (this.world.kind === 'land' || this.world.kind === 'dark') ? N.geo : null; let want = s.per * ha * (geo ? geo[1] : 1); let count = Math.floor(want) + (unit(h0) < want % 1 ? 1 : 0); count = Math.min(count, 900); if (N.at) { out.push(this._edge(face, n, ix, iy, s, h0, count, C, lay)); return; } const buf = new Float32Array(count * 8); let m = 0;
+      const h0 = hash2(seed, s.id), N = s.niche; if (N.stand) { out.push(T.mine.stand(N.stand, face, n, ix, iy, C)); return; } const geo = N.geo && (this.world.kind === 'land' || this.world.kind === 'dark') ? N.geo : null; let want = s.per * ha * (geo ? geo[1] : 1); let count = Math.floor(want) + (unit(h0) < want % 1 ? 1 : 0); count = Math.min(count, 900); if (N.at) { out.push(this._edge(face, n, ix, iy, s, h0, count, C, lay)); return; } const buf = new Float32Array(count * 8); let m = 0;
       for (let i = 0; i < count; i++) {
         const h = hash2(h0, i + 1), hb = hash2(h, 77), u = ((ix + unit(h)) / n) * 2 - 1, v = ((iy + unit(hb)) / n) * 2 - 1; dirOf(face, u, v, d); const o = T.sample(d[0], d[1], d[2]), alt = o.alt, above = sea === null ? 50 : alt - sea;
         if (N.under ? above > -0.8 - s.size * 0.7 || above < -(N.deep || 26) : N.shore ? above < -0.7 || above > 1.6 : above < (N.wade ? -N.wade : 0.7)) continue; if (N.own && (T.mark < N.own[0] || T.mark > N.own[1])) continue;

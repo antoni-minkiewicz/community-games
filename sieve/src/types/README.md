@@ -21,6 +21,7 @@ Names in `relics` are shared by all types: begin them with something of your own
 Must set `world.land.own = { kind: '<id>', ... }`; put into it every number your `own.js` needs. Only plain data: it travels to the workers.
 `kind` stays `'land'`; never touch `n sun seed name chord nature essence gen family type radius`.
 Helpers in `kit.js`: `drop(w, 'shape', 'great', 'edges', 'cap', 'sheet')`, `dry(w)` no sea, `dead(w)` life 0, `paint(w, { g0: '#..', ... }, k)` colours, with a share k of what the world had, `skin(w, shows)` a ground of its own.
+In `land.own` two more may stand: `hides: ['plated', ...]` the only hides beasts have here, `beasts` 0..1 how often one meets any.
 
 | Knob | What it does |
 |---|---|
@@ -38,6 +39,7 @@ Helpers in `kit.js`: `drop(w, 'shape', 'great', 'edges', 'cap', 'sheet')`, `dry(
 Called in `sample()` after the great shape, before great places, fine relief and beaches. `x y z` are meters from the middle of the world (`x / T.R` is the direction).
 It gets the height so far and gives the new one. May set, for this point only (all three are 0 before): `T.flat` 0..1 takes away the fine unevenness, `T.sand` 0..1 is loose ground, `T.mark` 0..1 is yours.
 `T.mark` goes three ways: to the skin as `mark`, to the scatter rule `own`, and to the globe and the map as the share of `pal.g2`.
+If `T.mine.show` is set, the globe and the map draw that instead of `T.mark`. If `T.mine` has `lone(dir, m, seed, kind) -> direction or null`, veins and strange trees stand only where it says (`ruins/finds.js`).
 At hand: `T.N T.M` noise (`n(x,y,z)` -1..1, `fbm(x,y,z,len,oct,cut)`, `ridge`, `cell(x,y,z,T.c)`), `T.R`, `T.land`, `T.world`, `T.sea`, `T.o.mount` how much range is here, `T.gx gy gz` the grain axis, `T.mine` what `ready(T)` gave.
 `ready(T)` runs once per world: work out constants and make arrays there. `own` allocates nothing, calls nothing random, and stays under 0.5 microseconds (`sample` under 3.2 in all).
 `cut`: shapes shorter than this many meters must fade out (the mesh is that coarse). The same point with the same cut gives the same height in every worker.
@@ -52,13 +54,14 @@ Without a `skin.js` but with `skin(w)`, T.mark colours only the globe and the ma
 Begin with `const out = kit.base()`: stone, crystal, loose stone, ore, and life behind the veils, which every type keeps. Then add your own. At most three kinds of relic.
 `kit.spec(role, nature, o)` and `kit.beast(role, nature, o)` are those of `essence/ecology.js`. `kit.nat` the three natures, `kit.GEO` where stone lies.
 `kit.relic(name, nature, { size: [a, b], per, slope, patch, scale, large, role, take, hover: [lo, hi], own: [lo, hi], way })`: `per` on a hectare, `hover` meters over the ground, `own` only where `T.mark` lies between, `way` all turned with the wind give or take so many radians, `large` one sees it from 2,600 m and cannot walk through, `role: 'tree'` counts as wood.
+`stand: '<name>'` instead of `per`: not strewn, but exactly where `T.mine.stand('<name>', face, n, ix, iy, centre)` puts them (8 numbers each, as `scatter()` in `planet/build.js`).
 Names come from the order of the calls: **what has shipped keeps its place, new things go last.** Draw from `new Rng(world.seed, '<id>')`.
 
 ## relics.js
 `lods`: three `Mesher` builds, coarser each time, 1,200 / 300 / 60 triangles, foot at y = 0, height `spec.size`. `radius` is what one bumps into. The rest (`reach hollow doubleSide wrap feet`) as in `life/minerals.js`. How near turns into far is done for you.
 
 ## sky.js
-Gets what `skyOf` chose (its first lines say what there is) and may change any of it, once per world. `base.sound = { beds: [{ noise: 'brown', hz: 90, q: 3, gain: 0.2, wind: 0, sway: 0.3, when: null }] }`: three at most, `wind` how much of it needs wind, `sway` how far it follows the gusts, `when` `'day'` or `'night'`.
+Gets what `skyOf` chose (its first lines say what there is) and may change any of it, once per world. `base.sound = { beds: [{ noise: 'brown', hz: 90, q: 3, gain: 0.2, wind: 0, sway: 0.3, when: null }] }`: three at most, `wind` how much of it needs wind, `sway` how far it follows the gusts, `when` `'day'` or `'night'`. `base.sound.tick(rack, seeker, now)`, if there, runs each frame out of doors while there are beds.
 
 ## Example: stripes that lie across a plain, with a stone on some of them
 ```js

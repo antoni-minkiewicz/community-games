@@ -70,7 +70,7 @@ export class Outside {
   // the sky changed. Rain is announced by a few drops that came before the others
   turned(sky, now = this.R.ctx.currentTime) { if (sky === this.sky) return; const was = this.sky; this.sky = sky; if (was === undefined || (sky !== 'rain' && sky !== 'storm') || was === 'rain' || was === 'storm') return; for (let i = 0; i < 11; i++) this.drops.push(now + 0.2 + 7 * Math.pow(this.r.next(), 0.6)); }
   tick(now, s) {
-    const r = this.r; if (s.weather.sky !== this.sky) this.turned(s.weather.sky, now);
+    const r = this.r; if (s.weather.sky !== this.sky) this.turned(s.weather.sky, now); if (this.own.length && !s.high) skyOf(s.world).sound.tick?.(this.R, s, now);
     if (this.drops.length) this.drops = this.drops.filter((t) => { if (t > now + 0.4) return true; if (s.falling === 'rain' && !s.high) { const ins = s.player.indoor > 0.5; this.R.shot(ins ? 'tap' : 'drip', { gain: r.range(0.03, 0.09), rate: r.range(0.75, 1.3), pan: r.range(-0.9, 0.9), lp: ins ? 1100 : 2600, when: t, dest: ins ? this.R.here : this.R.out, far: 0.1, weight: 0.6 }, ins ? 4 : 6); } return false; });
     if (this.lap > 0.02) { if (!(this.lapAt > now - 1)) this.lapAt = now + 0.1; while (this.lapAt < now + 0.45) { this.R.shot('lap', { gain: 0.2 * this.lap * r.range(0.35, 1), rate: r.range(0.78, 1.12), pan: r.range(-0.75, 0.75), dest: this.R.out, far: 0.08, lp: 2400, when: this.lapAt, weight: 0.6 }, 9); this.lapAt += r.range(0.45, 2.1); } }
     if (this.sea > 0.015 && now + 0.5 > this.waveAt) { this._wave(now + 0.05, this.sea); this.waveAt = now + r.range(3.6, 6.8) * (1.2 - 0.3 * s.weather.wind); }

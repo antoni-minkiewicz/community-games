@@ -124,7 +124,7 @@ export class Terrain {
       v = Math.max(v, s); } return Math.min(1, v);
   }
   // how much the colour of the other ground covers here, as the globe and the map draw it
-  shows(dx, dy, dz) { const k = this.land.skin.kind; return k === OWN ? this.mark * (this.land.skin.shows ?? 0.8) : k === 8 ? this._rays(dx, dy, dz) * SHOWS[8] : S(0.42, 0.58, this.skin(dx, dy, dz)) * SHOWS[k]; }
+  shows(dx, dy, dz) { const k = this.land.skin.kind; return k === OWN ? (this.mine?.show ?? this.mark) * (this.land.skin.shows ?? 0.8) : k === 8 ? this._rays(dx, dy, dz) * SHOWS[8] : S(0.42, 0.58, this.skin(dx, dy, dz)) * SHOWS[k]; }
   sample(dx, dy, dz, cut = 0) {
     const R = this.R, L = this.land, N = this.N, M = this.M, o = this.o, x = dx * R, y = dy * R, z = dz * R, w = o.w; o.vein = 0; o.mount = 0;
     if (this.kind === 'moon') { this.flat = 0; let h = N.fbm(x, y, z, L.continent * 0.6, 4, cut) * 260 * L.relief + this._craters(x, y, z, cut); if (L.scar) h = this._scar(h, dx, dy, dz, x, y, z, cut); if (cut < 80) h += N.fbm(x, y, z, 130, 4, cut) * 7 * L.rough * (1 - 0.8 * this.flat); o.alt = h; o.moist = 0; o.high = S(-300, 400, h); o.veg = 0; o.patch = M.n(x / 420, y / 420, z / 420) * 0.5 + 0.5; for (let i = 0; i < 8; i++) w[i] = 0; return o; }

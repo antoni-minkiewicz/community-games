@@ -71,7 +71,7 @@ export class Planet {
   }
   // one material for each size of piece: the same program and the same uniforms but for where it melts into the next size
   _mat(l) {
-    const M = this.mats || (this.mats = []); if (!M.length) for (let i = this.maxLevel; i >= 0; i--) { M[i] = new THREE.ShaderMaterial({ name: 'ground', vertexShader: this.mat.vertexShader, fragmentShader: this.mat.fragmentShader, uniforms: { ...this.mat.uniforms, uMorph: { value: new THREE.Vector2(1e9, 2e9) } } }); }
+    const M = this.mats || (this.mats = []); if (!M.length) for (let i = this.maxLevel; i >= 0; i--) { M[i] = new THREE.ShaderMaterial({ name: 'ground', defines: { ...this.mat.defines }, vertexShader: this.mat.vertexShader, fragmentShader: this.mat.fragmentShader, uniforms: { ...this.mat.uniforms, uMorph: { value: new THREE.Vector2(1e9, 2e9) } } }); }
     return M[l];
   }
   _melt() { if (this.K === this._mk || !this.mats) return; this._mk = this.K; for (let l = 1; l < this.mats.length; l++) { const par = this.K * this.face / 2 ** l * 2; this.mats[l].uniforms.uMorph.value.set(par * 0.62, par * 0.94); } }

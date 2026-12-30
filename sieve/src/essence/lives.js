@@ -10,7 +10,7 @@ export function kitOf(w, { spec, beast, at, nat, veils, GEO, r }) {
   const [t0, t1 = t0, t2 = t1] = nat, all = { wet: [0, 2], high: [0, 2] };
   // a thing of src/types/<id>/relics.js. o as for spec, and besides: hover [lo, hi] m over the ground, own [lo, hi] only where T.mark is between these, way: all turned one way,
   // give or take so many radians. large: seen from far (over 14 m), and one cannot walk through it. role: 'stone' is cut as stone, 'tree' as wood
-  const relic = (name, tone, { role = 'stone', large = false, per = 1, hover, own, way, ...o } = {}) => { const s = spec(role, tone, { ...all, slope: 0.6, take: false, glows: 0, great: large, ...o }); s.relic = name; s.per = per; if (hover) s.niche.hover = hover; if (own) s.niche.own = own; if (way !== undefined) s.niche.way = way; return s; };
+  const relic = (name, tone, { role = 'stone', large = false, per = 1, hover, own, way, stand, ...o } = {}) => { const s = spec(role, tone, { ...all, slope: 0.6, take: false, glows: 0, great: large, ...o }); s.relic = name; s.per = per; if (hover) s.niche.hover = hover; if (own) s.niche.own = own; if (stand) s.niche.stand = stand; if (way !== undefined) s.niche.way = way; return s; };
   return { spec, beast, at, relic, r, nat: [t0, t1, t2], veils, GEO,
     // stone, crystal, loose stone and ore as on every world, and the life behind the veils, which only a changed player sees. Every type begins with this
     base() {
