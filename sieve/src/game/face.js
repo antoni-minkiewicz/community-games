@@ -3,7 +3,8 @@
 import { DEEP } from '../craft/finds.js';
 import { cavernAll } from '../caves/species.js';
 import { remaindersOf } from '../ruins/remainders.js';
-import { kept, keep } from '../core/keep.js';
+import { kept, keep, TEST } from '../core/keep.js';
+import { TestFlight, testLink, realLink } from './testflight.js';
 import * as THREE from '../three.js';
 import * as Num from '../core/numbers.js';
 import { sub, len, norm, clamp } from '../core/math.js';
@@ -66,10 +67,10 @@ export class Face {
     UI.source('worlds', () => g.atlas.page()); UI.source('life', () => ({ species: this.species().filter((s) => !g.early || alive(s.spec)) })); if (this.late) UI.source('words', () => ({ remainders: (g.read || []).slice().reverse(), letter: this.letter() })); if (this.late) UI.source('elsewhere', () => ({ echoes: g.echoes.slice().reverse() }));
     UI.source('terminal', () => ({ aboard: g.crew ? g.crew.aboard.map((x) => x.token) : [], out: g.crew?.companion?.token ?? null, wallet: g.wallet || null, onInvite: (t) => { g.crew?.invite(t); g.ledger.add({ type: 'invite', token: t }); g.bus.emit('invite', { token: t }); g.save(); }, onDismiss: (t) => { g.crew?.dismiss(t); g.ledger.add({ type: 'dismiss', token: t }); g.bus.emit('dismiss', { token: t }); g.save(); }, onWalk: (t) => { if (g.crew) g.crew.walkWith ? g.crew.walkWith(t) : (g.crew.companion = g.crew.aboard.find((x) => x.token === t) || null); } }));
     if (g.guild?.can) this.guildPage(); UI.source('arsenal', () => this.arsenal()); UI.source('keeps', () => g.hunt?.page() || { kept: [], here: null });
-    UI.source('pause', () => ({ page: 'goals', from: null, goals: g.goals.page(), onResume: () => UI.close(), onLeave: () => { g.save(); location.reload(); }, onWipe: () => { Save.wipe(); g.saved = null; g.started = false; location.reload(); } }));
+    UI.source('pause', () => ({ page: g.test ? 'test' : 'goals', from: null, goals: g.goals.page(), test: g.test, onResume: () => UI.close(), onLeave: () => { g.save(); if (TEST) location.href = realLink(); else location.reload(); }, onWipe: () => { Save.wipe(); g.saved = null; g.started = false; location.reload(); } }));
   }
   boot() {
-    const g = this.g, UI = g.ui; if (!UI) { g.start(); return; } UI.open('boot', { going: !!g.saved, ready: true, onBegin: () => { UI.close(); g.start(); this.begin(); }, onAgain: () => { Save.wipe(); g.saved = null; location.reload(); } });
+    const g = this.g, UI = g.ui; if (!UI) { g.start(); return; } if (TEST) { g.test = new TestFlight(g); UI.open('boot', { going: true, only: 'Choose a planet', back: () => { location.href = realLink(); }, line: 'Test flight', ready: true, onBegin: () => { UI.close(); g.started = true; g.saved ||= {}; g.start(); this.begin(); UI.open('pause'); } }); return; } UI.open('boot', { onTest: () => { location.href = testLink(); }, going: !!g.saved, ready: true, onBegin: () => { UI.close(); g.start(); this.begin(); }, onAgain: () => { Save.wipe(); g.saved = null; location.reload(); } });
   }
   begin() { const g = this.g, b = g.pending; if (b) this.later = [1.6, () => { g.pending = null; g.acts.drink(b); }]; g.input.wantLock = !g.ui?.touchscreen; g.input.lock(); g.bus.on('ui-close', () => { if (!g.charting) g.input.lock(); }); if (g.sys) this.arrived(g.sys); }
   actions(it) { const g = this.g, a = []; if (g.early) { a.push({ id: 'drop', label: 'Drop', hold: true }); return a; } if (it.kind !== 'water' && it.kind !== 'note' && it.kind !== 'fish') a.push({ id: 'plant', label: g.mode === 'foot' && !g.walker.inside ? 'plant here' : 'plant aboard' }); if (it.kind !== 'water') a.push({ id: 'hook', label: 'put on the hook' }); if (g.shelf.length < 12 || g.shelf.includes(it.uid)) a.push({ id: 'shelf', label: 'keep on the shelf' }); a.push({ id: 'drop', label: 'let it go', hold: true }); return a; }

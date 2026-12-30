@@ -17,8 +17,9 @@ export class Boot {
   say(t) { this.load.textContent = t; centre(this.load, this.ui.W / 2); }
   ready() {
     if (this.ok) return; this.ok = true; this.root.classList.remove('wait'); const m = clear(this.menu), d = this.d, go = (f) => { this.ui.pick(); f?.(); };
-    if (d.going) { button(m, 'big', 'Continue', () => go(() => d.onBegin?.(false))).setAttribute('data-first', ''); if (d.onAgain) holdButton(m, 'big', 'New game (hold)', 2, () => go(d.onAgain), this.ui.bus); } else button(m, 'big', 'Start', () => go(() => d.onBegin?.(true))).setAttribute('data-first', '');
+    if (d.only) { button(m, 'big', d.only, () => go(() => d.onBegin?.(false))).setAttribute('data-first', ''); button(m, 'big', 'Leave the test flight', () => go(d.back)); } else if (d.going) { button(m, 'big', 'Continue', () => go(() => d.onBegin?.(false))).setAttribute('data-first', ''); if (d.onAgain) holdButton(m, 'big', 'New game (hold)', 2, () => go(d.onAgain), this.ui.bus); } else button(m, 'big', 'Start', () => go(() => d.onBegin?.(true))).setAttribute('data-first', '');
     button(m, 'big', 'Settings', () => go(() => { d.seen = 9; this.ui.open('pause', { from: 'boot', page: 'settings', onResume: () => this.ui.open('boot', d) }); })); button(m, 'big', 'Credits', () => go(() => { d.seen = 9; this.ui.open('pause', { from: 'boot', page: 'credits', onResume: () => this.ui.open('boot', d) }); }));
+    if (d.onTest) button(m, 'big', 'Test flight', () => go(d.onTest));
     if (!this.ui.win || this.ui.win === this) m.querySelector('button').focus({ preventScroll: true });
   }
   keep() { return this.t; }
