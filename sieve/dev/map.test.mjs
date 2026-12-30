@@ -9,7 +9,7 @@ import { faceOf } from '../src/planet/cube.js';
 import { drawMap } from '../src/planet/mapper.js';
 import { Ink } from '../src/planet/ink.js';
 import { northOn } from '../src/ui/map-draw.js';
-import { move, place, north } from '../src/ui/map.js';
+import { move, place, north, nextOf } from '../src/ui/map.js';
 import { norm, dot } from '../src/core/math.js';
 import { START } from '../src/game/home-sun.js';
 N.build(); const w = makeSystem(START).bodies.find((b) => b.world.kind === 'land').world, eco = ecologyOf(w), M = eco.minerals.filter((s) => s.niche.geo && s.veil < 0), B = new Builder(w, eco), T = B.T, R = w.radius;
@@ -31,5 +31,8 @@ N.build(); const w = makeSystem(START).bodies.find((b) => b.world.kind === 'land
   const lum = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b; let seen = 0; for (let p = 1009, i = 0; i < 24; i++) {
     p = N.nextPrime(p); const W = makeSystem(p).bodies.find((b) => b.world.kind === 'land')?.world; if (!W) continue; const I = new Ink(W); assert(lum(...I.high.map(Math.sqrt)) - lum(...I.rock.map(Math.sqrt)) > 0.12, `${W.name}: ranges stand out`); if (W.land.sea === null) continue; seen++; for (const s of [I.deep, I.shelf]) assert(lum(...I.low.map(Math.sqrt)) - lum(...s.map(Math.sqrt)) > 0.07, `${W.name}: the sea is darker than the land`); assert(lum(...I.low.map(Math.sqrt)) - lum(...I.deep.map(Math.sqrt)) > 0.2, W.name);
   } assert(seen > 5); let c = norm([0.3, 0.2, 0.9]), n = north(c); for (let i = 0; i < 40; i++) { [c, n] = move(c, n, 900, 300, R); const a = northOn(c, n), [x, y] = place(norm(north(c).map((v, k) => c[k] + v * 0.01)), c, n, R); assert(Math.abs(Math.atan2(x, y) - a) < 0.02, `${a}`); }
+}
+{ // the arrows: the nearest nearly straight that way, else whatever lies on that side, else nothing; and never the place one is at
+  const L = [[0, 0, 'here'], [10, 1, 'near'], [30, 0, 'far'], [2, 9, 'up'], [-4, -20, 'down']]; assert.equal(nextOf(L, 1, 0), 'near'); assert.equal(nextOf(L, 0, 1), 'up'); assert.equal(nextOf(L, 0, -1), 'down'); assert.equal(nextOf(L, -1, 0), 'down', 'nothing straight to the left, but one on that side'); assert.equal(nextOf([[5, 0, 'a']], -1, 0), null); assert.equal(nextOf([[0, 0, 'here']], 1, 0), null);
 }
 console.log('ok');

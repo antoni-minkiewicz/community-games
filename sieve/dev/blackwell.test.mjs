@@ -12,6 +12,7 @@ import { typeOf, takes, TYPE } from '../src/craft/types.js';
 import { PLANS } from '../src/craft/plans.js';
 import { buildRelic } from '../src/life/relics.js';
 import { cavesNear, realOf } from '../src/caves/plan.js';
+import { spotOf, groveOf } from '../src/ruins/finds.js';
 Num.build(); const ok = (s) => console.log('ok ', s); GEN.now = GEN.home = 1;
 const H = Num.place(213799), W = []; for (const s of Num.sunsNear(...H, 60, 3000).map((s) => [Math.hypot(...Num.place(s.n).map((v, i) => v - H[i])), s.n]).sort((a, b) => a[0] - b[0])) { const p = planetOf(s[1]); if (p?.type === 'blackwell' && W.push(makeWorld(p.n, s[1])) === 4) break; } assert.equal(W.length, 4);
 const Ts = W.map((w) => new Terrain(w)), r = new Rng(77), dirIn = (a = 0.8) => { const y = r.range(-a, a), f = r.range(0, 6.2832), l = Math.sqrt(1 - y * y); return [l * Math.sin(f), y, l * Math.cos(f)]; };
@@ -42,6 +43,9 @@ const frame = (u) => { const l = Math.hypot(u[2], u[0]), E = [u[2] / l, 0, -u[0]
     const R = [...all.minerals, ...all.flora].filter((x) => x.relic); assert.deepEqual(R.filter((x) => x.great).map((x) => x.relic), ['bwRibs', 'bwSpine', 'bwSkull']); for (const x of R) { const m = buildRelic(x, w), t = m.lods.map((g) => g.index.count / 3); assert(t[0] <= 1200 && t[1] <= 300 && t[2] <= 60, `${x.relic} ${t}`); for (const g of m.lods) for (const v of g.attributes.position.array) assert(Number.isFinite(v)); }
     assert(all.flora.some((x) => x.role === 'shrub' && x.take)); assert(all.fauna.some((b) => b.night));
   } assert.equal(ecologyOf(makeWorld(1000, Num.sunOf(1000), { gen: 0 })).minerals.some((s) => s.fuel), false); ok('residue: fuelOf and ecologyOf agree, by hand, nothing takes it; three kinds of bones within their triangles');
+}
+{ // veins and strange trees find their places: finds.js takes T.mine.lone for a function that says where, and nothing here may bear that name and be something else
+  let veins = 0; for (const T of Ts) { assert(T.mine.lone === undefined || typeof T.mine.lone === 'function'); for (let i = 0; i < 12; i++) { const v = { id: `t${i}`, dir: dirIn(0.9), seed: i + 1 }; if (spotOf(T, v)) veins++; groveOf(T, { ...v, id: `g${i}` }); } } assert(veins > 0, 'no vein at all'); ok(`finds: ${veins} veins`);
 }
 { // steep enough for ways in, near enough: from half of all places a real cave within 350 m, and never more than 600 m to ground a cave could open in
   let have = 0, n = 0, far = 0; for (let i = 0; i < 80; i++) { const T = Ts[i % 4], w = T.world, u = dirIn(0.9); n++; if (cavesNear(w, u, 350).some((c) => realOf(c.site || c, T))) have++; const [E, N] = frame(u); let hit = false; for (let d = 0; d <= 600 && !hit; d += 40) for (let a = 0; a < 12 && !hit; a++) { const f = a * 0.5236 + d, e = Math.cos(f) * d, m = Math.sin(f) * d, h = T.alt(step(T, u, E, N, e, m)), g = Math.hypot(T.alt(step(T, u, E, N, e + 6, m)) - h, T.alt(step(T, u, E, N, e, m + 6)) - h) / 6; if (g > 0.1 && g < 0.8) hit = true; } if (!hit) far++; }

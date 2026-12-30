@@ -19,7 +19,7 @@
 //          over: { p, body, x, y } what is under the pointer,  depth: 0 1 2,  sys: the sun whose system one is in or 0,  k u: how far into it, 0..1,
 //          faint: seconds since one asked for ground that is not known,  ground: true once when one goes on into the ground of a known world }
 //        p = 0 when nothing is chosen or under the pointer. With pointer null the sun nearest the middle is taken.
-//   chart.choose(p, body)   go to it, at the depth one is at;  chart.go(1 | -1): to the next stop, in or out;  chart.next(dx, dy): choose the next thing that way
+//   chart.choose(p, body)   go to it, at the depth one is at;  chart.go(1 | -1): to the next stop, in or out;  chart.next(dx, dy): choose the next thing that way, false if there is none
 //   chart.show(p, key, depth)      to any place, known by its key, at a depth;  chart.level(): straight before the wall again
 //   chart.only = f(p) or null      the suns it says no to stand back;  chart.lamp: 0..1 the globe lit evenly, its clouds thin
 //   chart.crossing(on, [x, y])     on the way to the ground: north goes up, the globe to where its map will lie (0..1 of the picture), the light even;  chart.scale(): meters across the height, in the middle
@@ -169,11 +169,13 @@ export class Chart {
     const least = S.body ? L[2] * CLOSEST / 3.2 : L[1] ? L[1] * 0.35 : ZOOM[0]; if (d < 0 && a <= Math.log(least) + 0.02 && S.body && Math.abs(this.vz) < 0.4) { this.deeper = (this.deeper || 0) + Math.abs(notch) + (hold ? dt * 3 : 0); if (this.deeper > 1) { this.deeper = 0; this._deeper(); } } else this.deeper = 0;
     this.Zt = clamp(Math.exp(b), least, ZOOM[1]);
   }
-  // the next thing in a direction of the picture: a world, a near star, or among the suns the next one worth it
+  // the next thing in a direction of the picture: a world, and only where there is none a near star; or among the suns the next one worth it. Nothing
+  // straight that way: whatever lies at all on that side. Near a sun it then goes on round its worlds, so that each can be reached
   next(dx, dy) {
-    const o = this.out, x0 = this.sel.body || this.sel.p ? o.x : 0.5, y0 = this.sel.body || this.sel.p ? o.y : 0.5, as = this.cam.aspect; let best = null, bd = 1e9; const one = (p, body, a) => { if (!a || (p === this.sel.p && body === this.sel.body)) return; const x = (a[0] - x0) * as, y = a[1] - y0, l = Math.hypot(x, y), c = (x * dx + y * dy) / (l || 1); if (c < 0.5 || l < 0.004) return; if (!body && this.only && !this.only(p)) return; const d = l * (2.2 - c * 1.2); if (d < bd) { bd = d; best = [p, body]; } };
-    if (this.depth) { for (const { body } of this.dive.shown) one(this.dive.p, body, this.place(body)); if (this.depth === 1) for (const x of this.dive.near5) one(x.p, null, this.spot(x.at)); } else { const L = this.field.near.list, e = [0, 0, 0]; for (let i = 0; i < this.field.near.count; i++) { for (let j = 0; j < 3; j++) e[j] = L.at[i * 3 + j]; const a = this.spot(e); if (a && a[0] > 0 && a[0] < 1 && a[1] > 0 && a[1] < 1) one(L.n[i], null, a); } }
-    if (best) this.choose(...best); return !!best;
+    const o = this.out, x0 = this.sel.body || this.sel.p ? o.x : 0.5, y0 = this.sel.body || this.sel.p ? o.y : 0.5, as = this.cam.aspect; let best = null, bd = 1e9, side = null, sd = 1e9; const one = (p, body, a, far = 1) => { if (!a || (p === this.sel.p && body === this.sel.body)) return; const x = (a[0] - x0) * as, y = a[1] - y0, l = Math.hypot(x, y), c = (x * dx + y * dy) / (l || 1); if (c < 0.05 || l < 0.004) return; if (!body && this.only && !this.only(p)) return; const d = l * (2.2 - c * 1.2) * far; if (c < 0.5) { if (d < sd) { sd = d; side = [p, body]; } } else if (d < bd) { bd = d; best = [p, body]; } };
+    if (this.depth) { for (const { body } of this.dive.shown) one(this.dive.p, body, this.place(body)); if (this.depth === 1) for (const x of this.dive.near5) one(x.p, null, this.spot(x.at), 50); } else { const L = this.field.near.list, e = [0, 0, 0]; for (let i = 0; i < this.field.near.count; i++) { for (let j = 0; j < 3; j++) e[j] = L.at[i * 3 + j]; const a = this.spot(e); if (a && a[0] > 0 && a[0] < 1 && a[1] > 0 && a[1] < 1) one(L.n[i], null, a); } }
+    if (this.depth && !best?.[1] && !side?.[1]) { const L = this.dive.shown, i = L.findIndex((x) => x.body === this.sel.body), n = L.length; if (n > 1 || (n && i < 0)) best = [this.dive.p, L[i < 0 ? 0 : (i + (dx + dy > 0 ? 1 : -1) + n) % n].body]; } else if (this.depth && !best?.[1]) best = side;
+    best ||= side; if (best) this.choose(...best); return !!best;
   }
 
   // the lie of the wall under the focus: right, up (to the tip), in (to the eye)

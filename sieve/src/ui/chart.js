@@ -3,7 +3,7 @@
 //                hover: null | { x, y (CSS pixels), name, sub } what is only under the pointer,
 //                tags: [{ kind: 'world'|'moon'|'star'|'you'|'spot', name, sub, x, y (CSS pixels, or with rim a direction from the middle), r, rim, on, tone, p, body, pin, fav, home, dim, warm }],
 //                sifts: [{ id, name, on, off }], met, onSift(id): the filters, among the suns;  foot: [{ key, pad, text, on() }]
-//                crumbs: [names of the depths one is in], depth, deep: inside a system, note: a line at the foot, onTag(tag), onDepth(i) }
+//                crumbs: the four maps from far to near (keys.js LEVELS), depth: which of them it is, deep: inside a system, note: a line at the foot, onTag(tag), onDepth(i) }
 import { el, clear, button, key } from './dom.js';
 import { TINT } from '../essence/tones.js';
 import { Panel } from './panel.js';
@@ -43,7 +43,7 @@ export class ChartLabels {
     const L = s.sifts || [], k = L.map((x) => x.id + x.name + !!x.on).join() + (s.met || ''); if (k === this.sk) return; this.sk = k; const c = clear(this.sift); for (const x of L) { const b = button(c, `pick ${x.on ? 'here' : ''} ${x.row ? 'own' : ''}`, x.name, () => { this.ui.pick(); this.ui.state.chart?.onSift?.(x.id); }); b.tabIndex = -1; if (x.off) b.disabled = true; b.setAttribute('aria-pressed', String(!!x.on)); if (x.row) c.insertBefore(el('i', 'brk'), b); const w = SHAPE[x.id]; if (w) b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 12 12" class="shape" ><path d="${w[0]}"/></svg>`); if (w) b.firstChild.style.color = toHex(w[1]); } if (s.met) el('span', 'cdim', c, s.met);
   }
   _where(s) {
-    const L = s.crumbs || [], k = L.join('|'); if (k !== this.wk) { this.wk = k; clear(this.where); L.forEach((w, i) => { if (i) el('i', '', this.where, '>'); const b = button(this.where, i === L.length - 1 ? 'now' : '', w, () => this.ui.state.chart?.onDepth?.(i)); b.tabIndex = -1; b.disabled = i === L.length - 1; }); }
+    const L = s.crumbs || [], k = `${L.join('|')}${s.depth}`; if (k !== this.wk) { this.wk = k; clear(this.where); L.forEach((w, i) => { if (i) el('i', '', this.where, '>'); const b = button(this.where, i === s.depth ? 'now' : '', w, () => this.ui.state.chart?.onDepth?.(i)); b.tabIndex = -1; b.disabled = i === s.depth; }); }
     if (s.note !== this.nk) { this.nk = s.note; if (s.note) this.note.textContent = s.note; this.note.classList.toggle('on', !!s.note); }
   }
   // names, each where its thing is, clear of each other and of the worlds themselves. Where there is no room the later one waits. The nearest stars stand at the rim, on the side where they are

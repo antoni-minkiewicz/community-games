@@ -12,7 +12,7 @@ const S = (a, b, v) => { v = (v - a) / (b - a); v = v < 0 ? 0 : v > 1 ? 1 : v; r
 export const LEE = 0.62;                                       // how steep dry sand lies
 // rows of cells, all about as wide as they are high, on the whole globe
 const rows = (R, size) => { const n = Math.round(Math.PI * R / size), M = new Uint16Array(n); for (let j = 0; j < n; j++) M[j] = Math.max(3, Math.round(TAU * R * Math.cos((j + 0.5) / n * Math.PI - Math.PI / 2) / size)); return { n, M, high: Math.PI * R / n }; };
-export function ready(T) { const o = T.land.own; return { q: { bio: null }, river: null, wells: rows(T.R, o.pool), lone: rows(T.R, o.lone), seed: T.land.seed >>> 0, A: 0, g: 0, up: 0, mark: 0, floor: 2, pool: 0, wet: 0 }; }
+export function ready(T) { const o = T.land.own; return { q: { bio: null }, river: null, wells: rows(T.R, o.pool), small: rows(T.R, o.lone), seed: T.land.seed >>> 0, A: 0, g: 0, up: 0, mark: 0, floor: 2, pool: 0, wet: 0 }; }
 
 // One cell of crescents. The point lies a m downwind and b m across from its middle. H: how high, W: half of its width, at: where its crest is. Returns the height there
 function crescent(a, b, H, W, at, skew) { b *= 1 + (b > 0 ? skew : -skew); const t = 1 - b * b / (W * W); if (t <= 0) return 0; const top = H * t * Math.sqrt(t), d = a - at - 1.15 * b * b / W; if (d > 0) { const h = top - LEE * d; return h > 0 ? h : 0; } const k = 1 + d / (H * 3.9); return k <= 0 ? 0 : top * k * k * (3 - 2 * k); }
@@ -36,7 +36,7 @@ function cells(m, G, y, lon, wide, sign, bend, wells) {
 function lay(T, m, bio, k, x, y, z, cut, lon, wide, Y, bend, sharp) {
   const firm = bio === 'gravel' || bio === 'river', wells = bio === 'pools', sheet = T.land.sheet; m.A += ((wells ? 0.42 : firm ? 0 : 1) - m.A) * k; m.mark += ((firm ? 0.5 : 0) - m.mark) * sharp; m.up *= 1 - k; m.floor += (2 - m.floor) * k; if (k <= 0 || !(wells || bio === 'gravel')) return;
   if (cut >= 220) { if (wells) m.mark += 0.6 * k; return; }      // from high up a darker country, for no mesh is fine enough for the pools
-  const f = 1 - S(60, 220, cut), wob = cut < 60 ? T.N.n(x / 47, y / 47, z / 47 + 5) * 4 : 0; m.up += cells(m, wells ? m.wells : m.lone, Y + Math.PI / 2 * T.R, lon, wide, T.land.own.sign, wob + bend * 9, wells) * k * f;
+  const f = 1 - S(60, 220, cut), wob = cut < 60 ? T.N.n(x / 47, y / 47, z / 47 + 5) * 4 : 0; m.up += cells(m, wells ? m.wells : m.small, Y + Math.PI / 2 * T.R, lon, wide, T.land.own.sign, wob + bend * 9, wells) * k * f;
   if (wells) { const w = m.wet; k *= f; m.g += (sheet + (m.pool > 4 ? 4 : m.pool) - m.g) * k; m.A *= S(30, 170, w) * k + 1 - k; if (w < 40) m.floor = 2 - 2.4 * k * S(40, 0, w); m.mark = Math.max(m.mark, (0.64 * S(12.5, 10, w + wob * 0.7) + 0.26 * S(3, -1, w)) * k * S(3.6, 1.2, m.up)) + 0.6 * (1 - f); }
 }
 export function own(T, h, x, y, z, cut) {

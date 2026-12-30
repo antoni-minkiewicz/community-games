@@ -5,6 +5,7 @@
 //   map.keys(dt)            every frame while it is open          map.close()
 //   map.known(world) -> { step 0..4, real, ground }     the one place that says what one knows: steps as in game/atlas.js; real: its true surface may be seen; ground: there is a map of its ground
 //   map.leave(to)           the one way to set off from here: a sun's number, an artefact (below 0), or a body of this system
+//   map.level(i)            to one of the four maps: 0 suns, 1 the system, 2 a globe, 3 its ground, of what is chosen or else of where one is
 //   map.show(key, depth)    to any place the log knows            map.list(first, key)  the list beside the picture; first as in ui/beside.js
 //   passes(filter, row, hint)   does a place stand bright under a filter
 import { fromBody } from '../universe/system.js';
@@ -15,6 +16,7 @@ import { sunAt } from '../space/lattice.js';
 import { keyOf } from '../space/surfaces.js';
 import { north } from '../ui/map.js';
 import { WIDE } from '../ui/beside.js';
+import { LEVELS } from '../ui/keys.js';
 import { panelOf, FAMILY, lights } from '../ui/panel.js';
 import { factsOf, spotsOf } from './facts.js';
 import { parse, placeKey as keyLog } from './atlas.js';
@@ -28,7 +30,7 @@ export const passes = (f, r, hint = null) => !f || f === 'all' || (f === 'new' ?
 export class StarMap {
   constructor(g, face) {
     this.g = g; this.face = face; this.c = { pan: [0, 0], turn: [0, 0], zoom: 0, hold: 0, pointer: [0, 0], near: 26 }; this.kn = { step: 0, real: false, ground: false }; this.tags = []; this.pool = []; this.press = null; this.last = 0; this.sifts = NONE; this.kinds = ''; this.queue = []; this.over = null; this.going = null; this.facts = { k: '', t: 0, P: null };
-    this.view = { pick: null, buttons: [], hover: null, tags: this.tags, crumbs: [], sifts: [], met: '', foot: [], note: '', depth: 0, onArt: (i) => this.leave(-1 - i), onTag: (t) => this.take(t.p, t.body), onDepth: (d) => this.out(d), onSift: (id) => this.sift(id) };
+    this.view = { pick: null, buttons: [], hover: null, tags: this.tags, crumbs: LEVELS, sifts: [], met: '', foot: [], note: '', depth: 0, onArt: (i) => this.leave(-1 - i), onTag: (t) => this.take(t.p, t.body), onDepth: (d) => this.level(d), onSift: (id) => this.sift(id) };
     // a finger: a short touch is a click
     let t = null; globalThis.addEventListener?.('pointerdown', (e) => { t = g.charting && !g.ui?.busy && e.pointerType === 'touch' && !e.target?.closest?.('button') ? (t ? [0, 0, -1e9] : [e.clientX, e.clientY, performance.now()]) : null; }, true); globalThis.addEventListener?.('pointerup', (e) => { if (!t || e.pointerType !== 'touch' || !g.charting) return; if (Math.hypot(e.clientX - t[0], e.clientY - t[1]) < 10 && performance.now() - t[2] < 320) { g.input.pointer[0] = e.clientX; g.input.pointer[1] = e.clientY; this.tap = true; } t = null; }, true);
   }
@@ -51,6 +53,13 @@ export class StarMap {
   }
   take(p, body = null) { const C = this.g.chart; if (p !== C.sel.p || body !== C.sel.body) { this.g.ui?.pick(); C.choose(p, body); } else C.go(1); }
   out(d) { const C = this.g.chart; this.g.ui?.pick(); if (C.depth > d) { if (d === 0 && C.depth === 2) C.go(-1); C.go(-1); if (d === 0) C._to(24); } }
+  level(i) {
+    const g = this.g, C = g.chart, S = C.sel, at = C.depth; if (this.going || i === at) return; if (i < at) return this.out(i); const p = S.p || this.here(), here = g.sys?.p === p && g.body, b = S.body || here || systemOf(p).bodies.find((x) => !x.parent); g.ui?.pick();
+    if (i === 1 || !b) return void C.show(p, null, 1); if (i === 2) return void C.show(p, keyOf(b.world), 2); if (!this.known(b.world).ground) { C.out.faint = 0; return; }
+    if (at < 2) this.open(2, { body: b, sys: p, seen: here && b.id === here.id ? this._me() : null }); this.ground(C.sel.body);
+  }
+  // where one stands or flies, seen from the middle of the world one is at
+  _me() { const g = this.g, b = g.body, a = b && fromBody(b, g.mode === 'helm' ? g.flight.pos : g.walker.pos, g.sky.now()), l = a && Math.hypot(...a); return l ? a.map((v) => v / l) : null; }
   // the key of what is chosen, as the log writes it
   get key() { const C = this.g.chart, S = C.sel; return !S.p ? null : S.body && C.dive.p === S.p ? `w${keyLog(S.body.world)}` : `s${S.p}`; }
   show(key, depth = null) {
@@ -58,11 +67,11 @@ export class StarMap {
   }
 
   // ---- hands
-  _own(e) { if (!this.g.charting || this.g.ui?.busy || e.metaKey || e.ctrlKey || e.altKey) return false; const a = OWN[e.code]; if (a === undefined) return false; if (!e.repeat || Array.isArray(a)) this.queue.push(a); return true; }
+  _own(e) { if (!this.g.charting || this.g.ui?.busy || e.metaKey || e.ctrlKey || e.altKey) return false; const a = OWN[e.code]; if (a === undefined) return false; if (Array.isArray(a)) { const t = performance.now(); if (!e.repeat || t > this.jt) { this.jt = t + 260; this.queue.push(a); } } else if (!e.repeat) this.queue.push(a); return true; }
   act(a) {
-    const g = this.g, C = g.chart, A = g.atlas, k = this.key; if (Array.isArray(a)) return void C.next(a[0], a[1]); if (typeof a === 'number') { const f = A.fav(a - 1); if (f) { g.ui?.pick(); this.show(f); } else if (k && this.told?.key === a && performance.now() < this.told.t) { A.fav(a - 1, k); this._o2 = null; g.ui?.pick(); this._tell(`This place is on ${a} now`); g.save?.(); } else { this._tell(k ? `Nothing on ${a} yet. Press ${a} again to put this place there` : `Nothing on ${a} yet`); this.told.key = a; } return; }
+    const g = this.g, C = g.chart, A = g.atlas, k = this.key; if (Array.isArray(a)) { if (C.next(a[0], a[1])) g.bus?.emit('ui-move', {}); else this._tell('Nothing further that way'); return; } if (typeof a === 'number') { const f = A.fav(a - 1); if (f) { g.ui?.pick(); this.show(f); } else if (k && this.told?.key === a && performance.now() < this.told.t) { A.fav(a - 1, k); this._o2 = null; g.ui?.pick(); this._tell(`This place is on ${a} now`); g.save?.(); } else { this._tell(k ? `Nothing on ${a} yet. Press ${a} again to put this place there` : `Nothing on ${a} yet`); this.told.key = a; } return; }
     if (a === 'home') { const h = A.home(); if (h) { g.ui?.pick(); this.show(h); } else this._tell('No home yet. The first world one lands on is home'); return; }
-    if (a === 'me') { g.ui?.pick(); C.level(); const b = g.body, me = b && C.depth === 2 ? fromBody(b, g.mode === 'helm' ? g.flight.pos : g.walker.pos, g.sky.now()) : null, l = me && Math.hypot(...me); if (me) { this.open(2, { body: b, sys: g.sys.p, seen: me.map((v) => v / l) }); return; } C.show(this.here(), b ? keyOf(b.world) : null, C.depth); return; }
+    if (a === 'me') { g.ui?.pick(); C.level(); const b = g.body, me = b && C.depth === 2 ? this._me() : null; if (me) { this.open(2, { body: b, sys: g.sys.p, seen: me }); return; } C.show(this.here(), b ? keyOf(b.world) : null, C.depth); return; }
     if (a === 'lamp') { C.lamp = C.lamp ? 0 : 1; this._tell(C.lamp ? 'Lamp on: the night side is lit' : 'Lamp off'); return; }
     if (a === 'last' || a === 'next') { const L = this.walk(), i = L.indexOf(k), j = i < 0 ? 0 : (i + (a === 'last' ? 1 : -1) + L.length) % L.length; if (L.length) { g.ui?.pick(); this.show(L[j]); } return; }
     if ((a === 'name' || a === 'pin') && !k) return this._tell('Choose a star or a planet first'); this.list(a, k);
@@ -72,9 +81,9 @@ export class StarMap {
   walk() { return this.g.atlas.rows().filter((r) => r.star ? r.step >= 3 && !this._landed?.has(r.sun) : r.step >= 3).sort((a, b) => (b.last || 0) - (a.last || 0) || (a.key < b.key ? -1 : 1)).map((r) => r.key); }
   keys(dt) {
     const g = this.g, C = g.chart, I = g.input, c = this.c, H = g.canvas.clientHeight || innerHeight, W = g.canvas.clientWidth || innerWidth; if (this.over) { const o = this.over; this.over = null; if (!o.back) return this.close(); } if (this.going) return this._go(dt, W, H);
-    const d = I.down, pad = I.last === 'pad', deep = C.deep, dx = I.all[0] / H, dy = I.all[1] / H, f = I.fingers, turn = deep || d.has('run') || I.button === 2, X = I.ax, mx = (d.has('lft') ? 1 : 0) - (d.has('rgt') ? 1 : 0) - X[0], my = (d.has('fwd') ? 1 : 0) - (d.has('bwd') ? 1 : 0) - X[1], fp = f.pan[0] / H, fq = f.pan[1] / H;
-    // among the suns one moves along the wall, near a world one goes round it
-    c.pan[0] = (turn ? 0 : dx) + (deep ? 0 : fp + mx * dt * 0.7); c.pan[1] = (turn ? 0 : dy) + (deep ? 0 : fq + my * dt * 0.7); c.turn[0] = (turn ? dx : 0) + (deep ? fp + mx * dt * 0.55 : 0) + f.turn[0] / H + X[2] * dt * 0.6; c.turn[1] = (turn ? dy : 0) + (deep ? fq + my * dt * 0.45 : 0) + f.turn[1] / H + X[3] * dt * 0.6;
+    const d = I.down, pad = I.last === 'pad', deep = C.deep, dx = I.all[0] / H, dy = I.all[1] / H, f = I.fingers, turn = deep || d.has('run') || I.button === 2, X = I.ax, kx = (d.has('lft') ? 1 : 0) - (d.has('rgt') ? 1 : 0), ky = (d.has('fwd') ? 1 : 0) - (d.has('bwd') ? 1 : 0), mx = kx - X[0], my = ky - X[1], fp = f.pan[0] / H, fq = f.pan[1] / H;
+    // the keys turn the view everywhere. A drag or the left stick moves along the wall among the suns, and near a world goes round it
+    c.pan[0] = (turn ? 0 : dx) + (deep ? 0 : fp - X[0] * dt * 0.7); c.pan[1] = (turn ? 0 : dy) + (deep ? 0 : fq - X[1] * dt * 0.7); c.turn[0] = (turn ? dx : 0) + (deep ? fp + mx * dt * 0.55 : kx * dt * 0.4) + f.turn[0] / H + X[2] * dt * 0.6; c.turn[1] = (turn ? dy : 0) + (deep ? fq + my * dt * 0.45 : ky * dt * 0.35) + f.turn[1] / H + X[3] * dt * 0.6;
     c.zoom = I.all[2] * 0.8 - f.pinch * 4.5; c.hold = ((d.has('down') ? 1 : 0) - (d.has('fwdT') ? 1 : 0)) * dt * 5; const drag = Math.abs(dx) + Math.abs(dy); f.pan[0] = f.pan[1] = f.turn[0] = f.turn[1] = f.pinch = 0; c.near = g.ui?.touchscreen ? 40 : 26; if (pad || !(I.pointer[0] || I.pointer[1])) c.pointer = null; else { c.pointer = c.pointer || [0, 0]; c.pointer[0] = I.pointer[0] / W; c.pointer[1] = I.pointer[1] / H; }
     // a click chooses the nearest thing, and it stays chosen. Another click on it, or a double one, goes in to it. A click on nothing lets go
     if (I.dragging) { if (this.press) this.press.far += drag; else this.press = { far: 0, b: I.button }; } else if (this.press) { const { far, b } = this.press; this.press = null; if (far < MOVED && !b && !I.locked) this.click(C.out.over); }
@@ -137,7 +146,7 @@ export class StarMap {
       if (!g.body && (g.sys?.p === D.p || g.deep.on)) { const w = g.deep.where(this._w || (this._w = [0, 0, 0])), a = C.spot(w); if (inside(a) && !this._hides(w, a)) add('you', 'You are here', '', 0, null, a); }
       if (u < 0.35) for (const x of D.near5.slice(0, 3)) { const a = C.spot(x.at), R = this._edge, on = inside(a) && (W < H ? a[1] < 0.6 : a[0] < R) && a[1] < 0.88; add('star', this.name(x.p), `star, ${lights(x.d)}`, x.p, null, on ? a : C.spot(x.at, true), !on, false, `s${x.p}`); }
     } else if (!D.S || C.k <= 0.6) this._suns(add, inside, H);
-    v.depth = o.depth; v.deep = C.k > 0.5; const R = v.crumbs; R.length = 0; R.push('Stars'); if (D.S && C.deep) { R.push(this.name(D.p)); if (o.depth === 2 && S0.body) R.push(A.name(`w${keyLog(S0.body.world)}`) || S0.body.world.name); }
+    v.depth = o.depth; v.deep = C.k > 0.5;
     if (this._hw && performance.now() > this._ht) this.heard(); const now = performance.now(), told = this.told && now < this.told.t ? this.told.text : ''; v.note = told || (o.faint < 2.6 ? (S0.body && QUIET.includes(S0.body.world.kind) && this.known(S0.body.world).step >= 3 ? 'There is no map of this ground' : 'Land and scan there to get a map of the ground') : !o.p ? 'Choose a star to see what is known about it' : o.depth === 1 && C.k > 0.8 ? 'Sizes are not to scale' : '');
     const over = o.over, hov = !v.deep && over.p && over.p !== S0.p && this.c.pointer && !T.some((t) => t.p === over.p && !t.rim) ? over : null; v.hover = hov ? this._hov || (this._hov = {}) : null; if (hov) { const h = v.hover; h.x = hov.x * W; h.y = hov.y * H; if (h.p !== hov.p) { h.p = hov.p; h.name = this.name(hov.p); h.sub = `star, ${lights(g.deep.distTo(hov.p))}`; } }
     // the panel. Worked out anew when something else is chosen, and now and then, for the way there grows and shrinks
@@ -166,7 +175,7 @@ export class StarMap {
     B.push({ id: 'pin', key: 'P', pad: 'R3', text: 'Pin', on: () => this.act('pin') }, { id: 'name', key: 'N', pad: null, text: 'Name', on: () => this.act('name') }); return B;
   }
   _foot(C) {
-    const d = C.depth, F = this._ft || (this._ft = {}); return F[d] || (F[d] = [{ key: 'L', pad: 'RB', text: 'list', on: () => this.act('list') }, { key: '/', text: 'search', on: () => this.act('find') }, { key: 'H', pad: 'Y', text: 'home', on: () => this.act('home') }, { key: 'C', pad: 'L3', text: 'to you', on: () => this.act('me') }, ...(d === 2 ? [{ key: 'G', text: 'light', on: () => this.act('lamp') }] : []), { key: 'W A S D', pad: 'stick', text: d ? 'turn' : 'move' }, ...(d ? [{ key: 'M', pad: 'back', text: d === 2 ? 'system' : 'stars', on: () => C.go(-1) }] : []), { key: 'Q', pad: 'B', text: 'close', on: () => this.close() }]);
+    const d = C.depth, F = this._ft || (this._ft = {}); return F[d] || (F[d] = [{ key: 'Arrows', pad: 'pad', text: 'jump' }, { key: 'W A S D', pad: d ? 'stick' : null, text: 'turn' }, ...(d ? [] : [{ key: 'Drag', pad: 'stick', text: 'move' }]), { key: 'Wheel', text: 'zoom' }, { key: 'L', pad: 'RB', text: 'list', on: () => this.act('list') }, ...(d < 2 ? [{ key: '/', text: 'search', on: () => this.act('find') }] : []), { key: 'H', pad: 'Y', text: 'home', on: () => this.act('home') }, { key: 'C', pad: 'L3', text: 'to you', on: () => this.act('me') }, ...(d === 2 ? [{ key: 'G', text: 'light', on: () => this.act('lamp') }] : []), ...(d ? [{ key: 'M', pad: 'back', text: d === 2 ? 'system' : 'stars', on: () => C.go(-1) }] : []), { key: 'Q', pad: 'B', text: 'close', on: () => this.close() }]);
   }
   // behind the globe in the middle?
   _behind(b, a) { const C = this.g.chart, s = C.sel.body; if (!s || s === b || C.u < 0.5) return false; const c = C.place(s), H = 1 / C.cam.aspect; return !!c && Math.hypot(a[0] - c[0], (a[1] - c[1]) * H) < c[2] * H && this._far(b.pos) > this._far(s.pos); }
