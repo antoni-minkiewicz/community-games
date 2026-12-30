@@ -166,6 +166,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `scan-out` | `{ pos, far }` a wave from the scanner |
 | `scan-hold` | `{ being, k }` a creature held in its light |
 | `scanned` | `{ being, spec, ideas }` it is known now |
+| `identified` | `{ world }` the first scan there has told what it is (`game/identify.js`; written down in `atlas.d.scan`) |
 | `idea` | `{ plan }` a new shape in the analyser |
 | `built` | `{ gear, was }` something was made |
 | `machine-fed` | `{ kind, left, pos }` an old machine was given something; left 0: all it wants |

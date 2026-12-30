@@ -1,5 +1,6 @@
 // What one knows of places, and what one wrote on them: scans, names, notes, pins, favourites, home, stars and ways. Kept as `atlas` in the save.
 //   atlas.step(at)            0 unknown, 1 hinted, 2 scanned, 3 visited, 4 charted
+//   atlas.read(at, t?)        has it been scanned: only then its kind and its facts may be told (game/identify.js). With t it is written down. Having landed is not enough
 //   atlas.seen(at, t?)        seen from the window: when, or 0. look(p, t?): the first look at a star. With t it is written down
 //   atlas.name(at, text?) note(at, text?) pin(at, 0..6?)      what one gave it; with a value it is set, '' or 0 takes it off
 //   atlas.fav(k, at?)         the key on place k 0..8, or null; with `at` it is laid there, null empties it.  favOf(at) -> k or -1      home(at?) -> key or null
@@ -27,7 +28,7 @@ export function regionOf(p) { const k = Num.lapOf(p), [x, y] = Num.spiral(p), wa
 const HOW = ['Low', 'Far', 'Slow', 'Pale', 'Long', 'Open', 'Quiet', 'Thin', 'Late', 'Lost', 'Wide', 'Old', 'Plain', 'Near', 'First', 'Broken', 'Patient', 'Even', 'Cold', 'Blue'], WHAT = ['Reach', 'Shallows', 'Drift', 'Stair', 'Narrows', 'Field', 'Shelf', 'Gardens', 'Crossing', 'Banks', 'Hours', 'Fold', 'Steps', 'Harbour', 'Verge', 'Rooms', 'Slope', 'Meadow', 'Ledge', 'Turning'];
 export const regionName = (id) => { const h = hashStr(`region ${id}`); return `The ${HOW[h % HOW.length]} ${WHAT[(h >>> 12) % WHAT.length]}`; };
 
-const EMPTY = () => ({ v: 1, suns: {}, look: {}, scan: {}, deep: {}, seen: {}, done: {}, figs: {}, name: {}, note: {}, pin: {}, fav: Array(9).fill(null), home: null, ways: {}, tales: [], next: { p: 0, why: '', skip: [] }, view: {} });
+const EMPTY = () => ({ v: 2, suns: {}, look: {}, scan: {}, deep: {}, seen: {}, done: {}, figs: {}, name: {}, note: {}, pin: {}, fav: Array(9).fill(null), home: null, ways: {}, tales: [], next: { p: 0, why: '', skip: [] }, view: {} });
 // what is in the save may be old, from a later version, or rubbish: what fits is kept, the rest is left out
 export function read(d) {
   const o = { ...d, ...EMPTY() }, take = (k, test, val) => { if (plain(d[k])) for (const [q, v] of Object.entries(d[k])) if (test.test(q)) { const x = val(v); if (x !== null) o[k][q] = x; } }, time = (v) => (Number.isFinite(v) && v >= 0 ? v : null), text = (most, lines) => (v) => (typeof v === 'string' && clean(v, most, lines)) || null;
@@ -50,9 +51,12 @@ export class Atlas {
   constructor(game, save = null) {
     this.g = game; const E = game.ledger?.events || []; this.d = plain(save?.atlas) ? read(save.atlas) : takeOver(save || {}, E);
     this.lands = new Map(); for (const e of E) this._heard(e, false); game.ledger?.on?.((e) => this._heard(e, true));      // landings, from the ledger: it alone knows the last one
+    if (save && !(save.atlas?.v >= 2)) this._wasRead();
     game.bus?.on('arrive', ({ system: S }) => { this.d.suns[S.p] ??= now(); this.d.look[S.p] ??= now(); }); game.bus?.on('orbit', ({ world: w }) => this.seen(w, now()));
   }
   save() { return this.d; }
+  // once, for a journey from before a scan told what a world is (v 1, or no atlas yet): where one had landed by then counts as read
+  _wasRead() { const t = now(), put = (k, first) => { this.d.scan[k] ??= first || t; }; for (const e of Object.values(this.g.worlds || {})) if (plain(e) && whole(e.n) && whole(e.sun) && e.visits > 0) put(placeKey(e), e.first); for (const [k, l] of this.lands) put(k, l.first); }
   _heard(e, live) { if (e?.type === 'land' && whole(e.n) && whole(e.sun)) { const k = placeKey(e), l = this.lands.get(k); if (l) { l.n++; l.last = e.t; } else this.lands.set(k, { n: 1, first: e.t, last: e.t }); if (live && !this.d.home && !e.moonOf) this.d.home = keyAt(e); } else if (live && e?.type === 'fold') way(this.d, e.from, e.to); }
 
   // ---- what is known
@@ -65,6 +69,7 @@ export class Atlas {
     return e?.told || this.d.tales.some((t) => t.n === w.n && t.sun === w.sun && (t.moonOf || 0) === (w.moonOf || 0)) ? 1 : 0;
   }
   seen(at, t) { const w = this._w(at); if (!w?.n) return 0; const k = placeKey(w); if (t && !(k in this.d.seen)) this.d.seen[k] = t; return this.d.seen[k] || this.entry(w)?.seen || 0; }
+  read(at, t) { const w = this._w(at); if (!w?.n) return false; const k = placeKey(w); if (t) this.d.scan[k] ??= t; return k in this.d.scan; }
   look(p, t) { if (t && whole(p)) this.d.look[p] ??= t; return this.d.look[p] || 0; }
   // may its true face be shown: scanned, seen or been to. Else no colour, sea or size of it may reach the screen
   clear(at) { return this.step(at) >= 2 || !!this.seen(at); }

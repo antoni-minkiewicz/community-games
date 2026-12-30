@@ -2,12 +2,12 @@
 // (bodymap.js), kept for a while. The flight has its own (system.js).
 //
 //   const S = new Surfaces(renderer)
-//   every frame:  S.want(world, finest, first) -> { maps: [colour, slopes] | null, w }    finest: 0 rough, 1 usual, 2 fine; first: this one before all others
+//   every frame:  S.want(world, finest, first) -> { maps: [colour, slopes] | null, w }    finest: 0 rough, 1 usual, 2 fine, 3 finest; first: this one before all others
 //                 S.update(still)      still: nothing is moving, so a fine one may go to the graphics card
 //   S.asked       how many were asked for so far (dev/veil.test.mjs)
 import * as THREE from '../three.js';
 
-const SIZES = { planet: [112, 448, 1024], moon: [80, 320] }, KEEP = 12, ROUGH = 60;
+const SIZES = { planet: [112, 448, 1024, 2048], moon: [80, 320, 1024] }, KEEP = 12, ROUGH = 60;
 export const keyOf = (w) => `${w.n}.${w.moonOf || 0}@${w.sun}`;
 export class Surfaces {
   constructor(renderer, { worker } = {}) { this.r = renderer; this.E = new Map(); this.tick = 1; this.run = null; this.job = 0; this.up = []; this.asked = 0; this.worker = worker || null; }
@@ -33,7 +33,7 @@ export class Surfaces {
   }
   _set({ e, n, w, maps }) {
     e.wait = false; const drop = (L) => L?.forEach((t) => t.dispose()); if (this.E.get(e.key) !== e) { drop(maps); return; }
-    if (n === 2) { for (const o of this.E.values()) if (o.fine) { drop(o.fine); o.fine = null; o.had = 1; o.maps = o.usual; o.w = o.sizes[1]; } e.fine = maps; } else { drop(e.usual); e.usual = maps; } e.maps = maps; e.w = w; e.had = n;
+    if (n >= 2) { for (const o of this.E.values()) if (o.fine) { drop(o.fine); o.fine = null; if (o !== e) { o.had = 1; o.maps = o.usual; o.w = o.sizes[1]; } } e.fine = maps; } else { drop(e.usual); e.usual = maps; } e.maps = maps; e.w = w; e.had = n;
     // the ones not looked at for longest go
     let c = 0, all = 0; for (const o of this.E.values()) { all++; if (o.had > 0) c++; } while (c > KEEP || all > ROUGH) { let old = null; for (const o of this.E.values()) if (o.tick < this.tick - 1 && !o.wait && (c <= KEEP || o.had > 0) && (!old || o.tick < old.tick)) old = o; if (!old) break; drop(old.usual); drop(old.fine); this.E.delete(old.key); all--; if (old.had > 0) c--; }
   }

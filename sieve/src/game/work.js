@@ -5,6 +5,7 @@
 //   targets(pos, reach, add)    what can be picked, cut or scanned, for place.targets
 //   use(T)                      E on one of them        update(dt, t) -> true while it keeps the hands busy
 //   scan()                      F: a wave runs out, and what can be taken near by shows its mark
+//   identify(again)             the first scan on a world tells what it is and writes it into the atlas; again: tell it once more
 //   hud(state)                  the signs: mark, found, plan          bench() opens the analyser
 import { NOW, GROUPS, groupOf, whereOf, tells } from '../craft/uses.js';
 import { refine, canRefine, NEEDS, ADDS } from '../craft/refine.js';
@@ -24,6 +25,7 @@ import { bandOf, kindOf, lootOf, propsOf, tintOf, word } from '../craft/matter.j
 import { clamp, damp, norm, len, dot, cross } from '../core/math.js';
 import { hash3, hash2, unit } from '../core/hash.js';
 import { ranked } from '../essence/essence.js';
+import { identityOf } from './identify.js';
 
 const REACH = 3.4, SEE = 13, HARD = new Set(['tree', 'giant', 'stone', 'crystal']);      // how far the beam goes, how close a creature must be
 const FAR_METAL = 150, LONG = 9, RINGS = 38;                                    // seconds a mark stays after a scan; how fast the wave runs, m/s
@@ -117,7 +119,7 @@ export class Work {
 
   // ---- the scanner
   scan() {
-    const g = this.g, w = g.walker, P = g.place; if (!P || g.mode !== 'foot' || w.inside || w.sitting || (this.cool || 0) > g.t) return; this.cool = g.t + 1.2; g.acts.act('cut', 0.7); const R = this.C.stat('scanner', 'far', 45) * this.fed.far * this.perk.far, p = w.pos.slice(); g.bus.emit('scan-out', { pos: p, far: R }); g.fxs?.play?.('ring-out', { pos: p, chord: g.self.fork.chord, scale: 0.8 }); g.face.did('call');
+    const g = this.g, w = g.walker, P = g.place; if (!P || g.mode !== 'foot' || w.inside || w.sitting || (this.cool || 0) > g.t) return; this.cool = g.t + 1.2; g.acts.act('cut', 0.7); const R = this.C.stat('scanner', 'far', 45) * this.fed.far * this.perk.far, p = w.pos.slice(); g.bus.emit('scan-out', { pos: p, far: R }); g.fxs?.play?.('ring-out', { pos: p, chord: g.self.fork.chord, scale: 0.8 }); g.face.did('call'); this.identify();
     const goal = this.goal() || (this.C.basic ? this.C.shapes(this.all).find((s) => s.plan === 'cutter') : null), want = goal?.slots.filter((s) => !s.full).map((s) => PLANS[goal.plan].slots.find((q) => q.id === s.slot)) || [], per = new Map(), F = this.found; F.length = 0; this._look(p); const all = [...P.planet.near(p, R, [], 'cut'), ...P.planet.near(p, R * 0.6, [])]; const slots = goal?.slots || [], got = (id) => g.satchel.reduce((a, x) => a + (x.species === id ? x.count || 1 : 0), 0); for (const h of all) { h.want = want.some((q) => got(h.spec.id) + lootOf(h.spec) > (slots.find((s) => s.slot === q.id)?.have || 0) && fits(q, { kind: kindOf(h.spec), props: propsOf(h.spec), species: h.spec.id })); h.fresh = !this.C.known[h.spec.id]; h.rank = h.d - (h.want ? 30 : 0) - (h.fresh ? 14 : 0) - (h.spec.ore ? 12 : 0); } all.sort((a, b) => a.rank - b.rank);
     for (const h of all) { const n = per.get(h.spec.id) || 0; if (n >= (h.want ? 2 : 1) || h.d < 1.5 || F.some((x) => x.id === h.id)) continue; per.set(h.spec.id, n + 1); const u = norm(h.pos), up = clamp((h.sp.height || h.spec.size) * h.scale * 0.7, 0.3, 2.2); F.push({ id: h.id, pos: h.pos.map((c, i) => c + u[i] * up), d: h.d, t: 0, kind: kindOf(h.spec), band: bandOf(h.spec), tint: tintOf(h.spec, g.body.world), want: h.want }); if (F.length >= 9) break; }
     for (const m of P.parts.ruins?.machines?.(p, R) || []) if (!P.memory.asks?.[m.id]?.done && far(m.pos, p) > 16) F.push({ id: `m${m.id}`, pos: m.pos.map((c, j) => c + m.up[j] * 1.7), d: far(m.pos, p), t: 0, kind: 'machine', band: 0, tint: [0.75, 0.6, 0.35], want: true });
@@ -125,6 +127,11 @@ export class Work {
     P.parts.caves?.scan(p, g.goals?.at?.id === 'cave' ? 1000 : Math.max(360, R * 6));      /* caves are found from further off, and more so while one is asked for */
     for (const h of P.parts.scrap?.near(p, R, []) || []) F.push({ id: h.id, pos: h.pos.slice(), d: far(h.pos, p), t: 0, kind: 'scrap', band: 0, tint: scrapItem(h.prop).tint, want: true, heap: h });
     for (const b of P.parts.herd?.near?.(p, R) || []) if (b.spec && !this.C.known[`b${b.spec.id}`] && !per.has(b.spec.id)) { per.set(b.spec.id, 1); F.push({ id: b.id, pos: b.pos, d: far(b.pos, p), t: 0, kind: 'life', band: 0, tint: b.spec.colors?.mark || [0.6, 0.6, 0.6] }); if (F.length >= 12) break; }
+  }
+  // on foot, or at the helm while the ship stands on the ground: what kind of world is this? It costs nothing. Nothing is made in game.worlds for it
+  identify(again = false) {
+    const g = this.g, w = g.body?.world; if (!w || !g.atlas || g.gate?.in || !(g.mode === 'foot' ? g.place : g.mode === 'helm' && g.flight.landed)) return false; const known = g.atlas.read(w); if (known && !again) return false; g.atlas.read(w, Math.round(Date.now() / 1000)); if (!known) g.save();
+    const show = () => { if (g.body?.world !== w) return; g.ui?.hud?.identified?.show({ name: g.atlas.name(w) || w.name, facts: identityOf(w) }); if (!known) g.bus.emit('identified', { world: w }); }; if (known) show(); else this.later(1.1, show); return true;
   }
   // what one looks for: metal while that is the goal, and what is on the search list: the nearest pieces of it, further off than the
   // scanner reaches else, each under a large sign with its name and what it is for

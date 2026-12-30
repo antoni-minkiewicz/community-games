@@ -24,6 +24,7 @@ import { helps, strongest } from '../craft/refine.js';
 import { BASES, modOf } from '../fight/shots.js';
 import * as Save from './save.js';
 import { read as instruments } from '../ui/flight-hud.js';
+import { identityOf, UNREAD } from './identify.js';
 import { StarMap } from './starmap.js';
 
 const v = new THREE.Vector3(), v2 = new THREE.Vector3();
@@ -116,7 +117,7 @@ export class Face {
     const g = this.g, P = g.place, w = g.walker, f = g.flight; if (!P || !g.body || !g.ui || g.gate.in || ['silent', 'one'].includes(g.body.world.kind)) return false; const W = g.body.world, m = g.memory(W), helm = g.mode === 'helm', at = helm ? f.pos : w.pos, dir = norm(at), [e, n] = P.planet._axes(dir), look = helm ? v.set(0, 0, 1).applyQuaternion(f.q) : w.view;
     if (!m.back) { m.back = 1; const R = remaindersOf(W), N = R.n, ids = new Set(g.ledger.events.filter((x) => x.type === 'read' && x.n === W.n).map((x) => /^R(\d+)/.exec(x.id)?.[1]).filter(Boolean)); for (const id of ids) { const s = R.at(Math.floor(id / N / N), Math.floor(id / N) % N, id % N); if (s) this.found('ruin', s.id, s.dir); } }          // those one had read in before there was a map
     this.did('atlas'); const c = g.course?.map ? g.course : null, stars = helm && g.chart ? (c) => this.map.globe(c) : null;
-    g.ui.open('map', { at: over, world: W, terra: P.terra, name: W.name, you: { dir, heading: Math.atan2(look.x * e[0] + look.y * e[1] + look.z * e[2], look.x * n[0] + look.y * n[1] + look.z * n[2]) }, ship: norm(f.pos), marks: [...(m.found || []), ...(g.hunt?.marks(dir) || []), ...(P.parts.build?.homes() || []).map((h) => ({ kind: 'build', dir: norm(h.pos) }))], course: c?.dir || null, go: helm && !f.landed ? 'fly here' : 'set course', travel: this._travel(at), onTravel: (t) => g.trip.homeward(t.home), onStars: stars, onClear: () => { g.course = null; g.flight.course = null; },
+    g.ui.open('map', { facts: g.atlas.read(W) ? identityOf(W) : UNREAD, at: over, world: W, terra: P.terra, name: W.name, you: { dir, heading: Math.atan2(look.x * e[0] + look.y * e[1] + look.z * e[2], look.x * n[0] + look.y * n[1] + look.z * n[2]) }, ship: norm(f.pos), marks: [...(m.found || []), ...(g.hunt?.marks(dir) || []), ...(P.parts.build?.homes() || []).map((h) => ({ kind: 'build', dir: norm(h.pos) }))], course: c?.dir || null, go: helm && !f.landed ? 'fly here' : 'set course', travel: this._travel(at), onTravel: (t) => g.trip.homeward(t.home), onStars: stars, onClear: () => { g.course = null; g.flight.course = null; },
       onGo: (d) => { g.auto = false; g.course = { dir: g.acts._dry(d), map: true, body: g.body, world: W, pos: g.body.pos }; if (f.landed) g.bus.emit('notice', { text: helm ? 'Course set. Lift off to go' : 'Course set. Take the helm and lift off' }); } }); return true;
   }
   // ---- the chart
