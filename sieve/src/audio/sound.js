@@ -183,7 +183,7 @@ export class Sound {
     // the ship, the crew, the interface
     on('door', (d) => H().door(d.open !== false)); on('ramp', (d) => { this.ramp = d.open !== false; H().ramp(this.ramp); }); on('engine', (d) => { this.air = d.on !== false; this.outAt = 0; H().engine(this.air); }); on('sit-helm', () => H().helm(true)); on('stand-helm', () => H().helm(false)); on('sit', (d) => { this.play('cloth', { gain: d.on === false ? 0.08 : 0.12, rate: 0.8 }); }); on('say', (d) => H().say(d)); on('key', () => H().play('key', { gain: 0.06, room: 0.2 }));
     on('ui-no', () => H().play('knock', { gain: 0.06, lp: 520, dest: this.R.face, rate: 1.3 })); on('ui-still', (d) => H().play(d.inside ? 'plop' : 'tap', { gain: 0.08, lp: 1600, dest: this.R.face })); on('ui-hold', (d) => d.on && H().play('tap', { gain: 0.04, lp: 900, dest: this.R.face }));
-    on('ui-open', () => H().face('open')); on('ui-close', () => H().face('close')); on('ui-move', () => H().face('move')); on('ui-pick', () => H().face('pick')); on('notice', () => H().face('notice'));
+    on('leave-note', (d) => H().leaving(d)); on('ui-open', () => H().face('open')); on('ui-close', () => H().face('close')); on('ui-move', () => H().face('move')); on('ui-pick', () => H().face('pick')); on('notice', () => H().face('notice'));
   }
   dispose() { clearInterval(this.timer); this.R?.loom.close(); this.ctx?.close?.(); }
 }

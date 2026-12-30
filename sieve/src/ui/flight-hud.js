@@ -73,7 +73,7 @@ export class FlightHud {
     g.setTransform(this.k, 0, 0, this.k, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = 'butt'; this.n = 0; const flying = F.state === 'fly' || F.state === 'guided', free = F.state === 'fly' && !F.opening;
     if (F.state !== 'landed') { this._speed(F, t, calm); if (F.height !== null && F.height !== undefined) this._height(F, t, calm); }
     if (flying && !F.opening) { if (this.air > 0.02) this._ladder(F); if (this.full * this.air > 0.02) this._tape(F); if (this.arc && this.full > 0.02 && !this.hud.as) this._roll(F); }
-    if (free) this._nose(F); this._target(F.target, 1); this._target(F.mark, 0.65); this._doing(F, t, calm); if (F.views > 0.02) this._views(F, F.views);
+    if (free) this._nose(F); this._target(F.target, 1); this._target(F.mark, F.mark?.lock ? 0.9 : 0.65); this._doing(F, t, calm); if (F.views > 0.02) this._views(F, F.views);
   }
   _nose(F) {
     const n = F.n; if (this._to(n.x, n.y, n.z)) { const x = this.x, y = this.y; this.seg(x - 9, y, x - 4, y); this.seg(x + 4, y, x + 9, y); this.seg(x, y + 4, x, y + 7); this.seg(x - 0.6, y, x + 0.6, y); this.draw('pale', 0.95, 1, 1.1); }
@@ -117,8 +117,9 @@ export class FlightHud {
   _target(o, a) {
     if (!o || o.px === undefined) return; const x = o.px, y = o.py, z = x < this.W / 3 ? 0 : x > this.W * 2 / 3 ? 2 : 1, c = o.on ? 'warm' : 'pale';
     if (o.off) { const dx = x - this.cx, dy = y - this.cy, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l; for (let i = 0; i < 2; i++) { const e = 4 - i * 4.5, w = 4.5; this.seg(x + ux * e, y + uy * e, x + ux * (e - w) - uy * w, y + uy * (e - w) + ux * w); this.seg(x + ux * e, y + uy * e, x + ux * (e - w) + uy * w, y + uy * (e - w) - ux * w); this.draw(c, a * (i ? 0.5 : 1), z, 1.1); } return; }
-    if (a < 1) { this.seg(x, y - 5, x + 5, y); this.seg(x + 5, y, x, y + 5); this.seg(x, y + 5, x - 5, y); this.seg(x - 5, y, x, y - 5); this.draw(c, a, z, 0.9); return; }
-    if (o.wide) return; const h = o.half, l = Math.min(7, h * 0.5); for (const i of SIDES) for (const j of SIDES) { this.seg(x + i * h, y + j * h, x + i * (h - l), y + j * h); this.seg(x + i * h, y + j * h, x + i * h, y + j * (h - l)); } this.draw(c, a, z, 1.1);
+    if (a < 1 && !o.lock) { this.seg(x, y - 5, x + 5, y); this.seg(x + 5, y, x, y + 5); this.seg(x, y + 5, x - 5, y); this.seg(x - 5, y, x, y - 5); this.draw(c, a, z, 0.9); return; }
+    if (o.wide) return; const h = o.half, l = Math.min(7, h * 0.5); for (const i of SIDES) for (const j of SIDES) { this.seg(x + i * h, y + j * h, x + i * (h - l), y + j * h); this.seg(x + i * h, y + j * h, x + i * h, y + j * (h - l)); } this.draw(c, a * (o.lock || o.on ? 1 : 0.6), z, 1.1);
+    if (o.lock) { for (const i of SIDES) { this.seg(x + i * h, y - 2.2, x + i * h, y + 2.2); this.seg(x + i * h, y, x + i * (h + 5), y); this.seg(x - 2.2, y + i * h, x + 2.2, y + i * h); this.seg(x, y + i * h, x, y + i * (h + 5)); } this.draw(c, a, z, 1.1); }      // held: a line on each side too, so that it is told by its shape
   }
   _doing(F, t, calm) {
     const { cx } = this, y = this.my + (F.view === 'out' ? -22 : 31); if (F.low) { const a = calm ? 1 : 0.55 + 0.45 * Math.cos(t * 9); this.text('Ground close', cx, y, 11, 'bad', a, 1, 'center'); for (const s of SIDES) { this.seg(cx + s * 40, y - 7, cx + s * 44, y - 3.5); this.seg(cx + s * 44, y - 3.5, cx + s * 40, y); } this.draw('bad', a, 1, 1.1); return; }

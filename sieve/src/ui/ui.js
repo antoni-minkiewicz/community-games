@@ -38,8 +38,9 @@ import { GuildPage } from './guild.js';
 import { Refine } from './refine.js';
 import { Level } from './level.js';
 import { Pause } from './pause.js';
+import { Card } from './card.js';
 
-export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, level: Level, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, materials: Materials, arsenal: Arsenal, keeps: Keeps, refine: Refine, guild: GuildPage };
+export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, level: Level, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, materials: Materials, arsenal: Arsenal, keeps: Keeps, refine: Refine, guild: GuildPage, card: Card };
 const NOBUS = { on: () => () => {}, emit() {} };
 
 export class UI {
@@ -84,11 +85,11 @@ export class UI {
   }
 
   set(state) { const s = this.state; for (const k in state) s[k] = state[k]; if (state.px !== undefined && state.px !== this._px) { this._px = state.px; this.resize(); } }
-  open(name, data = null) {
+  open(name, data = null, keep) {
     if (name === 'codex') name = 'worlds'; const S = SCREENS[name]; if (!S) throw new Error(`no window called ${name}`);
     data = data || this.sources[name]?.() || {}; const was = this.win, turning = !!was; if (was) this._drop(false);
     if (!was) this.nav.pad.b = []; try { if (this.input?.unlock) this.input.unlock(); else document.exitPointerLock?.(); } catch { /* not locked */ }
-    this.name = name; this.data = data; const w = this.win = new S(this, data); w.root.classList.add('win', `win-${name}`); w.root.setAttribute('role', 'dialog'); w.root.setAttribute('aria-modal', 'true'); this.stage.append(w.root); this.root.classList.add('busy');
+    this.name = name; this.data = data; const w = this.win = new S(this, data, keep); w.root.classList.add('win', `win-${name}`); w.root.setAttribute('role', 'dialog'); w.root.setAttribute('aria-modal', 'true'); this.stage.append(w.root); this.root.classList.add('busy');
     if (turning) w.root.classList.add('turned'); w.placed?.(); this._shade(); (w.root.querySelector('[data-first]') || focusables(w.root)[0])?.focus({ preventScroll: true }); this.bus.emit('ui-open', { name }); return w;
   }
   reopen() {                                                    // the same window again, at another size: same place in it

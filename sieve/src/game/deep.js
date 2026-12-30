@@ -63,10 +63,15 @@ export class Deep {
 
   // ---- leaving and arriving
   check() {                                                      // every frame inside a system: past its edge?
-    const g = this.g, S = g.sys; if (!S || g.body || g.flight.state !== 'fly') return; const p = g.flight.pos, r = len(p) / UNIT; if (r < edgeOf(S.tier) * 1.06) return;
+    const g = this.g, S = g.sys; if (!S || g.body || g.flight.state !== 'fly') return; const p = g.flight.pos, r = len(p) / UNIT, E = edgeOf(S.tier), f0 = g.flight; if (!g.auto) return this._hold(p, r, E, f0); if (r < E * 1.06) return;
     const v0 = g.flight.speed / UNIT; this.where(this.pos); this.on = true; this.from = S.p; g.toSun = S.p; this.sys = S; { const L = this.lit, q = len(p), c = S.sun.color; for (let i = 0; i < 3; i++) { L.dir[i] = -p[i] / q; L.color[i] = c[i] * 7 / 5; } } this.near = S.p; this.nearD = r; this.speed = v0; this.grip(); this._auto = false; this.baked = 0;
     g.known[`sun${S.p}`] = 1; g.sys = null; g.course = null; const f = g.flight; f.course = null; f.pos[0] = f.pos[1] = f.pos[2] = 0; f.vel.set(0, 0, 0); this.root.visible = true; if (g.skyBox) g.skyBox.hidden = true; this.lp[0] = 1e9; this.field.near.at[0] = 1e9; this.field.u.uSkip.value = 0;
     if (g.auto) this.begin(); g.bus.emit('fold', { from: S.p, to: g.auto ? Math.max(0, g.toCourse) : 0, duration: g.auto ? this.eta(g.toCourse) : 0 });
+  }
+  // by hand there is no way out: from the edge on she slows, and stands still where she would leave. A card asks where to (game/leave.js)
+  _hold(p, r, E, f) {
+    const q = this.g.acts.leave, push = q.pushing, end = E * 1.06, out = f.vel.x * p[0] + f.vel.y * p[1] + f.vel.z * p[2] > 0; if (r < E || !out) { if (r < end) return; } else f.speed = Math.min(f.speed, 400 + (end - r) * UNIT * 2.2); if (r < end * 0.9995) return;
+    const k = Math.min(1, end * 0.9994 / r); for (let i = 0; i < 3; i++) p[i] *= k; f.speed = f.set = f.throttle = 0; f.vel.set(0, 0, 0); q.edge(push);
   }
   // the hand takes over at the speed she has
   grip() { this.gear = this.speed > LOW ? clamp(Math.pow((this.speed - LOW) / (HAND * this.g.flight.fast), 1 / BEND), 0, 1) : 0; }

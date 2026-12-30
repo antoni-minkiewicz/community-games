@@ -108,6 +108,8 @@ The rules behind the late game (doors, lamps, the other side):
   (`essence/ecology.js`) are sown by it in `planet/build.js`, on land worlds only. The map (M) is `ui/map.js`, its picture `planet/mapper.js` in a worker of its own. It shows
   only what one has found: `memory(world).found`, filled in `game/face.js`. A course set on it is flown along the ground, `acts.over()`. Test: `dev/map.test.mjs`.
 - **game/atlas.js** `game.atlas`: what one knows of places (`step(at)` 0 to 4) and wrote on them (names, notes, pins, nine keys, home), stars and ways; its keys carry the sun, and nothing in it makes an entry in `game.worlds`. Its page is `ui/log.js` (`LogList`, `LogPlace`, which the map can use too). A place that is not `clear()` is shown as `veiled()`, which is given nothing of the world. Test: `dev/atlas.test.mjs`.
+- Setting off: **game/leave.js** `Leave`, asked through `acts.ask(to)` (a sun's number, -1 -2 -3 an artefact, or a body of the system here), is the only one that calls `game.goTo()` or gives the ship a world to fly to. It opens **ui/card.js** (`cardOf(facts, LINES)`, pure; a new line on the card is one function in `LINES`; one with `warn` stands on top and makes Stay the first choice), waits for a yes and three seconds, then goes. On the ground it only sets a course and asks again in the air. `deep._hold()` keeps a ship flown by hand inside the system. Names go through `placeName(g, to)`. Test: `dev/card.test.mjs`.
+- **game/aim.js** `Aim`: what E means at the helm. `Calm` and `Rest` keep the offer still, `hold(to)` locks (Tab, LB, a tap, a choice on the map), `held` is what is locked now. `acts.aim` and `acts.aimSun` are its answer. Test: `dev/aim.test.mjs`.
 - **core/input.js**: Space is one key for faster (`run`, on foot and at the helm) and, tapped or pressed while standing, `jump`; `i.space` says which the moment calls for.
 - **crew/wallet.js** `Wallet`: which seekers are yours. Asks a wallet for its address and for nothing else; `chain.holdings(address)` reads the rest.
 - **space/far.js**, `far-worker.js`: suns past the list of the first million, worked out in workers as one flies, exact to 2^53. A world out there is
@@ -164,6 +166,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `lure` `lure-won` | a wave comes to the lure post; the wave is beaten |
 | `pet` | `{ fed, pos, spec, stays }` an animal by the base was given a plant |
 | `refined` | `{ item, prop }` three pieces and one became two better ones |
+| `leave-note` | `{ on, secs }` the note before she sets off begins to rise; false: it was called off |
 | `guild` | `{ kind }` join, give or news of one's own guild (game/guild.js). Its notices carry `guild: 1`, so the playtest leaves their names out |
 | `goal` | `{ kind, text }` the goal on the screen is done (goals.js) |
 | `cave-seen` `cave` | `{ id, pos }` the mouth of a cave is close for the first time; `{ in, id }` one has gone in under the rock, or come out |

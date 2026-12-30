@@ -8,12 +8,16 @@ import { TINT, SPARK, NAME } from '../essence/tones.js';
 import { ranked, cross, kinship } from '../essence/essence.js';
 import { lit, U } from '../gfx/materials.js';
 import { makeFishModel } from '../life/fish.js';
+import { Aim } from './aim.js';
+import { Leave } from './leave.js';
 
 const v = new THREE.Vector3();
 const MISS = (r) => (r.early ? 'Too soon' : 'Too late');
 const _m = new THREE.Matrix4(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
 export class Acts {
-  constructor(game) { this.g = game; this.target = null; this.list = []; this.gesture = null; this.fish = null; this.lookAt = null; this.zoom = false; this.wait = 0; this.hold = 0; this._l = []; this.tick = 0; this.idleT = 0; this.sat = 0; this.pourT = 0; this.hints = {}; }
+  constructor(game) { this.g = game; this.target = null; this.list = []; this.gesture = null; this.fish = null; this.lookAt = null; this.zoom = false; this.wait = 0; this.hold = 0; this._l = []; this.tick = 0; this.idleT = 0; this.sat = 0; this.pourT = 0; this.hints = {}; this.aim = null; this.aimSun = 0; this.aims = new Aim(game); this.leave = new Leave(game); }
+  // set off, anywhere: a card asks first (leave.js)
+  ask(to, from) { return this.leave.ask(to, from); }
   opening() { const g = this.g; g.mode = 'helm'; g.view = 'in'; g.first.start(); }
 
   // ---- keys that work anywhere
@@ -24,27 +28,21 @@ export class Acts {
       if (I.hit('view')) g.nextView(); else if (I.hit('n0')) g.setView('in'); else if (I.hit('n1')) g.setView('glass'); else if (I.hit('n2')) g.setView('out'); if (I.hit('map')) { if (!(g.body && f.h < g.body.world.radius * 0.6 && g.face.openMap())) g.face.openChart(); return; }
       if (f.landed) { if (I.hit('use') || I.hit('back')) this.standUp(); else if (I.hit('jump') || (I.hit('land'))) { f.lift(); g.bus.emit('leave', { world: g.body.world }); g.ledger.add({ type: 'leave', n: g.body.world.n }); } }
       else {
-        const own = !!f.course; if (I.hit('back')) this.standUp(); else if (I.hit('land')) { if (f.state === 'fly') { g.auto = false; this.landing(); } }
-        else if (I.hit('use')) { if (g.guild?.ahead && !g.auto && f.state === 'fly') { if (g.guild.can) { g.face.guildPage(); UI?.open('guild', g.guild.page()); } else g.bus.emit('ui-no', {}); } else if (own) { g.letGo(); g.bus.emit('notice', { text: 'You have the helm.' }); } else if (this.aim) { g.auto = false; g.course = this.aim; g.face.did('go'); g.face.did('world'); } else if (this.aimSun) { g.face.did('go'); g.goTo(this.aimSun); } else if (g.toCourse && g.toCourse !== g.sys?.p && !(g.body && this._faces() && f.h < 900)) { g.face.did('go'); g.goTo(g.toCourse); } }      // never down to land: that is L alone, a click on the way up must not turn her back
+        const own = !!f.course; if (I.hit('back')) this.standUp(); else if (I.hit('land')) { if (f.state === 'fly') this.landing(); }
+        else if (I.hit('use')) { if (g.guild?.ahead && !g.auto && f.state === 'fly') { if (g.guild.can) { g.face.guildPage(); UI?.open('guild', g.guild.page()); } else g.bus.emit('ui-no', {}); } else if (own) { g.letGo(); g.bus.emit('notice', { text: 'You have the helm.' }); } else if (this.aim || this.aimSun) this.ask(this.aim || this.aimSun); else if (g.toCourse && g.toCourse !== g.sys?.p && !(g.body && this._faces() && f.h < 900)) this.ask(g.toCourse); }      // never down to land: that is L alone, a click on the way up must not turn her back
         else if (own && (Math.abs(I.move[0]) > 0.5 || I.move[1] < -0.5)) { g.letGo(); g.bus.emit('notice', { text: 'You have the helm.' }); }
       }
-      this._aim(); return;
+      if (I.hit('sense')) this.aims.next(); this.aims.update(dt); return;
     }
     if (g.build?.on) { if (I.hit('map')) g.face.openMap(); if (I.hit('view') && I.last !== 'pad') g.fp = !g.fp; if (I.hit('alt3')) g.lampOn = !(g.lampOn ?? (g.sky.clock.night > 0.6 || w.under)); this.zoom = false; return; }
     if (I.hit('map') && g.mode === 'foot' && !this.fish && g.face.openMap()) return; if (I.hit('view') && g.mode === 'foot') g.fp = !g.fp; if (I.hit('sit')) this.sit(!w.sitting); this.zoom = false; if (I.hit('alt1') && g.work.cutting.again()) I.pressed.delete('alt1'); if (g.mode === 'foot' && (I.hit('ride') || (g.early && I.last === 'pad' && I.hit('alt1')))) g.ride.toggle(); if (I.hit('alt1') && g.mode === 'foot' && !g.ride.on && !I.armed) w.gift(g.self, g.env); if (I.hit('pocket') || (I.last === 'pad' && I.hit('down') && w.mode !== 'swim' && !I.armed)) g.pocket.lay(); if (I.hit('alt3')) g.lampOn = !(g.lampOn ?? (g.sky.clock.night > 0.6 || w.under)); if (I.hit('map') && (g.mode === 'cabin' || (g.mode === 'foot' && w.inside))) g.face.openChart();
     if (g.mode === 'foot' && (I.hit('list') || (I.last === 'pad' && I.down.has('sense') && I.hit('ring')))) { g.work.showList(); return; } if (I.hit('ring') && !g.ring.on && !I.armed) { if (g.early) g.work.scan(); else this.push(); } if (I.hit('flask') && g.flask && !g.potions.belt[1] && !this.gesture && !w.sitting) g.ready.sip();
   }
-  // which world the nose points at, or else which sun
-  _aim() {
-    const g = this.g, f = g.flight; this.aim = null; this.aimSun = 0; if (f.landed || f.state !== 'fly') return; if (g.sys) { const fw = v.set(0, 0, 1).applyQuaternion(f.q); let best = 0.985; const hit = g.body && this._faces(), R = g.body?.world.radius, wall = hit ? Math.hypot(hit[0] * R - f.pos[0], hit[1] * R - f.pos[1], hit[2] * R - f.pos[2]) : 1e18; for (const b of g.sys.bodies) { if (b === g.body ? b._k < 3.4 : b._d > wall) continue; const p = g.inFrame(b.pos), d = norm(sub(p, f.pos)), c = d[0] * fw.x + d[1] * fw.y + d[2] * fw.z, wide = Math.min(0.2, b.world.radius / (b._d + 1)); if (c + wide > best) { best = c + wide; this.aim = b; } } }
-    if (g.guild?.ahead && !g.auto) return; if (!this.aim && !(g.body && this._faces()) && !(g.place && g.place.air.air.density && f.alt < g.place.air.top && g.sky.clock.night < 0.6)) this.aimSun = g.face.byDoor() || g.deep.aim || (g.deep.on ? g.toCourse || g.deep.near || g.deep.from : 0);      // out in the dark there is always one to go to
-    if (this.aimSun && g.sys && !g.body && this.aimSun !== g.toCourse) { const l = len(f.pos) || 1; v.set(0, 0, 1).applyQuaternion(f.q); if (-(v.x * f.pos[0] + v.y * f.pos[1] + v.z * f.pos[2]) / l > 0.8) this.aimSun = 0; }      // looking into this system, not past it
-  }
   // does the nose point into the world we are at? then where: a direction from its middle
   _faces() { const g = this.g, f = g.flight, P = f.pos, R = g.body.world.radius, d = v.set(0, 0, 1).applyQuaternion(f.q), b = P[0] * d.x + P[1] * d.y + P[2] * d.z, q = P[0] * P[0] + P[1] * P[1] + P[2] * P[2] - R * R, h = b * b - q; if (h < 0 || b > 0) return null; const t = -b - Math.sqrt(h); return norm([P[0] + d.x * t, P[1] + d.y * t, P[2] + d.z * t]); }
   // L: down, from anywhere near a world. High up the ship goes down by itself, to what the nose points at
   landing() {
-    const g = this.g, f = g.flight; if (!g.body || !g.place) { if (this.aim) { g.course = this.aim; return; } g.bus.emit('notice', { text: 'No world to land on' }); return; } if (f.h < 420) return this.tryLand(); const d = this._dry(this._faces() || norm(f.pos)); g.course = { dir: d, body: g.body, world: g.body.world, pos: g.body.pos }; g.face.did('land'); }
+    const g = this.g, f = g.flight; if (!g.body || !g.place) { if (this.aim || this.aimSun) { this.ask(this.aim || this.aimSun); return; } g.bus.emit('notice', { text: 'No world to land on' }); return; } g.auto = false; if (f.h < 420) return this.tryLand(); const d = this._dry(this._faces() || norm(f.pos)); g.course = { dir: d, body: g.body, world: g.body.world, pos: g.body.pos }; g.face.did('land'); }
   // on the way to a place on the map: along the ground, not through it. Where to steer for now, or null when it is close and she can go down
   over(d) {
     const f = this.g.flight, T = this.g.place?.terra; if (!T) return null; const R = T.R, u = norm(f.pos), a = Math.acos(clamp(dot(u, d), -1, 1)), left = a * R; if (left < 2600) return null; let t = sub(d, mul(u, dot(d, u))); if (len(t) < 1e-6) t = Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]; t = norm(sub(t, mul(u, dot(t, u))));
@@ -67,7 +65,7 @@ export class Acts {
   act(name, secs, then = null) { this.gesture = { name, t: 0, secs, then }; }
 
   update(dt, t, busy) {
-    const g = this.g, w = g.walker, I = g.input, G = this.gesture; this.tick++; if (G) { G.t += dt / G.secs; if (G.t >= 1) { this.gesture = null; G.then?.(); } }
+    this.leave.update(dt); const g = this.g, w = g.walker, I = g.input, G = this.gesture; this.tick++; if (G) { G.t += dt / G.secs; if (G.t >= 1) { this.gesture = null; G.then?.(); } }
     const busyHands = g.work?.update(dt, t); if (g.scene) this._scene(dt); this._grow(dt, t); if (this.held) this._shown(dt, t); if (g.mode === 'helm' || busy) { this.target = null; if (g.ring.on) g.ring.cancel(); return; }
     // sitting: the hours pass a little faster, coffee is poured
     if (w.sitting) { this.sat += dt; if (this.sat > 7) g.sky.shift += dt * 7 * smooth(7, 14, this.sat) * (this.mods?.hours ?? 1); this.pourT += dt; if (this.pourT > 9 && !this.gesture) { this.pourT = -26 - 20 * unit(hash2(this.tick, 5)); if (!w.inside && g.mode === 'foot') this.act('pour', 3.4, () => this.act('drink', 3.2)); else this.act('drink', 3.2); } this.idleT = 0; }
