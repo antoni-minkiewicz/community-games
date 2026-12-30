@@ -8,6 +8,7 @@ import { cross, pure } from './essence.js';
 import { place, chain } from '../core/numbers.js';
 import { firstOld } from '../universe/types.js';
 import { livesOf, kitOf } from './lives.js';
+import { settle } from './biota.js';
 
 // role: how it is built and used. size: typical height in meters. per: how many on a hectare (100 x 100 m) where it is happy.
 const ROLE = {
@@ -62,7 +63,7 @@ export function ecologyOf(w) {
     let a = shift(q.chance(0.65) ? p.f0 : p.f2, jit()), b = shift(q.chance(0.7) ? p.f1 : p.f2, jit()), glow = shift(p.accent, { h: q.gauss() * 0.2 });
     if (veil >= 0) { a = mix(a, shift(TINT[veil], jit()), 0.55); b = mix(b, shift(TINT[veil], { l: 0.1 }), 0.7); glow = mix(glow, shift(TINT[veil], { l: 0.12, c: 1.3 }), 0.75); }
     const s = o.size || R.size, u = q.next();
-    return { id, seed: id, chord: e.chord, tone, role, veil, ...(o.ore ? { ore: true } : o.loose ? { loose: true } : o.great ? { great: true } : {}), ...(o.kin ? { kin: o.kin } : {}), ...(o.scenery ? { scenery: true } : {}), size: lerp(s[0], s[1], role === 'fungus' || role === 'crystal' ? u * u : u), per: lerp(R.per[0], R.per[1], q.next()) * clamp(0.35 + w.life, 0.3, 1.25) * (o.per ?? 1),
+    return { id, seed: id, chord: e.chord, tone, role, veil, ...(o.ore ? { ore: true } : o.loose ? { loose: true } : o.great ? { great: true } : {}), ...(o.kin ? { kin: o.kin } : {}), ...(o.scenery ? { scenery: true } : {}), ...(o.bio ? { bio: o.bio } : {}), size: lerp(s[0], s[1], role === 'fungus' || role === 'crystal' ? u * u : u), per: lerp(R.per[0], R.per[1], q.next()) * clamp(0.35 + w.life, 0.3, 1.25) * (o.per ?? 1),
       take: o.take ?? ['flower', 'fungus', 'shrub', 'crystal', 'kelp'].includes(role), glows: o.glows ?? (veil >= 0 ? 1 : q.chance(0.22) ? 0.6 : 0),      // glow at night, 0..1
       colors: { a, b, bark: shift(p.bark, jit()), glow },
       // where it is happy: wetness and height bands (0..1 of the world's own range), steepest slope, how patchy, which patches
@@ -177,5 +178,5 @@ export function ecologyOf(w) {
     // and small ones that go about with a giant, if there is one (life/swarm.js court)
     if (out.fauna.some((s) => s.role === 'giant')) { const a = new Rng(w.seed, 'court'); if (a.chance(0.6)) { const s = beast('flyer', a.pick([t0, t1, t2])); s.swarm = 'court'; s.size = a.range(0.5, 1); s.herd = [110, 190]; out.fauna.push(s); } }
   }
-  return out;
+  return w.gen && w.kind === 'land' ? settle(w, out, { spec, beast, at: (q) => { k = k0 + q; }, nat: [t0, t1, t2] }) : out;      // from generation 1 each has its place (essence/biota.js)
 }

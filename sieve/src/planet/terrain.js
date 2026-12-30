@@ -4,8 +4,11 @@
 //     alt (m over the sphere), moist 0..1, high 0..1 (alt in the world's own range), veg 0..1,
 //     patch, w[8] (which landforms are here), vein 0..1 (light in dark ground), flat
 // cut: skip shapes shorter than this many meters (for far, coarse meshes)
+//   t.sample(.., cut, true)      also which kind of place it is (biomes.js): bio, bio2, edge, here, gap, kind, place. Without true they are what they were: heights never ask
+//   t.biome(x, y, z)             only that, without the ground: fills t.o and returns it
 import { Noise } from '../core/noise.js';
 import { ownOf } from './own.js';
+import { biomeAt } from './biomes.js';
 import { OWN } from '../types/kit.js';
 import { STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
 
@@ -24,7 +27,7 @@ export const steepRock = (sl) => 0.6 * S(0.3, 0.65, sl);
 export class Terrain {
   constructor(world) {
     this.world = world; this.R = world.radius; this.land = world.land; this.sea = world.land.sea; this.N = new Noise(world.land.seed); this.M = new Noise(world.land.seed ^ 0x5bd1e9);
-    this.c = new Float64Array(6); this.o = { alt: 0, moist: 0, high: 0, veg: 0, patch: 0, vein: 0, w: new Float64Array(8), mount: 0 };
+    this.c = new Float64Array(6); this.o = { alt: 0, moist: 0, high: 0, veg: 0, patch: 0, vein: 0, w: new Float64Array(8), mount: 0, bio: null, bio2: null, edge: 0, here: null, gap: 160, kind: 0, place: 0 };
     const g = world.land.grain; this.gx = Math.cos(g); this.gy = Math.sin(g * 1.7) * 0.6; this.gz = Math.sin(g); const l = Math.hypot(this.gx, this.gy, this.gz); this.gx /= l; this.gy /= l; this.gz /= l;
     this.forms = world.land.forms; this.kind = world.kind; this.top = 900 * world.land.relief; this.wide = world.land.wide ?? 1; this.tall = world.land.tall ?? 1; this.range = world.land.range ?? 1; this.form = world.land.form ?? 1; this.flat = this.sand = this.mark = 0; this.turn = null; this.mine = null; this.own = ownOf(this); this.great = null; this.wash = this.slow = null; this.lie = world.land.scar?.kind && world.land.scar.kind !== 'dust' ? new Float64Array(3) : null; this._places();
   }
@@ -125,7 +128,9 @@ export class Terrain {
   }
   // how much the colour of the other ground covers here, as the globe and the map draw it
   shows(dx, dy, dz) { const k = this.land.skin.kind; return k === OWN ? (this.mine?.show ?? this.mark) * (this.land.skin.shows ?? 0.8) : k === 8 ? this._rays(dx, dy, dz) * SHOWS[8] : S(0.42, 0.58, this.skin(dx, dy, dz)) * SHOWS[k]; }
-  sample(dx, dy, dz, cut = 0) {
+  biome(dx, dy, dz) { return biomeAt(this, dx, dy, dz, this.o); }
+  sample(dx, dy, dz, cut = 0, ask = false) {
+    if (ask) biomeAt(this, dx, dy, dz, this.o);
     const R = this.R, L = this.land, N = this.N, M = this.M, o = this.o, x = dx * R, y = dy * R, z = dz * R, w = o.w; o.vein = 0; o.mount = 0;
     if (this.kind === 'moon') { this.flat = 0; let h = N.fbm(x, y, z, L.continent * 0.6, 4, cut) * 260 * L.relief + this._craters(x, y, z, cut); if (L.scar) h = this._scar(h, dx, dy, dz, x, y, z, cut); if (cut < 80) h += N.fbm(x, y, z, 130, 4, cut) * 7 * L.rough * (1 - 0.8 * this.flat); o.alt = h; o.moist = 0; o.high = S(-300, 400, h); o.veg = 0; o.patch = M.n(x / 420, y / 420, z / 420) * 0.5 + 0.5; for (let i = 0; i < 8; i++) w[i] = 0; return o; }
     if (this.kind === 'silent' || this.kind === 'one') { const h = N.fbm(x, y, z, 1600, 3, cut) * 0.9 + (cut < 60 ? N.fbm(x, y, z, 60, 2, cut) * 0.10 : 0) - 0.17; o.alt = h; o.moist = 1; o.high = 0.2; o.veg = 0; o.patch = 0.5; for (let i = 0; i < 8; i++) w[i] = 0; return o; }

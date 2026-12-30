@@ -489,11 +489,11 @@ function kelp(x) {
 
 const FORM = {
   tree(x) {
-    x.stance = kin[x.spec.kin] ? x.spec.kin : x.g.of(STANCE, x.r); wear(x); S[x.stance](x); const { g, r } = x, B = x.axes.filter((a) => a.lvl === 1 && !a.root);
+    x.stance = S[x.spec.kin] ? x.spec.kin : x.g.of(STANCE, x.r); wear(x); if (x.spec.organ) x.organ = x.crownOrgan = x.spec.organ; S[x.stance](x); if (x.spec.bare) { x.seats.length = x.parts.length = 0; x.wood = 1; return; } const { g, r } = x, B = x.axes.filter((a) => a.lvl === 1 && !a.root);
     if (x.big && B.length > 2 && x.stance !== 'weeping' && r.chance(g.droop * 0.6 + g.root * 0.5)) for (let i = 0, m = r.int(4, 9); i < m; i++) { const p = along(r.pick(B).p, r.range(0.35, 0.95)); if (p[1] > 0.35) x.seat(p, UP, 0.028, { organ: 'curtain', hang: p[1] * r.range(0.2, 0.6), pri: 0.5, plenty: 1 }); }
     fuller(x);
   },
-  shrub(x) { x.low = true; const u = under[x.spec.kin] || sea[x.spec.kin] || edge[x.spec.kin]; x.stance = u ? x.spec.kin : x.g.of(SHRUB, x.r); wear(x); (u || LOW[x.stance] || S[x.stance])(x); },
+  shrub(x) { x.low = true; const u = under[x.spec.kin] || sea[x.spec.kin] || edge[x.spec.kin] || LOW[x.spec.kin]; x.stance = u ? x.spec.kin : x.g.of(SHRUB, x.r); wear(x); (u || LOW[x.stance] || S[x.stance])(x); },
   flower, fungus, tuft, reed, kelp,
 };
 FORM.giant = FORM.tree;

@@ -58,10 +58,15 @@ Begin with `const out = kit.base()`: stone, crystal, loose stone, ore, and life 
 `kit.spec(role, nature, o)` and `kit.beast(role, nature, o)` are those of `essence/ecology.js`. `kit.nat` the three natures, `kit.GEO` where stone lies.
 `kit.relic(name, nature, { size: [a, b], per, slope, patch, scale, large, role, take, hover: [lo, hi], own: [lo, hi], way })`: `per` on a hectare, `hover` meters over the ground, `own` only where `T.mark` lies between, `way` all turned with the wind give or take so many radians, `large` one sees it from 2,600 m and cannot walk through, `role: 'tree'` counts as wood.
 `stand: '<name>'` instead of `per`: not strewn, but exactly where `T.mine.stand('<name>', face, n, ix, iy, centre)` puts them (8 numbers each, as `scatter()` in `planet/build.js`).
+`bio: { ruled: 1, worn: 0.3 }`, for `spec` and `relic`: how much of it stands in which of your regions, 0..1; in those not named none. Without `bio` it stands in all. What does not belong is refused before the ground is asked, so this is also the cheapest way to thin out.
 Names come from the order of the calls: **what has shipped keeps its place, new things go last.** Draw from `new Rng(world.seed, '<id>')`.
 
 ## relics.js
 `lods`: three `Mesher` builds, coarser each time, 1,200 / 300 / 60 triangles, foot at y = 0, height `spec.size`. `radius` is what one bumps into. The rest (`reach hollow doubleSide wrap feet`) as in `life/minerals.js`. How near turns into far is done for you.
+
+## regions.js
+Beside `at share edge pocket odd` (`planet/biomes.js`) a region may have a ground colour: `low: '#..', high: '#..'` (hollows, rises), `tint` 0..1 how far from `pal.g0 pal.g1` toward them (0.85 if not said). The same colours show on the ground, the map and the globe, and melt over the border (`planet/coats.js`); your skin gets them as `vC`.
+Ask in `own.js` for the region of a point with `biomeAt(T, x, y, z, out)` of `planet/biomes.js`, anywhere else with `T.biome(dx, dy, dz)`.
 
 ## sky.js
 Gets what `skyOf` chose (its first lines say what there is) and may change any of it, once per world. `base.sound = { beds: [{ noise: 'brown', hz: 90, q: 3, gain: 0.2, wind: 0, sway: 0.3, when: null }] }`: three at most, `wind` how much of it needs wind, `sway` how far it follows the gusts, `when` `'day'` or `'night'`. `base.sound.tick(rack, seeker, now)`, if there, runs each frame out of doors while there are beds.

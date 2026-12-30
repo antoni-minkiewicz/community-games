@@ -5,6 +5,7 @@
 import { Terrain, rocky } from './terrain.js';
 import { Ink } from './ink.js';
 import { cross } from '../core/math.js';
+import { coatsOf, coatAt } from './coats.js';
 
 const S = (a, b, v) => { v = (v - a) / (b - a); v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); }, B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 export const ORE = [255, 184, 119];
@@ -13,10 +14,10 @@ export function drawMap(world, q) { const g = steps(world, q); for (;;) { const 
 // the same a few rows at a time, so that whoever waits for another one need not wait for this
 const NICE = [5, 10, 20, 50, 100, 200, 500];
 function* steps(world, { c, n, span, size, cell = 0 }) {
-  const id = `${world.seed}.${world.gen || 0}`; if (of !== id) { T = new Terrain(world); of = id; ink = new Ink(world); } const R = world.radius, sea = world.land.sea, px = span / size, e = cross(n, c), rgb = new Uint8Array(size * size * 4), H = new Float32Array(size * size), A = new Float32Array(size * size), K = new Uint8Array(size * size), W = new Uint8Array(size * size), C = new Float32Array(size * size * 3);
+  const id = `${world.seed}.${world.gen || 0}`; if (of !== id) { T = new Terrain(world); of = id; ink = new Ink(world); } const R = world.radius, sea = world.land.sea, px = span / size, e = cross(n, c), rgb = new Uint8Array(size * size * 4), H = new Float32Array(size * size), A = new Float32Array(size * size), K = new Uint8Array(size * size), W = new Uint8Array(size * size), C = new Float32Array(size * size * 3), coats = coatsOf(T.world), oc = {};
   for (let j = 0, k = 0; j < size; j++) for (let i = 0; i < size; i++, k++) {
     if (!i && j && j % 24 === 0) yield; const x = (i + 0.5 - size / 2) * px, y = (size / 2 - j - 0.5) * px, l = Math.hypot(x, y) || 1, a = l / R; if (a > Math.PI / 2) { H[k] = NaN; continue; }
-    const s = Math.sin(a) / l, q = Math.cos(a), X = c[0] * q + (e[0] * x + n[0] * y) * s, Y = c[1] * q + (e[1] * x + n[1] * y) * s, Z = c[2] * q + (e[2] * x + n[2] * y) * s, o = T.sample(X, Y, Z, px * 1.2), wet = ink.at(o, T, X, Y, Z);
+    const s = Math.sin(a) / l, q = Math.cos(a), X = c[0] * q + (e[0] * x + n[0] * y) * s, Y = c[1] * q + (e[1] * x + n[1] * y) * s, Z = c[2] * q + (e[2] * x + n[2] * y) * s, o = T.sample(X, Y, Z, px * 1.2, !!coats), wet = ink.at(o, T, X, Y, Z, coats && coatAt(T.world, o, oc));
     H[k] = sea === null ? o.alt : Math.max(o.alt, sea); A[k] = o.alt; W[k] = wet * 255; K[k] = wet > 0.5 || (sea !== null && o.alt < sea) ? 0 : (rocky(o, world.kind) || 0) * 255; C[k * 3] = ink.r; C[k * 3 + 1] = ink.g; C[k * 3 + 2] = ink.b;
   }
   // light from the upper left, softly bounded and stretched the coarser it is; steep ground a little darker whichever way it lies; lines of equal height, every fifth stronger; and a line along the shore

@@ -24,7 +24,7 @@ const GHOSTS = 48, RING = 24, BIG = (s) => s.role === 'tree' || s.role === 'gian
 // Who has just drunk a veil open must see the hillside fill. So life behind veils stands thicker than its spec says, in more places, and what
 // is small of it a little larger (up to about 1 m). It only ever adds: where a plant stood, and its name in a save, stay as they were
 const thicker = (s) => (s.veil < 0 || s.niche.under ? s : { ...s, per: s.per * (BIG(s) ? 1.7 : s.role === 'crystal' ? 2 : 3), niche: { ...s.niche, patch: Math.min(s.niche.patch, BIG(s) ? 0.52 : 0.4) } });
-const dense = (s) => (s.role === 'tree' && s.veil < 0 ? s.per * (1 - s.niche.patch) : 0);      // how thick a wood it makes
+const dense = (s) => (s.role === 'tree' && s.veil < 0 ? s.per * (s.niche.law ? 0.45 : 1 - s.niche.patch) : 0);      // how thick a wood it makes
 const larger = (s) => (s.veil < 0 || BIG(s) || s.niche.under ? 1 : clamp(1 / s.size, 1, 2.2));
 let POOL = null;
 function pool() {                                             // workers outlive worlds
@@ -45,7 +45,7 @@ export class Planet {
     this.K = 1.3 * quality; this.coverShare = this.ease = this.low = 1; this.roots = []; for (let f = 0; f < 6; f++) this.roots.push(this._node(f, 0, 0, 0));
     this.classes = CLASS.map((c) => ({ ...c, level: Math.max(1, Math.round(Math.log2(face / c.cell))), cells: new Map(), list: [], at: null, species: [], thick: [], large: [] }));
     this.species = []; this.taken = new Set(); this.clears = []; this.sown = []; this.holes = { value: Array.from({ length: HOLES }, () => new THREE.Vector4(0, 0, 0, 0)) }; this._hk = Array(HOLES).fill(null); this._hd = new Float64Array(HOLES); this._f = [0, 0, 0]; this._d = [0, 0, 0]; this._v = new THREE.Vector3();
-    this.woods = eco.flora.reduce((n, s) => n + dense(s), 0);
+    this.woods = eco.flora.reduce((n, s) => n + (s.bio ? 0 : dense(s)), 0); { const W = {}; for (const s of eco.flora) for (const b in s.bio || {}) W[b] = (W[b] || 0) + dense(s) * s.bio[b]; this.woods += Math.max(0, ...Object.values(W)); }      // one stands in one biome at a time
     for (const s of [...eco.flora, ...eco.minerals]) if (s.role !== 'tuft') this._species(s, eco.minerals.includes(s));
     for (const s of eco.flora) if (s.site && this.terra.mine) this.sow(s.id, [[this.terra.mine.x, this.terra.mine.y, this.terra.mine.z]]);      // the one thing a type puts at its one place
     this.frame0 = null; this.maps = { far: null, near: null, busyFar: false, busyNear: false }; this.cover = null; this._cover(); this.sees = () => true; this.anchor = [0, 0, 0]; this.lastFill = -9; this.now = 0; this.slots = []; this.ghostView = null; this.ghostAt = [0, 0, 0]; this.ghostFill = -9; this.warm = []; this.fillEye = [1e9, 0, 0]; this.fillDir = new THREE.Vector3(); this.clock = { value: 0 }; this.lead = 4; this.coverAt = { F: null, k: 0, half: 0, e: [0, 0, 0], d: new THREE.Vector3(), m: 0 }; this.stats = {};
@@ -147,31 +147,32 @@ export class Planet {
     if (!this.frame0 || Math.hypot(this.frame0.o[0] - e[0], this.frame0.o[1] - e[1], this.frame0.o[2] - e[2]) > 5000) { const u = [e[0] / el, e[1] / el, e[2] / el], [E, N] = this._axes(u); this.frame0 = { o: u.map((v) => v * this.R), E, N, u }; M.far?.tex.dispose(); M.near?.tex.dispose(); M.far = M.near = null; }
     const F = this.frame0, rel = [e[0] - F.o[0], e[1] - F.o[1], e[2] - F.o[2]], a = rel[0] * F.E[0] + rel[1] * F.E[1] + rel[2] * F.E[2], b = rel[0] * F.N[0] + rel[1] * F.N[1] + rel[2] * F.N[2];
     const ask = (key, span, res, move, near) => { const cur = M[key], busy = key + 'Busy'; if (M[busy] || (cur && Math.abs(cur.a - a) < move && Math.abs(cur.b - b) < move)) return; M[busy] = true; const st = span / res, ca = Math.round(a / st) * st, cb = Math.round(b / st) * st, org = [0, 1, 2].map((i) => F.o[i] + F.E[i] * ca + F.N[i] * cb), alt = near ? this.terra.altAt(org) : 0;
-      this._ask({ type: 'map', org, E: F.E, N: F.N, span, res, near: near ? { alt } : null }, (r) => { M[busy] = false; if (!r || F !== this.frame0) return; const t = new THREE.DataTexture(half4(r.map), res, res, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; if (M[key]) M[key].tex.dispose(); M[key] = { tex: t, top: THREE.DataUtils.fromHalfFloat(toHalf(cl(r.top ?? 0))) + 0.01, a: ca, b: cb, org, span, alt, F }; }); };
+      this._ask({ type: 'map', org, E: F.E, N: F.N, span, res, near: near ? { alt } : null }, (r) => { M[busy] = false; if (!r || F !== this.frame0) return; const t = new THREE.DataTexture(half4(r.map), res, res, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; if (M[key]) M[key].tex.dispose(); if (r.dye) { const D = this.dye?.value; if (D) { const was = this.dyed; this.dyed = r.dye; if (!was) D.set(...r.dye); } } M[key] = { tex: t, high: r.high, top: THREE.DataUtils.fromHalfFloat(toHalf(cl(r.top ?? 0))) + 0.01, a: ca, b: cb, org, span, alt, F }; }); };
     ask('far', 2240, 160, 220, false); if (speed < 40 && el - this.R - this.terra.altAt(e) < 60 && this.cover) ask('near', 128, 128, 9, true);
     const m = M.far; if (m) { U.tLocal.value = m.tex; U.uLocalOrg.value.set(m.org[0] - e[0], m.org[1] - e[1], m.org[2] - e[2]); U.uLocalE.value.set(...F.E); U.uLocalN.value.set(...F.N); U.uLocalInv.value = 1 / m.span; U.uLocalOn.value = 1; U.uLocalTop.value = m.top; } else U.uLocalOn.value = 0;
   }
   // grass and the like: a carpet that follows the eye, placed on the ground by the shader
-  _cover() {
-    const s = this.eco.flora.find((x) => x.role === 'tuft'); if (!s) return;
+  _cover() { const L = this.eco.flora.filter((x) => x.role === 'tuft'); L.slice(0, 2).forEach((s) => this._carpet(s, this.eco.flora.some((q) => q.bio))); }      // where there are two kinds, the near map tells which stands where (build.js map)
+  _carpet(s, two) {
     const q = this.quality, rings = [[8.5, 0.4 / Math.sqrt(q), 0.7, 0], [20, 0.5 / Math.sqrt(q), 0.78, 8], [56, 1.1 / Math.sqrt(q), 1.15, 18.5]]; this._ask({ type: 'plant', spec: s, mineral: false, carpet: rings }, (r) => {
       if (!r || r.error) { if (r) console.error('cover', r.error); return; }
       const mk = (g, a, [reach, step, scale, inner]) => {
         const n = Math.floor(reach * 2 / step);
         const G = new THREE.InstancedBufferGeometry(); for (const kk in g.attrs) G.setAttribute(kk, new THREE.BufferAttribute(g.attrs[kk].array, g.attrs[kk].size, g.attrs[kk].norm)); G.setIndex(new THREE.BufferAttribute(g.index, 1)); G.setAttribute('aCell', new THREE.InstancedBufferAttribute(a, 4)); G.instanceCount = n * n;
-        const u = { tNear: { value: null }, uOrg: { value: new THREE.Vector3() }, uOrgAlt: { value: 0 }, uEye2: { value: new THREE.Vector2() }, uShift: { value: new THREE.Vector2() }, uSpan: { value: 128 }, uWrapL: { value: n * step }, uReach: { value: reach }, uInner: { value: inner }, uScale: { value: scale }, uHoles: this.holes }, E = U.uLocalE, N = U.uLocalN;
+        const u = { tNear: { value: null }, uOrg: { value: new THREE.Vector3() }, uOrgAlt: { value: 0 }, uEye2: { value: new THREE.Vector2() }, uShift: { value: new THREE.Vector2() }, uSpan: { value: 128 }, uWrapL: { value: n * step }, uReach: { value: reach }, uInner: { value: inner }, uScale: { value: scale }, uHigh: { value: s.high ? 1 : 0 }, uDye: this.dye || (this.dye = { value: new THREE.Vector4(0, 0, 0, 0) }), uHoles: this.holes }, E = U.uLocalE, N = U.uLocalN;
         const mat = lit({ name: 'cover', whole: true, doubleSide: true, wrap: 0.5, uniforms: { ...u, uCE: E, uCN: N }, extra: {
-          parsV: `attribute vec4 aCell; uniform sampler2D tNear; uniform vec3 uOrg, uCE, uCN; uniform vec2 uEye2, uShift; uniform vec4 uHoles[${HOLES}]; uniform float uScale, uOrgAlt, uSpan, uWrapL, uReach, uInner, uR; varying float vTone;`,
+          parsV: `attribute vec4 aCell; uniform sampler2D tNear; uniform vec3 uOrg, uCE, uCN; uniform vec2 uEye2, uShift; uniform vec4 uHoles[${HOLES}]; uniform float uScale, uHigh, uOrgAlt, uSpan, uWrapL, uReach, uInner, uR; varying float vTone;`,
           vertEnd: `vec2 c = mod(aCell.xy - uShift, uWrapL) - uWrapL * 0.5, ab = c; vec2 uvN = ab / uSpan + 0.5 + uEye2 / uSpan; float dd = length(c);
             vec4 mp = texture2D(tNear, uvN); float want = smoothstep(0.12, 0.7, mp.g + (mp.a - 0.5) * 0.5); float keep = step(aCell.z, want) * step(0.02, uvN.x) * step(uvN.x, 0.98) * step(0.02, uvN.y) * step(uvN.y, 0.98);
+            ${two ? 'float kind = fract(aCell.z * 7.31 + aCell.w * 3.7); keep *= uHigh > 0.5 ? step(kind, mp.b * 1.001 - 0.001) : step(mp.b, kind);' : ''}
             float sc = keep * (0.55 + 0.75 * aCell.w) * (0.55 + 0.6 * want) * (1.0 - smoothstep(uReach * 0.72, uReach, dd)) * (uInner > 0.0 ? smoothstep(uInner * 0.72, uInner, dd) : 1.0) * uScale;
             vec3 pl = uOrg + uCE * (ab.x + uEye2.x) + uCN * (ab.y + uEye2.y), upC = normalize(pl - uPlanet); float r1 = length(uPlanet), qq = 2.0 * dot(-uPlanet, pl) + dot(pl, pl), h = (r1 - uR) + qq / (sqrt(r1 * r1 + qq) + r1);
             vec3 b0 = pl + upC * (uOrgAlt + mp.r - h - 0.02); sc *= smoothstep(0.7, 2.6, length(b0)); for (int i = 0; i < ${HOLES}; i++) if (uHoles[i].w > 0.0) sc *= smoothstep(max(uHoles[i].w * 0.8, uHoles[i].w - 1.5), min(uHoles[i].w * 1.05, uHoles[i].w + 1.0), length(b0 - uHoles[i].xyz)); float yaw = aCell.w * 6.2832 + aCell.z * 9.0, cy = cos(yaw), sy = sin(yaw); vec3 X = uCE * cy + uCN * sy, Z = uCN * cy - uCE * sy; vec3 tp = transformed; float bend = 0.18 + 0.55 * uWind.w * (0.6 + 0.4 * sin(uTime * 1.7 + dot(pl.xz, vec2(0.21, 0.17)) + aCell.z * 2.0) + 0.25 * sin(uTime * 4.3 + aCell.z * 17.0));
             wp = b0 + (X * tp.x + upC * tp.y + Z * tp.z) * sc + uWind.xyz * (bend * mat.y * tp.y * sc * 0.6); wn = normalize(mix(X * objectNormal.x + upC * objectNormal.y + Z * objectNormal.z, upC, 0.65)); vP = wp; vN = wn; vTone = mp.a * 0.6 + aCell.z * 0.4; if (sc < 0.01) wp = vec3(0.0, 0.0, 0.0) - uPlanet * 9.0;`,
-          parsF: 'varying float vTone;', frag: 'alb *= 0.72 + 0.62 * vTone;' } });
-        const m = new THREE.Mesh(G, mat); m.frustumCulled = false; m.visible = false; this.stage.scene.add(m); return { m, u, G, all: n * n };
+          parsF: `varying float vTone;${two ? ' uniform vec4 uDye;' : ''}`, frag: `${two ? 'alb = mix(alb, uDye.rgb * (0.75 + 0.9 * dot(alb, vec3(0.33))), uDye.a); ' : ''}alb *= 0.72 + 0.62 * vTone;` } });
+        const m = new THREE.Mesh(G, mat); m.frustumCulled = false; m.visible = false; this.stage.scene.add(m); return { m, u, G, all: n * n, high: !!s.high, two };
       };
-      this.weave = rings.map((k, i) => () => { const c = mk(r.lods[i], r.carpet[i], k), q = c.G.attributes.aCell; c.cells = q.array.slice(); q.setUsage(THREE.DynamicDrawUsage); return c; }); this.woven = [];      // one ring of it in a frame (update)
+      const more = rings.map((k, i) => () => { const c = mk(r.lods[i], r.carpet[i], k), q = c.G.attributes.aCell; c.cells = q.array.slice(); q.setUsage(THREE.DynamicDrawUsage); return c; }); this.weave = [...(this.weave || []), ...more]; this.woven = this.woven || this.cover || [];      // one ring of it in a frame (update)
     });
   }
   // how much of the ground cover there is, 0..1 (game.js setTier). On a slow machine (below 0.7) also none of what grows low under the trees, and near plants turn into far ones sooner
@@ -183,20 +184,22 @@ export class Planet {
   // only the tufts that may be in the picture before the next time: not behind the eye, not past where they end. Seen from above, so that hills do not matter:
   // half: how far to the side the picture reaches; m: how far one may get until then. Cells wrap, so one near the rim counts on both sides
   _coverFill(e, look, half) {
-    const M = this.maps.near, Z = this.coverAt; if (!this.cover || !M || !this.cover[2].m.visible) return; if (Z.F === M.F && Z.k === this.coverShare && half < Z.half + 0.02 && Math.hypot(e[0] - Z.e[0], e[1] - Z.e[1], e[2] - Z.e[2]) < Z.m * 0.8 && look.dot(Z.d) > 0.975) return;
+    const M = this.maps.near, Z = this.coverAt; if (!this.cover || !M || !this.cover.some((c) => c.m.visible)) return; if (Z.F === M.F && Z.k === this.coverShare && half < Z.half + 0.02 && Math.hypot(e[0] - Z.e[0], e[1] - Z.e[1], e[2] - Z.e[2]) < Z.m * 0.8 && look.dot(Z.d) > 0.975) return;
     Z.F = M.F; Z.k = this.coverShare; Z.half = half; Z.e[0] = e[0]; Z.e[1] = e[1]; Z.e[2] = e[2]; Z.d.copy(look); Z.m = this.lead; const F = M.F, m = this.lead + 0.6, le = look.x * F.E[0] + look.y * F.E[1] + look.z * F.E[2], ln = look.x * F.N[0] + look.y * F.N[1] + look.z * F.N[2], lh = Math.hypot(le, ln), sf = Math.sin(half) / Math.max(lh, 1e-6), all = half > 1.45 || sf >= 0.99, x = le / lh, y = ln / lh, cf = all ? 0 : Math.sqrt(1 - sf * sf);
     const ra = [e[0] - M.org[0], e[1] - M.org[1], e[2] - M.org[2]], pa = M.a + ra[0] * F.E[0] + ra[1] * F.E[1] + ra[2] * F.E[2], pb = M.b + ra[0] * F.N[0] + ra[1] * F.N[1] + ra[2] * F.N[2];
     for (const c of this.cover) {
-      const A = c.cells, q = c.G.attributes.aCell, B = q.array, L = c.u.uWrapL.value, iL = 1 / L, h = L / 2, r1 = (c.u.uReach.value + m) ** 2, r0 = Math.max(0, c.u.uInner.value * 0.72 - m) ** 2, end = Math.floor(c.all * this.coverShare) * 4; let o = 0;
+      if (!c.m.visible) continue; const A = c.cells, q = c.G.attributes.aCell, B = q.array, L = c.u.uWrapL.value, iL = 1 / L, h = L / 2, r1 = (c.u.uReach.value + m) ** 2, r0 = Math.max(0, c.u.uInner.value * 0.72 - m) ** 2, end = Math.floor(c.all * this.coverShare) * 4; let o = 0;
       const sees = (u, v) => { const d = u * u + v * v; if (d > r1 || d < r0) return false; if (all) return true; const f = u * x + v * y, s = Math.abs(u * y - v * x); return s * cf - f * sf <= m; };
       for (let i = 0; i < end; i += 4) { let u = A[i] - pa, v = A[i + 1] - pb; u -= Math.floor(u * iL) * L + h; v -= Math.floor(v * iL) * L + h; const u2 = u > h - m ? u - L : u < m - h ? u + L : u, v2 = v > h - m ? v - L : v < m - h ? v + L : v; if (!(sees(u, v) || (u2 !== u && sees(u2, v)) || (v2 !== v && (sees(u, v2) || (u2 !== u && sees(u2, v2)))))) continue; B[o] = A[i]; B[o + 1] = A[i + 1]; B[o + 2] = A[i + 2]; B[o + 3] = A[i + 3]; o += 4; }
       c.G.instanceCount = o / 4; if (o) { q.clearUpdateRanges(); q.addUpdateRange(0, o); q.needsUpdate = true; }
     }
   }
+  // meters from the middle of a map, along the ground. Its origin lies at the height of the sea, so straight through space nothing would grow above 90 m: generation 0 has it so, and keeps it
+  _aside(M, e) { const F = M.F, x = e[0] - M.org[0], y = e[1] - M.org[1], z = e[2] - M.org[2]; return Math.hypot(x * F.E[0] + y * F.E[1] + z * F.E[2], x * F.N[0] + y * F.N[1] + z * F.N[2]); }
   _coverUpdate(e) {
     { const H = this.holes.value, K = this._hk, D = this._hd; let n = 0; for (const k of this.clears) { if (k.within) continue; const q = Math.hypot(k.pos[0] - e[0], k.pos[1] - e[1], k.pos[2] - e[2]) - k.r; if (q > 70 || (n === HOLES && q >= D[n - 1])) continue; let i = n < HOLES ? n++ : n - 1; for (; i > 0 && D[i - 1] > q; i--) { D[i] = D[i - 1]; K[i] = K[i - 1]; } D[i] = q; K[i] = k; }      // the nearest, by their edge: in a furnished base there are more of them than the grass can ask about
       for (let i = 0; i < HOLES; i++) if (i < n) { const k = K[i]; H[i].set(k.pos[0] - e[0], k.pos[1] - e[1], k.pos[2] - e[2], k.r > 20 ? k.r : k.r * 0.85); } else H[i].w = 0; }
-    const M = this.maps.near; if (!this.cover) return; const off = !M || Math.hypot(e[0] - M.org[0], e[1] - M.org[1], e[2] - M.org[2]) > 90; for (const c of this.cover) { c.m.visible = !off && M.F === this.frame0; if (!c.m.visible) continue; const F = M.F, u = c.u, ra = [e[0] - M.org[0], e[1] - M.org[1], e[2] - M.org[2]]; u.tNear.value = M.tex; u.uOrg.value.set(-ra[0], -ra[1], -ra[2]); u.uOrgAlt.value = M.alt; u.uSpan.value = M.span;
+    const M = this.maps.near; if (!this.cover) return; if (this.dyed) { const D = this.dye.value, k = 0.02; D.x += (this.dyed[0] - D.x) * k; D.y += (this.dyed[1] - D.y) * k; D.z += (this.dyed[2] - D.z) * k; D.w += (this.dyed[3] - D.w) * k; } const off = !M || (this.world.gen ? this._aside(M, e) : Math.hypot(e[0] - M.org[0], e[1] - M.org[1], e[2] - M.org[2])) > 90; for (const c of this.cover) { const on = !off && M.F === this.frame0 && (!c.two || (c.high ? M.high[1] > 0 : M.high[0] < 1)); if (on !== c.m.visible) { c.m.visible = on; this.coverAt.F = null; } if (!on) continue; const F = M.F, u = c.u, ra = [e[0] - M.org[0], e[1] - M.org[1], e[2] - M.org[2]]; u.tNear.value = M.tex; u.uOrg.value.set(-ra[0], -ra[1], -ra[2]); u.uOrgAlt.value = M.alt; u.uSpan.value = M.span;
       // plane coordinates measured from the map's centre; cells wrap on the fixed frame so they stay put
       const a = ra[0] * F.E[0] + ra[1] * F.E[1] + ra[2] * F.E[2], b = ra[0] * F.N[0] + ra[1] * F.N[1] + ra[2] * F.N[2]; u.uEye2.value.set(a, b); const L = u.uWrapL.value; u.uShift.value.set((((M.a + a) % L) + L) % L, (((M.b + b) % L) + L) % L); }
   }

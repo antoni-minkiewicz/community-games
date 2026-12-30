@@ -2,6 +2,7 @@
 // ruins, weather, the one thing that grew for you. Made when you come near, unmade when you leave.
 import { Planet } from '../planet/planet.js';
 import { airOf } from '../gfx/air.js';
+import { Mood } from '../planet/mood.js';
 import { ecologyOf } from '../essence/ecology.js';
 import { graft, gather, water as waterOf, nearness } from '../essence/self.js';
 import { hash2 } from '../core/hash.js';
@@ -19,7 +20,7 @@ import * as THREE from '../three.js';
 const TAKE = { flower: 'ring', fungus: 'ring', shrub: 'ring', crystal: 'ring', kelp: 'ring', reed: 'ring' };
 export class Place {
   constructor(game, body) {
-    const { stage, bus } = game; this.game = game; this.body = body; this.world = body.world; this.eco = ecologyOf(this.world); this.air = airOf(this.world); this.planet = new Planet({ stage, world: this.world, eco: this.eco, quality: game.quality.ground }); this.terra = this.planet.terra; this.planet.sees = (v) => game.self.sees(v);
+    const { stage, bus } = game; this.game = game; this.body = body; this.world = body.world; this.eco = ecologyOf(this.world); this.air = airOf(this.world); this.planet = new Planet({ stage, world: this.world, eco: this.eco, quality: game.quality.ground }); this.terra = this.planet.terra; this.mood = this.air.mood = new Mood(this.terra); this.planet.sees = (v) => game.self.sees(v);
     this.memory = game.memory(this.world); for (const id of this.memory.taken) this.planet.taken.add(id); this.parts = {}; this.living = false; const stones = stonesOf(this.world); if (stones) { const s = this.eco.minerals.find((m) => m.loose); if (s) this.planet.sow(s.id, stones); } this.hits = []; this.seen = new Set(); this.alive = true; void bus;
   }
   // the parts that only matter near the ground are made when you get there
@@ -38,7 +39,7 @@ export class Place {
   }
   sleep() { if (!this.living) return; this.living = false; this.game.build?.leave(); for (const k in this.parts) { try { this.parts[k]?.dispose?.(); } catch (e) { console.error(e); } } this.parts = {}; }
   update(dt, t, eye, look, o) {
-    const G = this.game, c = G.sky.clock, w = G.sky.weather; this.planet.update(dt, t, eye, look, o); if (!this.foreseen && this.planet.ready) this.foresee(); if (!this.living) return; const P = G.person(), p = this.parts;
+    const G = this.game, c = G.sky.clock, w = G.sky.weather; this.planet.update(dt, t, eye, look, o); this.mood.update(dt, eye); if (!this.foreseen && this.planet.ready) this.foresee(); if (!this.living) return; const P = G.person(), p = this.parts;
     const run = (k, f) => { if (p[k]) try { f(p[k]); } catch (e) { if (!this.seen.has(k)) { this.seen.add(k); console.error(`${k}:`, e); } } };
     run('caves', (x) => x.update(dt, t, P)); if (p.caves?.deep) { run('finds', (x) => x.update(dt, t, P)); run('build', (x) => x.work(dt)); return; }      /* so far in that nothing of what follows can be seen: but what lies in the cave, and the machines outside go on */ const M = G.acts.mods; if (this.still > 0) this.still -= dt; run('herd', (x) => x.update(this.still > 0 ? 0 : dt, t, P, c, w)); if (p.elsewhere) { p.elsewhere.glimmer = M?.glimmer || 0; p.elsewhere.bare = M?.thin || 0; } run('shoal', (x) => x.update(dt, t, P, c, w)); run('singular', (x) => x.update(dt, t, P, c, w)); run('counters', (x) => x.update(dt, t, P, c, w, this.memory.taken.length)); run('ruins', (x) => x.update(dt, t, P, c)); run('scrap', (x) => x.update()); run('finds', (x) => x.update(dt, t, P)); run('build', (x) => x.update(dt, t, P)); run('marks', (x) => x.update(dt, t, P, c)); run('works', (x) => x.update(dt, t, P, c)); run('answer', (x) => x.update(dt, t, P)); run('holds', (x) => x.update(dt, t, P)); run('elsewhere', (x) => x.update(dt, t, P, this._seats || (this._seats = () => this.parts.ruins?.near?.(G.person().pos, 120))));
   }

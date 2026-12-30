@@ -6,17 +6,18 @@
 //   a: colour (square root), and light in dark ground, or water;  b: slope east, slope north, cloud room, gloss
 import { Terrain } from '../planet/terrain.js';
 import { Ink } from '../planet/ink.js';
+import { coatsOf, coatAt } from '../planet/coats.js';
 
 const S = (a, b, v) => { v = (v - a) / (b - a); v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
 export function makeMap(world, w, h) { const g = mapRows(world, w, h); for (;;) { const s = g.next(); if (s.done) return s.value; } }
 export function* mapRows(world, w, h) {
-  const T = new Terrain(world), p = world.pal, a = new Uint8Array(w * h * 4), b = new Uint8Array(w * h * 4), H = new Float32Array(w * h), cut = Math.PI * 2 * world.radius / w * 1.2, sea = world.land.sea, dark = world.kind === 'dark', sk = world.land.skin?.kind;
+  const T = new Terrain(world), p = world.pal, a = new Uint8Array(w * h * 4), b = new Uint8Array(w * h * 4), H = new Float32Array(w * h), cut = Math.PI * 2 * world.radius / w * 1.2, sea = world.land.sea, dark = world.kind === 'dark', sk = world.land.skin?.kind, coats = coatsOf(world), oc = {};
   let r = 0, g = 0, l = 0; const put = (c, t) => { r += (c[0] - r) * t; g += (c[1] - g) * t; l += (c[2] - l) * t; };
   for (let j = 0, k = 0; j < h; j++) {
     if (j && j % 4 === 0) yield; const la = ((j + 0.5) / h - 0.5) * Math.PI, cy = Math.cos(la), y = Math.sin(la);
     for (let i = 0; i < w; i++, k++) {
-      const lo = ((i + 0.5) / w - 0.5) * Math.PI * 2, o = T.sample(Math.cos(lo) * cy, y, Math.sin(lo) * cy, dark ? 390 : cut), above = sea === null ? 99 : o.alt - sea; H[k] = sea === null ? o.alt : Math.max(o.alt, sea);
-      r = p.g0[0]; g = p.g0[1]; l = p.g0[2]; put(p.g1, S(0.2, 0.8, o.high * 0.75 + o.patch * 0.45)); put(p.bark, S(0.55, 0.95, o.moist) * 0.28); put(o.patch > 0.5 ? p.f1 : p.f0, o.veg * (0.22 + 0.34 * S(0.3, 0.7, o.moist)));
+      const lo = ((i + 0.5) / w - 0.5) * Math.PI * 2, o = T.sample(Math.cos(lo) * cy, y, Math.sin(lo) * cy, dark ? 390 : cut, !!coats), coat = coats && coatAt(world, o, oc), above = sea === null ? 99 : o.alt - sea; H[k] = sea === null ? o.alt : Math.max(o.alt, sea);
+      { const q = coat ? coat.low : p.g0; r = q[0]; g = q[1]; l = q[2]; } put(coat ? coat.high : p.g1, S(0.2, 0.8, o.high * 0.75 + o.patch * 0.45)); if (coat?.leaf) put(coat.leaf, o.veg * coat.much * 0.8); else { put(p.bark, S(0.55, 0.95, o.moist) * 0.28); put(o.patch > 0.5 ? p.f1 : p.f0, o.veg * (0.22 + 0.34 * S(0.3, 0.7, o.moist))); }
       if (sk) put(p.g2, T.shows(Math.cos(lo) * cy, y, Math.sin(lo) * cy)); put(p.rock, S(0.25, 0.8, o.mount) * 0.5); let wet = 0;
       if (sea !== null) { put(p.sand, S(26, 2, above) * 0.6); wet = S(6, -10, above); if (wet > 0) { put(p.water, wet * (0.55 + 0.4 * S(0, -110, above))); } }
       if (world.land.sheet !== undefined) { wet = S(1.2, 0, o.alt - world.land.sheet) * 0.8; put(p.water, wet * 0.35); }
@@ -32,11 +33,11 @@ export function* mapRows(world, w, h) {
   return { w, h, a, b };
 }
 export function* inkRows(world, w, h) {
-  const T = new Terrain(world), I = new Ink(world), a = new Uint8Array(w * h * 4), b = new Uint8Array(w * h * 4), H = new Float32Array(w * h), W = new Float32Array(w * h), dx = Math.PI * 2 * world.radius / w, sea = world.land.sea, dark = world.kind === 'dark'; let n = 0;
+  const T = new Terrain(world), I = new Ink(world), a = new Uint8Array(w * h * 4), b = new Uint8Array(w * h * 4), H = new Float32Array(w * h), W = new Float32Array(w * h), dx = Math.PI * 2 * world.radius / w, sea = world.land.sea, dark = world.kind === 'dark', coats = coatsOf(world), oc = {}; let n = 0;
   for (let j = 0; j < h; j++) {
     const la = ((j + 0.5) / h - 0.5) * Math.PI, cy = Math.cos(la), y = Math.sin(la), row = j * w, m = Math.max(8, Math.min(w, Math.ceil(w * Math.min(1, cy * 1.15) / 8) * 8)), L = new Float32Array((m + 1) * 6);
     for (let i = 0; i < m; i++) {
-      if (++n % 1200 === 0) yield; const lo = ((i + 0.5) / m - 0.5) * Math.PI * 2, x = Math.cos(lo) * cy, z = Math.sin(lo) * cy, o = T.sample(x, y, z, dark ? Math.min(390, dx * 1.2) : dx * 1.2), wet = I.at(o, T, x, y, z), q = i * 6;
+      if (++n % 1200 === 0) yield; const lo = ((i + 0.5) / m - 0.5) * Math.PI * 2, x = Math.cos(lo) * cy, z = Math.sin(lo) * cy, o = T.sample(x, y, z, dark ? Math.min(390, dx * 1.2) : dx * 1.2, !!coats), wet = I.at(o, T, x, y, z, coats && coatAt(world, o, oc)), q = i * 6;
       L[q] = I.r; L[q + 1] = I.g; L[q + 2] = I.b; L[q + 3] = wet; L[q + 4] = sea === null ? o.alt : Math.max(o.alt, sea); L[q + 5] = o.vein;
     }
     for (let q = 0; q < 6; q++) L[m * 6 + q] = L[q];

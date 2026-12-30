@@ -72,8 +72,8 @@ export function light(air, o) {
   // fog takes the colour of the world, lit by the same sky
   const fk = W.fog ?? 1, L = luma(hor) * 0.62 + luma(sky) * 0.38, fc = air.fog, fm = luma(fc) || 1; const tint = fc.map((v) => lerp(1, v / fm, 0.75));
   const fogAmb = tint.map((t, i) => t * lerp(L, hor[i], 0.35) * 1.02 * lerp(1, 0.75, smooth(0.0, -0.16, mu))); set(A.uFogAmb, fogAmb); set(A.uFogSun, sunCol.map((v, i) => v * 0.16 * tint[i]));
-  A.uSigma.value = air.sigma * lerp(0.55, 1.9, clamp(fk - 0.4, 0, 1)) * (W.haze ?? 1); A.uHazeH.value = air.hazeH; const aa = air.air;
-  A.uMist.value.set(clamp(0.0006 + 0.0046 * aa.valley * fk * fk, 0, 0.05) * (W.mist ?? 1), aa.fogTop * lerp(0.6, 1.3, fk), 0.85, 0); A.uFogBase.value = o.ground ?? 0;
+  A.uSigma.value = air.sigma * lerp(0.55, 1.9, clamp(fk - 0.4, 0, 1)) * (W.haze ?? 1) * (air.mood?.haze ?? 1); A.uHazeH.value = air.hazeH; const aa = air.air;
+  A.uMist.value.set(clamp(0.0006 + 0.0046 * aa.valley * fk * fk, 0, 0.05) * (W.mist ?? 1) * (air.mood?.mist ?? 1), aa.fogTop * lerp(0.6, 1.3, fk), 0.85, 0); A.uFogBase.value = o.ground ?? 0;
   U.uCloud.value.set(aa.cloudHeight, clamp(cl, 0, 1), W.storm ?? 0, air.sky.cloud); const cs = be.map((b) => Math.exp(-Math.min(60, b * Math.exp(-aa.cloudHeight / H) * H * chap((R + aa.cloudHeight) / H, mu + 0.03))));
   const lit = cs.map((t, i) => t * sunI[i] * 0.13 * smooth(-0.12, 0.05, mu)); set(A.uCloudLit, add(lit, hor, 0.75)); set(A.uCloudDark, add(hor.map((v) => v * 0.52), lit, 0.12));
   // the sun in ice and in drops: stronger the more of it is in the air, gone when the cloud is shut

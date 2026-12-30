@@ -7,6 +7,7 @@
 //   fromWhat(prop, least)    the kinds of things to look for
 //   wanted(slot)     what a place takes, in words: { text: 'metal or crystal', from: where to look }      betterBy(plan, slot)  which properties make the thing better there
 //   GROUPS           the pages of the workshop      groupOf(plan)
+import { biomesOf } from '../planet/biomes.js';
 import { PLANS } from './plans.js';
 import { word } from './matter.js';
 import { takes, typeWords, fromWhere } from './types.js';
@@ -57,7 +58,7 @@ export function betterBy(plan, slot) { const out = []; for (const q of ladder(pl
 // in which places a species grows or lies, by what its niche says (essence/ecology.js), in the fewest words
 export function whereOf(s, w) {
   if (s.cave) return 'in caves';
-  const N = s.niche; if (!N) return ''; if (N.under) return 'under water'; if (N.shore) return 'by the water'; if (w?.kind === 'moon') return 'anywhere'; if (N.geo) return s.loose ? 'anywhere, more in the mountains' : 'mountains, a few on the plains'; if (s.role === 'giant' || s.role === 'tree') return N.high[1] > 0.7 ? 'forests, also high up' : 'forests on low ground'; const wet = N.wet[0] > 0.3 ? 'wet ground' : N.wet[1] < 0.8 ? 'dry ground' : ''; return wet || (N.high[1] > 0.7 ? 'plains and hills' : 'low ground');
+  const N = s.niche; if (!N) return ''; if (s.bio && w) { const L = biomesOf(w).filter((b) => s.bio[b.id] >= 0.2).slice(0, 2).map((b) => b.name); if (L.length) return L.join(', '); } if (N.under) return 'under water'; if (N.shore) return 'by the water'; if (w?.kind === 'moon') return 'anywhere'; if (N.geo) return s.loose ? 'anywhere, more in the mountains' : 'mountains, a few on the plains'; if (s.role === 'giant' || s.role === 'tree') return N.high[1] > 0.7 ? 'forests, also high up' : 'forests on low ground'; const wet = N.wet[0] > 0.3 ? 'wet ground' : N.wet[1] < 0.8 ? 'dry ground' : ''; return wet || (N.high[1] > 0.7 ? 'plains and hills' : 'low ground');
 }
 export const GROUPS = [['tools', 'Tools'], ['weapons', 'Weapons'], ['vehicles', 'Vehicles'], ['ship', 'Ship']];
 export const groupOf = (plan) => PLANS[plan]?.group || 'tools';
