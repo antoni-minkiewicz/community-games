@@ -120,7 +120,7 @@ export class Builder {
   // toward the end of where they can live, high up and at the poles, trees are low and few, less so where the white is wide
   _hard(s, o, x, y, z) { const L = this.world.land; return L.edges ? Math.max(0.36, (1 - 0.6 * S(0.5, 1, o.high / s.niche.high[1])) * (L.cap === undefined ? 1 : 1 - (L.cap < 0.86 ? 0.34 : 0.55) * S(0.25, 0.75, this.T.cap(x, y, z)))) : 1; }
   // niche.stand: not strewn, but where the landform of the type says (own.js, T.mine.stand)
-  // niche.own [lo, hi]: only where the landform of the type has set T.mark between these. hover [lo, hi]: so many meters over the ground. way: all turned with the wind, give or take so many radians
+  // niche.own [lo, hi]: only where the landform of the type has set T.mark between these. hover [lo, hi]: so many meters over the ground. way: all turned with the wind, give or take so many radians; where the landform of the type sets T.turn, that way instead
   // plants of one class standing on one node: for each species a Float32Array of 8 per plant: x y z (from the node's centre) scale, yaw tint hash slot
   scatter(face, level, ix, iy, species) {
     const n = 2 ** level, T = this.T, R = T.R, size = (Math.PI / 2) * R / n, ha = size * size / 1e4, d = [0, 0, 0], e = [0, 0, 0], sea = T.sea, C = [0, 0, 0], out = [], woods = !firstOld(this.world), wind = this.world.air.windDir;      // at the first sun they stay as everybody knows them
@@ -140,7 +140,7 @@ export class Builder {
         const k = 1.6 / R, l = Math.abs(d[1]) < 0.9 ? Math.hypot(d[2], d[0]) : Math.hypot(d[2], d[1]); if (Math.abs(d[1]) < 0.9) { e[0] = d[2] / l; e[1] = 0; e[2] = -d[0] / l; } else { e[0] = 0; e[1] = -d[2] / l; e[2] = d[1] / l; }
         const a1 = T.sample(d[0] + e[0] * k, d[1] + e[1] * k, d[2] + e[2] * k).alt, fx = d[1] * e[2] - d[2] * e[1], fy = d[2] * e[0] - d[0] * e[2], fz = d[0] * e[1] - d[1] * e[0], a2 = T.sample(d[0] + fx * k, d[1] + fy * k, d[2] + fz * k).alt, sl = Math.hypot(a1 - alt, a2 - alt) / 1.6;
         if (sl > N.slope * 1.25) continue; if (geo && pick > dens * (geo[0] + (geo[1] - geo[0]) * Math.max(rock, steepRock(sl))) / geo[1]) continue;
-        const r = R + alt - Math.min(0.5, sl * s.size * 0.03) + (N.hover ? N.hover[0] + (N.hover[1] - N.hover[0]) * unit(hash2(h, 17)) : 0), b = m * 8, g = unit(hash2(h, 9)); buf[b] = d[0] * r - C[0]; buf[b + 1] = d[1] * r - C[1]; buf[b + 2] = d[2] * r - C[2]; const q = 0.62 + 0.75 * g * (0.4 + 0.6 * g) + (g > 0.965 ? 0.45 : 0); buf[b + 3] = grow === 1 ? q : grow > 2 ? (1.45 + 0.4 * g) * grow / 9 : Math.min(1.9, q * grow); buf[b + 4] = N.way === undefined ? unit(hash2(h, 11)) * 6.2832 : wind + (unit(hash2(h, 11)) - 0.5) * 2 * N.way; buf[b + 5] = unit(hash2(h, 13)); buf[b + 6] = unit(hash2(h, 15)); buf[b + 7] = i; m++;
+        const r = R + alt - Math.min(0.5, sl * s.size * 0.03) + (N.hover ? N.hover[0] + (N.hover[1] - N.hover[0]) * unit(hash2(h, 17)) : 0), b = m * 8, g = unit(hash2(h, 9)); buf[b] = d[0] * r - C[0]; buf[b + 1] = d[1] * r - C[1]; buf[b + 2] = d[2] * r - C[2]; const q = 0.62 + 0.75 * g * (0.4 + 0.6 * g) + (g > 0.965 ? 0.45 : 0); buf[b + 3] = grow === 1 ? q : grow > 2 ? (1.45 + 0.4 * g) * grow / 9 : Math.min(1.9, q * grow); buf[b + 4] = N.way === undefined ? unit(hash2(h, 11)) * 6.2832 : (T.turn ?? wind) + (unit(hash2(h, 11)) - 0.5) * 2 * N.way; buf[b + 5] = unit(hash2(h, 13)); buf[b + 6] = unit(hash2(h, 15)); buf[b + 7] = i; m++;
       }
       out.push(buf.slice(0, m * 8));
     });
@@ -149,7 +149,7 @@ export class Builder {
   // heights about a point, on its tangent plane: res x res, `span` meters wide. R, G: ground, crowns. near: also cover + wetness; far: B the highest thing about, and top, the highest of all
   map(org, E, Nn, span, res, near) {
     const T = this.T, R = T.R, out = new Float32Array(res * res * 4), sea = T.sea; let o;
-    const trees = this.eco.flora.filter((s) => (s.role === 'tree') && s.veil < 0), cut = near ? 0 : span / res, white = this.world.land.edges && this.world.land.cap !== undefined, first = firstOld(this.world);      // no grass under the white of the poles, but where a wood ends
+    const trees = this.eco.flora.filter((s) => s.role === 'tree' && !s.relic && s.veil < 0), cut = near ? 0 : span / res, white = this.world.land.edges && this.world.land.cap !== undefined, first = firstOld(this.world);      // no grass under the white of the poles, but where a wood ends
     const M = 10, belts = near && white ? new Float32Array((M + 1) ** 2) : null; if (belts) for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) {      // the belt before and under the rim of a wood, asked at a few points only
       const a = (i / M - 0.5) * span, b = (j / M - 0.5) * span, x = org[0] + E[0] * a + Nn[0] * b, y = org[1] + E[1] * a + Nn[1] * b, z = org[2] + E[2] * a + Nn[2] * b, l = Math.hypot(x, y, z), w = T.cap(x / l, y / l, z / l) > 0.3 ? this.E.wood(x / l, y / l, z / l) : 0; belts[j * (M + 1) + i] = S(0.01, 0.12, w) * S(0.95, 0.6, w); }
     const belt = (a, b) => { const x = (a / span + 0.5) * M, y = (b / span + 0.5) * M, i = Math.min(M - 1, x | 0), j = Math.min(M - 1, y | 0), u = x - i, v = y - j, k = j * (M + 1) + i; return (belts[k] * (1 - u) + belts[k + 1] * u) * (1 - v) + (belts[k + M + 1] * (1 - u) + belts[k + M + 2] * u) * v; };

@@ -47,6 +47,7 @@ export class Planet {
     this.species = []; this.taken = new Set(); this.clears = []; this.sown = []; this.holes = { value: Array.from({ length: HOLES }, () => new THREE.Vector4(0, 0, 0, 0)) }; this._hk = Array(HOLES).fill(null); this._hd = new Float64Array(HOLES); this._f = [0, 0, 0]; this._d = [0, 0, 0]; this._v = new THREE.Vector3();
     this.woods = eco.flora.reduce((n, s) => n + dense(s), 0);
     for (const s of [...eco.flora, ...eco.minerals]) if (s.role !== 'tuft') this._species(s, eco.minerals.includes(s));
+    for (const s of eco.flora) if (s.site && this.terra.mine) this.sow(s.id, [[this.terra.mine.x, this.terra.mine.y, this.terra.mine.z]]);      // the one thing a type puts at its one place
     this.frame0 = null; this.maps = { far: null, near: null, busyFar: false, busyNear: false }; this.cover = null; this._cover(); this.sees = () => true; this.anchor = [0, 0, 0]; this.lastFill = -9; this.now = 0; this.slots = []; this.ghostView = null; this.ghostAt = [0, 0, 0]; this.ghostFill = -9; this.warm = []; this.fillEye = [1e9, 0, 0]; this.fillDir = new THREE.Vector3(); this.clock = { value: 0 }; this.lead = 4; this.coverAt = { F: null, k: 0, half: 0, e: [0, 0, 0], d: new THREE.Vector3(), m: 0 }; this.stats = {};
   }
   _ask(msg, done, transfer) { const P = this.pool; let b = 0; for (let i = 1; i < P.w.length; i++) if (P.load[i] < P.load[b]) b = i; msg.job = P.job++; msg.id = this.id; P.load[b]++; P.open.set(msg.job, (r) => { if (this.alive && r) done(r); else if (this.alive) done(null); }); P.w[b].postMessage(msg, transfer || []); }

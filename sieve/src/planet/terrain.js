@@ -26,7 +26,7 @@ export class Terrain {
     this.world = world; this.R = world.radius; this.land = world.land; this.sea = world.land.sea; this.N = new Noise(world.land.seed); this.M = new Noise(world.land.seed ^ 0x5bd1e9);
     this.c = new Float64Array(6); this.o = { alt: 0, moist: 0, high: 0, veg: 0, patch: 0, vein: 0, w: new Float64Array(8), mount: 0 };
     const g = world.land.grain; this.gx = Math.cos(g); this.gy = Math.sin(g * 1.7) * 0.6; this.gz = Math.sin(g); const l = Math.hypot(this.gx, this.gy, this.gz); this.gx /= l; this.gy /= l; this.gz /= l;
-    this.forms = world.land.forms; this.kind = world.kind; this.top = 900 * world.land.relief; this.wide = world.land.wide ?? 1; this.tall = world.land.tall ?? 1; this.range = world.land.range ?? 1; this.form = world.land.form ?? 1; this.flat = this.sand = this.mark = 0; this.mine = null; this.own = ownOf(this); this.great = null; this.wash = this.slow = null; this.lie = world.land.scar?.kind && world.land.scar.kind !== 'dust' ? new Float64Array(3) : null; this._places();
+    this.forms = world.land.forms; this.kind = world.kind; this.top = 900 * world.land.relief; this.wide = world.land.wide ?? 1; this.tall = world.land.tall ?? 1; this.range = world.land.range ?? 1; this.form = world.land.form ?? 1; this.flat = this.sand = this.mark = 0; this.turn = null; this.mine = null; this.own = ownOf(this); this.great = null; this.wash = this.slow = null; this.lie = world.land.scar?.kind && world.land.scar.kind !== 'dust' ? new Float64Array(3) : null; this._places();
   }
   // The few great places of a world (universe/world.js greatOf): of those named there, the first that lie dry and outside the ranges. Asked for once
   _places() {

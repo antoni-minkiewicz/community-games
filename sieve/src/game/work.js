@@ -49,7 +49,7 @@ export class Work {
   targets(pos, reach, add, all = true) {
     const g = this.g, P = g.place, u = norm(pos), H = this._h || (this._h = []);
     if (all) for (const h of P.planet.near(pos, reach, P.hits)) if (h.spec.role !== 'crystal') add({ type: 'plant', pos: h.pos, reach: reach + 0.4, spec: h.spec, hit: h });
-    for (const h of P.planet.near(pos, REACH, H, 'cut')) { const R = Math.max(0.12, (h.sp.radius || 0.3) * h.scale), tall = (h.sp.height || h.spec.size) * h.scale, y = clamp(tall * 0.55, 0.15, 1.35), to = [0, 1, 2].map((i) => pos[i] - h.pos[i]), k = dot(to, u), f = norm(to.map((c, i) => c - u[i] * k)); add({ type: 'cut', pos: h.pos.map((c, i) => c + u[i] * y + f[i] * Math.min(R, 2) * 0.8), reach: REACH + 1.4, spec: h.spec, hit: h, band: bandOf(h.spec), R, tall, bias: h.spec.role === 'tree' ? 0.1 : 0.2 }); }
+    for (const h of P.planet.near(pos, REACH, H, 'cut')) { if (h.spec.site) continue; /* what stands there once in a world stays */ const R = Math.max(0.12, (h.sp.radius || 0.3) * h.scale), tall = (h.sp.height || h.spec.size) * h.scale, y = clamp(tall * 0.55, 0.15, 1.35), to = [0, 1, 2].map((i) => pos[i] - h.pos[i]), k = dot(to, u), f = norm(to.map((c, i) => c - u[i] * k)); add({ type: 'cut', pos: h.pos.map((c, i) => c + u[i] * y + f[i] * Math.min(R, 2) * 0.8), reach: REACH + 1.4, spec: h.spec, hit: h, band: bandOf(h.spec), R, tall, bias: h.spec.role === 'tree' ? 0.1 : 0.2 }); }
     if (all) for (const b of P.parts.herd?.near?.(pos, SEE) || []) if (b.spec && b.pos && !this.C.known[`b${b.spec.id}`]) add({ type: 'life', pos: b.pos, reach: SEE + (b.spec.size || 1), spec: b.spec, being: b, bias: 0.045 * far(b.pos, pos) + 0.28 * far(b.pos, pos) - 0.6 });
   }
   use(T) {
