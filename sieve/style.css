@@ -66,16 +66,15 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .compass > canvas { position: absolute; left: 0; top: 1rem; }
 .cmark { position: absolute; left: 0; top: 0; filter: drop-shadow(0 .1rem 0 rgba(7, 8, 12, .8)); }
 .clabel { position: absolute; top: 2rem; white-space: pre; color: var(--soft); }
-.flight { left: 2.4rem; bottom: 2rem; white-space: nowrap; color: var(--soft); display: flex; gap: 1.6rem; }
-.fheight { color: var(--muted); }
+.instruments { left: 0; top: 0; pointer-events: none; }          /* flying: src/ui/flight-hud.js draws all of it */
 .fhint { bottom: 21%; white-space: nowrap; color: var(--text); display: flex; gap: .5rem; }
 .found { left: 0; top: 0; white-space: nowrap; color: var(--muted); padding-left: .7rem; margin-top: -.45rem; } .found i { position: absolute; left: -.15rem; top: .35rem; width: .3rem; height: .3rem; background: currentColor; } .found.fresh { color: var(--text); } .found.fresh i { left: -.25rem; top: .25rem; width: .5rem; height: .5rem; }
 .fhint.no { color: var(--muted); }
 .tip .more { display: flex; gap: .5rem; margin-left: 1.4rem; }
 .target { left: 0; top: 0; white-space: nowrap; padding: 0 0 0 1.2rem; }
-.target i { position: absolute; left: -.6rem; top: -.6rem; width: 1.3rem; height: 1.3rem; --g: linear-gradient(var(--text) 0 0); background: var(--g) 0 0 / .3rem .1rem, var(--g) 0 0 / .1rem .3rem, var(--g) 100% 0 / .3rem .1rem, var(--g) 100% 0 / .1rem .3rem, var(--g) 0 100% / .3rem .1rem, var(--g) 0 100% / .1rem .3rem, var(--g) 100% 100% / .3rem .1rem, var(--g) 100% 100% / .1rem .3rem; background-repeat: no-repeat; }
+.target i { display: none; }          /* its brackets are drawn with the instruments */
 .target .tn { color: var(--text); margin-top: -.6rem; } .target .td { color: var(--muted); } .target .tk { display: flex; gap: .4rem; color: var(--soft); margin-top: .15rem; } .target .tk:empty { display: none; }
-.target.marked { opacity: .6; } .target.away i { transform: rotate(45deg) scale(.7); } .target.left .tn, .target.left .td, .target.left .tk { transform: translateX(calc(-100% - 1.6rem)); }
+.target.marked { opacity: .6; } .target.left .tn, .target.left .td, .target.left .tk { transform: translateX(calc(-100% - 1.6rem)); }
 .fishline { left: calc(50% - 8rem); bottom: 24%; }
 .speech { left: max(1.5rem, 50% - 13.6rem * var(--w)); bottom: 2.2rem; width: min(100% - 3rem, 28.6rem * var(--w)); min-height: 4rem; display: flex; gap: .9rem; align-items: flex-start; }
 .speech .head { flex: none; width: 2.6rem; height: 2.6rem; }
@@ -233,7 +232,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .tbtns { position: absolute; right: 14px; bottom: 14px; width: 176px; height: 176px; } .ui .tb { pointer-events: auto; touch-action: none; text-align: center; color: var(--text); text-shadow: 0 .1rem 0 rgba(7, 8, 12, .85); }
 .tbtns .tb { position: absolute; width: 68px; height: 68px; border-radius: 50%; border: .1rem solid rgba(240, 242, 232, .32); background: rgba(7, 8, 12, .28); } .tb.down { background: rgba(240, 242, 232, .24) !important; }
 .tbtns .tb:nth-child(1) { right: 0; bottom: 0; width: 80px; height: 80px; } .tbtns .tb:nth-child(2) { right: 92px; bottom: 6px; } .tbtns .tb:nth-child(3) { right: 6px; bottom: 92px; } .tbtns .tb:nth-child(4) { right: 82px; bottom: 82px; }
-.tmore { position: absolute; right: 8px; top: 4px; display: flex; } .tmore { gap: 4px; } .tmore .tb { min-width: 44px; height: 44px; padding: 0 10px; color: var(--text); background: rgba(7, 8, 12, .28); border-radius: .4rem; } .touch.ink .tmore .tb { background: rgba(240, 244, 245, .4); } .touch.charting .walk { display: none; }
+.tmore { position: absolute; right: 8px; top: 4px; display: flex; } .tmore { gap: 4px; } .tmore .tb { min-width: 44px; height: 44px; padding: 0 10px; color: var(--text); background: rgba(7, 8, 12, .28); border-radius: .4rem; } .touch.ink .tmore .tb { background: rgba(240, 244, 245, .4); } .tmore .helm { display: none; } .touch.flying .helm { display: block; } .touch.flying .way, .touch.charting .walk { display: none; }
 .tall .notice, .tall .fhint, .tall .looked { white-space: normal; width: max-content; max-width: calc(100% - 2.4rem); text-align: center; }
 
 .glass .act { padding-top: .5rem; padding-bottom: .5rem; } .glass .act::before { top: .8rem; } .glass .acts { gap: 0; margin-top: .6rem; }

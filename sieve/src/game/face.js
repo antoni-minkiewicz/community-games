@@ -22,6 +22,7 @@ import { whereOf, tells } from '../craft/uses.js';
 import { helps, strongest } from '../craft/refine.js';
 import { BASES, modOf } from '../fight/shots.js';
 import * as Save from './save.js';
+import { read as instruments } from '../ui/flight-hud.js';
 
 const v = new THREE.Vector3(), v2 = new THREE.Vector3();
 const QUIET = new Set(['ghost', 'gate', 'otherside', 'star']);      // before the first door has been opened nothing else is explained
@@ -40,6 +41,7 @@ const TB = (s) => s.split(' ').map((x) => { const [id, label] = x.split(':'); re
 const THUMB = Object.fromEntries(Object.entries({ home: 'use:ship', chart: 'use:go_there sit:mark jump:nearer down:further', wait: 'use:draw_in', bite: 'use:pull', free: 'land:land run:faster map:map back:stand', landed: 'back:stand jump:lift map:map', own: 'use:take_helm run:faster back:stand', low: 'land:land use:go run:faster back:stand', space: 'use:go run:faster map:chart back:stand', cabin: 'use:use sit:sit bag:satchel', swim: 'use:use jump:up down:down ring:scan bag:satchel', shore: 'use:cast jump:jump ring:scan sense:way bag:satchel', foot: 'use:use run:run jump:jump ring:scan arm:weapon sense:way bag:satchel', bike: 'use:use run:run jump:jump ring:scan arm:weapon sense:way ride:bike', riding: 'run:faster jump:jump sense:way ride:get_off', built: 'use:use run:run jump:jump ring:scan arm:weapon build:build', building: 'use:build alt1:turn down:material ring:take_down build:done' }).map(([k, s]) => [k, TB(s)]));
 export class Face {
   constructor(game) {
+    this._cq = new THREE.Quaternion();
     const g = this.g = game, M = g.mods; this.names = M.names || null; this.words = M.words || null; this.voices = new Map(); this.st = {}; this.tk = {}; this.last = null; this.hintsSeen = new Set(kept('sieve.hints.v3', []));
     this.art = M.art || null; if (M.ui) { try { g.ui = new M.ui.UI({ root: g.uiRoot, bus: g.bus, words: M.words || null, art: M.art || null, chain: g.chain }); } catch (e) { console.error('ui:', e); } } const UI = g.ui; if (UI) { UI.input = g.input; this.sources(UI); this.settings(UI); }
     g.bus.on('setting', ({ key, value }) => this.setting(key, value)); g.bus.on('jump', () => { if (!g.ride.on && !this._learnt().jump) this.did('jump'); }); g.bus.on('*', (type, data) => this.heard(type, data)); 
@@ -268,21 +270,23 @@ export class Face {
   _wary() { const g = this.g, H = g.place?.parts.herd; if (g.mode !== 'foot' || g.walker.inside || g.ring.on || g.scene || g.gate.in || !H?.focus) return null; const b = H.focus(g.walker.pos, g._look); if (!b) return null; const o = this._wa || (this._wa = { at: [0, 0, 0] }), l = len(b.pos), h = (b.height || b.spec.size || 1) + 0.35; for (let i = 0; i < 3; i++) o.at[i] = b.pos[i] * (1 + h / l); const p = this.screen(o.at); if (!p) return null; o.x = p.x; o.y = p.y; o.a = clamp((70 - p.d) / 15, 0, 1); o.k = b.wary || 0; o.sit = b.role === 'critter' && !b.rung && !g.walker.sitting && (this._learnt().tame || 0) < 3; return o.a > 0.02 ? o : null; }
   // what the glass shows: how fast, how high, the light you point at or are going to, and the one key that matters now
   _flying(dt) {
-    const g = this.g, f = g.flight, A = g.acts, F = this._ff || (this._ff = {}), D = g.deep, sky = g.body && f.h < g.body.world.radius * 3; F.speed = D.on ? D.speed : f.state === 'fly' ? f.speed : f.vel.length(); F.deep = D.on; F.height = g.body && f.h < 1e8 ? f.h : null; F.climb = f.rise; F.target = F.mark = null; F.marks = this._bodies(); if (this._mk) this._mk[0].name = '';
+    const g = this.g, f = g.flight, A = g.acts, F = this._ff || (this._ff = {}), D = g.deep, sky = g.body && f.h < g.body.world.radius * 3; this._cq.copy(g.pipe.camera.quaternion).invert(); F.speed = D.on ? D.speed : f.state === 'fly' ? f.speed : f.vel.length(); F.deep = D.on; F.height = g.body && f.h < 1e8 ? f.h : null; F.climb = f.rise; F.target = F.mark = null; F.marks = this._bodies(); if (this._mk) this._mk[0].name = '';
     const own = f.course, b = g.course && !g.course.dir ? g.course : own || g.auto || g.course ? null : A.aim, sun = !g.course && g.auto ? g.toCourse : 0, aim = !b && !sun && !g.course ? A.aimSun : 0;
     if (f.state === 'fly') {
       if (b) F.target = this._mark(0, b.world.name, g.inFrame(b.pos), b._d, false, g.course === b, g.course === b ? Math.max(1, Math.log(1 + b._d / 3e4) * 1.2) : 0); else if (sun || aim) { const p = sun || aim; F.target = this._mark(0, g.deep.name(p), D.toward(p), D.distTo(p), true, !!sun, sun ? D.eta(p) : 0); }
       if (!g.course && !g.auto) { const q = g.goals?.now?.id, W = (x) => x.world, fits = q === 'moon' ? (x) => W(x).kind === 'moon' : q === 'planet' ? (x) => W(x).kind === 'land' : null; let to = null; if (fits && g.sys) for (const x of g.sys.bodies) if (x !== g.body && fits(x) && (!to || x._d < to._d)) to = x; if (to && to !== b) F.mark = this._mark(1, q === 'moon' ? `${to.world.name}, a moon` : to.world.name, g.inFrame(to.pos), to._d, false, true, 0); }      // what the goal wants, also from beside another world
       if (!F.mark && g.toCourse && !sun && aim !== g.toCourse && !g.course && g.deep.distTo(g.toCourse) > 0) F.mark = this._mark(1, g.deep.name(g.toCourse), D.toward(g.toCourse), D.distTo(g.toCourse), true, true, 0);
     }
-    const L = this._learnt(), pad = g.input.last === 'pad', touch = g.ui?.touchscreen, E = pad ? 'X' : 'E'; F.land = null; F.hint = ''; if (g.first.on) return F;
+    if (F.target) F.target.b = b || null; F.toward = !!(sun || aim); instruments(g, F, dt); const L = this._learnt(), pad = g.input.last === 'pad', touch = g.ui?.touchscreen, E = pad ? 'X' : 'E'; F.land = null; F.hint = ''; if (g.first.on) return F;
+    if (F.view !== this._vw) { if (this._vw) this._used('views', true, 1); this._vw = F.view; }
     this._used('fast', f.state === 'fly' && g.input.held('run'), dt); if (f.state === 'landed') this._fastT = 0;
     const art = g.guild?.ahead; if (art && !g.auto && f.state === 'fly') { F.hint = ''; F.land = { ok: g.guild.can, text: !g.guild.can ? `${art.name}. Needs a better engine` : g.guild.given ? `look at ${art.name}` : `give materials to ${art.name}`, key: g.guild.can ? E : '' }; if (g.input.loose > 60 && !touch) F.hint = 'Click to steer'; return F; }
     if (f.state === 'landed') F.hint = touch ? '' : pad ? 'A lifts off, B to stand up' : 'Q to stand up, L to lift off'; else if (f.state !== 'fly') F.hint = ''; else if (!own && !touch && !g.body && !D.on && !A.aim && F.marks.length && (L.world || 0) < 2) F.hint = `Point at a planet and press ${pad ? 'X' : 'E'}`;
-    else if (own) F.hint = touch ? '' : (g.course?.dir ? 'Landing' : (L.go || 0) > 2 ? '' : pad ? 'Autopilot. Hold RB to go faster, X to take over' : 'Autopilot. Hold Space to go faster, E to take over');
+    else if (own) F.hint = touch ? '' : ((g.course?.dir && !g.course.map) || (L.go || 0) > 2 ? '' : pad ? 'Hold RB to go faster, X to take over' : 'Hold Space to go faster, E to take over');
     else if (!touch && !A.aim && this.byDoor()) F.hint = `${pad ? 'X' : 'E'} takes you to ${g.deep.name(g.toCourse)}, where the door points`;
     else if (!touch && (L.fly || 0) < 1.2) F.hint = this.lesson('fly', dt);
     else if (!touch && !(L.fast >= 0.7) && (this._fastT = (this._fastT || 0) + dt) < 20) F.land = { ok: true, hold: true, text: 'to speed up', key: pad ? 'RB' : 'Space' };
+    else if (!touch && !(L.views >= 0.7) && (this._viewT = (this._viewT || 0) + dt) < 14) F.hint = pad ? 'Press the left stick for another view' : '1, 2, 3 for another view. Hold C to look around';
     else if (sky && !F.target && g.place && (L.land || 0) < 2) F.land = { ok: true, text: 'land', key: pad ? 'down' : 'L' };      // the steering lesson can wait: here one wants to go down
     else { F.hint = this.lesson('fly', dt); if (sky && !F.hint && !F.target) F.land = { ok: true, text: 'land', key: pad ? 'down' : 'L' }; else if (!F.hint && !touch && !sky) F.hint = (L.go || 0) < 1 ? `Point at any world or star, and press ${pad ? 'X' : 'E'} to go there` : (L.map || 0) < 1 ? `${pad ? 'Back' : 'M'} opens the chart, with every star there is` : ''; }
     if (g.input.loose > 60 && !touch && f.state === 'fly') F.hint = own ? 'Click to look around' : 'Click to steer'; return F;
@@ -290,17 +294,17 @@ export class Face {
   // the names of the worlds of this system, seen from between them. What would lie on another name waits until one is nearer
   _bodies() {
     const g = this.g, L = this._bd || (this._bd = []); L.length = 0; if (!g.sys || g.body || g.deep.on || g.flight.landed) return L; const E = g.stage.eye, cam = g.pipe.camera, W = g.canvas.clientWidth || innerWidth, H = g.canvas.clientHeight || innerHeight, th = Math.tan(cam.fov * Math.PI / 360);
-    for (const b of g.sys.bodies.slice().sort((x, y) => y.world.radius - x.world.radius)) { const p = g.inFrame(b.pos); v.set(p[0] - E[0], p[1] - E[1], p[2] - E[2]).applyMatrix4(cam.matrixWorldInverse); if (v.z >= 0) continue; const x = (v.x / -v.z / (th * cam.aspect) * 0.5 + 0.5) * W, y = (0.5 - v.y / -v.z / th * 0.5) * H; if (x < 0 || y < 0 || x > W || y > H || L.some((o) => Math.abs(o.x - x) < 150 && Math.abs(o.y - y) < 34)) continue; L.push({ x, y, name: b.world.name, b }); } return L;
+    for (const b of g.sys.bodies.slice().sort((x, y) => y.world.radius - x.world.radius)) { const p = g.inFrame(b.pos); v.set(p[0] - E[0], p[1] - E[1], p[2] - E[2]).applyQuaternion(this._cq); if (v.z >= 0) continue; const x = (v.x / -v.z / (th * cam.aspect) * 0.5 + 0.5) * W, y = (0.5 - v.y / -v.z / th * 0.5) * H; if (x < 0 || y < 0 || x > W || y > H || L.some((o) => Math.abs(o.x - x) < 150 && Math.abs(o.y - y) < 34)) continue; L.push({ x, y, name: b.world.name, b }); } return L;
   }
   // a mark on the glass; when the thing is out of sight, on the edge toward it
   _mark(i, name, p, dist, far, on, eta) {
-    const g = this.g, o = (this._mk = this._mk || [{}, {}])[i], E = g.stage.eye, cam = g.pipe.camera, W = g.canvas.clientWidth || innerWidth, H = g.canvas.clientHeight || innerHeight; v.set(p[0] - E[0], p[1] - E[1], p[2] - E[2]).applyMatrix4(cam.matrixWorldInverse); const th = Math.tan(cam.fov * Math.PI / 360), z = -v.z; let x = v.x / (Math.abs(z) || 1) / (th * cam.aspect), y = v.y / (Math.abs(z) || 1) / th; const m = Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.78); o.off = z <= 0 || m > 1; if (o.off) { const k = 1 / (m || 1); x *= k; y *= k; }
+    const g = this.g, o = (this._mk = this._mk || [{}, {}])[i], E = g.stage.eye, cam = g.pipe.camera, W = g.canvas.clientWidth || innerWidth, H = g.canvas.clientHeight || innerHeight; v.set(p[0] - E[0], p[1] - E[1], p[2] - E[2]).applyQuaternion(this._cq); const th = Math.tan(cam.fov * Math.PI / 360), z = -v.z; let x = v.x / (Math.abs(z) || 1) / (th * cam.aspect), y = v.y / (Math.abs(z) || 1) / th; const m = Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.78); o.off = z <= 0 || m > 1; if (o.off) { const k = 1 / (m || 1); x *= k; y *= k; }
     o.x = (x * 0.5 + 0.5) * W; o.y = (0.5 - y * 0.5) * H; o.name = name; o.dist = dist; o.far = far; o.on = on; o.eta = eta; o.key = on ? '' : g.input.last === 'pad' ? 'X' : 'E'; if (i && this._mk[0].name && Math.hypot(o.x - W / 2, o.y - H / 2) < H * 0.12) return null; return o;
   }
   // which keys do what, in one line, until you have done it for a few seconds. Nothing for thumbs: they see buttons
   lesson(id, dt) {
-    const g = this.g, I = g.input, L = this._learnt(); const touch = g.ui?.touchscreen; if (L[id] > 3) return ''; const pad = I.last === 'pad', did = id === 'fly' ? (g.flight.landed ? 0 : Math.abs(I.move[1])) : Math.hypot(I.move[0], I.move[1]); if (did > 0.3) { L[id] = (L[id] || 0) + dt; if (L[id] > 3) { keep('sieve.learnt.v3', L); } }
-    if (id === 'fly') return g.flight.landed ? '' : touch ? 'Left thumb for speed, right thumb steers' : pad ? 'Right stick steers, left stick flies' : 'W to fly, S to brake, mouse to steer';
+    const g = this.g, I = g.input, L = this._learnt(); const touch = g.ui?.touchscreen; if (L[id] > 3) return ''; const pad = I.last === 'pad', did = id === 'fly' ? (g.flight.landed ? 0 : Math.max(Math.abs(I.move[1]), g.flight.throttle > 0.15 ? 0.5 : 0)) : Math.hypot(I.move[0], I.move[1]); if (did > 0.3) { L[id] = (L[id] || 0) + dt; if (L[id] > 3) { keep('sieve.learnt.v3', L); } }
+    if (id === 'fly') return g.flight.landed ? '' : touch ? 'Left thumb sets the speed, right thumb steers' : pad ? 'Left stick sets the speed, right stick steers' : 'W and S set the speed, and it stays. Mouse steers';
     if (touch) return 'Left thumb walks, right thumb looks'; if (g.mode === 'cabin' || g.walker.inside) return pad ? 'left stick walks, X to touch' : 'WASD to walk, E to touch';
     return pad ? 'left stick walks, right stick looks, X to touch' : 'WASD to walk, E to touch, C to sit, Tab to find the ship';
   }
