@@ -1,22 +1,26 @@
 // What is kept between visits, in this browser: who you are, what you carry, where you were.
 // The ledger (essence/ledger.js) keeps the story; this keeps the state, so loading is instant.
 import { Self } from '../essence/self.js';
+import { convert } from '../craft/convert.js';
 import { box, keep, drop } from '../core/keep.js';
-import { KEPT, PINS, GEN, keyOf } from '../universe/types.js';
+import { KEPT, SEEN, PINS, GEN, keyOf } from '../universe/types.js';
 import { START } from './home-sun.js';
 import { chain, factor, sunOf } from '../core/numbers.js';
-const KEY = 'sieve.save.v3';                                  // v2 is from before there was anything to cut or make. It stays where it is, untouched
-export function load() { try { const d = JSON.parse(box()?.getItem(KEY) || 'null'); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch { return null; } }
-export const store = (o) => keep(KEY, o);
+const KEY = 'sieve.save.v4', LAST = 'sieve.save.v3';          // v3 is from when gear was made and shots were carried: it is made into one of now while there is no newer one, and stays where it is. v2, from before there was anything to cut or make, too
+const read = (k) => { try { const d = JSON.parse(box()?.getItem(k) || 'null'); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch { return null; } };
+export const load = () => read(KEY) || convert(read(LAST));
+// no room for both: the last one makes way, but only for a new one that can be read again
+export function store(o) { if (keep(KEY, o)) return true; const b = box(), was = b?.getItem(LAST); if (!was) return false; try { b.removeItem(LAST); if (keep(KEY, o) && read(KEY)) return true; } catch { /* as below */ } try { b.setItem(LAST, was); } catch { /* there was room for it a moment ago */ } return false; }
 const OLD = new Set(['sieve.save.v2', 'sieve.ledger.v2']);
 export const wipe = () => drop((k) => k.startsWith('sieve.') && !k.startsWith('sieve.settings') && !k.startsWith('sieve.guild') && !OLD.has(k));      // how loud and how large stays
 // The worlds of a save, each under a key of its own, and by which rules each of them is made (universe/types.js). d: the save or null, events: the ledger
 export function worldsOf(d, events = []) {
-  KEPT.clear(); PINS.clear(); GEN.home = d ? d.home ?? 0 : GEN.now; const out = rekey(d?.worlds || {}, events), [here, gen] = d?.body ? [keyAt(d.body), d.bodyGen ?? 0] : [];      // a save from before there was `home` keeps the first planet it began on
+  KEPT.clear(); SEEN.clear(); PINS.clear(); GEN.home = d ? d.home ?? 0 : GEN.now; const out = rekey(d?.worlds || {}, events), [here, gen] = d?.body ? [keyAt(d.body), d.bodyGen ?? 0] : [];      // a save from before there was `home` keeps the first planet it began on
   // what one has landed on, or a buried case has named, stays what it was for good
   for (const k in out) if (bound(out[k])) { PINS.set(k, out[k].gen ?? 0); if (!out[k].land) KEPT.add(k); }
+  for (const k in out) if ((out[k].land || 0) < 2) SEEN.add(k);
   // and where the ship hangs, perhaps low over the ground, it stays so for as long as one is about
-  if (here && !PINS.has(here)) { PINS.set(here, gen); const m = out[here] || d.worlds?.[here.split('.').slice(0, 2).join('.')]; if (!gen && m && !m.land) KEPT.add(here); }
+  if (here && !PINS.has(here)) { PINS.set(here, gen); const m = out[here] || d.worlds?.[here.split('.').slice(0, 2).join('.')]; if (!gen && m && !m.land) KEPT.add(here); if (m && (m.land || 0) < 2) SEEN.add(here); }
   // A world only seen from space promised nothing: it is like any other, and what was seen there from the air lies elsewhere by the new rules
   for (const k in out) if (!PINS.has(k) && !(out[k].sun === START && !GEN.home) && (out[k].was || 0) !== GEN.now) { for (const q of ['found', 'back', 'caves']) delete out[k][q]; out[k].was = GEN.now; }
   return out;

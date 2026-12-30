@@ -1,12 +1,13 @@
 // What the workers do: ground meshes, the plants that stand on them, and height maps.
 import { Terrain, rocky, steepRock } from './terrain.js';
-import { dirOf } from './cube.js';
+import { dirOf, faceOf } from './cube.js';
 import { hash2, hash4, unit } from '../core/hash.js';
 import { Edges } from './edges.js';
 import { firstOld } from '../universe/types.js';
 import { biomesOf, biomeAt } from './biomes.js';
 import { coatAt } from './coats.js';
 import { stand, hollow, stripe, ringed, trail, grassOf } from './stands.js';
+import { Sowing } from './sowing.js';
 
 export const GRID = 32;                                        // quads along a chunk
 const V = GRID + 1, W = V + 4, SK = 4 * GRID;                  // vertices along a side, with a border of two, skirt vertices
@@ -35,7 +36,7 @@ export function tufts(reach, step) {
 export class Builder {
   constructor(world, eco) {
     this.world = world; this.T = new Terrain(world); this.d = [0, 0, 0]; this.pos = new Float64Array(W * W * 3); this.alt = new Float32Array(W * W); this.info = new Float32Array(W * W * 6); this.caps = new Float32Array(W * W); this.steep = new Float32Array(W * W); this.eco = eco;
-    const p = world.pal; this.pal = [p.g0, p.g1, p.rock, p.sand, p.f0, p.f1, p.snow, p.water, p.bark]; indices(); this.E = new Edges(this.T, eco); this.bios = biomesOf(world).length > 0; this.b = {}; this.st = { dens: 1, grow: 1 }; this.bald = this.pool = 0; this.herds = this.bios && !!eco?.fauna?.some((s) => s.role === 'grazer' && s.veil < 0); this.coat = null; this._c = {};
+    const p = world.pal; this.pal = [p.g0, p.g1, p.rock, p.sand, p.f0, p.f1, p.snow, p.water, p.bark]; indices(); this.E = new Edges(this.T, eco); this.bios = biomesOf(world).length > 0; this.b = {}; this.st = { dens: 1, grow: 1 }; this.bald = this.pool = 0; this.herds = this.bios && !!eco?.fauna?.some((s) => s.role === 'grazer' && s.veil < 0); this.coat = null; this._c = {}; this.S = new Sowing(this.T); this.f = [0, 0, 0];
   }
   // what changes slowly over a piece of ground is asked at some of its points only (terrain.js washes, slows, patches): every fourth, every second, or all of
   // them, by how far apart they lie. The points kept are the same for the piece next door, so there is no seam
@@ -54,7 +55,7 @@ export class Builder {
     T.wash = T.slow = null;
     const mid = (W >> 1) * W + (W >> 1), C = [P[mid * 3], P[mid * 3 + 1], P[mid * 3 + 2]];
     const pos = new Float32Array(VERTS * 4), nor = new Int8Array(VERTS * 4), col = new Uint8Array(VERTS * 4), more = new Uint8Array(VERTS * 4), K = this.steep; let lo = 1e9, hi = -1e9, rad = 0;
-    const len = (k) => Math.hypot(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]), midLen = (a, b) => Math.hypot(P[a * 3] + P[b * 3], P[a * 3 + 1] + P[b * 3 + 1], P[a * 3 + 2] + P[b * 3 + 2]) / 2;
+    const midLen = (a, b) => Math.hypot(P[a * 3] + P[b * 3], P[a * 3 + 1] + P[b * 3 + 1], P[a * 3 + 2] + P[b * 3 + 2]) / 2;
     // how steep, not at the point but about it, the steepest counting most: so the border of rock and snow (ground.js) runs over the even ground beside a
     // cliff, and not across the long squares of the cliff itself, where it had one tooth for each of them. And whether it lies higher or lower than what is about it
     for (let j = 1; j < W - 1; j++) for (let i = 1; i < W - 1; i++) { const k = j * W + i, a = (k - 1) * 3, b = (k + 1) * 3, c = (k - W) * 3, e = (k + W) * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[e] - P[c], vy = P[e + 1] - P[c + 1], vz = P[e + 2] - P[c + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2]; K[k] = 1 - (nx * x + ny * y + nz * z) / Math.sqrt((nx * nx + ny * ny + nz * nz) * (x * x + y * y + z * z)); K[k] *= K[k]; K[k] *= K[k]; }
@@ -140,10 +141,11 @@ export class Builder {
     // far from every border the whole node lies in one biome, and who does not belong there is not asked about at all
     const X = [];      // where large ones stand already (law.gap)
     const only = this.bios && biomeAt(T, d[0], d[1], d[2], this.b).gap > size * 0.9 + 8 ? this.b.here : null;
-    species.forEach((s) => {
-      const h0 = hash2(seed, s.id), N = s.niche, bio = this.bios ? s.bio : null, law = bio && N.law; if (N.stand) { out.push(T.mine.stand(N.stand, face, n, ix, iy, C)); return; } if (bio && only !== null && !bio[only]) { out.push(new Float32Array(0)); return; } const geo = N.geo && (this.world.kind === 'land' || this.world.kind === 'dark') ? N.geo : null; let want = s.per * ha * (geo ? geo[1] : 1); let count = Math.floor(want) + (unit(h0) < want % 1 ? 1 : 0); count = Math.min(count, 900); if (N.at) { out.push(this._edge(face, n, ix, iy, s, h0, count, C, lay)); return; } const buf = new Float32Array(count * 8); let m = 0;
+    species.forEach((s) => {      // (N.hardy: grows as thick on poor ground as on good)
+      const h0 = hash2(seed, s.id), N = s.niche, bio = this.bios ? s.bio : null, law = bio && N.law; if (N.stand) { out.push(T.mine.stand(N.stand, face, n, ix, iy, C)); return; } if (bio && only !== null && !bio[only]) { out.push(new Float32Array(0)); return; } const geo = N.geo && (this.world.kind === 'land' || this.world.kind === 'dark') ? N.geo : null; const sow = N.sow && !N.at ? this.S : null; let want = (sow ? sow.set(s) : s.per * (geo ? geo[1] : 1)) * ha; let count = Math.floor(want) + (unit(h0) < want % 1 ? 1 : 0); count = Math.min(count, 900); if (N.at) { out.push(this._edge(face, n, ix, iy, s, h0, count, C, lay)); return; } const buf = new Float32Array(count * 8); let m = 0;
       for (let i = 0; i < count; i++) {
-        const h = hash2(h0, i + 1), hb = hash2(h, 77), u = ((ix + unit(h)) / n) * 2 - 1, v = ((iy + unit(hb)) / n) * 2 - 1; dirOf(face, u, v, d); if (bio) { const k = bio[only ?? biomeAt(T, d[0], d[1], d[2], this.b).here] || 0; if (k < 1 && unit(hash2(h, 31)) >= k) continue; if (law && stand(T, law, d[0] * R, d[1] * R, d[2] * R, this.st).dens <= unit(hash2(h, 5))) continue; } const o = T.sample(d[0], d[1], d[2]), alt = o.alt, above = sea === null ? 50 : alt - sea;
+        const h = hash2(h0, i + 1), hb = hash2(h, 77), u = ((ix + unit(h)) / n) * 2 - 1, v = ((iy + unit(hb)) / n) * 2 - 1; dirOf(face, u, v, d); if (bio) { const k = bio[only ?? biomeAt(T, d[0], d[1], d[2], this.b).here] || 0; if (k < 1 && unit(hash2(h, 31)) >= k) continue; if (law && stand(T, law, d[0] * R, d[1] * R, d[2] * R, this.st).dens <= unit(hash2(h, 5))) continue; } let set = 0; if (sow) { if (!(set = sow.at(d, h))) continue; if (sow.snaps) { const f = faceOf(d, this.f); if (f[0] !== face || Math.floor((f[1] + 1) / 2 * n) !== ix || Math.floor((f[2] + 1) / 2 * n) !== iy) continue; } }      // each place of a pattern belongs to the node it lies in
+        const o = T.sample(d[0], d[1], d[2]); if (N.side && T.on > 0.3 && (N.side > 0 ? T.pat < 0.6 : T.pat > 0.4)) continue; const alt = o.alt, above = sea === null ? 50 : alt - sea;
         if (N.under ? above > -0.8 - s.size * 0.7 || above < -(N.deep || 26) : N.shore ? above < -0.7 || above > 1.6 : above < (N.wade ? -N.wade : 0.7)) continue; if (N.own && (T.mark < N.own[0] || T.mark > N.own[1])) continue;
         const pick = unit(hash2(h, 5)); let dens = 1, rock = 0, grow = 1;
         if (law) {      // the biome has decided already (stands.js). Height and white poles thin it out, and sand
@@ -152,13 +154,13 @@ export class Builder {
           if (law.lead && hollow(T, d, alt) < 1.6 * this.world.land.relief) continue; grow = g * f; if (grow === 1) grow = 0.999;
         } else if (!N.under && !N.shore) {
           if (o.moist < N.wet[0] - 0.08 || o.moist > N.wet[1] || o.high > N.high[1] || o.high < N.high[0] - 0.01) continue;
-          const pt = T.M.fbm(d[0] * R + (s.id % 9973), d[1] * R, d[2] * R + (s.id % 7919), N.scale, 2) * 0.9 + 0.5, k = S(N.patch - 0.16, N.patch + 0.2, pt), lush = s.role === 'stone' || s.role === 'crystal' || s.relic ? 1 : s.veil >= 0 ? 0.75 : 0.25 + 0.75 * o.veg; if (woods && s.role === 'tree') { grow = this._wood(s, d[0] * R, d[1] * R, d[2] * R, pt) * this._hard(s, o, d[0], d[1], d[2]); if (pick > k * lush * Math.min(1, 0.3 + grow)) { if (pt > N.patch - 0.16 || pt < N.patch - 0.55 || unit(hash2(h, 23)) > 0.03 * lush) continue; grow = 9 * this._hard(s, o, d[0], d[1], d[2]); } if (!grow) continue; } else if (pick > k * lush || (geo && pick > k * lush * (geo[0] + (geo[1] - geo[0]) * rocky(o, this.world.kind, 1)) / geo[1])) continue; dens = k * lush; rock = geo ? rocky(o, this.world.kind) : 0;
+          const pt = T.M.fbm(d[0] * R + (N.same ?? s.id % 9973), d[1] * R, d[2] * R + (N.same ?? s.id % 7919), N.scale, 2) * 0.9 + 0.5, k = S(N.patch - 0.16, N.patch + 0.2, pt), lush = s.role === 'stone' || s.role === 'crystal' || s.relic || N.hardy ? 1 : s.veil >= 0 ? 0.75 : 0.25 + 0.75 * o.veg; if (set) { if (k < 0.06 || !sow.high(alt)) continue; grow = set * this._hard(s, o, d[0], d[1], d[2]); } else if (woods && s.role === 'tree') { grow = this._wood(s, d[0] * R, d[1] * R, d[2] * R, pt) * this._hard(s, o, d[0], d[1], d[2]); if (pick > k * lush * Math.min(1, 0.3 + grow)) { if (pt > N.patch - 0.16 || pt < N.patch - 0.55 || unit(hash2(h, 23)) > 0.03 * lush) continue; grow = 9 * this._hard(s, o, d[0], d[1], d[2]); } if (!grow) continue; } else if (pick > k * lush || (geo && pick > k * lush * (geo[0] + (geo[1] - geo[0]) * rocky(o, this.world.kind, 1)) / geo[1])) continue; dens = k * lush; rock = geo ? rocky(o, this.world.kind) : 0;
         }
         // slope from two more samples, kept cheap by only asking plants that got this far
         const k = 1.6 / R, l = Math.abs(d[1]) < 0.9 ? Math.hypot(d[2], d[0]) : Math.hypot(d[2], d[1]); if (Math.abs(d[1]) < 0.9) { e[0] = d[2] / l; e[1] = 0; e[2] = -d[0] / l; } else { e[0] = 0; e[1] = -d[2] / l; e[2] = d[1] / l; }
         const a1 = T.sample(d[0] + e[0] * k, d[1] + e[1] * k, d[2] + e[2] * k).alt, fx = d[1] * e[2] - d[2] * e[1], fy = d[2] * e[0] - d[0] * e[2], fz = d[0] * e[1] - d[1] * e[0], a2 = T.sample(d[0] + fx * k, d[1] + fy * k, d[2] + fz * k).alt, sl = Math.hypot(a1 - alt, a2 - alt) / 1.6;
         if (sl > N.slope * 1.25) continue; if (geo && pick > dens * (geo[0] + (geo[1] - geo[0]) * Math.max(rock, steepRock(sl))) / geo[1]) continue;
-        const r = R + alt - Math.min(0.5, sl * s.size * 0.03) + (N.hover ? N.hover[0] + (N.hover[1] - N.hover[0]) * unit(hash2(h, 17)) : 0), b = m * 8, g = unit(hash2(h, 9)); buf[b] = d[0] * r - C[0]; buf[b + 1] = d[1] * r - C[1]; buf[b + 2] = d[2] * r - C[2]; const q = 0.62 + 0.75 * g * (0.4 + 0.6 * g) + (g > 0.965 ? 0.45 : 0); buf[b + 3] = grow === 1 ? q : grow > 2 ? (1.45 + 0.4 * g) * grow / 9 : Math.min(1.9, q * grow); buf[b + 4] = N.way === undefined ? unit(hash2(h, 11)) * 6.2832 : (T.turn ?? wind) + (unit(hash2(h, 11)) - 0.5) * 2 * N.way; buf[b + 5] = unit(hash2(h, 13)); buf[b + 6] = unit(hash2(h, 15)); buf[b + 7] = i; m++;
+        const r = R + alt - Math.min(0.5, sl * s.size * 0.03) + (N.hover ? N.hover[0] + (N.hover[1] - N.hover[0]) * unit(hash2(h, 17)) : 0), b = m * 8, g = unit(hash2(h, 9)); buf[b] = d[0] * r - C[0]; buf[b + 1] = d[1] * r - C[1]; buf[b + 2] = d[2] * r - C[2]; const q = 0.62 + 0.75 * g * (0.4 + 0.6 * g) + (g > 0.965 ? 0.45 : 0); buf[b + 3] = set ? grow * (0.86 + 0.28 * g) : grow === 1 ? q : grow > 2 ? (1.45 + 0.4 * g) * grow / 9 : Math.min(1.9, q * grow); buf[b + 4] = N.way === undefined ? unit(hash2(h, 11)) * 6.2832 : (T.turn ?? wind) + (unit(hash2(h, 11)) - 0.5) * 2 * N.way; buf[b + 5] = unit(hash2(h, 13)); buf[b + 6] = unit(hash2(h, 15)); buf[b + 7] = i; m++;
       }
       out.push(buf.slice(0, m * 8));
     });
@@ -167,7 +169,7 @@ export class Builder {
   // heights about a point, on its tangent plane: res x res, `span` meters wide. R, G: ground, crowns. near: also cover + wetness; far: B the highest thing about, and top, the highest of all
   map(org, E, Nn, span, res, near) {
     const T = this.T, R = T.R, out = new Float32Array(res * res * 4), sea = T.sea; let o, lo = 1, hi = 0;
-    const trees = this.eco.flora.filter((s) => s.role === 'tree' && !s.relic && s.veil < 0), cut = near ? 0 : span / res, white = this.world.land.edges && this.world.land.cap !== undefined, first = firstOld(this.world);      // no grass under the white of the poles, but where a wood ends
+    const trees = this.eco.flora.filter((s) => s.role === 'tree' && !s.relic && s.veil < 0 && !s.niche.sow), cut = near ? 0 : span / res, white = this.world.land.edges && this.world.land.cap !== undefined, first = firstOld(this.world);      // no grass under the white of the poles, but where a wood ends
     const M = 10, belts = near && white ? new Float32Array((M + 1) ** 2) : null; if (belts) for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) {      // the belt before and under the rim of a wood, asked at a few points only
       const a = (i / M - 0.5) * span, b = (j / M - 0.5) * span, x = org[0] + E[0] * a + Nn[0] * b, y = org[1] + E[1] * a + Nn[1] * b, z = org[2] + E[2] * a + Nn[2] * b, l = Math.hypot(x, y, z), w = T.cap(x / l, y / l, z / l) > 0.3 ? this.E.wood(x / l, y / l, z / l) : 0; belts[j * (M + 1) + i] = S(0.01, 0.12, w) * S(0.95, 0.6, w); }
     const belt = (a, b) => { const x = (a / span + 0.5) * M, y = (b / span + 0.5) * M, i = Math.min(M - 1, x | 0), j = Math.min(M - 1, y | 0), u = x - i, v = y - j, k = j * (M + 1) + i; return (belts[k] * (1 - u) + belts[k + 1] * u) * (1 - v) + (belts[k + M + 1] * (1 - u) + belts[k + M + 2] * u) * v; };

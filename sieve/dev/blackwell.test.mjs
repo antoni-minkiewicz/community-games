@@ -3,13 +3,12 @@ import assert from 'node:assert/strict';
 import * as Num from '../src/core/numbers.js';
 import { Rng } from '../src/core/hash.js';
 import { makeWorld } from '../src/universe/world.js';
+import { heapOf } from '../src/craft/heaps.js';
 import { GEN, planetOf, fuelOf } from '../src/universe/types.js';
 import { Terrain } from '../src/planet/terrain.js';
 import { ecologyOf } from '../src/essence/ecology.js';
 import { nameSpecies } from '../src/essence/names.js';
 import { kindOf, bandOf } from '../src/craft/matter.js';
-import { typeOf, takes, TYPE } from '../src/craft/types.js';
-import { PLANS } from '../src/craft/plans.js';
 import { buildRelic } from '../src/life/relics.js';
 import { cavesNear, realOf } from '../src/caves/plan.js';
 import { spotOf, groveOf } from '../src/ruins/finds.js';
@@ -39,7 +38,7 @@ const frame = (u) => { const l = Math.hypot(u[2], u[0]), E = [u[2] / l, 0, -u[0]
 { // residue: the same word in both places, seen and named, in the pools, and nothing takes it
   for (const w of W) {
     const all = ecologyOf(w), L = all.minerals.filter((s) => s.fuel), s = L[0]; assert.equal(L.length, 1); assert.equal(fuelOf(w), 'residue'); assert.deepEqual([s.fuel, kindOf(s), bandOf(s), s.take, nameSpecies(s, w)], ['residue', 'residue', 0, false, 'residue']); assert(s.niche.own[0] > 0.8);
-    const it = { kind: 'residue', species: s.id, chord: s.chord, band: 0 }; assert.equal(typeOf(it), 'fuel'); assert.equal(TYPE.fuel.name, 'Fuel'); for (const p of Object.values(PLANS)) for (const q of p.slots) assert(!takes(q, it), `${p.id} takes residue`);
+    const it = { kind: 'residue', species: s.id, chord: s.chord, band: 0 }; assert.equal(heapOf(it), null, 'residue pays for nothing');
     const R = [...all.minerals, ...all.flora].filter((x) => x.relic); assert.deepEqual(R.filter((x) => x.great).map((x) => x.relic), ['bwRibs', 'bwSpine', 'bwSkull']); for (const x of R) { const m = buildRelic(x, w), t = m.lods.map((g) => g.index.count / 3); assert(t[0] <= 1200 && t[1] <= 300 && t[2] <= 60, `${x.relic} ${t}`); for (const g of m.lods) for (const v of g.attributes.position.array) assert(Number.isFinite(v)); }
     assert(all.flora.some((x) => x.role === 'shrub' && x.take)); assert(all.fauna.some((b) => b.night));
   } assert.equal(ecologyOf(makeWorld(1000, Num.sunOf(1000), { gen: 0 })).minerals.some((s) => s.fuel), false); ok('residue: fuelOf and ecologyOf agree, by hand, nothing takes it; three kinds of bones within their triangles');

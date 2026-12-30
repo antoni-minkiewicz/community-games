@@ -21,7 +21,7 @@ export const LINES = [
 ];
 export function cardOf(F, lines = LINES) {
   const rows = lines.map((f) => f(F)).filter(Boolean).map((r, i) => ({ warn: 0, ...r, i })).sort((x, y) => y.warn - x.warn || x.i - y.i), warned = rows.some((r) => r.warn), can = F.can !== false, away = F.kind === 'hop' ? far(F.dist) : span(F.dist);
-  const go = F.grounded ? 'Set course' : F.kind === 'jump' ? (warned ? 'Jump anyway' : 'Jump') : warned ? 'Go anyway' : 'Go', title = F.kind === 'jump' ? 'Quantum jump' : F.kind === 'art' ? 'To an artefact' : 'Fly there';
+  const go = F.grounded ? 'Set as target' : F.kind === 'jump' ? (warned ? 'Jump anyway' : 'Jump') : warned ? 'Go anyway' : 'Go', title = F.kind === 'jump' ? 'Quantum jump' : F.kind === 'art' ? 'To an artefact' : 'Fly there';
   return { title, from: F.from, to: F.to, far: away, rows, can, go, stay: 'Stay', first: warned || !can ? 'stay' : 'go', going: F.kind === 'jump' ? 'Jumping' : 'Leaving', label: `${title}. From ${F.from} to ${F.to}, ${away}. ${rows.map((r) => r.text).join(' ')}` };
 }
 

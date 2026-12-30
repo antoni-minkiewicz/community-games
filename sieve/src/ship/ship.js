@@ -26,7 +26,7 @@ import { Cells, bake } from './bake.js';
 import { Analyser, SOLID } from './analyser.js';
 import { Outline } from './outline.js';
 
-const WAY = [DOOR.z0 + 0.13, DOOR.z1 - 0.13], F = FLOOR, WARM = [1.0, 0.50, 0.19], EYE = F + 1.62;
+const WAY = [DOOR.z0 + 0.13, DOOR.z1 - 0.13], F = FLOOR, WARM = [1.0, 0.50, 0.19];
 export const ANCHORS = {
   helm: { pos: [0, F + 1.20, 5.50], dir: [0, -0.10, 1], eye: true },    // eye: pos is the eye of someone seated; else it is where feet stand
   stand: { pos: [-0.85, F, 4.55], dir: [0.1, 0, 1] },                  // getting up from the helm
@@ -76,7 +76,7 @@ export class Ship {
     this.update(0, 0, {});
   }
   _flasks(I) {
-    const g = new Mesher(), P = []; this.vials = [];
+    const g = new Mesher(); this.vials = [];
     const dyes = [['#7a4a2a', 0.62], ['#2f6a68', 0.5], ['#6f3f63', 0.55], ['#a07a35', 0.35]];
     FLASKS.forEach(([x, y, z, r], i) => {
       const n = 9, pro = []; for (let j = 0; j <= n; j++) { const a = -Math.PI / 2 + j / n * (Math.PI * 0.86); pro.push([Math.max(0.001, Math.cos(a) * r), y + Math.sin(a) * r]); } const neck = [[r * 0.24, y + r * 1.25], [r * 0.24, y + r * 1.9], [r * 0.34, y + r * 1.98]]; g.push().translate(x, 0, z); g.lathe([...pro, ...neck], { sides: 14 }); g.pop();
@@ -135,7 +135,7 @@ export class Ship {
   }
 
   update(dt, t, state) {
-    const st = this._st = state, night = st.night ?? 0, inside = !!st.inside, d = this.root.position.length(), far = !inside && d > 60;
+    const st = this._st = state, inside = !!st.inside, d = this.root.position.length(), far = !inside && d > 60;
     const bare = !!st.bare; if (st.lines > 0.003 && !this.outline) { this.outline = new Outline(); this.root.add(this.outline.mesh); } this.outline?.set(st.lines || 0, st.res?.[0], st.res?.[1], st.exposure, st.day || 0); this.exterior.visible = !bare;
     this.interior.visible = !far && !bare; this.glass.visible = !far && !bare; this.air.visible = this.motes.visible = inside; this.ext.update(dt, t, st, far); this.air.material.uniforms.uThick.value = 1 - 0.85 * (st.space || 0) * (st.helm || 0); if (far) return;
     this._sync(); const S = this.S, br = this._colors(st, t), g = this._gain(st), sky = U.uSkyCol.value, hor = U.uHorCol.value, sun = U.uSunCol.value, sd = this._v.copy(U.uSunDir.value).applyMatrix3(this._m3.copy(S.uL2W.value).transpose());

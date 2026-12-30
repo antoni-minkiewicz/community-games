@@ -21,6 +21,7 @@ import * as THREE from '../three.js';
 import { U, LAYER, NOISE_GLSL } from '../gfx/materials.js';
 import { A } from '../gfx/composite.js';
 import { smooth, clamp } from '../core/math.js';
+import { Jobs } from '../core/jobs.js';
 import { mix, scale, hex, shift } from '../core/color.js';
 import { frameOf } from './sky.js';
 import { CLOUD_FN } from './sky.js';
@@ -122,10 +123,11 @@ void main(){
 }`;
 
 const RING_VERT = /* glsl */`uniform vec3 uC, uRingE, uRingF; uniform float uRd, uFarZ; uniform vec4 uRing; varying vec3 vQ, vW; void main(){ float r = mix(uRing.x, uRing.y, position.y) / (position.y < 0.5 ? 1.0 : 0.9995); vQ = (uRingE * cos(position.x) + uRingF * sin(position.x)) * r; vW = uC + vQ * uRd; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); if (uFarZ > 0.5) gl_Position.z = gl_Position.w - 0.1; }`;
-const RING_FRAG = /* glsl */`precision highp float; precision highp sampler3D; ${NOISE_GLSL} uniform sampler3D tNoise; uniform vec3 uTint, uTint2, uSunD, uSunL, uAmb, uBetaR, uPlanet, uC; uniform float uOpacity, uInAir, uBetaM, uHr, uAlt, uSigma, uHazeH, uFogBase, uR, uDayDim, uRd; uniform vec2 uVeil; uniform vec4 uMist, uCloud; uniform vec3 uCloudOff; varying vec3 vQ, vW;
+const RING_FRAG = /* glsl */`precision highp float; precision highp sampler3D; ${NOISE_GLSL} uniform sampler3D tNoise; uniform vec3 uTint, uTint2, uSunD, uSunL, uAmb, uBetaR, uPlanet, uC; uniform vec3 uRingE, uRingF; uniform float uBroken, uOpacity, uInAir, uBetaM, uHr, uAlt, uSigma, uHazeH, uFogBase, uR, uDayDim, uRd; uniform vec2 uVeil; uniform vec4 uMist, uCloud; uniform vec3 uCloudOff; varying vec3 vQ, vW;
 ${RING_GLSL} ${CLOUD_FN}
 void main(){
-  float r = length(vQ), a = ringDens(r, fwidth(r)); if (a < 0.004) discard; vec3 d = normalize(vW), S = uSunD; float along = dot(vQ, S), off = length(vQ - S * along), sh = along < 0.0 ? smoothstep(0.965, 1.02, off) : 1.0;
+  float r = length(vQ), a = ringDens(r, fwidth(r)); if (uBroken > 0.5) { vec3 u = vQ / r; vec2 k = vec2(dot(u, uRingE), dot(u, uRingF)); float p = textureLod(tNoise, vec3(k * uBroken * 0.045, uRing.w), 0.0).r * 0.7 + textureLod(tNoise, vec3(k * uBroken * 0.19, r * 0.7), 0.0).g * 0.3; a *= smoothstep(0.47, 0.52, p); }      // in pieces
+  if (a < 0.004) discard; vec3 d = normalize(vW), S = uSunD; float along = dot(vQ, S), off = length(vQ - S * along), sh = along < 0.0 ? smoothstep(0.965, 1.02, off) : 1.0;
   float same = dot(uRingN, S) * dot(uRingN, -d), up = abs(dot(uRingN, S)), fw = pow(max(0.0, dot(d, S)), 5.0), grain = 0.86 + 0.28 * textureLod(tNoise, vec3(r * 31.0, 0.4, 0.1), 0.0).g;
   vec3 tint = mix(uTint, uTint2, textureLod(tNoise, vec3(r * 2.3, 0.1, uRing.w), 0.0).r);
   float lit = same > 0.0 ? 0.42 + 0.58 * sqrt(up) : (0.16 + 0.50 * (1.0 - a)); lit *= sh; float tr = 0.9 * fw * (1.0 - a * 0.6);
@@ -166,16 +168,16 @@ let ringGeo = null; function annulus() { if (ringGeo) return ringGeo; const N = 
 const LOOP = 240, circle = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: (LOOP + 1) * 3 }, (_, i) => (i % 3 ? 0 : i / 3 / LOOP * Math.PI * 2)), 3));
 const ORBIT_VERT = /* glsl */`uniform vec3 uC, uE, uF; uniform float uFarZ; varying float vA; varying vec3 vP; void main(){ vA = position.x; vP = uC + uE * cos(position.x) + uF * sin(position.x); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); if (uFarZ > 0.5) gl_Position.z = gl_Position.w - 0.1; }`;
 const ORBIT_FRAG = /* glsl */`precision highp float; uniform vec3 uCol; uniform float uShow, uLen, uBroken; varying float vA; varying vec3 vP; void main(){ if (uBroken > 0.5 && fract(vA * 14.3239) > 0.42) discard; float k = 0.5 + 0.5 * cos(vA), near = smoothstep(0.02, 0.35, length(vP) / uLen); gl_FragColor = vec4(uCol * uShow * near * (0.10 + 0.34 * pow(k, 5.0)), 0.0); }`;
-let worker = null, jobs = new Map(), jobId = 0;
+let maps = null;
 function askMap(world, done) {
-  if (!worker) { worker = new Worker(new URL('./bodymap.js', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { const f = jobs.get(e.data.job); if (e.data.last) jobs.delete(e.data.job); f && f(e.data); }; worker.onerror = (e) => console.error('body map:', e.message, e.filename, e.lineno); }
-  const moon = world.kind === 'moon'; jobs.set(++jobId, done); worker.postMessage({ job: jobId, world, w: moon ? 320 : 448 });
+  maps ||= new Jobs('body map', () => new Worker(new URL('./bodymap.js', import.meta.url), { type: 'module' }), { many: true });
+  maps.ask({ world, w: world.kind === 'moon' ? 320 : 448 }, done);
 }
 
 export class SystemView {
   constructor({ stage, pipe, surfaces = null }) {
     this.surfaces = surfaces; this.know = null; this.stage = stage; this.pipe = pipe; this.root = new THREE.Group(); this.root.userData.at = [0, 0, 0]; stage.scene.add(this.root); this.items = []; this.system = null;
-    this.F = new THREE.Matrix3(); this.G = new THREE.Matrix3(); this.uPV = { value: new THREE.Matrix4() }; this.farZ = { value: pipe.reversed ? 0 : 1 }; this.sunDir = [0, 1, 0]; this.sunAngle = 0.04; this.sunDist = 1e6; this.t = 0;
+    this.F = new THREE.Matrix3(); this.G = new THREE.Matrix3(); this.uPV = { value: new THREE.Matrix4() }; this.farZ = { value: pipe.reversed ? 0 : 1 }; this.sunDir = [0, 1, 0]; this.sunAngle = 0.04; this.t = 0;
     const shared = { tNoise: U.tNoise, uTime: U.uTime, uPV: this.uPV, uFarZ: this.farZ }; this.shared = shared;
     const s = this.sunU = { ...shared, uC: V3(), uRd: { value: 1 }, uGrow: { value: 1.02 }, uCol: V3(), uHot: V3(), uClose: { value: 0 }, uTier: { value: 1 }, uShow: { value: 1 }, uRot: M3() };
     const mk = (geo, m, layer, order) => { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.layers.set(layer); o.renderOrder = order; this.root.add(o); return o; }; this.mk = mk;
@@ -201,7 +203,7 @@ export class SystemView {
     const it = { body, u, at: [0, 0, 0], dist: 1e9, opacity: 1, maps: [], asked: false, dead: false, R, ring: null };
     it.mesh = this.mk(quad, new THREE.ShaderMaterial({ name: 'world', side: THREE.DoubleSide, uniforms: u, vertexShader: BALL_VERT, fragmentShader: this.surfaces ? MAP_FRAG : WORLD_FRAG }), LAYER.WORLD, 12);
     if (rings) {
-      const f = it.ringU = { ...u, uRingE: V3(), uRingF: V3(), uTint: V(mix(rings.tint, hex('#D8CFC4'), 0.35)), uTint2: V(mix(shift(rings.tint, { l: -0.1, h: 0.3 }), p.rock, 0.3)), uInAir: { value: 0 }, uDayDim: { value: 1 }, uVeil: A.uVeil, uOpacity: { value: 1 } }; for (const k of ['uBetaR', 'uBetaM', 'uHr', 'uAlt', 'uSigma', 'uHazeH', 'uFogBase', 'uMist']) f[k] = A[k]; for (const k of ['uPlanet', 'uCloud', 'uCloudOff', 'uFront', 'uAheadC', 'uAheadR', 'uR']) f[k] = U[k];
+      const f = it.ringU = { ...u, uRingE: V3(), uRingF: V3(), uTint: V(mix(rings.tint, hex('#D8CFC4'), 0.35)), uTint2: V(mix(shift(rings.tint, { l: -0.1, h: 0.3 }), p.rock, 0.3)), uBroken: { value: rings.broken || 0 }, uInAir: { value: 0 }, uDayDim: { value: 1 }, uVeil: A.uVeil, uOpacity: { value: 1 } }; for (const k of ['uBetaR', 'uBetaM', 'uHr', 'uAlt', 'uSigma', 'uHazeH', 'uFogBase', 'uMist']) f[k] = A[k]; for (const k of ['uPlanet', 'uCloud', 'uCloudOff', 'uFront', 'uAheadC', 'uAheadR', 'uR']) f[k] = U[k];
       it.ring = this.mk(annulus(), new THREE.ShaderMaterial({ name: 'ring', side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: f, vertexShader: RING_VERT, fragmentShader: RING_FRAG }), LAYER.FX, -10);
     }
     if (!body.parent) this._loop(it, body); return it;
@@ -225,7 +227,7 @@ export class SystemView {
     if (cur) frameOf(cur, t, F); else F.identity(); cam.updateMatrixWorld(); this.uPV.value.copy(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
     const px = 2 * Math.tan(cam.fov * Math.PI / 360) / cam.zoom / A.uRes.value.y, put = (p, v) => { const x = p[0] - o[0], y = p[1] - o[1], z = p[2] - o[2]; v[0] = e[0] * x + e[3] * y + e[6] * z; v[1] = e[1] * x + e[4] * y + e[7] * z; v[2] = e[2] * x + e[5] * y + e[8] * z; };
     // the sun
-    put(ZERO, SUN); const sx = SUN[0] - eye[0], sy = SUN[1] - eye[1], sz = SUN[2] - eye[2], sd = this.sunDist = Math.hypot(sx, sy, sz), sr = S.sun.radius, su = this.sunU; this.sunDir[0] = sx / sd; this.sunDir[1] = sy / sd; this.sunDir[2] = sz / sd; this.sunAngle = Math.asin(Math.min(1, sr / sd));
+    put(ZERO, SUN); const sx = SUN[0] - eye[0], sy = SUN[1] - eye[1], sz = SUN[2] - eye[2], sd = Math.hypot(sx, sy, sz), sr = S.sun.radius, su = this.sunU; this.sunDir[0] = sx / sd; this.sunDir[1] = sy / sd; this.sunDir[2] = sz / sd; this.sunAngle = Math.asin(Math.min(1, sr / sd));
     su.uC.value.set(sx, sy, sz); su.uRd.value = sr; su.uClose.value = smooth(14, 90, sr / sd / px); su.uShow.value = 1 - smooth(0.05, 0.4, inAir); su.uRot.value.copy(F).transpose(); A.uSunDisc.value.multiplyScalar(1 - 0.985 * su.uClose.value * su.uShow.value); this.sun.visible = this.corona.visible = su.uShow.value > 0.01;
     // the worlds
     this.loops = clamp((this.loops || 0) + (cur || frame.at ? -dt : dt) * 0.7, 0, 1); for (const it of this.items) if (it.loop) { const l = it.loop, u = l.material.uniforms; l.visible = !cur && !frame.at && this.loops > 0.01; u.uC.value.set(sx, sy, sz); u.uShow.value = this.loops * (frame.lines ?? 1); }
@@ -242,7 +244,7 @@ export class SystemView {
         if (!shine) u.uShineC.value.set(0, 0, 0); u.uSunSee.value = see; u.uLamp.value = frame.lamp || 0;
       }
       if (it.ring) {
-        const a = b.world.axis, n = u.uRingN.value.set(e[0] * a[0] + e[3] * a[1] + e[6] * a[2], e[1] * a[0] + e[4] * a[1] + e[7] * a[2], e[2] * a[0] + e[5] * a[1] + e[8] * a[2]), f = it.ringU, own = b === cur && D < R * HAND[1]; it.ring.visible = rp > 0.8;
+        const a = b.world.rings.axis || b.world.axis, n = u.uRingN.value.set(e[0] * a[0] + e[3] * a[1] + e[6] * a[2], e[1] * a[0] + e[4] * a[1] + e[7] * a[2], e[2] * a[0] + e[5] * a[1] + e[8] * a[2]), f = it.ringU, own = b === cur && D < R * HAND[1]; it.ring.visible = rp > 0.8;
         f.uRingE.value.set(n.y, -n.x, 0).normalize(); f.uRingF.value.crossVectors(n, f.uRingE.value); f.uInAir.value = own || cur ? inAir : 0; f.uDayDim.value = 1.25 - 0.35 * smooth(-0.05, 0.25, cur ? (this.sunDir[0] * eye[0] + this.sunDir[1] * eye[1] + this.sunDir[2] * eye[2]) / Math.max(1, Math.hypot(eye[0], eye[1], eye[2])) : 0);
       }
     }

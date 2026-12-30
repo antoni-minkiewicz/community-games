@@ -1,14 +1,16 @@
 // What lives on a world: plain specs, pure functions of the world's genome. Generators in
 // src/life turn a spec into a body; the scatter in src/planet decides where it stands.
-import { Rng, hash2, hash3 } from '../core/hash.js';
+import { Rng, hash3 } from '../core/hash.js';
 import { mix, shift, scale, toLab } from '../core/color.js';
 import { clamp, lerp } from '../core/math.js';
-import { MUL, TINT, N, STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from './tones.js';
+import { MUL, TINT, STILL, TIDE, SPARK } from './tones.js';
 import { cross, pure } from './essence.js';
 import { place, chain } from '../core/numbers.js';
 import { firstOld } from '../universe/types.js';
 import { livesOf, kitOf } from './lives.js';
 import { settle } from './biota.js';
+import { orderOf } from './order.js';
+import { arrange } from './cast.js';
 
 // role: how it is built and used. size: typical height in meters. per: how many on a hectare (100 x 100 m) where it is happy.
 const ROLE = {
@@ -178,5 +180,7 @@ export function ecologyOf(w) {
     // and small ones that go about with a giant, if there is one (life/swarm.js court)
     if (out.fauna.some((s) => s.role === 'giant')) { const a = new Rng(w.seed, 'court'); if (a.chance(0.6)) { const s = beast('flyer', a.pick([t0, t1, t2])); s.swarm = 'court'; s.size = a.range(0.5, 1); s.herd = [110, 190]; out.fauna.push(s); } }
   }
+  // worlds nobody has been to: a form of their own that plants and animals share, a cast, a pattern (order.js, cast.js)
+  k = k0 + 1100; const O = orderOf(w); if (O) { out.order = O; arrange(w, out, O, { spec, beast, natures: [t0, t1, t2] }); }
   return w.gen && w.kind === 'land' ? settle(w, out, { spec, beast, at: (q) => { k = k0 + q; }, nat: [t0, t1, t2] }) : out;      // from generation 1 each has its place (essence/biota.js)
 }

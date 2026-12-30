@@ -2,7 +2,7 @@
 //
 //   const ui = new UI({ root: document.getElementById('ui'), bus, words, art, chain, iconOf });
 //   ui.set({ ... })            every frame or when something changes: what the HUD may show (see hud.js)
-//   ui.open(name, data)        boot still terminal pause, and the book: satchel arsenal you worlds life words ('codex' = worlds)
+//   ui.open(name, data)        boot still terminal pause, and the book: shop forge bag you worlds life words ('codex' = worlds)
 //   ui.source(name, () => data)  lets the book turn its own pages (Tab), and lets open(name) go without data
 //   ui.refresh(data)           the open window's data changed          ui.close()        close it
 //   ui.busy                    a window has the input: the game should hold still and not read keys
@@ -21,27 +21,24 @@ import { Pix, FINE, css } from './pix.js';
 import { itemIcon } from './icons.js';
 import { artIcon } from './art.js';
 import { Boot } from './boot.js';
-import { Satchel } from './satchel.js';
+import { Shop } from './shop.js';
+import { Forge } from './forge.js';
+import { Bag } from './bag.js';
+import { Pot } from './pot.js';
 import { You } from './you.js';
 import { Worlds } from './log.js';
 import { Life, Words, Elsewhere } from './codex.js';
 import { Still } from './still.js';
-import { Bench } from './bench.js';
-import { Cook } from './cook.js';
 import { Storage } from './storage.js';
 import { Terminal, headOf } from './terminal.js';
 import { PlanetMap } from './map.js';
 import { Beside } from './beside.js';
-import { Materials } from './materials.js';
-import { Arsenal } from './arsenal.js';
 import { Keeps } from './keeps.js';
 import { GuildPage } from './guild.js';
-import { Refine } from './refine.js';
-import { Level } from './level.js';
 import { Pause } from './pause.js';
 import { Card } from './card.js';
 
-export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, level: Level, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause, beside: Beside, map: PlanetMap, materials: Materials, arsenal: Arsenal, keeps: Keeps, refine: Refine, guild: GuildPage, card: Card };
+export const SCREENS = { boot: Boot, shop: Shop, forge: Forge, bag: Bag, pot: Pot, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, storage: Storage, terminal: Terminal, pause: Pause, beside: Beside, map: PlanetMap, keeps: Keeps, guild: GuildPage, card: Card };
 const NOBUS = { on: () => () => {}, emit() {} };
 
 export class UI {
@@ -97,7 +94,9 @@ export class UI {
     const n = this.name, d = this.data, k = this.win.keep?.(), was = focusables(this.win.root), at = was.indexOf(document.activeElement); this._drop(false); const S = SCREENS[n], w = this.win = new S(this, d, k); w.root.classList.add('win', `win-${n}`, 'turned'); this.stage.append(w.root); w.placed?.(); this._shade(); const now = focusables(w.root); (at >= 0 && now.length === was.length ? now[at] : w.root.querySelector('[data-first]') || now[0])?.focus({ preventScroll: true });
   }
   refresh(data) { if (!this.win) return; this.data = data || this.sources[this.name]?.() || this.data; if (this.win.refresh) this.win.refresh(this.data); else this.reopen(); }
-  _shade() { const f = this.win?.dark; this.shade.classList.toggle('on', !!f); if (f) { const key = `${this.name}|${this.W}|${this.H}`; if (key !== this._sk) { this._sk = key; veil(this.shade, this.W, this.H, f); } } }
+  _shade() { const f = this.win?.dark; this.shade.classList.toggle('on', !!f); if (f) { const key = `${this.name}|${this.W}|${this.H}`; if (key !== this._sk) { this._sk = key; veil(this.shade, this.W, this.H, f); } } this.least = f ? Math.min(...[0.1, 0.3, 0.5, 0.7, 0.9].flatMap((x) => [0.1, 0.3, 0.5, 0.7, 0.9].map((y) => f(x, y)))) : 0; this._opened = performance.now(); }
+  // the window that is open leaves next to nothing of the world behind it to be seen, and has done so since the veil came down
+  get veiled() { return !!this.win && this.least > 0.65 && performance.now() - this._opened > 400; }
   _drop(gone) { const w = this.win; this.win = null; w.dispose?.(); if (gone && !this.calm) { w.root.classList.add('gone'); w.root.inert = true; setTimeout(() => w.root.remove(), 260); } else w.root.remove(); }
   close() { if (!this.win) return; const n = this.name, d = this.data; this._drop(true); this.name = null; this.data = null; this.shade.classList.remove('on'); this.root.classList.remove('busy'); document.activeElement?.blur?.(); this.bus.emit('ui-close', { name: n }); d?.onClose?.(); }
   back() { if (!this.win || this.win.back?.()) return; if (this.win.stay) return; this.close(); }

@@ -4,11 +4,9 @@
 // Words   ui.open('words', { remainders: [{ text, place, name }], letter: [{ n, lines: [...] }] })     the letter: its pages so far, any order
 // Elsewhere  ui.open('elsewhere', { echoes: [{ form, seed, tone, chord, name, place, hour }] })     what a ring has shown, recorded
 import { el, clear, button } from './dom.js';
-import { heading, footing, pages } from './frame.js';
-import { Grid } from './grid.js';
-import { chordGlyph } from './glyph.js';
-import { natures } from './satchel.js';
-import { cap, lean } from './text.js';
+import { footing } from './frame.js';
+import { Page } from './page.js';
+import { cap, nameOfItem } from './text.js';
 import { paper } from './signs.js';
 import { Pix, srgb } from './pix.js';
 import { mix, shift } from '../core/color.js';
@@ -16,25 +14,21 @@ import { TINT } from '../essence/tones.js';
 import { ranked } from '../essence/essence.js';
 import { shapeOf, turning, flat } from '../ruins/shapes.js';
 
-const ROLE = { critter: 'small, quick', grazer: 'walks slowly', stalker: 'follows', flyer: 'of the air', drifter: 'drifts', giant: 'very large', fish: 'of the water', leviathan: 'very large, under the water', tree: 'tree', shrub: 'bush', flower: 'flower', fungus: 'cap', tuft: 'grass', reed: 'reed', kelp: 'ribbon', crystal: 'crystal', stone: 'stone' };
+const ROLE = { critter: 'small, fast', grazer: 'walks slowly', stalker: 'follows', flyer: 'flies', drifter: 'floats', giant: 'very large', fish: 'lives in water', leviathan: 'very large, lives in the sea', tree: 'tree', shrub: 'bush', flower: 'flower', fungus: 'mushroom', tuft: 'grass', reed: 'water grass', kelp: 'water plant', crystal: 'crystal', stone: 'stone' };
 export const asThing = (s, world = null) => ({ ...s, world, kind: s.role === 'giant' && s.medium ? 'colossus' : s.role });
-export class Life {
+export class Life extends Page {
   constructor(ui, d, keep) {
-    this.ui = ui; this.d = d; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Life'); heading(ui, r, 'life'); this.page = pages(ui, 'life'); const body = el('div', 'body two', r), left = el('div', 'left', body); this.right = el('div', 'right', body); this.list = d.species || []; const cols = ui.tall ? Math.floor((ui.W - 24) / 30) : Math.min(9, Math.floor((ui.W * 0.5 - 24) / 30)), rows = ui.tall ? 7 : Math.min(8, Math.floor((ui.H - 84) / 30));
-    this.grid = new Grid(ui, left, { cols, rows, cell: 30, items: this.list, sel: keep || 0, draw: (s) => ui.icon(s.item || asThing(s.spec, s.world)), label: (s) => s.name, onSelect: (s) => this.show(s) }); if (!this.list.length) el('p', 'empty', left, 'Nothing yet'); footing(ui, r, []); if (this.list.length) this.grid.pick(this.grid.sel);
+    super(ui, d, 'life', 'Life'); this.shelf(d.species || [], keep || 0, [30, 9, 8, 7, 84], { draw: (s) => ui.icon(s.item || asThing(s.spec, s.world)), label: (s) => s.name }, 'Nothing yet'); footing(ui, this.root, []); this.told();
   }
-  dark = (x, y) => 0.8 + 0.14 * Math.abs(x - 0.5) + 0.06 * Math.abs(y - 0.5);
-  keep() { return this.grid.sel; } move(d) { return this.grid.move(d); }
-  show(s) { const r = clear(this.right), h = el('div', 'thing', r), p = el('div', 'pic', h); p.append(this.ui.icon(s.item || asThing(s.spec, s.world))); const w = el('div', '', h); el('h3', '', w, cap(s.name || s.spec.role)); el('div', 'from', w, [ROLE[s.spec.role], s.place].filter(Boolean).join(', ')); const g = el('div', 'nature', r); g.append(chordGlyph(s.spec.chord, { size: this.ui.H < 330 || this.ui.tall ? 81 : 97, seed: s.spec.seed })); natures(g, s.spec.chord); if (s.note === 'taken') el('p', 'line', r, 'Call recorded'); }
+  show(s) { const r = clear(this.right), h = el('div', 'thing', r), p = el('div', 'pic', h); p.append(this.ui.icon(s.item || asThing(s.spec, s.world))); const w = el('div', '', h); el('h3', '', w, cap(s.name || s.spec.role)); el('div', 'from', w, [ROLE[s.spec.role], s.place].filter(Boolean).join(', ')); if (s.note === 'taken') el('p', 'line', r, 'You have its voice'); }
 }
 
-export class Words {
+export class Words extends Page {
   constructor(ui, d, keep) {
-    this.ui = ui; this.d = d; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Words'); heading(ui, r, 'words'); this.page = pages(ui, 'words'); const body = el('div', 'body two words', r), left = el('div', 'left list', body); this.right = el('div', 'right stone', body); this.left = left;
+    super(ui, d, 'words', 'Texts', 'two words', 'left list', 'right stone');
     this.letter = (d.letter || []).filter((p) => p?.lines?.length).slice().sort((a, b) => a.n - b.n); this.leaf = keep?.leaf ?? this.letter.length - 1; this.list = [...(this.letter.length ? [{ letter: true, place: 'The letter' }] : []), ...(d.remainders || [])]; this.per = ui.tall ? 8 : Math.floor((ui.H - 96) / 17); this.at = Math.min(keep?.at || 0, Math.max(0, this.list.length - 1));
-    if (!this.list.length) el('p', 'empty', left, 'Nothing yet'); this.fill(); footing(ui, r, this.letter.length > 1 ? [['A D', 'turn the page']] : []);
+    if (!this.list.length) el('p', 'empty', this.left, 'Nothing yet'); this.fill(); footing(ui, this.root, this.letter.length > 1 ? [['A D', 'turn the page']] : []);
   }
-  dark = (x, y) => 0.8 + 0.14 * Math.abs(x - 0.5) + 0.06 * Math.abs(y - 0.5);
   keep() { return { at: this.at, leaf: this.leaf }; }
   fill(focus = false) { if (!this.list.length) return; clear(this.left); const p = Math.floor(this.at / this.per); this.list.slice(p * this.per, (p + 1) * this.per).forEach((x, k) => { const i = p * this.per + k, b = button(this.left, `row ${i === this.at ? 'sel' : ''} ${x.letter ? 'theletter' : ''}`, null, () => this.show(i)); el('span', '', b, x.place || x.name || ''); b._i = i; if (i === this.at) b.setAttribute('data-first', ''); b.addEventListener('focus', () => this.show(i)); if (focus && i === this.at) b.focus(); }); this.show(this.at); if (this.list.length > this.per) el('div', 'aside', this.left, `${p + 1} of ${Math.ceil(this.list.length / this.per)}`); }
   show(i) { this.at = this.shown = i; for (const b of this.left.querySelectorAll('.row')) b.classList.toggle('sel', b._i === i); const x = this.list[i], r = clear(this.right); r.classList.toggle('letter', !!x.letter); if (x.letter) { this._sheet(r); return; } for (const l of String(x.text).replace(/([.?!])\s+/g, '$1\n').split(/\n+/)) el('p', '', r, l); }
@@ -53,16 +47,12 @@ function sketch(P, e, t, size) {
   P.clear(); const Q = S.V.map((v) => { const q = flat(v, M), x = q[0] * c + q[2] * s, z = q[2] * c - q[0] * s, d = 3.4 / (3.4 - z); return [h + x * k * d, h - (q[1] - low - z * 0.16) * k * d, z]; }), small = size < 40;
   for (const [i, j, w] of S.E) { if (small && w < 0.5) continue; const p = Q[i], q = Q[j], z = (p[2] + q[2]) / 2; P.line(p[0], p[1], q[0], q[1], z > 0 ? b : a, Math.min(1, (small ? 0.5 : 0.36) * w * (1 + 0.6 * z) + (small ? 0.2 : 0.16))); } return P;
 }
-export class Elsewhere {
+export class Elsewhere extends Page {
   constructor(ui, d, keep) {
-    this.ui = ui; this.d = d; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Elsewhere'); heading(ui, r, 'elsewhere'); this.page = pages(ui, 'elsewhere'); const body = el('div', 'body two', r), left = el('div', 'left', body); this.right = el('div', 'right', body); this.list = d.echoes || []; const cols = ui.tall ? Math.floor((ui.W - 24) / 34) : Math.min(8, Math.floor((ui.W * 0.5 - 24) / 34)), rows = ui.tall ? 5 : Math.min(7, Math.floor((ui.H - 84) / 34));
-    this.grid = new Grid(ui, left, { cols, rows, cell: 34, items: this.list, sel: keep || 0, draw: (e) => sketch(new Pix(28), e, 3, 28).canvas(), label: (e) => e.name, onSelect: (e) => this.show(e) }); if (!this.list.length) el('p', 'empty', left, 'Nothing yet'); footing(ui, r, []); if (this.list.length) this.grid.pick(this.grid.sel);
+    super(ui, d, 'elsewhere', 'Strange things'); this.shelf(d.echoes || [], keep || 0, [34, 8, 7, 5, 84], { draw: (e) => sketch(new Pix(28), e, 3, 28).canvas(), label: (e) => e.name }, 'Nothing yet'); footing(ui, this.root, []); this.told();
   }
-  dark = (x, y) => 0.8 + 0.14 * Math.abs(x - 0.5) + 0.06 * Math.abs(y - 0.5);
-  keep() { return this.grid.sel; } move(d) { return this.grid.move(d); }
   show(e) {
-    if (!e) return; const r = clear(this.right), size = this.ui.H < 330 ? 120 : 160; el('h1', 'place', r, cap(e.name)); el('p', 'line', r, [e.place, { dawn: 'at dawn', day: 'by day', dusk: 'at dusk', night: 'at night' }[e.hour]].filter(Boolean).join(', ')); const P = new Pix(size), cv = P.canvas(); cv.classList.add('sketch'); cv.setAttribute('aria-hidden', 'true'); r.append(cv);
+    if (!e) return; const r = clear(this.right), size = this.ui.H < 330 ? 120 : 160; el('h1', 'place', r, cap(e.name)); if (e.place) el('p', 'line', r, `From ${e.place}`); const P = new Pix(size), cv = P.canvas(); cv.classList.add('sketch'); cv.setAttribute('aria-hidden', 'true'); r.append(cv);
     const t0 = performance.now(), me = this.now = {}; let last = 0; const turn = (now) => { if (this.now !== me || !cv.isConnected && now - t0 > 500) return; if (now - last > 45) { last = now; sketch(P, e, 3 + (now - t0) / 1000, size).into(cv); } requestAnimationFrame(turn); }; turn(t0);
   }
 }
-export const plainLean = lean;

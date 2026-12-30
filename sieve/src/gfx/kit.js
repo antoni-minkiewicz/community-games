@@ -9,7 +9,8 @@
 //
 //   const b = new Mesher();
 //   b.paint(color, { glow, sway, gloss, ao });      // current brush for what follows
-//   b.push().translate(0, 1, 0).rotateY(a).scale(s); ... b.pop();
+//   b.push().translate(0, 1, 0).rotateY(a).scale(s); ... b.pop();      b.at(0, 1, 0) is push and translate in one: ... b.pop();
+//   b.around(6, (i) => ..., a0);                    // six times round the y axis, the first turned by a0
 //   b.tube(points, radii, { sides, cap }); b.lathe(profile, { sides }); b.box(w, h, d);
 //   const geometry = b.build({ crease: 40 });        // smooth where flatter than 40 degrees
 //
@@ -17,10 +18,9 @@
 // and opts.mat as an object or function (u, v, p) -> partial { glow, sway, gloss, ao }.
 
 import * as THREE from '../three.js';
+import { TAU, sub, cross } from '../core/math.js';
 
 const V = (a) => (a.isVector3 ? [a.x, a.y, a.z] : a);
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]); return l > 1e-12 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 1, 0]; };
 
 export class Mesher {
@@ -40,6 +40,8 @@ export class Mesher {
   rotateY(a) { return this.apply(this._t.makeRotationY(a)); }
   rotateZ(a) { return this.apply(this._t.makeRotationZ(a)); }
   scale(x, y = x, z = x) { return this.apply(this._t.makeScale(x, y, z)); }
+  at(x, y = 0, z = 0) { return this.push().translate(x, y, z); }
+  around(n, f, a0 = 0) { for (let i = 0; i < n; i++) { this.push().rotateY(a0 + i / n * TAU); f(i); this.pop(); } return this; }
   // aim +y along dir (unit or not), at p
   aim(p, dir) { const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...norm(V(dir)))); p = V(p); return this.translate(p[0], p[1], p[2]).apply(new THREE.Matrix4().makeRotationFromQuaternion(q)); }
 
@@ -51,7 +53,7 @@ export class Mesher {
     this.count++;
   }
   // takes out what was made between two counts: [[from, to], ..]
-  drop(L) { const keep = [], cut = (a, n) => { const o = []; for (const i of keep) for (let k = 0; k < n; k++) o.push(a[i * n + k]); return o; }; for (let i = 0; i < this.count; i++) if (!L.some(([a, b]) => i >= a && i < b)) keep.push(i); this.pos = cut(this.pos, 3); this.col = cut(this.col, 3); this.mat = cut(this.mat, 4); if (this.bone) this.bone = cut(this.bone, 1); this.count = keep.length; return this; }
+  drop(L) { const keep = [], cut = (a, n) => { const o = []; for (const i of keep) for (let k = 0; k < n; k++) o.push(a[i * n + k]); return o; }; const off = new Uint8Array(this.count); for (const [a, b] of L) off.fill(1, a, b); for (let i = 0; i < this.count; i++) if (!off[i]) keep.push(i); this.pos = cut(this.pos, 3); this.col = cut(this.col, 3); this.mat = cut(this.mat, 4); if (this.bone) this.bone = cut(this.bone, 1); this.count = keep.length; return this; }
   _c(o, u, v, p) { const c = o && o.color; return c ? (typeof c === 'function' ? c(u, v, p) || this.c : c) : this.c; }
   _m(o, u, v, p) { const m = o && o.mat; if (!m) return this.b; const x = typeof m === 'function' ? m(u, v, p) : m; return x ? { ...this.b, ...x } : this.b; }
   tri(a, b, c, o) {

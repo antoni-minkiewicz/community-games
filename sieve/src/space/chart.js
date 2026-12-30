@@ -88,7 +88,7 @@ export class Chart {
     const P = (ways || path.slice(1).map((q, i) => [path[i], q, 1])).slice(-MAXP / 2); this.pathN = P.length * 2; P.forEach(([a, b, n], i) => { sunAt(a, this.pathPos, i * 6); sunAt(b, this.pathPos, i * 6 + 3); this.pathGeo.attributes.aAge.array.fill(Math.min(1, 0.42 + 0.2 * Math.log2(n)), i * 2, i * 2 + 2); }); this.pathGeo.attributes.aAge.needsUpdate = true; this.pathGeo.setDrawRange(0, this.pathN);
     for (let i = 0; i < 3; i++) { this.F[i] = h[i]; this.B[i] = 0; } this._wall(); this.base.copy(this.baseT); this.sel.p = 0; this.sel.body = null; this.goal = null; this.hop = null; this.cut = null; this.vz = 0; this.vel[0] = this.vel[1] = 0; this.rest = 0; this.yawD = this.elD = 0; this.az = null; this.out.p = this.out.over.p = 0; this.out.body = this.out.over.body = null; this.out.faint = 9;
     this.Z = 1.1; this.Zt = 24; this.yaw = this.yawT = 0; this.pitch = 0.8; this.pitchT = LEAN; this.age = 0; this._turn(0); if (again && old && old.home === p && performance.now() / 1000 - old.t < AGAIN) this._again(old); else if (depth) this._at(sys, body, depth, seen, cross);
-    this._fine(true); this.field.near.at[0] = 1e9; this.fade0 = 1; return this;
+    this._fine(true); this.field.near.at[0] = 1e9; return this;
   }
   // straight to a system or a globe. From a little nearer, so that the picture opens
   _at(p, key, depth, seen, cross = 0) {

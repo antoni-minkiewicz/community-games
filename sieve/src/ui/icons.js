@@ -5,23 +5,24 @@
 import { TINT, STILL } from '../essence/tones.js';
 import { ranked } from '../essence/essence.js';
 import { Rng, hash3, unit } from '../core/hash.js';
-import { hex, mix, shift, scale, toLab } from '../core/color.js';
+import { hex, mix, shift, toLab } from '../core/color.js';
 import { markRows } from './glyph.js';
-import { upOf } from '../craft/refine.js';
 import { veilTint } from '../space/veil.js';
 import { shape, hasShape } from './strokes.js';
 import { Pix, ramp, pick, bayer, sift, srgb, finer, FINE, size as sized } from './pix.js';
 
 const TAU = Math.PI * 2, S = 24;
+// the petals of a flower: the colour of its name, a little fuller, or a pale one is only white so small
+export const petals = (C) => [0.55, 0.75].map((k) => shift(mix(C.b, C.glow, k), { c: 1.2, l: -0.02 }));
 export function coloursOf(it) {                                        // linear a, b, glow, bark for a thing, from what the game knows of it
   const r = ranked(it.chord || [1, 0, 0, 0, 0, 0, 0, 0]), t0 = TINT[r[0] ?? STILL], t1 = TINT[r[1] ?? r[0] ?? STILL], c = it.colors || {};
-  const near = (x, t, k) => (x ? mix(x, t, k) : t);
-  return { a: near(c.a || c.body, t0, it.medium ? 0.25 : 0.55), b: near(c.b || c.belly, t1, it.medium ? 0.15 : 0.4), glow: near(c.glow, t0, 0.3), bark: c.bark || hex('#4A4A44'), tint: it.tint || null };
+  const near = (x, t) => x || t;          // its own colours, those of its name; without any, those of its nature
+  return { a: near(c.a || c.body, t0), b: near(c.b || c.belly, t1), glow: near(c.glow, t0), bark: c.bark || hex('#4A4A44'), tint: it.tint || null };
 }
 export const lighter = (c) => { const l = toLab(c)[0]; return l < 0.5 ? shift(c, { l: 0.5 - l }) : c; };          // dark bark still has to be seen on the dark
 const KIND = {
   flower(P, r, C) {
-    const A = ramp(C.a), B = ramp(C.b), G = ramp(C.glow), st = ramp(mix(C.bark, hex('#55694A'), 0.6)), cx = 12 + r.int(-1, 1), cy = 8, bend = r.range(-2, 2), form = r.int(0, 3), n = r.int(5, 8), sp = r.next() * TAU;
+    const A = ramp(petals(C)[1]), B = ramp(C.b), G = ramp(C.glow), st = ramp(mix(C.bark, hex('#55694A'), 0.6)), cx = 12 + r.int(-1, 1), cy = 8, bend = r.range(-2, 2), form = r.int(0, 3), n = r.int(5, 8), sp = r.next() * TAU;
     for (let y = cy; y < 23; y++) { const k = (y - cy) / 15, x = cx + Math.sin(k * 2.4) * bend; P.set(x, y, pick(st, 0.55 - k * 0.2, x, y)); if (y > 17) P.set(x + 1, y, st[1]); }
     for (const [y, s] of [[17, 1], [14, -1]].slice(0, r.int(1, 2))) for (let i = 1; i < 5; i++) { const x = cx + bend * 0.8 + s * i; P.set(x, y - (i > 2 ? 2 : 1), st[3]); P.set(x, y - (i > 2 ? 1 : 0), st[2]); }
     const R = form === 1 ? 6 : 6.8;
@@ -43,7 +44,7 @@ const KIND = {
     if (r.chance(0.65)) one(r.pick([6, 18]), 12, 3.6, 4, 22); one(12, r.int(3, 6), r.range(6, 8.2), r.int(6, 8), 23);
   },
   crystal(P, r, C) {
-    const A = ramp(C.a, { lo: 0.62, hi: 0.8 }), G = ramp(C.glow), n = r.int(3, 5), list = Array.from({ length: n }, (_, i) => ({ x: 12 + (i - (n - 1) / 2) * r.range(3, 4.2), h: r.range(8, 13) + (Math.abs(i - (n - 1) / 2) < 0.8 ? 7 : 0), w: r.range(2, 3.4), t: (i - (n - 1) / 2) * r.range(0.1, 0.24) })).sort((a, b) => a.h - b.h);
+    const A = ramp(mix(C.b, C.glow, 0.6), { lo: 0.62, hi: 0.8 }), G = ramp(C.glow), n = r.int(3, 5), list = Array.from({ length: n }, (_, i) => ({ x: 12 + (i - (n - 1) / 2) * r.range(3, 4.2), h: r.range(8, 13) + (Math.abs(i - (n - 1) / 2) < 0.8 ? 7 : 0), w: r.range(2, 3.4), t: (i - (n - 1) / 2) * r.range(0.1, 0.24) })).sort((a, b) => a.h - b.h);
     for (const q of list) for (let y = 0; y < q.h; y++) { const k = y / q.h, w = q.w * (k > 0.72 ? (1 - k) / 0.28 : 0.72 + k * 0.38); for (let x = Math.floor(-w); x <= w; x++) { const X = Math.round(q.x + q.t * y + x), Y = 22 - y, f = x < -w * 0.15 ? 0.82 : x < w * 0.35 ? 0.55 : 0.24; P.set(X, Y, pick(A, f + k * 0.2 + (Math.abs(x + w * 0.15) < 0.5 ? 0.25 : 0), X, Y)); } }
     for (let x = 5; x < 20; x++) if (r.chance(0.6)) P.set(x, 22, G[0]);
   },
@@ -101,24 +102,10 @@ export function bigCup(P, x0, y0, liquid, t = 0, wob = 0) {
   dish(cx, top, 21.5, 6.6, (u, v, x, y) => pick(c, 0.95 - v * 0.22 - u * 0.12, x, y)); dish(cx, top + 0.6, 18.8, 5, (u, v, x, y) => (v + u * wob * 0.12 < -0.62 ? c[1] : pick(liquid, 0.5 + v * 0.34 + 0.12 * Math.sin(u * 7 + t * 1.3 + v * 3), x, y)));
   for (let i = 0; i < 3; i++) for (let j = 0; j < 15 * z; j++) { const y = j / z, q = y / 15, x = cx - 9 + i * 9 + Math.sin(q * 5 + t * 1.5 + i * 2) * 2.2, a = (1 - q) * 0.5 * (0.6 + 0.4 * Math.sin(t * 0.9 + i)); if (z > 1) for (let k = 0; k < z; k++) P.set(x * z + k, (top - 5 - y) * z, [214, 220, 222], a * 0.8); else if (FINE.on || a > bayer(i * 3, y + Math.floor(t * 6)) * 0.4) P.set(x, top - 5 - y, [214, 220, 222], a); }
 }
-// what was done to it, drawn over it, more of it each time: hard is plates, light is holes, springy a coil, electric glowing veins, clear lets the light through
-const DONE = { hard: [200, 212, 232], light: [245, 238, 216], springy: [140, 220, 170], live: [255, 236, 170], clear: [150, 226, 240] }, WAVE = [0, 1, 2, 1, 0, -1, -2, -1], ORDER = ['clear', 'light', 'hard', 'springy', 'live'];
-function upgraded(P, up) {
-  const D = P.d, was = D.slice(), W = (x, y) => (x < 0 || y < 0 || x > 23 || y > 23 ? 0 : was[(y * S + x) * 4 + 3]), top = ORDER.reduce((a, k) => ((up[k] || 0) >= (up[a] || 0) ? k : a)); let x0 = S, x1 = 0, y0 = S, y1 = 0; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (W(x, y) > 60) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = y1 - y0, set = (o, r, g, b, a = 255) => { D[o] = r; D[o + 1] = g; D[o + 2] = b; D[o + 3] = a; }, ink = (o, k) => set(o, ...DONE[k]);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    if (W(x, y) < 60) continue; const o = (y * S + x) * 4, r = was[o], g = was[o + 1], b = was[o + 2], edge = W(x - 1, y) < 60 || W(x + 1, y) < 60 || W(x, y - 1) < 60 || W(x, y + 1) < 60;
-    if (top === 'hard') { const q = Math.round((r + g + b) / 180) * 37; edge ? ink(o, 'hard') : set(o, q * 0.8 + 14, q * 0.88 + 18, q + 26); } else if (top === 'live') edge && up.live > 1 ? set(o, 190, 128, 40) : set(o, r * 0.5 + 24, g * 0.5 + 14, b * 0.5); else if (top === 'light') set(o, r * 0.55 + 110, g * 0.55 + 106, b * 0.55 + 92); else if (top === 'clear') edge ? set(o, 214, 246, 252) : set(o, r * 0.4 + 70, g * 0.4 + 120, b * 0.4 + 135);
-    if (up.clear && !edge) { D[o + 3] = 255 * [0.62, 0.42, 0.24][up.clear - 1]; if (x + y === Math.round(cx + cy) - 3) set(o, 255, 255, 255); }
-    if (up.light && !edge) { const n = 6 - up.light; if ((x + Math.floor(y / n) * 2) % n < 2 && y % n < 2) D[o + 3] = 0; }
-    if (up.hard && !edge) for (let k = 1; k <= up.hard; k++) if (y === Math.round(y0 + w * k / (up.hard + 1))) ink(o, 'hard');
-    if (up.springy) { const n = 7 - up.springy, q = ((Math.round((x - cx) * 0.5 + (y - cy)) % n) + n) % n; if (q === 0) ink(o, 'springy'); else if (q === 1) set(o, 24, 60, 42); }
-    if (up.live) for (let k = 0; k < up.live; k++) { const f = (q) => Math.round(y0 + w * (k + 1) / (up.live + 1) + WAVE[(q + k * 3) % 8]), a = f(x), c = f(x + 1); if (y === a || (x % 2 && y >= Math.min(a, c) && y <= Math.max(a, c))) ink(o, 'live'); }
-  }
-}
 const cache = new Map(); FINE.look(() => { cache.clear(); discs.clear(); });
 export function itemPix(it) {
-  const up = upOf(it), seed = it.root ?? it.seed, key = `${it.kind}|${seed}|${up ? `${it.tint}|${ORDER.map((k) => up[k] || 0)}` : ''}`; let P = cache.get(key);
-  if (!P) { P = new Pix(S); (it.find && /pearl$/.test(it.name || '') ? KIND.pearl : KIND[it.kind] || KIND.flower)(P, new Rng(seed >>> 0, 'icon'), coloursOf(it)); if (it.kind !== 'note' && it.kind !== 'water') P.rim(0.3, 0.3); if (up) upgraded(P, up); if (cache.size > 600) cache.clear(); cache.set(key, P); }
+  const seed = it.root ?? it.seed, key = `${it.kind}|${seed}`; let P = cache.get(key);
+  if (!P) { P = new Pix(S); (it.find && /pearl$/i.test(it.name || '') ? KIND.pearl : KIND[it.kind] || KIND.flower)(P, new Rng(seed >>> 0, 'icon'), coloursOf(it)); if (it.kind !== 'note' && it.kind !== 'water') P.rim(0.3, 0.3); if (cache.size > 600) cache.clear(); cache.set(key, P); }
   return P;
 }
 export const itemIcon = (it) => itemPix(it).canvas();

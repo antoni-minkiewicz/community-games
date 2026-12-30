@@ -1,7 +1,7 @@
 // The shape of Root Halls: a tree upside down. One hollow trunk, a shaft, and hollow roots that fork and grow thinner away from it. The way in is one of the thin ones.
 // How thick a root is follows from what hangs on it (thick), so wherever two meet the wider one leads to the trunk: always, not mostly (dev/roots.test.mjs).
 //   fork     a long walk from root to wider root; one comes out in the lower part of the trunk        trunk    soon there, high up in it, and all of the ledge below one        rootlet    a small one: the shaft of a young shoot
-//   carve[name](c) -> { end, full, treasure, heart, centre, roots [{ way, to, load }], entry }      reshape(plan, N) -> (x, y, z, D, n1, n2) => D      paint(plan, hues, N) -> (x, y, z, up, c) => c      see ../README.md
+//   carve[name](c) -> { end, full, treasure, pith, centre, roots [{ way, to, load }], entry }      reshape(plan, N) -> (x, y, z, D, n1, n2) => D      paint(plan, hues, N) -> (x, y, z, up, c) => c      see ../README.md
 import { clamp, lerp, smooth, TAU } from '../../../core/math.js';
 import { mix, scale } from '../../../core/color.js';
 
@@ -48,7 +48,7 @@ function tree(c, { joints, far, high, sink, wide, want, least, loads, sides }) {
     K.weigh(); for (const w of ways) if (w.b === hall && K.roots.some((o) => o.way === w)) w.h = Math.min(w.h, h * 0.6);
     // the tip farthest from the day is a little wider: there lies what is worth the walk
     const walk = (q) => { let l = 0; for (let k = 0, at = q; k < 40; k++) { const w = ways.find((o) => o.b === at); if (!w) break; l += near(w.a, w.b); at = w.a; } return l; }; let end = hall; for (const q of rooms) if (q.k === 'pocket' && (end === hall || walk(q) > walk(end))) end = q; if (end !== hall) { const w = 5.4; end.k = 'nest'; if (c.over(end.x, end.y, end.z, w, 5.4) && c.clear(end, end, w, [end])) { end.r = w; end.h = 5.2; } }
-    return { end, heart: { x, z }, centre: { x, y: F, z, R: ledge ? R * 0.33 : 2.5 }, treasure: end === hall ? undefined : { x: end.x, y: end.y, z: end.z }, roots: K.roots, entry: { x: E.x, y: ye, z: E.z, arc: s * arc, t0 }, full: great >= Math.min(2, loads.length) && met >= Math.min(joints, 1) && tips >= (joints > 0 && ledge ? 4 : 2) };
+    return { end, pith: { x, z }, centre: { x, y: F, z, R: ledge ? R * 0.33 : 2.5 }, treasure: end === hall ? undefined : { x: end.x, y: end.y, z: end.z }, roots: K.roots, entry: { x: E.x, y: ye, z: E.z, arc: s * arc, t0 }, full: great >= Math.min(2, loads.length) && met >= Math.min(joints, 1) && tips >= (joints > 0 && ledge ? 4 : 2) };
   } return bad;
 }
 export const carve = {
@@ -69,7 +69,7 @@ export function reshape(plan, N) {
 }
 // ash on whatever faces up, the years in groups of paler and darker, and one black year, the same in every root: whoever meets it again knows how far the heart is
 export function paint(plan, hues, N) {
-  const { x: X, z: Z } = plan.heart, burnt = plan.hall.r + 13.5, coal = scale(hues.wall, 0.22), pale = hues.wall2, warm = mix(hues.wall, [0.36, 0.25, 0.16], 0.5), q = plan.hall;
+  const { x: X, z: Z } = plan.pith, burnt = plan.hall.r + 13.5, coal = scale(hues.wall, 0.22), pale = hues.wall2, warm = mix(hues.wall, [0.36, 0.25, 0.16], 0.5), q = plan.hall;
   return (x, y, z, up, c) => {
     const u = Math.hypot(x - X, z - Z) + N.n(x / 6.3, y / 5.2, z / 6.3) * 0.58, g = 0.5 + 0.5 * Math.sin(u * 0.44 + 1), ash = smooth(0.35, 0.8, up); let o = mix(c, mix(warm, pale, g), 0.62); if (Math.hypot(x - q.x, z - q.z) < q.r + 2.5) o = mix(o, hues.floor, 0.18 * smooth(q.h * 0.2, q.h, y - q.y));
     if (up < -0.3 && y > q.y + q.h * 0.86 && Math.hypot(x - q.x, z - q.z) < q.r * 0.52) return coal;      // behind the opening: decor.js draws the light in it

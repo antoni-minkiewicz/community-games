@@ -2,11 +2,12 @@
 // bones only; creature-parts.js lays the skin. Each nature pulls the form its own way, and
 // most beings have two or three in them, so plans are blends and never a list.
 import { Rng, hash3, unit } from '../core/hash.js';
-import { mix, shift, scale, hex, toLab } from '../core/color.js';
+import { mix, shift, scale, hex } from '../core/color.js';
 import { clamp, lerp, norm, cross } from '../core/math.js';
 import { ranked } from '../essence/essence.js';
 import { STILL, TIDE, EMBER, HAZE, GLASS, LOAM, SPARK } from '../essence/tones.js';
 import { at } from './creature-mesh.js';
+import { coatOf } from './coat.js';
 import { Rig, solveLeg } from './gait.js';
 
 //              Still  Tide  Ember Haze  Gale  Glass Loam  Spark
@@ -70,11 +71,7 @@ export class Axis {
 // colours of a being, kept apart from the ground it stands on
 export function coat(spec, world) {
   if (spec.hide) return beastCoat(spec);
-  const p = world?.pal, c = spec.colors, L = toLab(c.body)[0]; let body = c.body;
-  if (p && spec.medium === 'ground') { const g = toLab(p.g1)[0]; if (Math.abs(L - g) < 0.08) body = shift(body, { l: L < g ? -(0.09 - (g - L)) : -0.12 }); }
-  if (spec.singular) body = mix(shift(body, { c: 0.5 }), hex('#D3D9DC'), 0.62);                    // the one: pale, as if lit from inside
-  if (spec.medium === 'water') body = shift(body, { l: -0.1, c: 0.9 });
-  const lb = toLab(body)[0], big = spec.role === 'giant' || spec.role === 'leviathan', lo = big ? 0.24 : 0.28, hi = big ? 0.46 : spec.medium === 'water' ? 0.42 : spec.singular ? 0.8 : 0.66; body = shift(body, { l: lb < lo ? lo - lb : lb > hi ? hi - lb : 0, c: big ? 0.6 : 0.78 });
+  const p = world?.pal, c = spec.colors, V = spec.livery, body = coatOf(spec, world); if (V) return { body, lamp: c.glow, belly: V.inside, dark: V.top, deep: mix(shift(V.top, { l: -0.2 }), hex('#0c0b10'), 0.4), mark: V.mark, glow: c.glow, bone: mix(V.inside, hex('#B9B2A2'), 0.4), moss: V.mark, moss2: V.top, eye: hex('#0a090b') };
   return { body, lamp: mix(shift(c.glow, { l: -0.1, c: 0.95 }), hex('#d9b48a'), 0.22), belly: mix(shift(body, { l: 0.09, c: 0.85 }), c.belly, 0.4), dark: shift(body, { l: spec.singular ? -0.05 : -0.13, c: 0.8 }), deep: mix(shift(body, { l: -0.2, c: 0.6 }), hex('#0c0b10'), spec.singular ? 0.1 : 0.45), mark: mix(shift(c.mark, { c: 0.85 }), body, spec.medium === 'water' ? 0.5 : 0.25), glow: c.glow, bone: mix(shift(body, { l: 0.16, c: 0.35 }), hex('#B9B2A2'), 0.6), moss: p ? mix(p.f0, body, 0.2) : c.mark, moss2: p ? p.f1 : c.mark, eye: hex('#0a090b') };
 }
 
@@ -90,7 +87,7 @@ export function groundPlan(spec, world) {
   X.n = COUNT[q.weighted(likes(c, LIKES, ROLE[role]))]; if (W?.n !== undefined) X.n = W.n;
   const kindOf = () => { const m = giant ? [2.4, .2, 1.6, 1.3] : stalk ? [1, 2.6, .05, 1.4] : [1, 1, 1, 1]; if (X.n >= 6) { m[3] *= 2.2; m[0] *= .5; m[1] *= .4; } if (X.n === 3 || X.n === 5) { m[1] = 0; m[3] *= 1.6; m[2] *= .5; } if (X.n === 2) { m[2] *= .15; m[3] = 0; } return KIND[q.weighted(likes(c, KINDS, m))]; };
   X.kind = kindOf(); if (W?.kind) X.kind = W.kind; X.facet = c[GLASS] > 0.34 || c[SPARK] > 0.5; X.ax.e = 2 + 1.9 * g.square * g.square + (g.square > 0.4 ? 0.4 : 0);
-  X.mark = { kind: MARKS[t1][q.int(0, 1)], scale: q.range(0.7, 1.5) * (giant ? 2.2 : 1), k: q.range(0.3, 0.75), off: q.next() * 9 };
+  X.mark = { kind: MARKS[t1][q.int(0, 1)], scale: q.range(0.7, 1.5) * (giant ? 2.2 : 1), k: q.range(0.3, 0.75), off: q.next() * 9 }; if (spec.livery) { X.mark.kind = spec.livery.kind; X.mark.k = spec.livery.k; X.mark.scale *= spec.livery.scale; }
   X.sock = q.pick([X.C.deep, X.C.dark, X.C.dark, X.C.bone, X.C.belly]); X.sockAt = q.range(0.35, 0.8);
   X.headKind = HEADS[q.weighted(likes(c, WEARS, crit ? [.4, .6, 1.2, .8, 1, .6, 1.4] : stalk ? [.6, 1.8, 1, .3, .5, 1, 1.4] : null))]; if (W?.head) X.headKind = W.head;
   // the peaceful ones: one long line from end to end and no head on a neck on a barrel. Drawn from numbers of its own, so that all that was drawn before stays

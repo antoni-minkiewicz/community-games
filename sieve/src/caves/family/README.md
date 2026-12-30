@@ -27,7 +27,7 @@ Chance comes from the `r` you are given, never from `Math.random()`. Today's cav
 `hues(world, plan, r, o) -> { wall wall2 floor glow glow2 haze }`, any of them, or null. `o` is what the brightness gave.
 
 ## carve.js
-`carve[name](c) -> { end, full, liquids, zones, treasure, beam, heart, centre }`. Only `end` (a room) and `full` (is this what it should be? else it is tried again, ten times, then `back`) are needed.
+`carve[name](c) -> { end, full, liquids, zones, treasure, beam, pith, centre }`. Only `end` (a room) and `full` (is this what it should be? else it is tried again, ten times, then `back`) are needed.
 `c`: `r world site kind rooms ways beams pillars first side small depth deepest reach`, and `grow(from, angle, wide, [far], radius, height, name, { w, hk, tries })`, `run(from, angle, length, r, h, radiusOfTheEnd, least)`, `way(a, b, r, h, more)`, `seat(x, z, r, h)` the highest floor a dome may have, `over(x, y, z, r, h)` is there rock over it, `clear(a, b, wide, [not these])`, `H(x, z)` the ground above, `loops(n, chance)`. All as in `../plan.js`.
 
 - A room `{ x, y, z, r, h, k, a, up }`: `k: 'hall'` for the great one (radius 13 or more, in at least 6 of 10 large caves). `up`: the room before it.
@@ -36,7 +36,7 @@ Chance comes from the `r` you are given, never from `Math.random()`. Today's cav
 - A way with `box: true` is a flat passage. `t0 t1`: where it slopes.
 - `liquids: [{ kind: 'water' | 'oil', x, y, z, r, deep, harm, top }]`: `y` is its level. Over 1.25 m one swims, so what one wades is at most 1.1 m deep. The sheet, the feet, creatures and finds all follow from this.
 - `zones: [..]`: each a round place `{ x, z, r, y0, y1 }` or one along a way `{ a, b, r, h }`, with any of `slip slide push [x, y, z] lift grip harm`: see `../zones.js`. None of them works on the way in or in the first room. `slide` 4 can still be walked up; 9 can not, so give it a stair beside it.
-- `treasure: { x, y, z }`: where the rare thing lies: dry, off the dangers, reached without gifts. Left out, a place is looked for. `beam { x, y, z, yaw, long, wide }`. `heart { x, z }`: the middle of the rings. `centre { x, y, z, R }`: where `raise` stands (else the middle of the hall: name it when a lake is there).
+- `treasure: { x, y, z }`: where the rare thing lies: dry, off the dangers, reached without gifts. Left out, a place is looked for. `beam { x, y, z, yaw, long, wide }`. `pith { x, z }`: the middle of the rings. `centre { x, y, z, R }`: where `raise` stands (else the middle of the hall: name it when a lake is there).
 
 `reshape(plan, N) -> (x, y, z, D, n1, n2) => D` or null: the last word on the rock. `D` is meters to it, above 0 in the air. Fill with `Math.min(D, ..)`, carve with `Math.max(D, ..)`. Asked at every point, so keep it short. The floor of the ways (1.25 m to each side) stays open after it.
 `paint(plan, hues, N) -> (x, y, z, up, c) => c` or null: the colour of the skin; `up` 1 floor, -1 ceiling.

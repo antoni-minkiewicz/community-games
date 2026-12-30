@@ -2,12 +2,12 @@
 import assert from 'node:assert/strict';
 import * as Num from '../src/core/numbers.js';
 import { makeWorld } from '../src/universe/world.js';
+import { heapOf } from '../src/craft/heaps.js';
 import { GEN, planetOf, fuelOf, reportOf } from '../src/universe/types.js';
 import { Terrain } from '../src/planet/terrain.js';
 import { ecologyOf } from '../src/essence/ecology.js';
 import { gradesOf } from '../src/craft/grades.js';
 import { kindOf, bandOf, propsOf } from '../src/craft/matter.js';
-import { typeOf, takes } from '../src/craft/types.js';
 import { sunkOf, deepOf } from '../src/ruins/finds.js';
 import { cavesNear } from '../src/caves/plan.js';
 import { buildRelic } from '../src/life/relics.js';
@@ -30,7 +30,7 @@ assert(W.length >= 3);
   const sunk = []; W.forEach((w, i) => { const G = gradesOf(w); assert([7, 8].includes(G.sea), w.name); if (i > 2) return; let k = 0; for (const d of [[0, 0, 1], [1, 0, 0], [0, 1, 0], [0.6, 0, 0.8], [-0.6, 0.8, 0], [0, -0.6, 0.8]]) for (const v of deepOf(w).near(d, 14000, []).slice(0, 40)) { const s = sunkOf(T[i], v); if (s) k++; } sunk.push(k); assert(k >= 6, `${w.name}: ${k} on the sea floor`); }); ok(`${W.length} seas, grades ${[...new Set(W.map((w) => gradesOf(w).sea))].sort().join(' and ')}, a place to dive for them in ${sunk.join(', ')} of 240 tries`);
 }
 { // ice: the scan, the ground and the workshop say the same, and nothing takes it yet
-  for (const w of W) { assert.equal(fuelOf(w), 'ice'); assert.equal(reportOf(w).fuel, 'ice'); const e = ecologyOf(w), I = [...e.flora, ...e.minerals].filter((s) => s.fuel); assert.equal(I.length, 2); for (const s of I) { assert.equal(kindOf(s), 'ice'); assert.equal(bandOf(s), 1); assert(!s.take); const it = { kind: 'ice', props: propsOf(s) }; assert.equal(typeOf(it), 'fuel'); assert(!takes({ takes: 'any' }, it)); } }
+  for (const w of W) { assert.equal(fuelOf(w), 'ice'); assert.equal(reportOf(w).fuel, 'ice'); const e = ecologyOf(w), I = [...e.flora, ...e.minerals].filter((s) => s.fuel); assert.equal(I.length, 2); for (const s of I) { assert.equal(kindOf(s), 'ice'); assert.equal(bandOf(s), 1); assert(!s.take); const it = { kind: 'ice', props: propsOf(s) }; assert.equal(heapOf(it), null, 'ice pays for nothing'); } }
   const w = W[0]; for (const s of ecologyOf(w).minerals.concat(ecologyOf(w).flora).filter((s) => s.relic)) { const b = buildRelic(s, w), tris = b.lods.map((g) => (g.index ? g.index.count : g.attributes.position.count) / 3); assert(tris[0] <= 1200 && tris[1] <= 300 && tris[2] <= 60, `${s.relic}: ${tris}`); } ok('ice is fuel, of level 1, and stays where it is');
 }
 { // what a point of the ground costs, against a remnant in the same run, turn and turn about: seconds mean nothing on a busy computer

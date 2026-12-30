@@ -45,7 +45,8 @@ const BY = {}; for (const t of Object.values(TYPES)) (BY[t.family] = BY[t.family
 export const GEN = { now: Math.max(GEN_NOW, Math.min(TRIAL, GEN_TOP)), home: Math.max(GEN_NOW, Math.min(TRIAL, GEN_TOP)) };      // now: of worlds nobody has been to. home: of the first planet and its moons in this journey (game/save.js)
 // KEPT: been to before the ground had its great shapes (no `land` in the save), so it never gets one. PINS: the generation of each world that has been landed on
 // or named by a case. Both are filled from the save by game/save.js. The sun is part of the key: many a planet's number belongs to two suns, and those are two worlds
-export const KEPT = new Set(), PINS = new Map(), keyOf = (n, moonOf, sun) => `${n}.${moonOf || 0}.${sun}`;
+// SEEN: been to before the great variety of 2026-12-30 (`land` below 2 in the save): no idea of its own there, no new life (isNew in world.js)
+export const KEPT = new Set(), SEEN = new Set(), PINS = new Map(), keyOf = (n, moonOf, sun) => `${n}.${moonOf || 0}.${sun}`;
 export function genOf(n, moonOf, sun) { const k = keyOf(n, moonOf, sun); return KEPT.has(k) ? 0 : sun === START ? GEN.home : PINS.get(k) ?? GEN.now; }
 // the first sun as everybody knew it: what came to worlds later is not there. Takes a world, or { sun, gen }
 export const firstOld = (w) => w.sun === START && !w.gen;

@@ -16,7 +16,6 @@
 //      reach: true       (fade[3], where it is less, ends all of them)  iVar.w is how far this one is seen (dithers out before that); iVar.y above 2: it has just arrived, and dithers in
 //      whole: true       never sifted: it is there or it is not. Its shader leaves no point out, so the graphics card need not light what something nearer covers
 //   glowMat({...}) -> additive light: halos, beams, motes. Drawn after the fog, depth-tested.
-//   glassMat({...}) -> see-through panes, drawn after the fog.
 // Skinned meshes work with lit() as they are (THREE.SkinnedMesh).
 // Anything that should throw a shadow: cast(mesh).
 
@@ -34,10 +33,11 @@ export const U = {
   uSkyCol: C(0.5, 0.6, 0.7), uHorCol: C(0.4, 0.45, 0.5), uGndCol: C(0.12, 0.12, 0.12),     // light from above, around, below
   uCabAmb: C(0.05, 0.06, 0.08), uCabUp: C(0, 1, 0),
   uWind: { value: new THREE.Vector4(1, 0, 0, 0.4) },   // direction (scene space), strength 0..1
-  uLightPos: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4(0, 0, 0, 0)) },    // xyz, radius (0 = off)
+  uLightPos: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4(0, 0, 0, 0)) },    // xyz, radius (0 = off, and so are all that come after it)
   uLightCol: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector3()) },
   tShadow: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTexel: { value: 1 / 1024 }, uShadowGrid: { value: 0.1 },       // uShadowGrid: meters across one point of the shadow map
  
+  tPass: { value: null }, uPass: { value: new THREE.Vector4() }, uPassX: { value: new THREE.Vector4() }, uPassY: { value: new THREE.Vector4() },      // the shadow of what goes by overhead (moments/shade.js): how dark (0: nothing there), under which height it falls; across the picture, up it
   tLocal: { value: null }, uLocalOrg: C(), uLocalE: C(1, 0, 0), uLocalN: C(0, 0, 1), uLocalInv: { value: 1 / 2048 }, uLocalOn: { value: 0 }, uLocalTop: { value: 1e9 }, uR: { value: 25000 },
   tNoise: { value: null },
   uCloud: { value: new THREE.Vector4(1400, 0, 0, 0) },       // height, cover 0..1, darkness, kind (gfx/skies.js)
@@ -115,7 +115,11 @@ float shadowNear(vec3 p, vec3 n){
 }
 // The map says itself when to stop (b: the highest thing within 130 m of there, uLocalTop: of all of it): what the way to the sun has once passed over cannot shade it any more
 ${[3, 4, 5, 6].map(farOf).join('\n')}
-float shadowCloud(vec3 p){
+uniform sampler2D tPass; uniform vec4 uPass, uPassX, uPassY;
+float shadowPass(vec3 p){ vec4 q = vec4(p, 1.0); vec2 s = vec2(dot(uPassX, q), dot(uPassY, q)); if (any(lessThan(s, vec2(0.0))) || any(greaterThan(s, vec2(1.0))) || altitudeOf(p) > uPass.y) return 1.0; return 1.0 - uPass.x * textureLod(tPass, s, 1.6).r; }
+float shadowSky(vec3 p);
+float shadowCloud(vec3 p){ float k = shadowSky(p); return uPass.x > 0.0 && k > 0.0 ? k * shadowPass(p) : k; }
+float shadowSky(vec3 p){
   if (uCloud.y < 0.02) return 1.0;
   float up = dot(normalize(p - uPlanet), uSunDir); if (up <= 0.02) return 1.0; float t = (uCloud.x - altitudeOf(p)) / max(up, 0.12);
   return t < 0.0 ? 1.0 : 1.0 - 0.82 * cloudCover(p + uSunDir * t) * smoothstep(0.02, 0.2, up);
@@ -126,7 +130,7 @@ uniform vec3 uSunCol, uSkyCol, uHorCol, uGndCol, uCabAmb, uCabUp; uniform float 
 uniform vec4 uLightPos[${MAX_LIGHTS}]; uniform vec3 uLightCol[${MAX_LIGHTS}];
 vec3 lampLight(vec3 P, vec3 N, float wrap){
   vec3 s = vec3(0.0);
-  for (int i = 0; i < ${MAX_LIGHTS}; i++) { vec4 l = uLightPos[i]; if (l.w <= 0.0) continue; vec3 d = l.xyz - P; float r2 = dot(d, d); if (r2 > l.w * l.w) continue; float k = 1.0 - r2 / (l.w * l.w); s += uLightCol[i] * (max(0.0, (dot(N, d) / sqrt(r2 + 1e-4) + wrap) / (1.0 + wrap)) * k * k / (1.0 + r2 * 0.35)); }
+  for (int i = 0; i < ${MAX_LIGHTS}; i++) { vec4 l = uLightPos[i]; if (l.w <= 0.0) break; vec3 d = l.xyz - P; float r2 = dot(d, d); if (r2 > l.w * l.w) continue; float k = 1.0 - r2 / (l.w * l.w); s += uLightCol[i] * (max(0.0, (dot(N, d) / sqrt(r2 + 1e-4) + wrap) / (1.0 + wrap)) * k * k / (1.0 + r2 * 0.35)); }
   return s;
 }
 // albedo, normal, place, gloss, ao, sun visibility, softness
@@ -382,7 +386,7 @@ export function cast(mesh, on = true) { if (on) { casters.add(mesh); mesh.layers
 
 // ---- light drawn after the fog. fogged = 0..1: how much the fog swallows it with distance.
 export const FOGU = { uFogSigma: { value: 0.0008 }, uFogTint: C(0.6, 0.65, 0.7) };
-export function glowMat({ color = [1, 1, 1], power = 1, map = null, vertexColors = false, kind = 'halo', fogged = 1, side = THREE.DoubleSide, uniforms = {}, vert = '', frag = '', pars = '' } = {}) {
+export function glowMat({ color = [1, 1, 1], power = 1, vertexColors = false, kind = 'halo', fogged = 1, side = THREE.DoubleSide, uniforms = {}, vert = '', frag = '', pars = '' } = {}) {
   return new THREE.ShaderMaterial({
     name: 'glow', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, side,
     uniforms: { uTime: U.uTime, uColor: { value: new THREE.Vector3(...color) }, uPower: { value: power }, uFogged: { value: fogged }, ...FOGU, ...uniforms },
@@ -402,16 +406,6 @@ export function halo(color, power, size, opts = {}) {
 }
 let _hg = null; const haloGeo = () => _hg || (_hg = new THREE.PlaneGeometry(2, 2));
 
-export function glassMat({ color = [0.5, 0.6, 0.65], alpha = 0.08, gloss = 1, interior = false } = {}) {
-  return new THREE.ShaderMaterial({
-    name: 'glass', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { ...U, uColor: { value: new THREE.Vector3(...color) }, uAlpha: { value: alpha }, uGloss: { value: gloss } },
-    vertexShader: 'varying vec3 vP, vN; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `precision highp float; uniform vec3 uColor, uSunDir, uSunCol, uSkyCol, uCabAmb; uniform float uAlpha, uGloss; varying vec3 vP, vN;
-      void main(){ vec3 V = -normalize(vP), N = normalize(vN); if (dot(N, V) < 0.0) N = -N; float fr = pow(1.0 - max(0.0, dot(N, V)), 4.0);
-      vec3 H = normalize(V + uSunDir); vec3 c = uColor * ${interior ? 'uCabAmb' : 'uSkyCol'} * (uAlpha + fr * 0.6) + uSunCol * pow(max(0.0, dot(N, H)), 220.0) * uGloss * 0.6; gl_FragColor = vec4(c, clamp(uAlpha + fr * 0.35, 0.0, 1.0)); }`,
-  });
-}
 export const fx = (obj, order = 0) => { obj.traverse((o) => { o.layers.set(LAYER.FX); o.renderOrder = order; }); return obj; };   // draw after the fog
 
 // Extra for lit({ instanced }): a stem that would be thinner than a point and a half of the picture is drawn a point and a half wide, square to the eye. Else it comes
@@ -430,6 +424,22 @@ attribute vec4 lineB;
   float ll = length(ln.xyz); if (ll > 0.2 && projectionMatrix[2][3] < -0.5 && dot(transformed, transformed) > 1e-8) {
     float most = exp2(ln.w * 16.0 - 14.0) * iPos.w, w = most * max(0.0, ll * 2.0 - 1.0), need = min(1.5 * -(viewMatrix * vec4(wp, 1.0)).z * uTan.y / uRes.y, most * 4.0);
     vec3 sd = (X * ln.x + up * ln.y + Z * ln.z) / ll, p = sd - wp * (dot(sd, wp) / dot(wp, wp)); float l = length(p); if (l > 0.04) { wp += p / l * max(0.0, need - w * l); vP = wp; } } }`,
+};
+
+// Extra for lit({ instanced }): plants that notice who comes near (essence/order.js web). uNear: who is there, from the eye, and how far each is felt, in meters. uHear: what they do (1: they fold up, 2: they
+// stand folded until somebody comes, 3: they lean away, 4: nothing), how far folded they stand by themselves (the hour of the day), how much they mind anybody, how tall they are
+// uPulse: a wave that goes through all of them, where it began (from the eye) and how far it is; uBeat: how broad, how bright, how far they fold as it passes, 1 if there is one (planet.js _beat)
+export const HEAR = {
+  parsV: 'uniform vec4 uNear[6]; uniform vec4 uHear, uPulse, uBeat; uniform vec3 uBeatC; vec4 vHear = vec4(0.0); float vBeat = 0.0;\n',
+  vert: `if (uHear.x > 0.5) {
+    vec3 hp = (modelMatrix * vec4(iPos.xyz, 1.0)).xyz; for (int i = 0; i < 6; i++) if (uNear[i].w > 0.0) { vec3 q = hp - uNear[i].xyz; float k = 1.0 - smoothstep(uNear[i].w * 0.35, uNear[i].w, length(q)); if (k > vHear.w) vHear = vec4(q, k); }
+    vHear.w *= uHear.z; float f = uHear.x < 1.5 ? max(uHear.y, vHear.w) : uHear.x < 2.5 ? uHear.y * (1.0 - vHear.w) : uHear.x < 3.5 ? uHear.y : 0.0, h = clamp(transformed.y / uHear.w, 0.0, 1.0), l = length(transformed.xz);
+    if (uBeat.w > 0.5) { float d = (length(hp - uPulse.xyz) - uPulse.w) / uBeat.x; vBeat = exp(-d * d) * (d < 0.0 ? 1.0 : exp(-d * d)); f = max(f, vBeat * uBeat.z); vBeat *= uBeat.y * (0.25 + 0.75 * h); }
+    f *= smoothstep(0.04, 0.4, h + l / uHear.w * 0.6); transformed.xz *= 1.0 - 0.74 * f; transformed.y += 0.5 * f * l * (1.0 - 0.55 * h); }
+  `,
+  vertEnd: `if (vBeat > 0.01) { vMat.x += vBeat; vCol = mix(vCol, uBeatC, min(0.85, vBeat)); }
+  if (uHear.x > 2.5 && uHear.x < 3.5 && vHear.w > 0.0) { vec3 q = vHear.xyz - up * dot(vHear.xyz, up); float h = clamp(rest.y / uHear.w, 0.0, 1.0), b = vHear.w * h * h * uHear.w * iPos.w * 0.5; wp += normalize(q + 1e-4) * b - up * b * 0.45; vP = wp; }
+  `,
 };
 
 // ---- life that is somewhere else (planet.js)

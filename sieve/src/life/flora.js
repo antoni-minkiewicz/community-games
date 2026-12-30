@@ -24,12 +24,15 @@ import { sea } from './sea.js';
 import { edge } from './edge.js';
 import { fungi } from './fungi.js';
 import { heads } from './heads.js';
+import { order, orderTuft } from './kindred-plant.js';
 
 export const BUDGET = { tree: [820, 180, 48, 14], giant: [2600, 600, 130, 34], shrub: [220, 64, 16], scenery: [150, 60, 14], drift: [64, 22, 6], flower: [160, 40, 8], fungus: [160, 40, 8], tuft: [24, 9, 4], reed: [72, 26, 8], kelp: [150, 44, 10] };
 
 // scenery (life/under.js) is a flower to whoever scatters it, so that it ends as near as they do, and a bush to whoever grows it
 const grownAs = (s) => (s.scenery ? 'shrub' : s.role);
-export const budgetOf = (s) => (s.scenery ? BUDGET[s.kin] || BUDGET.scenery : BUDGET[grownAs(s)]);
+// plants of a world's own form (essence/order.js) make do with less: there are more kinds of them in sight at once
+const LEAN = { tree: [600, 130, 34, 10], giant: [1500, 340, 72, 20], shrub: [170, 46, 10] };
+export const budgetOf = (s) => (s.order && !s.scenery && LEAN[s.role]) || (s.scenery ? (s.niche?.hardy && BUDGET.flower) || BUDGET[s.kin] || BUDGET.scenery : BUDGET[grownAs(s)]);
 
 // ---- genes: what each nature pulls toward.  Still Tide Ember Haze Gale Glass Loam Spark
 const PULL = {
@@ -74,6 +77,7 @@ function styleOf(spec, g) {
     curl: lerp(0.5, -1.5, clamp(g.droop + r.gauss() * 0.15, 0, 1)), fold: lerp(0.1, 0.55, Math.max(g.facet, r.next() * 0.7)), rim: r.chance(0.5) ? r.range(0.05, 0.2) : 0, cut: g.cut, sag: lerp(-0.1, 0.6, g.droop), rake: lerp(0.2, 1.1, g.long), slim: lerp(0.42, 0.1, clamp(g.long * 0.7 + g.slim * 0.3, 0, 1)),
     vein: 0, tipGlow: 0,
   };
+  if (spec.bears) { const B = spec.bears; st.guest = { leaf: ramp([shift(B.a, { l: -0.07 }), B.a, mix(B.a, B.b, 0.55), B.b, shift(B.b, { l: 0.06 })]), bark: ramp([B.a, B.a, B.b, B.b]), bloom: ramp([mix(B.glow, B.a, 0.5), mix(B.glow, B.b, 0.3), B.glow, B.glow]) }; }
   if (lit) { const k = st.k = r.weighted([1, 1, 1, 0.8]), p = spec.veil >= 0 ? 1.15 : spec.scenery ? (spec.kin === 'drift' ? 0.3 : 0.17) : 0.8; if (k === 0) st.vein = 0.6 * p; if (k === 1) st.tipGlow = 0.65 * p; if (k === 2) st.seam = 0.7 * p; st.dots = k === 3 || r.chance(0.5) ? p : 0; st.heart = 1.1 * p; }
   return st;
 }
@@ -281,7 +285,7 @@ const S = {
     x.lamp([0, h + (1 - h) * belly * 0.9, 0], R * 0.3);
   },
   sails(x) {
-    const { g, r, big } = x, k = r.chance(0.1) ? 1 : r.int(2, g.many > 0.5 ? 7 : 4), a0 = g.sweep > 0.4 ? Math.PI / 2 : r.next() * 6; x.r0 = 0.05;
+    const { g, r } = x, k = r.chance(0.1) ? 1 : r.int(2, g.many > 0.5 ? 7 : 4), a0 = g.sweep > 0.4 ? Math.PI / 2 : r.next() * 6; x.r0 = 0.05;
     for (let i = 0; i < k; i++) x.sail(g.sweep > 0.4 ? norm([1, 0, r.gauss() * 0.7]) : ray(a0 + i * GOLD, 0), i ? r.range(0.42, 0.9) : 1, mad([0, -0.02, 0], ray(a0 + i * GOLD, 0), k > 1 ? 0.035 : 0), k > 3 ? 0.75 : k > 1 ? 1 : 1.3);
   },
   caps(x) {
@@ -310,7 +314,7 @@ const S = {
   },
 };
 
-Object.assign(S, kin); Object.assign(WEARS, KIN_WEARS);
+Object.assign(S, kin, order); Object.assign(WEARS, KIN_WEARS);
 
 // ---- things a stance may ask for
 Object.assign(Plant.prototype, {
@@ -367,7 +371,7 @@ function weave(x, n, lod, wood, fat = 1) {
   const axes = x.axes.filter((a) => (!a.on || a.on[Math.min(lod, 2)]) && (!few || !a.root)); let W = 0; const seats0 = x.seats, crown = x.parts.reduce((s, p) => s + p.w, 0);
   const nw = n * wood; for (const a of axes) { a.fine = a.green || a.soft ? 1 : 2; a._w = Math.sqrt(area(a)) * (a.trunk ? 1.7 : 1) * (a.root ? 0.7 : 1); W += a._w; }
   let thin = 0; for (const a of axes) if (a.fine === 1) thin++; const tight = thin * 4 > n * 0.4;      // many stems for so few triangles: two each, for a wide end costs one more (plantkit.js limb)
-  for (const a of axes) parts.push({ wood: true, w: a._w / W * nw, min: speck ? (a.trunk ? 2 : 1) : few ? a.far || (a.trunk ? Math.min(6, n >> 2) : 1) : lod ? a.mid || (a.lvl > 1 ? 1 : tight && a.fine === 1 ? 2 : 3) : a.near || 3, max: a.trunk || a.main ? 1e9 : few ? 7 : lod ? 30 : 90, pri: a.pri ?? (a.trunk ? 9 : a.root ? 0.4 : a.lvl > 1 ? 0.5 : few ? 0.75 : 2), draw: (L, k) => { L.core = null; limb(L, a, a.fine === 1 && tight && k === 3 ? 2 : k, a.soft ? x.softSt : a.green ? x.greenSt : st); } });
+  for (const a of axes) parts.push({ wood: true, w: a._w / W * nw, min: speck ? (a.trunk ? 2 : 1) : few ? a.far || (a.trunk ? Math.min(6, n >> 2) : 1) : lod ? a.mid || (a.lvl > 1 ? 1 : tight && a.fine === 1 ? 2 : 3) : a.near || 3, max: a.trunk || a.main ? 1e9 : few ? 7 : lod ? 30 : 90, pri: a.pri ?? (a.trunk ? 9 : a.root ? 0.4 : a.lvl > 1 ? 0.5 : few ? 0.75 : 2), draw: (L, k) => { L.core = null; limb(L, a, a.fine === 1 && tight && k === 3 ? 2 : k, a.st ? a.st : a.soft ? x.softSt : a.green ? x.greenSt : st); } });
   const rest = n - nw, seats = gather(seats0, Math.max(1, (rest * (seats0.length ? 1 : 0) / (few ? 2 : lod ? 5 : 12)) | 0)), A = seats.reduce((s, q) => s + q.s * q.s * (q.plenty ? 3 : 1), 0) + 1e-9, share0 = seats.length ? (crown ? 0.6 : 1) : 0;
   for (const q of seats) parts.push({ w: rest * share0 * q.s * q.s * (q.plenty ? 3 : 1) / A, min: 2, pri: q.pri ?? 1, draw: (L, k) => O[q.organ || x.organ](L, q, k, x) });
   for (const p of x.parts) parts.push({ ...p, w: rest * (1 - share0) * p.w / crown });
@@ -414,7 +418,7 @@ function flower(x) {
     if (kind === 'nod') { const d = norm(mad([0, 0, 0], mad([0, 1, 0], o, -0.35), -1)), ff = { ...f, up: lerp(0.65, 1.15, f.loose), lay: 1, wid: f.wid * 1.15, st: { ...pst, curl: lerp(-0.7, -1.7, q.next() * 0.5) } }; x.part(RR * 6, 4, (L, n) => bloom(L, e, d, RR * 1.05, n, x, ff, sd, dc)); }
     if (kind === 'whirl') { const d = norm(mad(UP, o, 0.6)), ff = { ...f, pet: f.pet + 3, twist: 0.95, lay: 2, up: 0.25, step: 0.55, wid: f.wid * 1.1, heart: 'bead' }; x.part(RR * 6, 4, (L, n) => bloom(L, e, d, RR, n, x, ff, sd, dc)); }
     if (kind === 'hood') { const d = norm(mad(o, UP, 0.25)), S = across(o); x.part(RR * 6, 4, (L, n) => { about(L, e, 0.25, 0.1); const m = n >= 30 ? 5 : n >= 12 ? 3 : 2, hn = n >= 40 ? 10 : 0, per = ((n - hn) / m) | 0, T = [[norm(mad(UP, o, 0.35)), 1.25, 0.5, -1.5, 0.12], [norm(mad(o, UP, -0.75)), 1.1, 0.46, -0.7, 0], [norm(mad2(S, UP, 0.55, o, 0.35)), 1, 0.3, -0.5, 0.05], [norm(mad2([0, 0, 0], S, -1, mad(o, UP, 1.5), 0.35)), 1, 0.3, -0.5, 0.05], [norm(mad(o, UP, 0.25)), 0.55, 0.2, 0.9, 0.3]]; for (let j = 0; j < m; j++) { const t = T[j]; leaf(L, e, t[0], norm(mad(j ? UP : mad([0, 0, 0], o, -1), t[0], -dot(j ? UP : mad([0, 0, 0], o, -1), t[0]))), RR * t[1], RR * t[2], per, { ...pst, curl: t[3], fold: 0.3 }, t[4] + dc); } if (hn) turned(L, mad(e, d, RR * 0.1), d, RR * 0.4, (v) => [0.3 * Math.sin(v * 3.1), v], hn, { C: st.bloom, c0: 0.7, c1: 1, sides: 4, glow: st.heart ? () => st.heart : null }); }); }
-    if (kind === 'lantern') { const m = f.pet, len = RR * 1.5, d = [0, -1, 0]; x.part(RR * 6, 4, (L, n) => { about(L, mad(e, UP, -len * 0.5), 0.55, 0.15); const hn = n >= 44 ? 16 : 0; turned(L, mad(e, UP, 0.02), d, len, (v) => [0.42 * f.wid * 1.9 * Math.pow(Math.sin(Math.min(1, v * 0.86 + 0.02) * 3.14), 0.6), v], n - hn, { C: pst.leaf, c0: 0.1, c1: 0.9, a0: 0.7, gloss: 0.2, flex: 0.1, mouth: n > 24, sides: n > 70 ? 12 : n > 40 ? 10 : 0, col: n > 40 ? (v, a) => pst.leaf(lerp(0.12, 0.85, v) - (Math.cos(a * (n > 70 ? 6 : 5)) < 0 ? 0.42 : 0)) : null, warp: (v, a) => 1 + (n > 40 ? 0.2 : 0) * Math.cos(a * (n > 70 ? 6 : 5)) * (0.4 + v), glow: st.k !== undefined ? (v) => 0.35 * v : null }); if (hn) turned(L, mad(e, UP, -len * 0.5), d, len * 0.62, (v) => [0.17 * Math.sin(v * 3.1), v], hn, { C: st.bloom, c0: 0.8, c1: 1, sides: 4, flex: 0.1, glow: st.heart ? () => st.heart : null }); }); }
+    if (kind === 'lantern') { const len = RR * 1.5, d = [0, -1, 0]; x.part(RR * 6, 4, (L, n) => { about(L, mad(e, UP, -len * 0.5), 0.55, 0.15); const hn = n >= 44 ? 16 : 0; turned(L, mad(e, UP, 0.02), d, len, (v) => [0.42 * f.wid * 1.9 * Math.pow(Math.sin(Math.min(1, v * 0.86 + 0.02) * 3.14), 0.6), v], n - hn, { C: pst.leaf, c0: 0.1, c1: 0.9, a0: 0.7, gloss: 0.2, flex: 0.1, mouth: n > 24, sides: n > 70 ? 12 : n > 40 ? 10 : 0, col: n > 40 ? (v, a) => pst.leaf(lerp(0.12, 0.85, v) - (Math.cos(a * (n > 70 ? 6 : 5)) < 0 ? 0.42 : 0)) : null, warp: (v, a) => 1 + (n > 40 ? 0.2 : 0) * Math.cos(a * (n > 70 ? 6 : 5)) * (0.4 + v), glow: st.k !== undefined ? (v) => 0.35 * v : null }); if (hn) turned(L, mad(e, UP, -len * 0.5), d, len * 0.62, (v) => [0.17 * Math.sin(v * 3.1), v], hn, { C: st.bloom, c0: 0.8, c1: 1, sides: 4, flex: 0.1, glow: st.heart ? () => st.heart : null }); }); }
     if (kind === 'umbel' || kind === 'globe') { const m = kind === 'globe' ? 26 : 15, S = across(td), F = cross(td, S); x.part(RR * 5, 4, (L, n) => { about(L, e, 0.5, 0.2); const c = clamp((n / 4) | 0, 2, m), per = Math.max(1, (n / c | 0) - 1), fat = Math.sqrt(m / c); for (let j = 0; j < c; j++) { const v = (j + 0.5) / c, h1 = kind === 'globe' ? 1 - 1.8 * v : Math.cos(v * 1.15), c1 = Math.sqrt(1 - h1 * h1), a1 = j * GOLD, dd = norm(mad2(mad([0, 0, 0], td, h1), S, Math.cos(a1) * c1, F, Math.sin(a1) * c1)), t = mad(e, dd, RR * (0.82 + 0.12 * Math.sin(j * 4.4))), w = RR * 0.022 * fat, T1 = across(dd), k1 = RR * lerp(0.13, 0.24, g.round) * fat; L.t(L.v(mad(e, T1, -w), st.leaf(0.4), 0.6), L.v(mad(e, T1, w), st.leaf(0.4), 0.6), L.v(t, st.leaf(0.7), 1, 0.08)); const gl = st.heart && j % 3 === 0 ? st.heart * 0.8 : 0, C1 = (z) => (gl ? st.glow : pst.leaf(z)); if (per >= 3) { const F1 = cross(dd, T1); for (let z = 0; z < 3; z++) { const a2 = z / 3 * TAU + j, q = mad2([0, 0, 0], T1, Math.cos(a2), F1, Math.sin(a2)), w1 = mad2([0, 0, 0], T1, -Math.sin(a2), F1, Math.cos(a2)), h1 = mad2(t, q, k1 * 0.5, dd, k1 * 0.3); L.t(L.v(mad(t, dd, -k1 * 0.15), C1(0.1), 0.75, 0.1, 0, gl), L.v(mad2(h1, w1, k1 * 0.42, q, k1 * 0.3), C1(0.75), 1, 0.12, 0, gl), L.v(mad2(h1, w1, -k1 * 0.42, q, k1 * 0.75), C1(0.95), 1, 0.12, 0, gl)); } } else leaf(L, mad(t, dd, -k1 * 0.6), dd, T1, k1 * 2, k1 * 0.9, Math.min(2, per), pst); } }); }
     if (kind === 'spike') { const m = 34, up = h * 0.98; x.part(RR * 5, 4, (L, n) => { const c = clamp((n / 3) | 0, 2, m), per = Math.max(2, (n / c) | 0), fat = Math.pow(m / c, 0.6), T1 = mad(e, UP, up - e[1]); for (let j = 0; j < c; j++) { const v = (j + 0.3) / c, t = v < 0.45 ? along(pts, lerp(0.55, 1, v / 0.45)) : mix3(e, T1, (v - 0.45) / 0.55), a1 = j * GOLD, s1 = 0.15 * (1 - 0.72 * v) * lerp(0.8, 1.3, g.wide) * fat, dd = norm([Math.sin(a1) + g.sweep * 0.6, lerp(0.1, 0.9, v) - g.droop * 0.5, Math.cos(a1)]); about(L, mad(t, dd, -s1), 0.3, 0.1); leaf(L, t, dd, facing(dd), s1 * 1.1, s1 * lerp(0.2, 0.34, g.round), per, { ...pst, tipGlow: st.heart && j % 4 === 0 ? 1.2 : 0, curl: 0.8 }, 0.25 * v - 0.1); } }); x.axis([e, mad(e, UP, up - e[1])], [rr * 0.7, rr * 0.2], { lvl: 1, w: 0.2, tone: 0.8 }); }
     if (i === 0 || r.chance(0.5)) x.leaves(ax, { t0: 0.14, t1: 0.52, size: 0.23, n: 3, both: r.chance(0.5), w: 0.35, pri: 0.7, taper: 0.4 });
@@ -437,6 +441,7 @@ function fungus(x) {
 // ---- the small and many
 const TUFT = { blades: [.6, .6, .5, .3, 1, .2, .4, .3, 1.4], heads: [.2, .2, .5, .5, 1, .2, .3, .5, .9], clover: [.6, .5, .5, .2, 0, .1, 1, .1, .9], needles: [.3, 0, 0, 0, .1, 1, 0, .6, .9], curls: [0, 1, .2, .3, 0, 0, .3, .8, .8], mist: [0, .3, .1, 1, .3, .1, .1, .3, 1] };
 function tuft(x) {
+  if (x.spec.order) { x.stance = 'order'; return orderTuft(x); }
   const { g, r, st } = x, k = x.stance = g.of(TUFT, r), m = { blades: 12, heads: 11, clover: 4, needles: 7, curls: 8, mist: 12 }[k], wide = lerp(0.5, 1.15, g.wide), sd = r.next() * 6, col = { ...st, c0: 0.02, a0: 0.45, flex: 0.05, w0: 0.5, fold: 0, vein: 0, tipGlow: st.tipGlow * 0.7 }; x.r0 = 0.15 * wide;
   x.part(1, 2, (L, n) => {
     about(L, [0, -0.6, 0], 0.55, 0); const cost = k === 'needles' || k === 'curls' ? 3 : 2, c = k === 'clover' ? clamp((n / (n < 12 ? 3 : 6)) | 0, 1, m) : clamp((n / cost) | 0, Math.min(3, n), m), fat = Math.min(2.2, Math.sqrt(m / c)), per = Math.max(1, (n / c) | 0);
@@ -458,7 +463,7 @@ function reed(x) {
   x.part(1, 2, (L, n) => {
     const c = n < 12 ? 3 : Math.min(m, Math.max(3, Math.round(n / (k === 'curl' || k === 'plume' ? 16 : 11)))), per = Math.max(1, (n / c) | 0), fat = Math.sqrt(m / c) * (n < 12 ? 1.7 : n < 34 ? 1.25 : 1), hd = { cat: 0.8, plume: 0.72, parasol: 0.96, flagged: 0.97, curl: 0.86, beads: 0.97 }[k];
     for (let i = 0; i < c; i++) {
-      const a = i * GOLD + sd, z = i ? wide * Math.sqrt(i / m) : 0, o = norm([Math.sin(a) + g.sweep * 1.5, 0, Math.cos(a)]), p = [Math.sin(a) * z, -0.03, Math.cos(a) * z], h = H[i] * hd, b = bow * h * (i ? 1 : 0.45), at = (t) => [p[0] + o[0] * (b * t * t + z * 0.35 * t), p[1] + (h + 0.03) * t * (1 - 0.1 * bow * t), p[2] + o[2] * (b * t * t + z * 0.35 * t)], e = at(1), d = norm([e[0] - at(0.8)[0], e[1] - at(0.8)[1], e[2] - at(0.8)[2]]), w = 0.013 * fat, gl = lit && i % 2 === 0 ? lit : 0, dc = 0.1 * Math.sin(i * 3.1), u = facing(d, o);
+      const a = i * GOLD + sd, z = i ? wide * Math.sqrt(i / m) : 0, o = norm([Math.sin(a) + g.sweep * 1.5, 0, Math.cos(a)]), p = [Math.sin(a) * z, -0.03, Math.cos(a) * z], h = H[i] * hd, b = bow * h * (i ? 1 : 0.45), at = (t) => [p[0] + o[0] * (b * t * t + z * 0.35 * t), p[1] + (h + 0.03) * t * (1 - 0.1 * bow * t), p[2] + o[2] * (b * t * t + z * 0.35 * t)], e = at(1), d = norm([e[0] - at(0.8)[0], e[1] - at(0.8)[1], e[2] - at(0.8)[2]]), w = 0.013 * fat, gl = lit && i % 2 === 0 ? lit : 0, dc = 0.1 * Math.sin(i * 3.1);
       about(L, mad(e, o, -0.3), 0.35, 0); let left = per;
       if (per < 5) { strip(L, [at(0), e], w * 1.6, 0, st, 0.05, 0.6); left--; } else { strip(L, [at(0), at(0.52), e], w * 1.5, w * 0.6, st, 0.05, 0.65); left -= k === 'beads' && n < 34 ? 4 : 3; }
       const foot = per >= 10 ? 3 : per >= 7 ? 2 : 0; left -= foot; about(L, mad(e, o, -0.12), 0.4, 0.1);
@@ -479,7 +484,7 @@ function kelp(x) {
   const { g, r, st } = x, k = x.stance = g.of(KELP, r), m = k === 'ribbons' ? r.int(4, 7) : r.int(1, 4); x.r0 = 0.04; st.c0 = 0.05; st.fold = 0;
   for (let i = 0; i < m; i++) {
     const a = i * GOLD + r.next(), h = i ? r.range(0.5, 0.92) : 1, ph = r.next() * 6, w = r.range(0.06, 0.15), P = [], n0 = 14, q0 = i ? 0.05 : 0; for (let j = 0; j <= n0; j++) { const t = j / n0; P.push([Math.sin(a) * (q0 + t * 0.12) + Math.sin(t * 7 + ph) * w * t, -0.02 + (h + 0.02) * t, Math.cos(a) * (q0 + t * 0.12) + Math.cos(t * 5.5 + ph) * w * t]); }
-    if (k === 'ribbons') { const wd = lerp(0.03, 0.075, g.wide) * r.range(0.8, 1.2), s0 = ray(ph, 0), fr = r.range(7, 13); x.part(h, 2, (L, n) => { L.core = null; const rows = Math.max(1, n >> 1), on = [], T = (t) => mad2([0, 0, 0], s0, Math.cos(t * 2.4), ray(ph + 1.57, 0), Math.sin(t * 2.4)); let pr = -1; for (let j = 0; j <= rows; j++) { const t = j / rows, p = along(P, t), z = T(t), ww = wd * Math.pow(Math.sin(lerp(0.12, 0.97, t) * 3.14), 0.5) * (rows > 5 ? 1 + 0.22 * Math.sin(t * fr * 3) : 1), i0 = L.v(mad(p, z, -ww), st.leaf(lerp(0.05, 0.9, t)), lerp(0.5, 1, t), 0, 0.35, 0); L.v(mad(p, z, ww), st.leaf(lerp(0.12, 1, t)), lerp(0.5, 1, t), 0, 0.35, st.heart && j % 3 === 1 ? st.heart * 0.5 : 0); if (pr >= 0) L.q(pr, pr + 1, i0 + 1, i0); pr = i0; } }); continue; }
+    if (k === 'ribbons') { const wd = lerp(0.03, 0.075, g.wide) * r.range(0.8, 1.2), s0 = ray(ph, 0), fr = r.range(7, 13); x.part(h, 2, (L, n) => { L.core = null; const rows = Math.max(1, n >> 1), T = (t) => mad2([0, 0, 0], s0, Math.cos(t * 2.4), ray(ph + 1.57, 0), Math.sin(t * 2.4)); let pr = -1; for (let j = 0; j <= rows; j++) { const t = j / rows, p = along(P, t), z = T(t), ww = wd * Math.pow(Math.sin(lerp(0.12, 0.97, t) * 3.14), 0.5) * (rows > 5 ? 1 + 0.22 * Math.sin(t * fr * 3) : 1), i0 = L.v(mad(p, z, -ww), st.leaf(lerp(0.05, 0.9, t)), lerp(0.5, 1, t), 0, 0.35, 0); L.v(mad(p, z, ww), st.leaf(lerp(0.12, 1, t)), lerp(0.5, 1, t), 0, 0.35, st.heart && j % 3 === 1 ? st.heart * 0.5 : 0); if (pr >= 0) L.q(pr, pr + 1, i0 + 1, i0); pr = i0; } }); continue; }
     const ax = x.axis(P, P.map((_, j) => 0.013 * (1.2 - 0.8 * j / n0)), { lvl: 0, w: 0.3, tone: 0.75, point: true });
     if (k === 'feather') x.leaves(ax, { t0: 0.12, t1: 0.98, size: 0.2 * lerp(0.8, 1.2, g.wide), n: 26, both: true, side: ray(ph, 0), w: h, taper: 0.55 });
     if (k === 'bladder') { x.leaves(ax, { t0: 0.2, t1: 1, size: 0.17, n: 14, both: false, w: h * 0.6, taper: 0.3 }); const c = r.int(3, 6); for (let j = 0; j < c; j++) { const p = along(P, lerp(0.35, 1, (j + 0.5) / c)), s = lerp(0.045, 0.025, j / c), o = ray(j * GOLD, 0.2); x.part(0.16, 4, (L, n) => { L.core = null; turned(L, mad(p, o, s * 0.4), norm(mad(o, UP, 0.8)), s * 2.4, (v) => [0.36 * Math.sin(v * 3.1), v], n, { C: st.heart ? st.bloom : st.leaf, c0: 0.4, c1: 1, gloss: 0.5, glow: st.heart ? (v) => st.heart * v * 0.8 : null }); }, { pri: 0.9, max: 16 }); } }
@@ -489,11 +494,11 @@ function kelp(x) {
 
 const FORM = {
   tree(x) {
-    x.stance = S[x.spec.kin] ? x.spec.kin : x.g.of(STANCE, x.r); wear(x); if (x.spec.organ) x.organ = x.crownOrgan = x.spec.organ; S[x.stance](x); if (x.spec.bare) { x.seats.length = x.parts.length = 0; x.wood = 1; return; } const { g, r } = x, B = x.axes.filter((a) => a.lvl === 1 && !a.root);
+    x.stance = x.spec.order ? 'order' : S[x.spec.kin] ? x.spec.kin : x.g.of(STANCE, x.r); wear(x); if (x.spec.organ) x.organ = x.crownOrgan = x.spec.organ; S[x.stance](x); if (x.spec.bare) { x.seats.length = x.parts.length = 0; x.wood = 1; return; } if (x.spec.order) return; const { g, r } = x, B = x.axes.filter((a) => a.lvl === 1 && !a.root);
     if (x.big && B.length > 2 && x.stance !== 'weeping' && r.chance(g.droop * 0.6 + g.root * 0.5)) for (let i = 0, m = r.int(4, 9); i < m; i++) { const p = along(r.pick(B).p, r.range(0.35, 0.95)); if (p[1] > 0.35) x.seat(p, UP, 0.028, { organ: 'curtain', hang: p[1] * r.range(0.2, 0.6), pri: 0.5, plenty: 1 }); }
     fuller(x);
   },
-  shrub(x) { x.low = true; const u = under[x.spec.kin] || sea[x.spec.kin] || edge[x.spec.kin] || LOW[x.spec.kin]; x.stance = u ? x.spec.kin : x.g.of(SHRUB, x.r); wear(x); (u || LOW[x.stance] || S[x.stance])(x); },
+  shrub(x) { x.low = true; if (x.spec.order) { x.stance = 'order'; wear(x); S.order(x); return; } const u = under[x.spec.kin] || sea[x.spec.kin] || edge[x.spec.kin] || LOW[x.spec.kin]; x.stance = u ? x.spec.kin : x.g.of(SHRUB, x.r); wear(x); (u || LOW[x.stance] || S[x.stance])(x); },
   flower, fungus, tuft, reed, kelp,
 };
 FORM.giant = FORM.tree;
@@ -538,6 +543,7 @@ export function buildFlora(spec, w = null) {
   if (spec.relic) return buildRelic(spec, w);
        // w: the world. Where everybody begins, leaves are drawn on more quietly
   const { x, looms } = growFlora(spec), fine = looms.some((L) => L.F), [h0, w0] = looms[0].extent(), s = spec.size / h0, radius = Math.max(0.02, x.r0 * s * 1.2);
-  const lods = looms.map((L) => L.build(s, spec.size / L.extent()[0], 0.15 * radius, spec.role !== 'tuft', fine)); return { lods: spec.role === 'tuft' ? lods : slides(lods, looms.map((L) => L.K), spec.role === 'tree' || spec.role === 'giant'), height: spec.size, radius, reach: w0 * s, doubleSide: true, wrap: spec.role === 'tuft' ? 0.4 : { soft: 0.4, tall: spec.size, own: spec.niche?.at ? 0.4 : OWN[spec.role] ?? 1, bark: barkOf(spec, x, radius), leaf: leafOf(spec, x, w0 * s, w?.seed === 2907729923) }, swept: x.g.sweep, stance: x.stance, organ: x.organ, more: x.more || 1 };
+  if (spec.order) for (const L of looms) { const low = -0.12 * Math.max(L.extent()[0], h0 * 0.6); for (let i = 1; i < L.P.length; i += 3) if (L.P[i] < low) L.P[i] = low; }      // (what hangs from a low arm lies on the ground, it does not go into it)
+  const lods = looms.map((L) => L.build(s, spec.size / Math.max(L.extent()[0], spec.order ? h0 * 0.6 : 0), 0.15 * radius, spec.role !== 'tuft', fine)); return { lods: spec.role === 'tuft' ? lods : slides(lods, looms.map((L) => L.K), spec.role === 'tree' || spec.role === 'giant'), height: spec.size, radius, reach: w0 * s, doubleSide: true, wrap: spec.role === 'tuft' ? 0.4 : { soft: 0.4, tall: spec.size, own: spec.niche?.at ? 0.4 : OWN[spec.role] ?? 1, bark: barkOf(spec, x, radius), leaf: leafOf(spec, x, w0 * s, w?.seed === 2907729923) }, swept: x.g.sweep, stance: x.stance, organ: x.organ, more: x.more || 1 };
 }
 function vg(st, c, on) { return on && st.vein ? mix3(st.leaf(c), st.glow, 0.6) : st.leaf(c); }

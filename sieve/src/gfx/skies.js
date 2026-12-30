@@ -52,5 +52,6 @@ const TYPE = { tally, blackwell, stillwood, underglass };      // a type may fix
 const kept = new WeakMap();
 export function skyOf(w) {
   let s = kept.get(w); if (s) return s; const of = (tag, table) => { const r = new Rng(w.seed, tag), N = w.nature; return r.pick(table[N.length ? N[r.weighted(N.map((t) => w.chord[t]))] : 0]); };
-  s = { cloud: of('clouds', CLOUDS), aurora: of('auroras', AURORA), fall: fallOf(w), ...haloOf(w), ...duskOf(w), sheet: sheetOf(w), ...highOf(w), ...fallingOf(w) }; if (TYPE[w.type]) s = TYPE[w.type](w, s) || s; kept.set(w, s); return s;
+  const I = w.air.way ? new Rng(w.seed, 'heavens') : null;      // on worlds with an idea clouds and lights are free of the natures, and rings about the sun are not on most of them
+  s = { cloud: of('clouds', CLOUDS), aurora: of('auroras', AURORA), fall: fallOf(w), ...haloOf(w), ...duskOf(w), sheet: sheetOf(w), ...highOf(w), ...fallingOf(w) }; if (TYPE[w.type]) s = TYPE[w.type](w, s) || s; if (I) { s.cloud = I.int(0, 6); s.aurora = I.int(0, 3); if (I.chance(0.55)) s.ring = s.ring2 = 0; if (I.chance(0.5)) s.pillar = 0; } kept.set(w, s); return s;
 }

@@ -15,6 +15,7 @@ import * as THREE from '../three.js';
 import { Rng, hash2, hash3, hashStr } from '../core/hash.js';
 import { mix, shift, INK } from '../core/color.js';
 import { lit, cast, fx, U, NOISE_GLSL } from '../gfx/materials.js';
+import { SHOW } from '../gfx/glsl.js';
 import { A } from '../gfx/composite.js';
 import { Mesher } from '../gfx/kit.js';
 import { TINT } from '../essence/tones.js';
@@ -68,7 +69,7 @@ export function treasureOf(seed, sun = 0) {
   if (seed === HOUR) { const world = makeSystem(Num.sunOf(HOUR_WORLD)).bodies.find((o) => o.world.n === HOUR_WORLD).world, spec = ecologyOf(world).flora.find((s) => s.id === EMBERS); b = spec && { v: 0, world, spec }; }
   if (!b && GEN.now) b = kind(r, sun);
   for (let i = 0; i < 40 && !(GEN.now && b) && (i < 5 || !b); i++) {      // as long as no world is of a type: the most striking of five suns
-    const p = Num.PR[r.int(300, Num.COUNT - 2)], S = makeSystem(p); for (const o of S.bodies) { const w = o.world; if (w.moonOf || o.parent || !['land', 'dark'].includes(w.kind)) continue; const L = takeable(w); if (!L.length) continue; const spec = rare(L, r), v = striking(w, r); if (!b || v > b.v) b = { v, world: w, spec }; }
+    const p = Num.PR[r.int(300, Num.COUNT - 2)], S = makeSystem(p); for (const o of S.bodies) { const w = o.world; if (w.moonOf || o.parent || !['land', 'dark'].includes(w.kind)) continue; const L = takeable(w); if (!L.length) continue; const spec = rare(L, r), v = striking(w, r); if ((!b || v > b.v) && Num.sunOf(w.n) === w.sun) b = { v, world: w, spec }; }      // only where one can go: some numbers are at home at another sun
   }
   if (things.size > 60) things.clear(); if (b) things.set(key, b); return b;
 }
@@ -85,7 +86,7 @@ function kind(r, sun) {
 // ---------------------------------------------------------------- how they look
 const COMMON = 'uniform mat4 uTurn; uniform float uOn, uTime, uSeed, uShow; uniform vec2 uTan, uRes; varying float vT, vH; vec3 flat4(vec4 p){ vec4 q = uTurn * p; float k = ' + FAR4.toFixed(2) + ' / (' + FAR4.toFixed(2) + ' - q.w); vT = clamp(q.w * 1.6 + 0.5, 0.0, 1.0); vec3 o = q.xyz * k; vH = o.y; float slip = 1.0 - uOn; o.x += sin(floor(o.y * 21.0) * 12.9 + floor(uTime * 11.0) * 4.1 + uSeed) * slip * slip * 0.35; return o; }';
 const LINE_V = `attribute vec4 aA, aB, aE; ${COMMON} varying float vS, vG, vD; void main(){ vec3 a = (modelMatrix * vec4(flat4(aA), 1.0)).xyz; float ta = vT, ha = vH; vec3 b = (modelMatrix * vec4(flat4(aB), 1.0)).xyz; vT = mix(ta, vT, aE.x); vH = mix(ha, vH, aE.x);
-  vec3 p = mix(a, b, aE.x), d = b - a; float l = length(d), D = length(p); d = l > 1e-5 ? d / l : vec3(0.0, 1.0, 0.0); vec3 S = cross(d, p / max(D, 1e-3)); S /= max(length(S), 1e-3); float px = D * uTan.y / uRes.y, w = max(aE.z, px * 0.95); p += S * aE.y * w * 1.9 + d * (aE.x * 2.0 - 1.0) * w * 0.5; vS = aE.y; vG = aE.w * clamp(aE.z / w * 1.5, 0.4, 1.0); vD = D; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`;
+  vec3 p = mix(a, b, aE.x), d = b - a; float l = length(d), D = length(p); d = l > 1e-5 ? d / l : vec3(0.0, 1.0, 0.0); vec3 S = cross(d, p / max(D, 1e-3)); S /= max(length(S), 1e-3); float px = D * uTan.y / uRes.y, w = max(aE.z, px * 0.95); p += S * aE.y * w * 1.9 + d * (aE.x * 2.0 - 1.0) * w * 0.5; vS = aE.y; vG = aE.w * clamp(aE.z / w * 1.5, 0.4, 1.0); vD = D; ${SHOW} }`;
 const SEEN = `${NOISE_GLSL} uniform vec3 uC1, uC2, uInk; uniform float uGain, uSigma; uniform vec4 uMist; float through(vec2 f, float h){ float n = hash12(floor(f * 0.5) + floor(uTime * 9.0) * 0.37); return smoothstep(n * 0.85, n * 0.85 + 0.15, uOn * 1.02) * (0.82 + 0.18 * sin(h * 46.0 - uTime * 3.1)); }`;
 const LINE_F = `precision highp float; uniform float uOn, uTime, uShow; varying float vT, vH, vS, vG, vD; ${SEEN} void main(){ float a = (exp(-vS * vS * 7.0) + 0.16 * (1.0 - vS * vS)) * vG * through(gl_FragCoord.xy, vH) * uShow * exp(-vD * (uSigma + uMist.x * 0.2) * 0.6); if (a < 0.004) discard; gl_FragColor = vec4(mix(uC1, uC2, vT) * a * uGain, min(0.75, a * 0.4)); }`;
 const FACE_V = `attribute vec4 aA; ${COMMON} varying vec3 vP; void main(){ vP = (modelMatrix * vec4(flat4(aA), 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`;
@@ -134,7 +135,7 @@ export class Elsewhere {
   all(p, r) { for (const s of this.cells.near(norm(p), Math.min(r, SENSE), this.found)) this._site(s); const out = []; for (const o of this.sites.values()) if (!o.gone) { const d = Math.hypot(o.pos[0] - p[0], o.pos[1] - p[1], o.pos[2] - p[2]); if (d < r) { o.dist = d; out.push(o); } } return out.sort((a, b) => a.dist - b.dist); }
   ring(p, reach = 1) {
     const far = SENSE * reach, out = [], d0 = norm(p); for (const s of this.cells.near(d0, far, this.found)) this._site(s);
-    for (const o of this.sites.values()) { if (o.gone || o.done || o.rise) continue; const d = Math.hypot(o.pos[0] - p[0], o.pos[1] - p[1], o.pos[2] - p[2]); if (d > far) continue; o.dist = d; if (!o.kept) { o.left = Math.max(o.left, 15 + 16 * (this.self ? nearness(this.self, o.spec) : 0.5) + d / 9); if (o.on < 0.05) o.lag = d / 60; } out.push({ site: o, pos: o.pos, d, kept: o.kept, name: o.kept ? o.name : o.type === 'cache' ? 'something buried' : 'something from elsewhere' }); } return out.sort((a, b) => a.d - b.d);
+    for (const o of this.sites.values()) { if (o.gone || o.done || o.rise) continue; const d = Math.hypot(o.pos[0] - p[0], o.pos[1] - p[1], o.pos[2] - p[2]); if (d > far) continue; o.dist = d; if (!o.kept) { o.left = Math.max(o.left, 15 + 16 * (this.self ? nearness(this.self, o.spec) : 0.5) + d / 9); if (o.on < 0.05) o.lag = d / 60; } out.push({ site: o, pos: o.pos, d, kept: o.kept, name: o.kept ? o.name : o.type === 'cache' ? 'something in the ground' : 'something strange' }); } return out.sort((a, b) => a.d - b.d);
   }
   near(p, reach) { const out = this._n || (this._n = []); out.length = 0; for (const o of this.sites.values()) if (!o.gone && !o.kept && !o.done && !o.rise && o.on > 0.35) { const d = Math.hypot(o.pos[0] - p[0], o.pos[1] - p[1], o.pos[2] - p[2]); if (d < reach + Math.min(5, o.size * 0.45)) out.push(o); } return out; }
   hold(o) { o.left = Math.max(o.left, 3); }                       // it does not leave while you are at it
