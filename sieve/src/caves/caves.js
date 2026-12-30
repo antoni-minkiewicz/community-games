@@ -7,8 +7,8 @@
 //   day         1 outside .. 0: how much daylight there is where one stands. The rest asks for it: light(), exposure, wind, rain, sound
 //   calm(W)     the weather as it is felt here     lights: for the shared lamps     bump(): has the head met the ceiling?
 //   scan(p, m) -> [site]    the mouths within m meters of p, nearest first: they go on the map, and stand on the screen for a while: signs(list)     known(p, m) those one knows of, for the compass
-//   feel(p) -> { on, lift, push [x, y, z], slip, grip, sea, harm }     what the place does to whoever is at p: one object, used again. on: does it do anything (never in the caves as they were). lift m/s up; push m/s; slip 0..1; grip radians one can climb;
-//               sea: how far from the middle of the world the water stands there, null where there is none, undefined where the sea outside counts; harm: how much of a full suit shield is gone in a second (climate.js)
+//   feel(p) -> { on, lift, push [x, y, z], slip, grip, sea, harm, slow }     what the place does to whoever is at p: one object, used again. on: does it do anything (never in the caves as they were). lift m/s up; push m/s; slip 0..1; grip radians one can climb;
+//               sea: how far from the middle of the world the water stands there, null where there is none, undefined where the sea outside counts; harm: how much of a full suit shield is gone in a second (climate.js); slow: how much of one's pace what one wades in takes away, 0..1
 //   shelter(p)  0 outside, from 2 m in more and more, 1 from 10 m in: how much of heat, cold, rain and wind is kept off
 //   any         is there one within a walk of here, or has there been?
 //   The floor in there comes through terra.ground(), so whoever asks for the ground gets it: feet, dust, falling pieces. Walls: push() free() room() for controller.js
@@ -23,7 +23,7 @@ import { setFrame, stoneMat } from '../ruins/parts.js';
 import { cavesNear, frameOf, realOf, told } from './plan.js';
 import { breath, snowy } from './mouth.js';
 import { Hollow, EDGE } from './hollow.js';
-import { Beings, crowd } from './beings.js';
+import { Beings, crowd, mirrored } from './beings.js';
 import { cavernOf, findsOf } from './species.js';
 import { caveOf, partsOf, FAMILIES } from './families.js';
 import { within, porch } from './zones.js';
@@ -36,7 +36,7 @@ import { lashesMesh } from './lashes.js';
 import { IN, MINE, WAKE, LAMP, relight, wallMat, starMat, pointsMesh } from './look.js';
 
 const NEAR = 460, FAR = 640, NEAR_J = 340, FAR_J = 450, MOST = 4, SEEN = 175, KINDS = ['caps', 'reeds', 'glass', 'ore', 'eggs', 'bloom', 'amber', 'heart'], TALL = { caps: 0.55, reeds: 1.2, glass: 1.5, ore: 1.5, eggs: 0.35, bloom: 0.8, amber: 0.6, heart: 1.8 }, WIDE = { caps: 0.16, reeds: 0.1, glass: 0.42, ore: 0.5, eggs: 0.42, bloom: 0.2, amber: 0.35, heart: 0.7 }, far2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-const NONE = [], SHUT = { was: 0 }, bodyOf = (f, spec) => { const b = new Mesher(); f(b, new Rng(spec.seed, 'shape'), spec); return b.build({ crease: spec.crease ?? 30 }); };
+const NONE = [], SHUT = { was: 0 }, bodyOf = (f, spec) => { const b = new Mesher(); f(b, new Rng(spec.seed, 'shape'), spec); return mirrored(b.build({ crease: spec.crease ?? 30 })); };
 let W = null, job = 0; const open = new Map();
 function ask(world, site, done) {                              // one worker for all of them; without one (tests) it is made here
   if (W === null) try { W = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); W.onmessage = (e) => { const f = open.get(e.data.job); open.delete(e.data.job); if (e.data.err) console.error('cave:', e.data.err); f?.(e.data.list || e.data.cave); }; W.onerror = (e) => { console.error('cave worker:', e.message); for (const f of open.values()) f(null); open.clear(); }; } catch { W = false; }
@@ -48,7 +48,7 @@ const hazeOf = (p, [a, b] = p.family ? FAMILIES[p.family].light.haze : [0.024, 0
 export class Caves {
   constructor({ stage, terra, world, bus, planet, game, herd = null }) {
     this.stage = stage; this.terra = terra; this.world = world; this.bus = bus; this.planet = planet; this.g = game; this.live = new Map(); this.L = []; this.t = 0; this.here = null; this.inside = false; this.deep = false; this.day = 1; this.eyeDay = 1; this.lights = []; this.alive = true; this.busy = false; this.any = false; this.shows = []; this.kn = []; this.kt = -9; this.asked = null; this.void = new Set(); this.held = null; this.life = cavernOf(world); this.at = [0, 0, 0]; this.said = false; this.gone = planet?.taken?.size || 0; this.drip = 2; this.k = 0; this.hidden = [];
-    this._quiet = bus?.on?.('step', (e) => this._print(e)); this.F = { on: false, lift: 0, push: [0, 0, 0], slip: 0, grip: 0, sea: undefined, harm: 0 };
+    this._quiet = bus?.on?.('step', (e) => this._print(e)); this.F = { on: false, lift: 0, push: [0, 0, 0], slip: 0, grip: 0, sea: undefined, harm: 0, slow: 0 };
     // the ground, for everybody who asks: in a cave it is the floor of the cave
     const ground = terra.ground, height = terra.height, me = this, G = { alt: 0, normal: [0, 1, 0], cave: true }, O = { alt: 0, normal: [0, 1, 0] }; this._undo = () => { terra.ground = ground; terra.height = height; };
     terra.ground = function (p, eps) {
@@ -97,7 +97,7 @@ export class Caves {
     if (cave.lashes?.length) c.late.push(() => { const L = cave.lashes, F = H.F, p = [0, 0, 0]; for (let i = 0; i < L.length; i += 8) { F.out(L[i], L[i + 1], L[i + 2], p); const [x, y, z] = [L[i + 4], L[i + 5], L[i + 6]]; for (let k = 0; k < 3; k++) { L[i + k] = p[k] - H.mid[k]; L[i + 4 + k] = F.X[k] * x + F.U[k] * y + F.Z[k] * z; } } this._add(c, lashesMesh(L, this.world, h), H.mid); });
     if (cave.centre) c.late.push(() => { const o = cave.centre, at = H.F.out(...o.at), l = len(at), m = (kin ? kin.fx : centreFx)?.(o, at.map((v) => v / l), H.F, hazeOf(cave.plan)); if (m) this._add(c, m, at); });
     c.life = kin ? findsOf(this.world, row) : this.life; for (const key of kin ? Object.keys(c.life.finds) : KINDS) c.late.push(() => this._sow(c, key));
-    if (kin) { if (cave.plan.beam) c.late.push(() => { c.beam = new Beam(H, cave.plan.beam); this._add(c, c.beam.mesh, c.beam.at); }); if (kin.live) c.late.push(() => { c.alive = kin.live({ cave, hollow: H, row, hues: h, world: this.world, stage: st, IN, add: (m, at, fx) => { if (fx) { m.layers.set(LAYER.FX); m.renderOrder = 5; } setFrame(m, { x: H.F.X, y: H.F.U, z: H.F.Z }); return this._add(c, m, H.F.out(...at)); } }); }); }
+    if (kin) { if (cave.plan.beam) c.late.push(() => { c.beam = new Beam(H, cave.plan.beam); this._add(c, c.beam.mesh, c.beam.at); }); if (kin.live) c.late.push(() => { c.alive = kin.live({ cave, hollow: H, row, hues: h, world: this.world, stage: st, IN, bus: this.bus, sound: (name, o) => { const R = this.g?.sound?.R; R?.shot?.(name, { dest: R.here, room: 0.5, hall: 0.3, ...o }, 6); }, add: (m, at, fx) => { if (fx) { m.layers.set(LAYER.FX); m.renderOrder = 5; } setFrame(m, { x: H.F.X, y: H.F.U, z: H.F.Z }); return this._add(c, m, H.F.out(...at)); } }); }); }
     else c.late.push(() => { c.beings = new Beings({ stage: st, cave, hollow: H, life: c.life.life }); const k = c.part; c.part = -1; this._part(c, k || 0); });
     { const o = cave.stand, s = o.geo, g = s.attributes ? s : new THREE.BufferGeometry(); if (!s.attributes) { for (const k in s.attrs) g.setAttribute(k, new THREE.BufferAttribute(...s.attrs[k])); g.setIndex(new THREE.BufferAttribute(s.index, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...s.c), s.r); } const m = c.stand = new THREE.Mesh(g, stoneMat(this.world, { grain: 0.9, moss: 0.25 })), at = H.F.out(0, 0, 0); m.material.uniforms.uDissolve.value = 0; setFrame(m, { x: H.F.X, y: H.F.U, z: H.F.Z }); this._add(c, cast(m), at); m.userData.off = 0; const b = c.breath = breath(H, o, h, cave.plan.lip, snowy(this.world), kin ? row.mouth : {}); if (b) { this._add(c, b, H.mouth); b.userData.off = 0; } }
     c.sp = []; c.shown = true; c.fade = this.held ? 1 : 0; this.planet?.clear?.(H.mouth, EDGE - 0.5); this.planet?.clear?.(H.F.out(0, 0, -11), 6); /* and a way open before it */ if (this.held) while (c.late.length) c.late.shift()();
@@ -197,7 +197,7 @@ export class Caves {
   // ---- what a family does besides (families.js)
   _kin(dt, t, c, EH, E, who) {
     if (c !== this._was) { if (this._was?.prints) { this._was.prints.dispose(); this._was.prints = null; } this._was = c; this.black = 0; } if (!c || c.row.key === 'living') return; c.shine = null; this.up = who.up; this.face = who.facing || who.look;
-    if (!c.beam) BEAM.uBeamCol.value.set(0, 0, 0); else { const l = c.beam.update(dt, E); if (this.depth > 9) c.shine = l; } if (c.alive?.update) { const b = this._w || (this._w = { at: [0, 0, 0], view: [0, 0], lamp: 0, speed: 0 }); c.H.F.in(who.pos, b.at); b.lamp = who.lamp || 0; b.speed = who.speed || 0; c.alive.update(dt, t, b); }
+    if (!c.beam) BEAM.uBeamCol.value.set(0, 0, 0); else { const l = c.beam.update(dt, E); if (this.depth > 9) c.shine = l; } if (c.alive?.update) { const b = this._w || (this._w = { at: [0, 0, 0], view: [0, 0], lamp: 0, speed: 0 }); c.H.F.in(who.pos, b.at); b.lamp = who.lamp || 0; b.speed = who.speed || 0; const l = c.alive.update(dt, t, b); if (l) c.shine ||= l; }
     if (c.row.below && EH && (this.deep || this.depth > 18)) A.uSea.value.x = 0;      // else the picture would think it is under the sea
   }
   _heard(dt, row) {
@@ -210,8 +210,8 @@ export class Caves {
   }
   _liquid(plan, a) { for (const o of plan.liquids || NONE) if (Math.hypot(a[0] - o.x, a[2] - o.z) < o.r && a[1] < o.y + 6 && a[1] > o.y - (o.deep || 3) - 3) return o; return null; }
   feel(p) {
-    const f = this.F; f.on = false; f.lift = f.slip = f.grip = f.harm = 0; f.push[0] = f.push[1] = f.push[2] = 0; f.sea = undefined; const H = this.held ? null : this.of(p); if (!H || H.row.key === 'living') return f; const P = H.c.plan, a = H.F.in(p, this._fa || (this._fa = [0, 0, 0])), row = H.row, F = H.F; f.on = true; if (row.below) f.sea = null;
-    const o = this._liquid(P, a); if (o) f.sea = F.L + o.y; const k = 1 - porch(P, a[0], a[1], a[2]); if (k <= 0) return f; const wet = o && a[1] < o.y - 0.1; if (!wet) f.slip = row.moves.slip * k; else if (o.harm) f.harm = o.harm * k; let slide = 0;
+    const f = this.F; f.on = false; f.lift = f.slip = f.grip = f.harm = f.slow = 0; f.push[0] = f.push[1] = f.push[2] = 0; f.sea = undefined; const H = this.held ? null : this.of(p); if (!H || H.row.key === 'living') return f; const P = H.c.plan, a = H.F.in(p, this._fa || (this._fa = [0, 0, 0])), row = H.row, F = H.F; f.on = true; if (row.below) f.sea = null;
+    const o = this._liquid(P, a); if (o) f.sea = F.L + o.y; const k = 1 - porch(P, a[0], a[1], a[2]); if (k <= 0) return f; const wet = o && a[1] < o.y - 0.1; if (!wet) f.slip = row.moves.slip * k; else { if (o.harm) f.harm = o.harm * k; if (o.slow) f.slow = o.slow * k; } let slide = 0;
     for (const z of P.zones) { const w = within(z, a[0], a[1], a[2]) * k; if (w <= 0) continue; if (z.slip) f.slip = Math.max(f.slip, z.slip * w); if (z.lift) f.lift = Math.max(f.lift, z.lift * w); if (z.grip) f.grip = Math.max(f.grip, z.grip * w); if (z.harm) f.harm = Math.max(f.harm, z.harm * w); if (z.slide && !wet) slide = Math.max(slide, z.slide * w); if (z.push) for (let i = 0; i < 3; i++) f.push[i] += (F.X[i] * z.push[0] + F.U[i] * z.push[1] + F.Z[i] * z.push[2]) * w; }
     if (slide > 0) { const n = H.ground(p, this._fg || (this._fg = { alt: 0, normal: [0, 1, 0] })).normal, l = len(p), c = (n[0] * p[0] + n[1] * p[1] + n[2] * p[2]) / l, s = Math.sqrt(Math.max(0, 1 - c * c)); if (s > 0.12) { const v = slide * (s - 0.12) / s; for (let i = 0; i < 3; i++) f.push[i] += (n[i] - p[i] / l * c) * v; } } return f;
   }
