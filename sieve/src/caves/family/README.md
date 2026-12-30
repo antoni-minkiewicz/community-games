@@ -10,7 +10,7 @@ Chance comes from the `r` you are given, never from `Math.random()`. Today's cav
 
 | Word | Holds |
 |---|---|
-| `light` | `ambient` rgb; `sky` share of the sky's light that gets in, 0..1; `haze [small, wide]` per meter; `fog` rgb; `exposure`; `beam` true: daylight through one crack |
+| `light` | `ambient` rgb; `sky` share of the sky's light that gets in, 0..1; `haze [small, wide]` per meter; `fog` rgb; `exposure`; `beam` true: daylight through one crack; `fall` true: the glows are daylight, multiplied by `FALL` (look.js), which the family's `live` sets each frame from the sun |
 | `shape` | `large`, `small`: `{ name: { w how often, deep m at most, reach m } }`; `back [large, small]` when the hill has no room; `below` may go under the sea; `lobes`, `pillars` as in today's caves |
 | `moves` | `slip` 0..1 everywhere on foot; `steps { always, shade }` or `{ after: 'oil', count, shade }`: prints that stay |
 | `floor` | `bump` 0 even .. 1 as today |
@@ -21,6 +21,7 @@ Chance comes from the `r` you are given, never from `Math.random()`. Today's cav
 | `lives` | `wild` false: nobody; `elements`: which are preferred |
 | `end` | `kind`, a name for the centre |
 | `mouth` | `breath`, `lights`, `lamp` |
+| `skin` | cells a side of one piece of the rock's skin, else 16 as before: larger is fewer draw calls |
 
 `finds(world, make, r) -> [make(key, { name, role, props: { hard light springy live clear }, size, band, loot, colors: { a b bark glow }, like | nothing })]`: 4 to 6. `like` borrows a body of today (`caps reeds glass ore eggs bloom amber heart`); else `things[key]` in decor.js makes it. `tall`, `wide`, `grain`, `crease` if they matter. The order gives the ids: only ever add at the end.
 `hues(world, plan, r, o) -> { wall wall2 floor glow glow2 haze }`, any of them, or null. `o` is what the brightness gave.
@@ -43,7 +44,7 @@ Chance comes from the `r` you are given, never from `Math.random()`. Today's cav
 ## decor.js
 `decor(k)`: put things there. At least the finds: `for (const key of k.keys) k.sow(key, n, place, { d, flat, own, size })`. `k.hall`, `k.end`, `k.rooms`, `k.ways`, `k.plan`, `k.hues`, `k.row` and `k.world` are there too. Never forget the way out: one line of your own kind that leads to the day (`k.W` is meters to it).
 `things { key(b, r, spec) }`: bodies of finds, about as tall as `spec.size`, on y = 0.
-`live({ cave, hollow, row, hues, world, IN, add }) -> { update(dt, t, who), dispose() }` or null: what moves, on the page and not in the worker. `add(mesh, [x, y, z], fx)`; who: `{ at, lamp, speed }`. No allocation in `update`.
+`live({ cave, hollow, row, hues, world, IN, add }) -> { update(dt, t, who), dispose() }` or null: what moves, on the page and not in the worker. `add(mesh, [x, y, z], fx)`; who: `{ at, lamp, speed }`. No allocation in `update`. `sound(name, o)` comes with the rest.
 
 ## centre.js
 `raise(b, r, { H, R, k, hues, plan, stone, face }) -> { solids: [[x, z, r, y1]], lights: [[x, y, z, strength, radius, color]], keep }` or null: built into the mesher `b` at 0 0 0. `H` to the ceiling. `keep` goes on to `fx`.

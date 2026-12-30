@@ -9,7 +9,7 @@ import * as ice from './family/ice/index.js';
 
 export const LIVING = Object.freeze({ key: 'living', name: 'Living Halls', since: 0, below: false });
 const NEUTRAL = {
-  light: { ambient: [0.030, 0.034, 0.043], sky: 0, haze: [0.024, 0.0095], fog: [0.010, 0.012, 0.017], exposure: 2.25, beam: false },
+  light: { ambient: [0.030, 0.034, 0.043], sky: 0, haze: [0.024, 0.0095], fog: [0.010, 0.012, 0.017], exposure: 2.25, beam: false, fall: false },
   shape: { large: {}, small: {}, back: null, below: false, lobes: false, pillars: false },
   moves: { slip: 0, steps: null },
   floor: { bump: 1 },
