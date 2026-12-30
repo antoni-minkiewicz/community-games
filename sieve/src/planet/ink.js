@@ -16,7 +16,8 @@ export class Ink {
     this.leaf = [p.f0, p.f1].map((f, i) => { let l = clamp(light(f), 0.42, 0.58) - i * 0.02, q = tone(f, l, 1.35, 0.05); for (let n = 0; n < 8 && apart(q, this.low) < 0.15; n++) q = tone(f, (l -= 0.018), 1.45, 0.06); return q; }); this.sand = tone(p.sand, clamp(at + 0.2, 0.72, 0.88), 0.9);
     // the sea: always darker than the land, and with a colour. Where it would have the land's own hue it goes toward blue
     let w = p.water; if (land && apart(tone(w, at, 1.2, 0.045), this.low) < 0.07) { const [l, a, b] = toLab(w); w = fromLab([l, a * 0.3 - 0.02, b * 0.3 - 0.055]); } this.pale = k === 'silent' || k === 'one'; this.deep = this.pale ? tone(p.water, 0.52, 1.6) : tone(w, clamp(light(p.water) - 0.12, 0.17, 0.27), 1.4, 0.05, 0.09); this.shelf = this.pale ? tone(p.water, 0.62) : tone(w, clamp(at - 0.24, 0.36, 0.45), 1.5, 0.065, 0.11);
-    this.snow = tone(p.snow, 0.93, 1.2, 0, 0.05); this.sheet = tone(w, 0.6, 1.3, 0.05); this.sea = world.land.sea; this.line = world.land.snow; this.skin = !!world.land.skin?.kind; this.top = 260;
+    this.snow = tone(p.snow, 0.93, 1.2, 0, 0.05); this.sheet = world.land.mirror < 0.5 ? tone(p.water, 0.16) : tone(w, 0.6, 1.3, 0.05);      // a pool of oil is black
+    this.sea = world.land.sea; this.line = world.land.snow; this.skin = !!world.land.skin?.kind; this.top = 260;
   }
   _put(q, t) { if (t <= 0) return; this.r += (q[0] - this.r) * t; this.g += (q[1] - this.g) * t; this.b += (q[2] - this.b) * t; }
   // the colours of a region, moved to where the map's own land lies. Kept for each of them; on a border, where they are mixed anew, worked out each time

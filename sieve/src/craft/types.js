@@ -18,13 +18,14 @@ export const TYPES = [
   { id: 'crystal', name: 'Crystal', says: 'Clear, often electric', where: 'cut crystals', ink: [128, 218, 244] },
   { id: 'sea', name: 'Sea', says: 'Springy. Good for potions', where: 'fish, or dive for water plants', ink: [104, 160, 246] },
   { id: 'beast', name: 'Creature parts', says: 'For weapons, armour and levels', where: 'fight creatures', ink: [236, 116, 100] },
+  { id: 'fuel', name: 'Fuel', says: 'Burns. Nothing takes it yet', where: 'on worlds that have some', ink: [196, 128, 40] },
   { id: 'other', name: 'Other', says: 'Fits only where anything fits', where: '', ink: [170, 160, 200] },
 ];
 export const TYPE = Object.fromEntries(TYPES.map((t) => [t.id, t]));
-const OF = { wood: 'wood', heart: 'wood', fibre: 'fibre', flower: 'plant', fungus: 'plant', stone: 'stone', metal: 'metal', crystal: 'crystal', kelp: 'sea', fish: 'sea' };
+const OF = { wood: 'wood', heart: 'wood', fibre: 'fibre', flower: 'plant', fungus: 'plant', stone: 'stone', metal: 'metal', crystal: 'crystal', kelp: 'sea', fish: 'sea', residue: 'fuel' };
 const LEFT = { 'old foil': 'fibre', 'glass wool': 'fibre', 'old lens': 'crystal', 'storm glass': 'crystal' }, PARTS = /^(fine|beast) (plate|sinew|splinter|membrane|dark tissue)$/;
 export function typeOf(it) { if (it.kind !== 'scrap') return OF[it.kind] || 'other'; return it.beast || PARTS.test(it.name || '') ? 'beast' : LEFT[it.name] || 'metal'; }          // what others left goes with what it is like
-export const takes = (slot, it) => !!it && it.kind !== 'water' && it.kind !== 'brew' && (slot.takes === 'any' || slot.takes.includes(typeOf(it)));
+export const takes = (slot, it) => !!it && it.kind !== 'water' && it.kind !== 'brew' && (slot.takes === 'any' ? typeOf(it) !== 'fuel' : slot.takes.includes(typeOf(it)));
 const either = (L) => (L.length < 2 ? L.join('') : `${L.slice(0, -1).join(', ')} or ${L[L.length - 1]}`);
 export const typeWords = (slot) => (slot.takes === 'any' ? 'anything' : either(slot.takes.map((t) => TYPE[t].name.toLowerCase())));
 export const fromWhere = (slot) => (slot.takes === 'any' ? 'anything you can gather' : either(slot.takes.map((t) => TYPE[t].where)));

@@ -177,7 +177,7 @@ vec3 sea(vec3 d, float tw, vec3 under, float tFloor, bool sky){
   vec3 e = normalize(cross(up, vec3(0.31, 0.2, 0.93))), f = cross(up, e); vec2 w = (w1 * a * 0.34 + w2 * b * 0.22) * uSea.z;
   vec3 n = normalize(up + e * w.x + f * w.y);
   float deep = sky ? 400.0 : max(0.0, tFloor - tw), vz = max(0.03, -dot(d, up)), z = deep * vz;
-  float fr = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(n, -d)), 5.0); fr = mix(fr, 0.03 + 0.97 * pow(1.0 - vz, 5.0), 0.35) * 0.92; fr = max(fr, uMirror * (1.0 - 0.45 * vz));
+  float fr = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(n, -d)), 5.0); fr = mix(fr, 0.03 + 0.97 * pow(1.0 - vz, 5.0), 0.35) * 0.92; fr = max(fr, uMirror * (1.0 - 0.45 * vz)); if (uMirror > 0.0) fr *= min(1.0, 0.25 + 1.25 * uMirror);      // a sheet that mirrors little is a dark one: oil
   vec3 k = mix(vec3(0.55, 0.2, 0.16), vec3(0.10, 0.045, 0.04), uSea.w); vec3 abs3 = exp(-k * deep);
   float sun = shadowFar4(p, 10.0) * shadowCloud(p);
   vec3 body = uWater * (uSkyCol * 1.3 + uHorCol + uSunCol * 0.25 * sun * max(0.0, dot(up, uSunDir)));

@@ -38,6 +38,9 @@ In `land.own` two more may stand: `hides: ['plated', ...]` the only hides beasts
 ## own.js
 Called in `sample()` after the great shape, before great places, fine relief and beaches. `x y z` are meters from the middle of the world (`x / T.R` is the direction).
 It gets the height so far and gives the new one. May set, for this point only (all three are 0 before): `T.flat` 0..1 takes away the fine unevenness, `T.sand` 0..1 is loose ground, `T.mark` 0..1 is yours.
+With regions: `biomeAt` also gives `host` and `wide`, the region a pocket lies in and the meters to its border. Build a landform on these two, `gap` leaps where a pocket lies near.
+`land.sheet` is a level sheet of water one wades through; `land.mirror` (0.6) under 0.5 makes it dark as oil, `land.wave` (0.05) is how much moves on it. A spec with `fuel: 'residue'` is named by the scanner and not taken; `beds: false` on a large relic keeps the rock's beds off it.
+
 `T.mark` goes three ways: to the skin as `mark`, to the scatter rule `own`, and to the globe and the map as the share of `pal.g2`.
 If `T.mine.show` is set, the globe and the map draw that instead of `T.mark`. If `T.mine` has `lone(dir, m, seed, kind) -> direction or null`, veins and strange trees stand only where it says (`ruins/finds.js`).
 At hand: `T.N T.M` noise (`n(x,y,z)` -1..1, `fbm(x,y,z,len,oct,cut)`, `ridge`, `cell(x,y,z,T.c)`), `T.R`, `T.land`, `T.world`, `T.sea`, `T.o.mount` how much range is here, `T.gx gy gz` the grain axis, `T.mine` what `ready(T)` gave.

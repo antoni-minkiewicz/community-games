@@ -5,6 +5,7 @@
 //     edge   0 in the middle .. 1 on the border             gap    meters to the nearest border, 160 at most
 //     here   bio or bio2: whose plants stand here. In the strip the two mix in clumps of 20 to 40 m, half and half on the border
 //     kind   0 region, 1 pocket, 2 odd place                place  a number of this region's cell, pocket or odd place, to draw from
+//     host   the region a pocket or odd place lies in, else bio      wide   meters to the border of the host, whatever pockets lie in it. A landform builds on these two: `gap` leaps where a pocket lies near the side of a block
 //   So a colour is mix(of bio, of bio2, edge / 2), the same from both sides.
 // How: points about 4.5 km apart are strewn over the sphere. Each asks the climate once and picks a biome, and all land nearest to it is its region, with
 // bent outlines. Everything hangs on the world alone, so every worker finds the same, in any order of asking. Heights are asked through a view of the
@@ -140,7 +141,7 @@ class Bios {
     let bu = ((flat(u) + 1) * 0.5 * m) | 0, bv = ((flat(v) + 1) * 0.5 * m) | 0; if (bu >= m) bu = m - 1; if (bv >= m) bv = m - 1; const id = (face * m + bv) * m + bu, B = this.blocks[id] || this._block(id), near = B.near, L = near.length;
     let i = 0, P = Infinity; for (let a = 0; a < L; a++) { const j = near[a] * 4, dx = X[j] - qx, dy = X[j + 1] - qy, dz = X[j + 2] - qz, d = dx * dx + dy * dy + dz * dz - X[j + 3]; D[a] = d; if (d < P) { P = d; i = a; } }
     let bio = of[near[i]], two = -1, gap = FAR, edge = 0, kind = 0, place = near[i];
-    if (!B.one) {
+    out.host = bio; out.wide = gap; if (!B.one) {
       // Close to another biome? Then its outline is drawn finely: each biome pushes a little, by a noise of its own, so that three of them meet in one point
       let close = 0; for (let a = 0; a < L; a++) { const b = of[near[a]]; if (b === bio || close >> b & 1) continue; const d = D[a] - P; if (d > 1.1e7) continue; if (d < 2 * SLOPE * FAR * this._apart(near[i], near[a]) + WOB * REST * 2) close |= 1 << b; }
       if (close) {
@@ -149,7 +150,7 @@ class Bios {
         // the true distance to the line halfway between two centres; of all cells of this biome the one that lies deepest in it, for they have melted together
         let most = -Infinity; for (let s = 0; s < L; s++) { if (of[near[s]] !== bio || D[s] - P > 1.1e7) continue; let g = FAR, e = 0, w = -1; for (let a = 0; a < L; a++) { const b = of[near[a]]; if (b === bio) continue; const d = D[a] - D[s]; if (d > 1.1e7) continue; const c = d / (2 * SLOPE * this._apart(near[s], near[a])); if (c < g) g = c; const k = 1 - c / half[bio * K + b]; if (k > e) { e = k; w = b; } } if (g > most) { most = g; gap = g; edge = e; two = w; } }
       }
-      const Q = B.spots; for (let a = 0; a < Q.length; a++) {
+      out.host = bio; out.wide = gap; const Q = B.spots; for (let a = 0; a < Q.length; a++) {
         const s = Q[a], dx = qx - s.x, dy = qy - s.y, dz = qz - s.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > s.reach + FAR) continue; let far = s.r - d; const b = s.bio;
         if (d > 1) { const e = s.e, f = s.f, co = (dx * e[0] + dy * e[1] + dz * e[2]) / d, si = (dx * f[0] + dy * f[1] + dz * f[2]) / d, c2 = co * co - si * si, s2 = 2 * co * si, w = s.a; far += s.r * (w[0] * c2 + w[1] * s2 + w[2] * (c2 * co - s2 * si) + w[3] * (s2 * co + c2 * si)); }
         if (far < 80 && far > -80) far += 11 * (1 - Math.abs(far) / 80) * this.N.n(x / 70, y / 70, z / 70 + 9.7);
@@ -158,7 +159,7 @@ class Bios {
         else { const g = -far, e = 1 - g / half[bio * K + b]; if (g < gap) gap = g; if (e > edge) { edge = e; two = b; } }
       }
     }
-    const I = this.ids; out.bio = out.here = I[bio]; out.bio2 = null; out.edge = 0; out.gap = gap; out.kind = kind; out.place = place;
+    const I = this.ids; out.host = I[out.host]; out.bio = out.here = I[bio]; out.bio2 = null; out.edge = 0; out.gap = gap; out.kind = kind; out.place = place;
     if (edge > 0) { if (edge > 1) edge = 1; out.edge = edge; out.bio2 = I[two]; const c = 0.5 + 0.95 * this.N.n(x / 62 + 3.1, y / 62, z / 62); if ((bio < two ? c : 1 - c) < edge * 0.5) out.here = I[two]; }
     return out;
   }
@@ -168,5 +169,5 @@ class Bios {
 export function biosOf(T) { const w = T.world; if (!biomesOf(w).length) return { none: true, id: null }; let B = MADE.get(w); if (!B) MADE.set(w, B = new Bios(T)); return B; }
 export function biomeAt(T, x, y, z, out) {
   const B = T.bios || (T.bios = biosOf(T)); if (!B.none) return B.at(x, y, z, out);
-  out.bio = out.here = B.id; out.bio2 = null; out.edge = 0; out.gap = FAR; out.kind = 0; out.place = 0; return out;
+  out.bio = out.here = B.id; out.bio2 = null; out.edge = 0; out.gap = out.wide = FAR; out.host = B.id; out.kind = 0; out.place = 0; return out;
 }
