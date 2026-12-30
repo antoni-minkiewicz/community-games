@@ -5,7 +5,7 @@ Each spec has its own steps. This is how they fit together. Every stage can be r
 | Stage | What the player gets | From the specs |
 |---|---|---|
 | **A. The map** | Target that stays locked. A card asks before every flight. A logbook with names, notes, pins and home. One zoom from the stars to a turning globe | Navigation 1 to 6 |
-| **B. New planets** | Tally, Blackwell, Stillwood and Underglass with their caves. The first storms. Green planets become rare, and get real biomes | Planet types 1 to 6, biomes 1 to 6, caves 1 to 6, navigation 7 |
+| **B. New planets** | Tally, Blackwell, Stillwood and Underglass with their caves. The first storms. Green planets become rare, larger, and get real biomes. New journeys begin on a new first planet | Planet types 1 to 6, biomes 1 to 6, caves 1 to 6, navigation 7 |
 | **C. Fuel and jumps** | Fuel, rescue, the wait, early jumps, damage, repair. Pump and depot | Ships 1 to 4 and 8 |
 | **D. Discovery** | Paid scans, scanner levels, discovery moments, regions, figures, rumours, planned routes | Navigation 8 to 11 |
 | **E. The small ship** | The Spore for new players, the cradle, today's ship as the first reward | Ships 5 to 7 |
@@ -24,6 +24,9 @@ Each spec has its own steps. This is how they fit together. Every stage can be r
 - Record today's caves, so that old ones provably never change.
 - Put the sun into the save's planet key. Two planets can share a number, and their saved data can already mix today.
 
+- Choose the new first landing by hand. It is the first thing every new player sees.
+- Fix the planet size for good. It can never change for a planet somebody has landed on.
+
 ## The largest risks
 1. **The wait feels like a locked door.** Test with real players in stage C, with today's ship and its 2 hours first.
 2. **Under the Ice** needs cave halls below sea level, which caves cannot do today. If it is late, Underglass waits; the rest of stage B goes out.
@@ -38,6 +41,5 @@ Each spec has its own steps. This is how they fit together. Every stage can be r
 | Is 4 hours right for the first ship? | Start there, shorten it first if players leave |
 | Is repairing an early jump too cheap at about 12 metal? | Start there, raise the loss if nobody waits |
 | May weather kill? | No |
-| Should the first planet get biomes? | Yes in new journeys, away from the first landing. Old journeys keep it |
 | Can one keep several ships? | One at first |
 | Should emptied caves have no enemies at all? | Yes. Silence is what sets them apart |

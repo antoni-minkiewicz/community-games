@@ -24,6 +24,13 @@ Status of all entries: proposed 2026-12-30, not built.
 - **Costs:** more to tune, and some plants take a walk to find.
 - **Would change our mind:** borders look drawn, or players cannot find what they need.
 
+## 2c. Larger planets, wider regions
+- **Rule:** planets are 1.5 times as wide as before, regions 3 to 6 km across, with small pockets of other biomes inside.
+- **For the player:** a horizon that lies further off, and a journey between places that feels like one. The hoverbike gets its purpose.
+- **In the story:** none needed. A world is large.
+- **Costs:** more walking. So caves, ruins and matter stay as close together as before.
+- **Would change our mind:** players only fly from place to place and never walk.
+
 ## 3. Moving costs fuel
 - **Rule:** lifting off, flying to another planet, boosting and jumping burn fuel. Flying near a planet and landing are free.
 - **For the player:** where to go becomes a choice, and ice, oil and plants get a purpose. Free flight near the ground keeps looking around free.

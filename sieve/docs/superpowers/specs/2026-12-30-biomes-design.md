@@ -22,18 +22,32 @@ So plants are scattered over a planet, but they do not make *places*.
 
 ## The idea
 **First decide what kind of place this is. Then let the place decide everything in it.**
-A planet gets four to six biomes. Each is a region 1.5 to 3 km across. One plant rules it, and something common elsewhere is missing. Ground, plants, animals, light and sound change together.
+A planet gets four to six biomes. Regions are 3 to 6 km across, on planets that are half as large again as today. One plant rules it, and something common elsewhere is missing. Ground, plants, animals, light and sound change together.
 
 Three rules:
 1. **One ruler.** One plant makes up most of what stands there. A wood of one tree is a place. A mixture of six is wallpaper.
 2. **Something is missing.** A meadow is strong because it has no trees.
 3. **It has a reason.** Wet lowland, dry side of a range, cold height. A player should be able to guess what lies behind the hill.
 
+## How far apart
+**Bigger distances were asked for. But a region that is only large is a uniform planet again.** So there are three sizes:
+
+| | Across | On foot, running | Hoverbike |
+|---|---|---|---|
+| Region | 3 to 6 km | 7 to 15 min | 2 to 5 min |
+| Pocket of a neighbouring biome inside it | 150 to 500 m | under 1 min to cross | |
+| The odd biome | 400 to 900 m | 1 to 2 min | |
+
+- One walks long enough to feel *in* a place, and still meets something else every few minutes.
+- The next region should be seen before it is reached: a different colour on the far hill.
+- From a random landing the nearest border is about 1 km off. No landing is more than 3 km from one.
+- Speeds are today's: 6.8 m a second running, about 20 to 30 on the bike.
+
 ## How a point finds its biome
 Every point must be able to work this out by itself, the same in every worker.
 
 1. **Warmth**, new: `heat of the planet - 0.9 x closeness to the pole - height + slow noise`. The pole is `world.axis`, as for the white caps.
-2. **Moisture**, exists as `o.moist`. New: a **rain shadow**. The range noise is asked once more, 1.5 km up the wind. A range there makes this side dry and the other wet.
+2. **Moisture**, exists as `o.moist`. New: a **rain shadow**. The range noise is asked once more, 2.5 km up the wind. A range there makes this side dry and the other wet.
 3. **The table.** Warmth and moisture are two axes. Each biome of the planet has a spot on them, and the nearest one wins.
 4. **The odd one (D).** One biome ignores climate: a slow noise puts it in a few spots, 2 to 4% of the land. It is the place one tells others about.
 5. **Borders** wander, by adding a little noise before the table is asked. Most are 40 to 120 m wide, and the two rulers mix there. Tree lines, shores and burnt edges are sharp.
@@ -107,11 +121,12 @@ Dead worlds need this too, or they are uniform dust. No plants are needed: groun
 - **Planets landed on do not change.** Biomes come with `world.gen`. A Remnant of generation 0 is today's planet, line for line.
 - **They should come with release 1 (D).** A green planet somebody lands on before that stays uniform for good.
 - Every plant of today's list keeps a biome with at least 8% of the land. So whatever a buried case or a level needs still grows there. Planet 8000 and its ember flower are tested by name.
-- Wood, fibre and plants can be found within 1.5 km of any landing on a living planet.
+- Wood, fibre and plants can be found within 1.5 km of any landing on a living planet. The pockets see to that, also in a grass sea.
 
 ## Tests
 - Two random places share at most 35% of their plants (76% today). No tree may grow on more than 40% of the land (88% today).
-- From 200 random hilltops, two biomes or more are in sight in 7 of 10.
+- From 200 random hilltops, two biomes or more are in sight in 7 of 10. Pockets count.
+- From 200 random landings, a border lies within 3 km, and within 1.2 km for half of them.
 - Every biome of a planet holds at least 5% of the land, the odd one 1 to 4%.
 - The same point gives the same biome in every worker and at every level of detail.
 - `endless.test` passes with its old sums.
@@ -125,5 +140,5 @@ Dead worlds need this too, or they are uniform dust. No plants are needed: groun
 5. Animals, sound and air by biome.
 6. Regions of Tally, Blackwell, Stillwood and Underglass, then of each later type with its release.
 
-## Open question
-**Should the first planet get biomes too?** By the present rule it never changes, so every new player would still begin on a uniform one. Recommendation: old journeys keep it. New journeys get biomes there, but the land around the first landing stays exactly as it is, since the opening depends on it. This needs the first planet to follow the journey's generation instead of always 0.
+## The first planet
+Decided: old journeys keep today's planet. New journeys begin on a new version of it, larger and with biomes. How that is chosen and tested is in the planet types spec, "The new first planet".

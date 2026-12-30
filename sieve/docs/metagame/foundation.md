@@ -24,7 +24,9 @@ Never told outright in the game. Told in pieces, by ruins, crew and the ship its
 **Planet families** (planets only. The rare dark and silent worlds stay as they are. Moons keep their surface; moons nobody has landed on get empty, silent caves)
 - Counted (barren) 50%. Hollow (rich, no life) 25%. Harsh 20%. Living 5%: today's green planets.
 - The family is a fixed draw from the planet's number. Its natures choose the type within the family.
-- The first planet never changes. A planet somebody has landed on keeps the version they landed on, in that save. Not landed on: always the newest. A planet named by an opened buried case also keeps its version, because the player holds something from it.
+- The first planet has two versions: today's for every save that exists, and a new, larger one with biomes for new journeys. Neither changes after that.
+- Planets are half as large again as today, from the first release of new types on. Moons are not.
+- A planet somebody has landed on keeps the version they landed on, in that save. Not landed on: always the newest. A planet named by an opened buried case also keeps its version, because the player holds something from it.
 - Every material that progress needs can be found within a fair distance of the start.
 
 **Travel**

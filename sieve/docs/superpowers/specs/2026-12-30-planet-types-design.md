@@ -193,10 +193,41 @@ What each nature likes (Still, Tide, Ember, Haze, Gale, Glass, Loam, Spark). All
 - **The sun joins the key (Decision).** Today an entry is found by `n.moonOf`. But 84,115 listed suns share their planet's number with another sun, and those are different worlds. So two planets can already mix up their saved data today. The new key is `n.moonOf.sun`, for `worlds` and `KEPT` alike. On loading, old entries move to the new key by the `sun` they already store. Everything that builds a key by hand (`face.js` does) goes through one `keyOf`. This comes in build step 1, before `gen` is written.
 - **`KEPT`** keeps its meaning (no later shapes or edges), but only entries that are landed on or told go in. A world in `KEPT` has generation 0. So `endless.test`, which treats all worlds as `KEPT`, stays valid; `gen`, `family`, `type` go into the `LATER` list of `endless.record.mjs`.
 - **In flight:** the save also keeps the generation of the body the ship is at. Otherwise a ship left low over a planet could wake inside a mountain after an update.
-- **The first sun** (213799) always has generation 0, by its number.
+- **The first planet has two versions (asked for).** *Old*: generation 0, today's planet, line for line. *New*: the newest, larger and with biomes. A save that exists keeps the old one for good, also after updates. "New journey" gets the new one.
+- The journey keeps this as one number, `home`, written when it begins. A save without it is an old one: 0. The planet and its moons follow it, and nothing else at the first sun decides by the sun's number any more. The checks for 213799 in `world.js`, `ecology.js`, `build.js` and `caves/species.js` become checks for generation 0.
+- **Both are the same place in the story:** same name, number, sun, natures, colours, and still Living. Only size, regions and ground differ. Two players can compare them.
 - **Scans are not pinned.** The report is worked out again each time, so it always tells what one will find. The scan record of the map spec needs no more than its time.
 - Moons and dark worlds carry the number too. This spec changes nothing on them. The caves spec gives moons nobody has landed on Emptied Rooms.
 - Two players may see one planet differently if one was there before. That is so today with `KEPT`.
+
+## The new first planet
+It cannot keep today's landing place: with another size, every hill lies elsewhere. So its opening is chosen anew, by hand, as today's was. `SITE` and `STONES` in `opening.js` become one set for each version.
+A script proposes landing places; a person picks. The place must have:
+- level ground for the ship, and loose stones laid within 40 m, as now;
+- two biomes in sight from the ramp, and a third within 1 km;
+- trees and reeds or shrubs within 150 m, water and metal within 600 m, a cave within 400 m;
+- the grade 12 stone in view in the first minute, grades 5, 7 and 9 on the planet, as now;
+- one landmark on the horizon that makes one want to walk.
+The test for today's opening runs for both versions.
+
+## Size: planets half as large again (asked for)
+Today a planet's radius is 21 to 31 km for nine in ten, 26 in the middle. Standing on level ground one sees only about 300 m before it curves away. That is why they feel small.
+
+| | Today | From release 1 |
+|---|---|---|
+| Radius, middle | 26 km | 39 km |
+| First planet | 26.4 km | 39.6 km |
+| Once round it | 166 km | 249 km |
+| Surface | 1 | 2.25 times |
+| Level ground seen from standing height | 300 m | 370 m |
+| Seen from a hill of 100 m | 2.3 km | 2.8 km |
+
+- **How:** in `makeWorld`, after all draws, `radius x 1.5` for planets of generation 1 or later. Moons keep their size, so they feel smaller beside their planet. One constant, `GROW = 1.5` **(Decision)**, tuned by eye before release and never after.
+- **Size alone is not enough.** The large shapes grow with it: `continent` and the ranges get 1.5 times as wide, the highest mountains 1.3 times as high. Houses, trees, caves and crags stay as they are. That contrast is what makes a planet feel large.
+- **It must not feel emptier.** What is counted by distance (caves, ruins, veins) stays as close as now. What is counted for the whole planet (great places, 3 to 6 today) becomes 6 to 12.
+- Ships feel little of it: hops cost the same, and moons move out with the radius, as they already do.
+- **To check:** the picture from space spreads the same pixels over more ground, so the fine step gets 1,536 across if it looks soft; the ground needs at most one more level of detail; air height follows the radius and may need holding back; the time to come down from orbit.
+- Distances between stars, and between planets of a star, do not change.
 
 ## Buried cases
 A case holds a plant or crystal of another real world, and puts that world in the book. Today `treasureOf(seed)` takes five suns from the whole first million and keeps the most striking planet or dark world. With types, 24% of cases would find neither a Living nor a Harsh planet among the five, and would send people to dead plains.

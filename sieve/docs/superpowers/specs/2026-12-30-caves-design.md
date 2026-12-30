@@ -153,7 +153,7 @@ Sorted as the planets are: Counted, Hollow, Harsh, Living. **(D)** An earlier dr
 A new pure file, `src/caves/families.js`, with a table and one function: `caveOf(world) -> row`. (`familyOf` is already the planet specs' word.)
 
 Rules, in order:
-1. World generation 0 (section 6), which includes the whole first sun: Living Halls, as today.
+1. World generation 0 (section 6), which includes the old version of the first sun: Living Halls, as today. In a new journey its planet is a Remnant, so also Living Halls, and its moons get Emptied Rooms.
 2. Kind `moon`: Emptied Rooms. **Decided by the coordinator:** glowing gardens in dead moons would make living planets less special.
 3. Otherwise the row of `world.type`. No draw, no chance: one type, one family. On Halfway the side of the mouth decides, so there the function also takes the site.
 4. A family with `since > world.gen`, or an unknown type: Living Halls. This is only a net. A type never ships without its cave.
