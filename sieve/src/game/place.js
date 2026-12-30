@@ -7,7 +7,7 @@ import { graft, gather, water as waterOf, nearness } from '../essence/self.js';
 import { hash2 } from '../core/hash.js';
 import { len, clamp } from '../core/math.js';
 import { foresee } from '../life/fauna.js';
-import { STONES } from './opening.js';
+import { stonesOf } from './opening.js';
 import { Scrap } from '../ruins/scrap.js';
 import { SCRAP } from '../craft/scrap.js';
 import { Caves } from '../caves/caves.js';
@@ -20,7 +20,7 @@ const TAKE = { flower: 'ring', fungus: 'ring', shrub: 'ring', crystal: 'ring', k
 export class Place {
   constructor(game, body) {
     const { stage, bus } = game; this.game = game; this.body = body; this.world = body.world; this.eco = ecologyOf(this.world); this.air = airOf(this.world); this.planet = new Planet({ stage, world: this.world, eco: this.eco, quality: game.quality.ground }); this.terra = this.planet.terra; this.planet.sees = (v) => game.self.sees(v);
-    this.memory = game.memory(this.world); for (const id of this.memory.taken) this.planet.taken.add(id); this.parts = {}; this.living = false; if (this.world.seed === STONES.seed && this.world.kind === STONES.kind) { const s = this.eco.minerals.find((m) => m.loose); if (s) this.planet.sow(s.id, STONES.at); } this.hits = []; this.seen = new Set(); this.alive = true; void bus;
+    this.memory = game.memory(this.world); for (const id of this.memory.taken) this.planet.taken.add(id); this.parts = {}; this.living = false; const stones = stonesOf(this.world); if (stones) { const s = this.eco.minerals.find((m) => m.loose); if (s) this.planet.sow(s.id, stones); } this.hits = []; this.seen = new Set(); this.alive = true; void bus;
   }
   // the parts that only matter near the ground are made when you get there
   wake(from) {

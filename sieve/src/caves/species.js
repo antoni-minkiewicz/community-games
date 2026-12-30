@@ -4,7 +4,7 @@
 import { Rng, hash2, hash3 } from '../core/hash.js';
 import { mix, shift, scale, luma } from '../core/color.js';
 import { clamp } from '../core/math.js';
-import { START } from '../game/home-sun.js';
+import { firstOld } from '../universe/types.js';
 
 // lights of the deep: none of them is a colour of leaves or of day
 const LIGHTS = [[0.10, 0.72, 0.62], [0.16, 0.46, 0.95], [0.46, 0.28, 0.95], [0.42, 0.80, 0.26], [0.95, 0.50, 0.16], [0.95, 0.30, 0.42], [0.42, 0.78, 0.90]];
@@ -18,7 +18,7 @@ const NAMES = {
   motes: ['dark midges', 'lamp flies', 'pit sparks', 'small lights'], sleepers: ['hanging sleeper', 'ceiling purse', 'folded one', 'root bat'], pillar: ['walking stone', 'false pillar', 'slow stone', 'stone that moves'], ribbon: ['tunnel eel', 'long swimmer', 'air eel', 'hall ribbon'],
 };
 export function cavernOf(w) {
-  let o = memo.get(w); if (o) return o; const r = new Rng(w.seed, 'cavern'), c = w.chord || [1, 0, 0, 0, 0, 0, 0, 0], top = Math.max(...c) || 1, tone = c.indexOf(Math.max(...c)), pair = PAIR[r.int(0, PAIR.length - 1)], g1 = LIGHTS[pair[0]], g2 = LIGHTS[pair[1]], home = w.sun === START, most = home ? 4 : 5; void top;
+  let o = memo.get(w); if (o) return o; const r = new Rng(w.seed, 'cavern'), c = w.chord || [1, 0, 0, 0, 0, 0, 0, 0], top = Math.max(...c) || 1, tone = c.indexOf(Math.max(...c)), pair = PAIR[r.int(0, PAIR.length - 1)], g1 = LIGHTS[pair[0]], g2 = LIGHTS[pair[1]], home = firstOld(w), most = home ? 4 : 5; void top;
   const chord = (t) => { const q = c.map((v) => v * 0.55); q[t] += 0.6; const l = Math.hypot(...q); return q.map((v) => v / l); }, P = (hard, light, springy, live, clear) => ({ hard, light, springy, live, clear });
   const make = (key, role, k, props, size, band, loot, colors, more = {}) => { const t = (tone + k * 3) % 8, id = hash3(w.seed, 0xca7e5, k); return { id, seed: id, name: r.pick(NAMES[key]), chord: chord(t), tone: t, role, veil: -1, size, props, band, loot, take: band === 0, glows: 1, find: true, cave: key, niche: { wet: [0, 1], high: [0, 1] }, colors, ...more }; };
   const dark = shift(w.pal.rock, { l: -0.12, c: 0.6 }), pale = [0.62, 0.60, 0.56], G = (g, l = 0) => shift(g, { l, c: 0.95 }), v = () => r.int(0, 1);

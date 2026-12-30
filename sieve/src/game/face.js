@@ -11,6 +11,7 @@ import { reach as reachTo } from '../essence/self.js';
 import { TINT } from '../essence/tones.js';
 import { ranked } from '../essence/essence.js';
 import { makeWorld } from '../universe/world.js';
+import { keyOf } from '../universe/types.js';
 import { makeSystem } from '../universe/system.js';
 import { ecologyOf } from '../essence/ecology.js';
 import { ABOARD } from './acts.js';
@@ -79,8 +80,11 @@ export class Face {
   offer(T, s) { const g = this.g; this.offering = { T, s, t: 0 }; g.bus.emit('met-singular', { spec: T.spec, stage: 3 }); }
   whereNow() { const g = this.g, w = g.body?.world; return w ? `${w.name}, ${g.sky.clock.hour === 'day' ? 'by day' : g.sky.clock.hour === 'night' ? 'at night' : `at ${g.sky.clock.hour}`}` : 'between suns'; }
   nearWater() { const g = this.g; if (g.mode !== 'foot' || !g.place) return true; const T = g.place.terra; return g.walker.inside || T.depth(g.walker.pos) > 0 || g.acts.target?.type === 'water'; }
-  _eco(n) { const M = this._ec || (this._ec = new Map()); if (!M.has(n)) { const m = Object.values(this.g.worlds).find((x) => x.n === n); if (!m) return []; const w = makeWorld(m.n, m.sun, m.moonOf ? { moonOf: m.moonOf } : {}); M.set(n, [w, ecologyOf(w)]); } return M.get(n); }
-  species() { const g = this.g, out = [], E = g.ledger.events; for (let i = E.length - 1; i >= 0; i--) { const e = E[i]; if (e.type !== 'gather') continue; if (e.type === 'gather' && e.species) { if (out.some((o) => o.spec.id === e.species)) continue; const [w, eco] = this._eco(e.n); if (!w) continue; const s = [...eco.flora, ...eco.minerals, ...eco.fauna, ...eco.fish, eco.singular, ...cavernAll(w)].find((x) => x && x.id === e.species); if (s) out.push({ spec: s, name: this.nameSpecies(s, w), place: w.name, world: w, line: '' }); if (out.length > 240) break; } } return out; }      // the newest first
+  // the world of that number one knows, and what lives there. Two suns may have a world of the same number: has(eco, world) picks the one that is meant
+  _eco(n, has = null) {
+    const M = this._ec || (this._ec = new Map()); let out = []; for (const m of Object.values(this.g.worlds)) if (m.n === n) { const k = keyOf(m.n, m.moonOf, m.sun); if (!M.has(k)) { const w = makeWorld(m.n, m.sun, m.moonOf ? { moonOf: m.moonOf } : {}); M.set(k, [w, ecologyOf(w)]); } const e = M.get(k); if (!has || has(e[1], e[0])) return e; if (!out.length) out = e; } return out;
+  }
+  species() { const g = this.g, out = [], E = g.ledger.events; for (let i = E.length - 1; i >= 0; i--) { const e = E[i]; if (e.type !== 'gather') continue; if (e.type === 'gather' && e.species) { if (out.some((o) => o.spec.id === e.species)) continue; const find = (eco, w) => [...eco.flora, ...eco.minerals, ...eco.fauna, ...eco.fish, eco.singular, ...cavernAll(w)].find((x) => x && x.id === e.species), [w, eco] = this._eco(e.n, find); if (!w) continue; const s = find(eco, w); if (s) out.push({ spec: s, name: this.nameSpecies(s, w), place: w.name, world: w, line: '' }); if (out.length > 240) break; } } return out; }      // the newest first
   // everything one has had in hand, the newest first, as the book tells it: what grows or lies in worlds, what others left, what one has made
   materials() {
     const g = this.g, C = g.work.C, here = g.body?.world, out = [], had = new Set(); for (const s of this.species()) { if (!s.world || alive(s.spec)) continue; const k = kindOf(s.spec); had.add(String(s.spec.id)); out.push({ item: { kind: k, seed: s.spec.seed, species: s.spec.id, chord: s.spec.chord, colors: s.spec.colors, tint: tintOf(s.spec, s.world), props: propsOf(s.spec), band: bandOf(s.spec), name: s.name }, where: `${s.place}, ${whereOf(s.spec, s.world)}`, here: !!here && here.seed === s.world.seed }); }

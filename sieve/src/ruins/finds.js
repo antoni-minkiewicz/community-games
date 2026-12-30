@@ -14,6 +14,7 @@ import { VEINS, matterOf, LAYERS, DEEP, nextOf, GRADES } from '../craft/finds.js
 import { gradesOf, plantOf } from '../craft/grades.js';
 import { growthsOf, grow } from '../caves/growths.js';
 import { heapsOf } from '../craft/scrap.js';
+import { beginAt } from '../game/home-sun.js';
 
 const memo = new WeakMap(), FAR = 420, off = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), COPPER = [1, 0.55, 0.24];
 const cells = (w) => { let c = memo.get(w); if (!c) { const some = w.kind === 'land' || w.kind === 'moon' || w.kind === 'dark'; memo.set(w, c = { veins: new Cells(w, 1500, 0x7e1a, (id, dir, r) => (some && r.chance(0.7) ? { id: `V${id}`, dir, seed: r.u32(), kind: VEINS[r.int(0, 2)] } : null)), deep: new Cells(w, 560, 0xdee9, (id, dir, r) => (gradesOf(w).sea && r.chance(0.8) ? { id: `D${id}s`, dir, seed: r.u32(), kind: GRADES[gradesOf(w).sea], sea: true } : null)), held: new Cells(w, 1900, 0x9a4d, (id, dir, r) => (gradesOf(w).guard && r.chance(0.8) ? { id: `D${id}g`, dir, seed: r.u32(), kind: GRADES[gradesOf(w).guard], guard: gradesOf(w).guard } : null)), fruit: new Cells(w, 620, 0xf417, (id, dir, r) => (gradesOf(w).plant && r.chance(0.6) ? { id: `T${id}`, dir, seed: r.u32(), kind: 'fruit' } : null)), clams: new Cells(w, 150, 0xc1a3, (id, dir, r) => (w.kind === 'land' && r.chance(0.45) ? { id: `C${id}`, dir, seed: r.u32() } : null)), spots: new Map() }); } return c; };
@@ -60,7 +61,7 @@ export class Finds {
   _look(p, u, T) {
     for (const v of this.c.veins.near(u, FAR + 680, this.f1)) { const left = LAYERS - (this.gone[v.id] || 0); if (this.live.has(v.id) || left <= 0) continue; const q = spotOf(T, v); if (q && off(p, q) < FAR) { this._vein(v, q, left); break; } }
     const put = (v, q, far, guard = 0) => { const left = LAYERS - (this.gone[v.id] || 0); if (!q || left <= 0 || this.live.has(v.id) || off(p, q) > far) return false; this._vein(v, q, left, guard); return true; };
-    if (this.world.seed === HOMELAND) { const q = this.first || (this.first = (() => { const w = aside(norm(FIRST.at), FIRST.a, FIRST.d, T.R); return w.map((c) => c * (T.R + T.alt(w))); })()); put(FIRST, q, FAR); }
+    if (this.world.seed === HOMELAND) { const q = this.first || (this.first = (() => { const w = aside(norm(this.world.gen ? beginAt(this.world).dir : FIRST.at), FIRST.a, FIRST.d, T.R); return w.map((c) => c * (T.R + T.alt(w))); })()); put(FIRST, q, FAR); }
     for (const v of prizesOf(T)) if (v.core) { if (!this.live.has(v.id) && !this.gone[v.id] && off(p, v.pos) < 260) this._core(v); } else put(v, v.pos, FAR);
     for (const v of this.c.held.near(u, FAR + 680, this.f1)) if (!this.live.has(v.id) && put(v, spotOf(T, v), FAR, v.guard)) break;
     if (T.sea !== null && T.alt(u) < T.sea + 20) for (const v of this.c.deep.near(u, 520, this.f1)) if (!this.live.has(v.id) && put(v, sunkOf(T, v), 220)) break;

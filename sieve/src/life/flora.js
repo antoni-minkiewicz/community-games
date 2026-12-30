@@ -17,6 +17,7 @@ import { mix, shift } from '../core/color.js';
 import { clamp, lerp, TAU, cross, norm, dot, rotateAbout } from '../core/math.js';
 import { Loom, GOLD, UP, mad, mad2, ray, across, facing, mix3, ramp, walk, curve, along, heading, limb, leaf, frond, dish, turned, shard, strip, spend } from './plantkit.js';
 import { slides } from './slide.js';
+import { buildRelic } from './relics.js';
 import { kin, KIN_WEARS } from './kin.js';
 import { under } from './under.js';
 import { sea } from './sea.js';
@@ -533,7 +534,9 @@ export function growFlora(spec, budget = budgetOf(spec)) {      // the looms bef
   }
   return { x, looms };
 }
-export function buildFlora(spec, w = null) {      // w: the world. Where everybody begins, leaves are drawn on more quietly
+export function buildFlora(spec, w = null) {
+  if (spec.relic) return buildRelic(spec, w);
+       // w: the world. Where everybody begins, leaves are drawn on more quietly
   const { x, looms } = growFlora(spec), fine = looms.some((L) => L.F), [h0, w0] = looms[0].extent(), s = spec.size / h0, radius = Math.max(0.02, x.r0 * s * 1.2);
   const lods = looms.map((L) => L.build(s, spec.size / L.extent()[0], 0.15 * radius, spec.role !== 'tuft', fine)); return { lods: spec.role === 'tuft' ? lods : slides(lods, looms.map((L) => L.K), spec.role === 'tree' || spec.role === 'giant'), height: spec.size, radius, reach: w0 * s, doubleSide: true, wrap: spec.role === 'tuft' ? 0.4 : { soft: 0.4, tall: spec.size, own: spec.niche?.at ? 0.4 : OWN[spec.role] ?? 1, bark: barkOf(spec, x, radius), leaf: leafOf(spec, x, w0 * s, w?.seed === 2907729923) }, swept: x.g.sweep, stance: x.stance, organ: x.organ, more: x.more || 1 };
 }

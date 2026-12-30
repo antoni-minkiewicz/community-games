@@ -12,6 +12,7 @@ import { norm, dot, clamp, lerp, smooth } from '../core/math.js';
 import { Cells, landmarksOf, settle, spanOf } from '../ruins/landmarks.js';
 import { remaindersOf } from '../ruins/remainders.js';
 import { frame } from '../ruins/parts.js';
+import { beginAt } from '../game/home-sun.js';
 import { Terra } from '../planet/terrain.js';
 import { styleOf, kindOf, carve } from './kinds.js';
 
@@ -45,7 +46,7 @@ function siteOf(world, T, id, dir, r, span = 230, tries = 26, reach = 0) {
   const R = world.radius, sea = T.sea, u0 = norm(dir), F0 = frame(u0, 0), seed = hash2(r.u32(), 0x5eed), alt = (x, z, F, u) => T.alt(norm(u.map((c, i) => c + (F.x[i] * x + F.z[i] * z) / R)));
   let best = null, most = 0.2;
   for (let k = 0; k < tries; k++) {
-    const a = r.next() * 6.2832, d = span * Math.sqrt(r.next()), u = norm(u0.map((c, i) => c + (F0.x[i] * Math.cos(a) + F0.z[i] * Math.sin(a)) * d / R)), h = T.alt(u); if ((sea !== null && h < sea + 15) || (world.seed === HOME.seed && Math.acos(Math.min(1, dot(u, HOME.dir))) * R < HOME.far)) continue;
+    const a = r.next() * 6.2832, d = span * Math.sqrt(r.next()), u = norm(u0.map((c, i) => c + (F0.x[i] * Math.cos(a) + F0.z[i] * Math.sin(a)) * d / R)), h = T.alt(u); if ((sea !== null && h < sea + 15) || (world.seed === HOME.seed && Math.acos(Math.min(1, dot(u, world.gen ? norm(beginAt(world).dir) : HOME.dir))) * R < HOME.far)) continue;
     const e = 9, gx = (alt(e, 0, F0, u) - alt(-e, 0, F0, u)) / (2 * e), gz = (alt(0, e, F0, u) - alt(0, -e, F0, u)) / (2 * e), s = Math.hypot(gx, gz); if (s < 0.1 || s > 0.8) continue;
     const F = frame(u, 0), Y = Math.atan2(F0.x.reduce((q, c, i) => q + c * gx * F.x[i], 0) + F0.z.reduce((q, c, i) => q + c * gz * F.x[i], 0), F0.x.reduce((q, c, i) => q + c * gx * F.z[i], 0) + F0.z.reduce((q, c, i) => q + c * gz * F.z[i], 0)), G = frame(u, Y);
     const at = (x, z) => alt(x, z, G, u) - h, front = at(0, -11), in1 = at(0, 14), in2 = at(0, 30), l = at(-9, 4), q = at(9, 4), near = at(0, -5); if (front < -9 || front > 0.8 || in1 < 1.1 || in2 < 1.2 || Math.abs(l - q) > 5 || near > 0.5) continue;

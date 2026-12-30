@@ -11,7 +11,7 @@ let T = null, of = '';
 export function drawMap(world, q) { const g = steps(world, q); for (;;) { const s = g.next(); if (s.done) return s.value; } }
 // the same a few rows at a time, so that whoever waits for another one need not wait for this
 function* steps(world, { c, n, span, size, cell = 0 }) {
-  const id = `${world.n}.${world.moonOf || 0}`; if (of !== id) { T = new Terrain(world); of = id; } const R = world.radius, p = world.pal, sea = world.land.sea, sk = world.land.skin?.kind, px = span / size, e = cross(n, c), rgb = new Uint8Array(size * size * 4), H = new Float32Array(size * size), K = new Uint8Array(size * size);
+  const id = `${world.seed}.${world.gen || 0}`; if (of !== id) { T = new Terrain(world); of = id; } const R = world.radius, p = world.pal, sea = world.land.sea, sk = world.land.skin?.kind, px = span / size, e = cross(n, c), rgb = new Uint8Array(size * size * 4), H = new Float32Array(size * size), K = new Uint8Array(size * size);
   let r = 0, g = 0, b = 0; const put = (q, t) => { r += (q[0] - r) * t; g += (q[1] - g) * t; b += (q[2] - b) * t; }, C = new Float32Array(size * size * 3);
   for (let j = 0, k = 0; j < size; j++) for (let i = 0; i < size; i++, k++) {
     if (!i && j && j % 24 === 0) yield; const x = (i + 0.5 - size / 2) * px, y = (size / 2 - j - 0.5) * px, l = Math.hypot(x, y) || 1, a = l / R; if (a > Math.PI / 2) { H[k] = NaN; continue; }

@@ -6,6 +6,7 @@ import { Rng, hash2 } from '../core/hash.js';
 import { ranked } from '../essence/essence.js';
 import { near } from './tuning.js';
 import { swell, to } from './rack.js';
+import { skyOf } from '../gfx/skies.js';
 
 const gust = (t, k) => 0.5 + 0.5 * (0.5 * Math.sin(t * 0.29 + k) + 0.3 * Math.sin(t * 0.71 + k * 2.3) * Math.sin(t * 0.113 + k) + 0.2 * Math.sin(t * 1.63 + k * 3.7));
 
@@ -18,10 +19,16 @@ export class Outside {
     const rf = R.f('bandpass', 500, 0.8), rg = g(R.here); this.vRush = R.valve(R.pink, rf); rf.connect(rg); this.rush = { f: rf, g: rg };       // air past your own ears
     const df = R.f('lowpass', 170, 0.7), dg = g(R.wet); this.vDeep = R.valve(R.brown, df); df.connect(dg); this.deep = { g: dg };
     this.bed = { ground: R.bed('rain-ground', null, R.out), leaves: R.bed('rain-leaves', null, R.out, { lp: 7000 }), water: R.bed('rain-water', null, R.out), roof: R.bed('rain-roof', null, R.here), roof2: R.bed('rain-roof', null, R.here, { rate: 0.81, lp: 1500 }), stream: R.bed('stream', null, R.out), hush: R.bed('grains', null, R.out, { lp: 5200, hp: 1400, rate: 0.8 }), sand: R.bed('grains', null, R.out, { lp: 3600, rate: 0.62 }), down: R.bed('bubbles', null, R.wet, { lp: 900, rate: 0.8 }) };
-    this.small = []; this.waveAt = 0; this.lap = 0; this.drops = []; this.lapAt = 0; this.thunderAt = 0; this.told = false; this.still = 0; this.world = null; this.gliding = 0; this.ajar = 0;
+    this.small = []; this.own = []; this.waveAt = 0; this.lap = 0; this.drops = []; this.lapAt = 0; this.thunderAt = 0; this.told = false; this.still = 0; this.world = null; this.gliding = 0; this.ajar = 0;
+  }
+  // the sounds of a type of world (src/types/<id>/sky.js, sound.beds): noise through a narrow door, as wind has it in a place of that shape. Three at most
+  //   { noise: 'brown' | 'pink', hz, q, gain, wind 0..1: how much of it comes with the wind, sway 0..1: with each gust, when: null | 'day' | 'night' }
+  _own(w) {
+    for (const b of this.own || []) { b.v.set(false, this.R.ctx.currentTime); b.g.gain.setTargetAtTime(0, this.R.ctx.currentTime, 0.4); setTimeout(() => { b.v.set(false, Infinity); b.g.disconnect(); }, 4000); } this.own = [];
+    for (const o of (w && w.type && skyOf(w).sound?.beds || []).slice(0, 3)) { const f = this.R.f('bandpass', o.hz, o.q ?? 2), g = this.R.g(0, this.R.out); f.connect(g); this.own.push({ o, f, g, v: this.R.valve(this.R[o.noise || 'brown'], f) }); }
   }
   setWorld(w) {
-    if (w?.seed === this.world?.seed) return; this.world = w; const now = this.R.ctx.currentTime; for (const c of this.small) c.dying = true; this.dead = (this.dead || []).concat(this.small); this.small = []; if (!w) return;
+    if (w?.seed === this.world?.seed) return; this.world = w; const now = this.R.ctx.currentTime; for (const c of this.small) c.dying = true; this.dead = (this.dead || []).concat(this.small); this.small = []; this._own(w); if (!w) return;
     this.tones = ranked(w.chord).slice(0, 3); if (!this.tones.length) this.tones = [0];
     if (w.kind === 'land' && w.life > 0.2 && w.heat > -0.55) {
       const r = new Rng(w.seed, 'choir'), warm = clamp(0.75 + w.heat * 0.5, 0.45, 1.3), n = w.life > 0.5 ? 3 : 2;
@@ -46,6 +53,7 @@ export class Outside {
     this.howl.forEach((h, i) => { if (now > h.at) { h.at = now + this.r.range(4, 10); h.to = near(this.r.pick(this.tones || [0]), (i ? 520 : 330) * (0.7 + v * 0.8)); } to(h.f.frequency, h.to || 330, now, 1.8); to(h.g.gain, 0.8 * Math.pow(v, 1.6) * (i ? g2 : g1) ** 2 * (0.5 + 0.5 * up + 0.3 * tr), now, 0.7); });
     to(this.leaf.g.gain, 0.52 * tr * Math.pow(v, 1.1) * (0.12 + 0.88 * g2 * g2), now, 0.6); to(this.leaf.f.frequency, 3000 + 2600 * g2, now, 0.6);
     this.gliding += ((s.gliding ? 1 : 0) - this.gliding) * Math.min(1, dt * 2.5); const sp = clamp(P.speed / 34, 0, 1.4); to(this.rush.g.gain, aboard ? 0 : 0.5 * thin * (1 - und) * (this.gliding * (0.25 + sp) + 0.16 * smooth(7, 30, P.speed)), now, 0.2); to(this.rush.f.frequency, 320 + 620 * sp, now, 0.3);
+    for (let i = 0; i < this.own.length; i++) { const b = this.own[i], o = b.o, on = !o.when || (o.when === 'night') === (s.clock.hour === 'night'), k = on ? o.gain * lerp(1, v, o.wind ?? 0) * lerp(1, i & 1 ? g2 : g1, o.sway ?? 0.3) * thin * (1 - und) : 0; b.v.set(k > 0.003, now); to(b.g.gain, k, now, 0.8); }
     // what falls
     const a = s.fallAmount * (thin ? here : 0), rain = s.falling === 'rain' ? a : 0, B = this.bed, wt = s.near.water, open = 1 - ins * 0.25;
     B.ground.set(0.5 * Math.pow(rain, 0.8) * (1 - tr * 0.75) * (1 - wt * 0.6) * open, now); B.leaves.set(0.5 * Math.pow(rain, 0.8) * tr * open, now); B.water.set(0.46 * Math.pow(rain, 0.8) * wt * open, now);
