@@ -23,7 +23,8 @@ import { artIcon } from './art.js';
 import { Boot } from './boot.js';
 import { Satchel } from './satchel.js';
 import { You } from './you.js';
-import { Worlds, Life, Words, Elsewhere } from './codex.js';
+import { Worlds } from './log.js';
+import { Life, Words, Elsewhere } from './codex.js';
 import { Still } from './still.js';
 import { Bench } from './bench.js';
 import { Cook } from './cook.js';
@@ -63,7 +64,7 @@ export class UI {
 
   // the size of one interface pixel: the picture's own, unless that would be too small to read
   resize(force = false) {
-    const typing = this.win && document.activeElement?.tagName === 'INPUT' ? document.activeElement : null; if (typing && !force) { if (!typing._wait) { typing._wait = true; typing.addEventListener('blur', () => this.resize(), { once: true }); } return; }   // a phone's keyboard is not a new window
+    const typing = this.win && /INPUT|TEXTAREA/.test(document.activeElement?.tagName) ? document.activeElement : null; if (typing && !force) { if (!typing._wait) { typing._wait = true; typing.addEventListener('blur', () => this.resize(), { once: true }); } return; }   // a phone's keyboard is not a new window
     const dpr = globalThis.devicePixelRatio || 1, w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight, doc = document.documentElement;
     const given = parseFloat(this.state.px || getComputedStyle(this.host).getPropertyValue('--px')) || Math.max(1, Math.round(h * dpr / (this.settings.lines || 400))) / dpr;
     const least = Math.ceil(1.3 * dpr), more = this.settings.textSize || 0; let k = Math.max(1, least, Math.round(given * dpr)); if (more) k = Math.max(k + more, Math.round(k * (1 + more * 0.3)));

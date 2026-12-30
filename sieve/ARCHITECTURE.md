@@ -107,6 +107,7 @@ The rules behind the late game (doors, lamps, the other side):
 - Where things lie: `rocky()` in `planet/terrain.js` says how much bare rock there is (ranges, high ground, steep sides); minerals with `niche.geo: [plains, mountains]`
   (`essence/ecology.js`) are sown by it in `planet/build.js`, on land worlds only. The map (M) is `ui/map.js`, its picture `planet/mapper.js` in a worker of its own. It shows
   only what one has found: `memory(world).found`, filled in `game/face.js`. A course set on it is flown along the ground, `acts.over()`. Test: `dev/map.test.mjs`.
+- **game/atlas.js** `game.atlas`: what one knows of places (`step(at)` 0 to 4) and wrote on them (names, notes, pins, nine keys, home), stars and ways; its keys carry the sun, and nothing in it makes an entry in `game.worlds`. Its page is `ui/log.js` (`LogList`, `LogPlace`, which the map can use too). A place that is not `clear()` is shown as `veiled()`, which is given nothing of the world. Test: `dev/atlas.test.mjs`.
 - **core/input.js**: Space is one key for faster (`run`, on foot and at the helm) and, tapped or pressed while standing, `jump`; `i.space` says which the moment calls for.
 - **crew/wallet.js** `Wallet`: which seekers are yours. Asks a wallet for its address and for nothing else; `chain.holdings(address)` reads the rest.
 - **space/far.js**, `far-worker.js`: suns past the list of the first million, worked out in workers as one flies, exact to 2^53. A world out there is

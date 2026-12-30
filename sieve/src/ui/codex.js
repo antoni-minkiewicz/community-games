@@ -1,55 +1,20 @@
 // The last pages of the book.
-// Worlds  ui.open('worlds', { worlds: [{ n, sun, world, line, here, course, last, life:'five kinds', left:'two stones read', grew: item|null, planted }],
-//           course: n|null, onCourse(n, kind 'world'|'sun', sun), tour(n, sun) -> genome (default: makeWorld) })
-//         and a place for a name someone told you.
+// Worlds  the log, in log.js
 // Life    ui.open('life', { species: [{ spec, name, line, place, note:'taken'|'left'|null, item }] })     item: for its picture
 // Words   ui.open('words', { remainders: [{ text, place, name }], letter: [{ n, lines: [...] }] })     the letter: its pages so far, any order
 // Elsewhere  ui.open('elsewhere', { echoes: [{ form, seed, tone, chord, name, place, hour }] })     what a ring has shown, recorded
 import { el, clear, button } from './dom.js';
 import { heading, footing, pages } from './frame.js';
 import { Grid } from './grid.js';
-import { worldDisc, sunDisc } from './icons.js';
 import { chordGlyph } from './glyph.js';
 import { natures } from './satchel.js';
-import { ask, cap, lean, nameOfItem } from './text.js';
+import { cap, lean } from './text.js';
 import { paper } from './signs.js';
-import { toneOf, NAME } from '../essence/tones.js';
-import * as Num from '../core/numbers.js';
-import { makeWorld } from '../universe/world.js';
 import { Pix, srgb } from './pix.js';
 import { mix, shift } from '../core/color.js';
 import { TINT } from '../essence/tones.js';
 import { ranked } from '../essence/essence.js';
 import { shapeOf, turning, flat } from '../ruins/shapes.js';
-
-const split = (ui) => ({ cols: ui.tall ? Math.floor((ui.W - 24) / 34) : Math.min(8, Math.floor((ui.W * 0.5 - 24) / 34)) });
-async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; } t.remove(); return ok; } }
-
-export class Worlds {
-  constructor(ui, d, keep) {
-    this.ui = ui; this.d = d; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Worlds'); heading(ui, r, 'worlds'); this.page = pages(ui, 'worlds'); const body = el('div', 'body two', r), left = el('div', 'left', body); this.right = el('div', 'right', body); this.list = d.worlds || []; const { cols } = split(ui), rows = ui.tall ? 5 : Math.min(6, Math.floor((ui.H - 122) / 34));
-    const at = keep ?? Math.max(0, this.list.findIndex((w) => w.here)); this.grid = new Grid(ui, left, { cols, rows, cell: 34, items: this.list, sel: at, draw: (w) => worldDisc(this.genome(w), 28), label: (w) => this.genome(w).name, onSelect: (w) => this.show(w), onChoose: () => { if (!ui.touchscreen) this.right.querySelector('button')?.focus(); } }); if (!this.list.length) el('p', 'empty', left, 'No worlds yet');
-    const s = el('div', 'told-name', left), id = 'ui-told'; const l = el('label', '', s, 'Find by name'); l.htmlFor = id; const i = this.input = el('input', '', s); i.id = id; i.type = 'text'; i.maxLength = 40; i.spellcheck = false; i.autocomplete = 'off'; i.setAttribute('autocapitalize', 'words'); i.placeholder = 'Savol Dek'; this.said = el('span', 'said-of', s); i.addEventListener('input', () => this.look()); i._enter = () => { if (this.found) this.right.querySelector('button')?.focus(); };
-    footing(ui, r, this.list.length ? [['E', 'choose']] : []); if (this.list.length) this.grid.pick(this.grid.sel); else i.setAttribute('data-first', '');
-  }
-  dark = (x, y) => 0.8 + 0.14 * Math.abs(x - 0.5) + 0.06 * Math.abs(y - 0.5);
-  keep() { return this.grid.sel; } move(d) { return this.grid.move(d); }
-  genome(w) { return w.world || (w.world = (this.d.tour || ((n, sun) => makeWorld(n, sun || Num.sunOf(n))))(w.n, w.sun)); }
-  look() {                                                     // a name gives its place back
-    const v = this.input.value.trim(); this.found = null; if (!v) { this.said.textContent = ''; if (this.list.length) this.show(this.grid.item); return; } if (!Num.PR) Num.build(); const n = Num.numberFromName(v), sun = n && Num.isPrime(n) ? n : 0, home = n ? Num.sunOf(n) : 0;
-    if (!sun && !home) { this.said.textContent = v.replace(/\s/g, '').length > 6 ? 'Not found' : ''; return; } this.said.textContent = ''; this.found = { n, sun, home }; const seen = this.list.find((w) => w.n === n); if (seen) { this.show(seen); return; } if (home) this.show({ n, sun: home, told: true, alsoSun: !!sun }); else this.sun(n);
-  }
-  go(n, kind, sun) { this.ui.pick(); this.d.onCourse?.(n, kind, sun); }
-  acts(r, w, name) {
-    const a = el('div', 'acts', r); if (w.here) el('span', 'aside', a, 'You are here'); else if (w.course || (this.d.course && this.d.course === w.n)) button(a, 'act', 'Clear course', () => this.go(null)); else button(a, 'act', 'Set course', () => this.go(w.n, 'world', w.sun)); if (w.alsoSun) button(a, 'act', 'Set course to the star', () => this.go(w.n, 'sun'));
-    const c = button(a, 'act', 'Copy name', async () => { this.ui.pick(); c.textContent = (await copy(name)) ? 'Copied' : name; setTimeout(() => { c.textContent = 'Copy name'; }, 2200); });
-  }
-  show(w) {
-    if (!w) return; const g = this.genome(w), r = clear(this.right), S = this.ui.tall ? 73 : this.ui.H < 330 ? 89 : 121; el('h1', 'place', r, g.name); const m = el('div', 'nature', r); m.append(worldDisc(g, S)); const q = el('div', '', m); if (g.nature.length) natures(q, g.chord); const f = el('ul', 'facts', q); el('li', '', f, `under ${Num.nameOf(g.sun)}`); const when = typeof w.last === 'number' ? (w.last > 1e9 ? `first seen ${new Date(w.last < 1e12 ? w.last * 1000 : w.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : '') : w.last; if (w.visited === false && !w.told) el('li', '', f, 'not landed'); for (const x of [when, w.life, w.left, w.planted && `${w.planted} planted`]) if (x) el('li', '', f, x); if (w.told) el('li', '', f, 'not visited');
-    if (w.grew) { const it = el('div', 'grew', r); it.append(this.ui.icon(w.grew)); el('span', '', it, `It grew ${nameOfItem(w.grew)}.`); } this.acts(r, w, g.name);
-  }
-  sun(n) { const r = clear(this.right), t = n > 2 ? toneOf(n) : 0; el('h1', 'place', r, Num.nameOf(n)); el('p', 'line', r, `${/^[AEIOU]/.test(NAME[t]) ? 'An' : 'A'} ${NAME[t]} sun.`); const m = el('div', 'nature', r); m.append(sunDisc(t, 97)); const a = el('div', 'acts', r); button(a, 'act', 'Set course', () => this.go(n, 'sun')); }
-}
 
 const ROLE = { critter: 'small, quick', grazer: 'walks slowly', stalker: 'follows', flyer: 'of the air', drifter: 'drifts', giant: 'very large', fish: 'of the water', leviathan: 'very large, under the water', tree: 'tree', shrub: 'bush', flower: 'flower', fungus: 'cap', tuft: 'grass', reed: 'reed', kelp: 'ribbon', crystal: 'crystal', stone: 'stone' };
 export const asThing = (s, world = null) => ({ ...s, world, kind: s.role === 'giant' && s.medium ? 'colossus' : s.role });
