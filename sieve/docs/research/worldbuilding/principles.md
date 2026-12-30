@@ -119,6 +119,15 @@ Almost none of the studies were done in games. No principle here is a law.
 **Here.** Make 8 to 12 room plans for the White Mines by hand, with chance for props and light. A few authored places beat a thousand rolled ones.
 **Test.** Can a tester tell which parts were made by hand? They should not.
 
+## 19. Never exactly the same twice
+**Idea.** Play one footstep file again and again and it drives people mad. Shift its pitch by about 5% each time and the same file sounds natural. A tiny change hides a repeat, because we notice *exact* copies much faster than near ones. It is among the cheapest polish there is.
+**Sure?** Practice: a common trick in small games, no study read.
+**Here, sound.** Built in: `shot()` in `src/audio/rack.js` shifts every single sound by up to 5%. Sounds tuned to the score are left out, or they would be out of tune.
+**Here, ground.** Whatever repeats gets the same nudge: size by 5 to 10%, a free turn, a lean of 1 to 3 degrees, a shade lighter or darker. Stones, trunks, ribs, niches, crystals, terrace steps, groove depth. The nudge comes from the place's own number, never from `Math.random()`, or two workers would disagree.
+**Where not.** Where sameness *is* the idea. Tally's spacing and the niches of the Emptied Rooms were counted by something, so their spacing stays exact and only wear, dust and depth differ. That makes principle 13 stronger.
+**It is no cure for oatmeal.** It hides copies. It does not make a place worth remembering; that takes principles 1, 2 and 13.
+**Test.** Put ten of one thing side by side in a picture. Can one point at two that are the same?
+
 ---
 
 # The checklist
@@ -130,6 +139,10 @@ One page. For each new planet type, cave family and biome. **A** can be automate
 - [ ] E: It adds a rule, not only a range. (2)
 - [ ] E: It says where the shelter is, where the view is, and what one steers by. (8, 9, 15)
 - [ ] E: It names one gap that is never explained. (14)
+
+**What repeats**
+- [ ] E: Ten of the same thing in one picture: no two are exact copies, unless sameness is the idea. (19)
+- [ ] E: The same sound ten times in a row does not grate. (19)
 
 **On 100 seeds**
 - [ ] A: *Seed sheet.* The same camera on every seed, 64 pixels, grey. People looking at it must find both kinship and variety. (1, 11)
