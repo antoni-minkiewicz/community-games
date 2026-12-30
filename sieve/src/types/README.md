@@ -31,6 +31,7 @@ In `land.own` two more may stand: `hides: ['plated', ...]` the only hides beasts
 | `land.shape` | one of the shapes of `terrain.js _shape` with its numbers (`dunes pan domes mesa ...`), or dropped |
 | `land.sheet` | a hand of mirroring water at this height, in `pal.water`. The ground is never more than 0.4 m below it, so cut your basins down to it. `terra.sea` stays `null` |
 | `land.sea` | height of the sea or `null`. Grade 7 and 8 need a sea above -25 with 11 to 85 m of water |
+| `land.own.mouth` `[lo, hi]` | meters over the sea a cave mouth may lie: none under `lo` (15 if left out), one over `hi` only where there is hardly another |
 | `land.wide`, `land.tall` | 1.5 and 1.3 from the size of generation 1: leave them |
 | `pal` | `g0 g1` ground low and high, `rock sand water snow bark f0 f1 f2 accent accent2 sky fog`, `g2` the other ground: your skin's far colour. Linear rgb |
 | `air` | `see` m, `cloud wind storm aurora` 0..1, `falls`, `fogTop valley haze`. `density: 0` is no air at all |

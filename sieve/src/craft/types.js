@@ -22,7 +22,7 @@ export const TYPES = [
   { id: 'other', name: 'Other', says: 'Fits only where anything fits', where: '', ink: [170, 160, 200] },
 ];
 export const TYPE = Object.fromEntries(TYPES.map((t) => [t.id, t]));
-const OF = { wood: 'wood', heart: 'wood', fibre: 'fibre', flower: 'plant', fungus: 'plant', stone: 'stone', metal: 'metal', crystal: 'crystal', kelp: 'sea', fish: 'sea', residue: 'fuel' };
+const OF = { wood: 'wood', heart: 'wood', fibre: 'fibre', flower: 'plant', fungus: 'plant', stone: 'stone', metal: 'metal', crystal: 'crystal', kelp: 'sea', fish: 'sea', residue: 'fuel', ice: 'fuel' };
 const LEFT = { 'old foil': 'fibre', 'glass wool': 'fibre', 'old lens': 'crystal', 'storm glass': 'crystal' }, PARTS = /^(fine|beast) (plate|sinew|splinter|membrane|dark tissue)$/;
 export function typeOf(it) { if (it.kind !== 'scrap') return OF[it.kind] || 'other'; return it.beast || PARTS.test(it.name || '') ? 'beast' : LEFT[it.name] || 'metal'; }          // what others left goes with what it is like
 export const takes = (slot, it) => !!it && it.kind !== 'water' && it.kind !== 'brew' && (slot.takes === 'any' ? typeOf(it) !== 'fuel' : slot.takes.includes(typeOf(it)));

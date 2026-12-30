@@ -77,7 +77,7 @@ export class Planet {
   }
   _melt() { if (this.K === this._mk || !this.mats) return; this._mk = this.K; for (let l = 1; l < this.mats.length; l++) { const par = this.K * this.face / 2 ** l * 2; this.mats[l].uniforms.uMorph.value.set(par * 0.62, par * 0.94); } }
   _visit(n, e) {
-    const d = this._dist(n, e); if (d > this.horizon + Math.sqrt(2 * this.R * Math.max(0, n.hi + 200)) || d > this.fogFar) return true;
+    const d = this._dist(n, e); if (d > this.horizon + Math.sqrt(2 * this.R * Math.max(0, n.hi - this.floor)) || d > this.fogFar) return true;
     let split = n.level < this.maxLevel && d < n.size * this.K && n.level < this.capLevel;
     if (split) { let ok = true; for (const k of this._kids(n)) { k.used = this.tick; /* all four hold the place of n, even one out of sight */ if (!k.mesh) { ok = false; if (!k.asked) this.want.push([this._dist(k, e) / k.size - k.level * 0.01, k]); } } if (ok) { for (const k of n.kids) this._visit(k, e); n.used = this.tick; return true; } }
     if (n.mesh) { n.used = this.tick; this.show.push(n); } else if (!n.asked) this.want.push([-1, n]);
@@ -86,7 +86,7 @@ export class Planet {
     // a step of less than 0.3 m changes nothing here, if nothing has come and nothing is missing; looked at again three times a second all the same
     const G = this._ge || (this._ge = [1e9, 0, 0, 0, 0]); if (!this.came && this.show && this.want.length === 0 && this.tick - G[3] < 20 && G[4] === this.K && (this.tick & 63) !== 0 && Math.abs(G[0] - e[0]) + Math.abs(G[1] - e[1]) + Math.abs(G[2] - e[2]) < 0.3) return;
     this.came = false; G[0] = e[0]; G[1] = e[1]; G[2] = e[2]; G[3] = this.tick; G[4] = this.K;
-    const alt = Math.hypot(e[0], e[1], e[2]) - this.R; this.horizon = Math.sqrt(Math.max(0, 2 * this.R * Math.max(2, alt) + alt * alt)); const q = this.fast ? 0.8 : 1; this.fast = speed > 700 * q ? (speed > 3000 * q ? 3 : 1) : 0; this.capLevel = this.fast ? this.maxLevel - this.fast : 99;
+    const alt = Math.hypot(e[0], e[1], e[2]) - this.R, low = this.floor = this.world.land.own && this.terra.sea !== null ? this.terra.sea - 12 : -200, up = Math.max(2, low > -200 ? alt - low : alt); this.horizon = Math.sqrt(2 * this.R * up + up * up);      /* floor: the lowest one can see. On a type with a sea it is the sea, and less ground is drawn past the horizon */ const q = this.fast ? 0.8 : 1; this.fast = speed > 700 * q ? (speed > 3000 * q ? 3 : 1) : 0; this.capLevel = this.fast ? this.maxLevel - this.fast : 99;
     this.show = this.show || []; this.show.length = 0; this.want.length = 0; for (const r of this.roots) this._visit(r, e);
     this._melt(); for (const n of this.show) { n.shown = this.tick; if (!this.drawn.has(n)) { this.drawn.add(n); this.stage.add(n.mesh, n.mesh.userData.at); } } for (const n of this.drawn) if (n.shown !== this.tick) { this.drawn.delete(n); if (n.mesh) this.stage.remove(n.mesh); }
     this.want.sort((a, b) => a[0] - b[0]); let room = this.pool.w.length * 3 - this.busy; for (const [, n] of this.want) { if (room-- <= 0) break; this._build(n); }
