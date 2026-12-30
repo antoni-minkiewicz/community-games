@@ -31,6 +31,7 @@ import { Cook } from './cook.js';
 import { Storage } from './storage.js';
 import { Terminal, headOf } from './terminal.js';
 import { PlanetMap } from './map.js';
+import { Beside } from './beside.js';
 import { Materials } from './materials.js';
 import { Arsenal } from './arsenal.js';
 import { Keeps } from './keeps.js';
@@ -40,7 +41,7 @@ import { Level } from './level.js';
 import { Pause } from './pause.js';
 import { Card } from './card.js';
 
-export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, level: Level, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, materials: Materials, arsenal: Arsenal, keeps: Keeps, refine: Refine, guild: GuildPage, card: Card };
+export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, level: Level, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause, beside: Beside, map: PlanetMap, materials: Materials, arsenal: Arsenal, keeps: Keeps, refine: Refine, guild: GuildPage, card: Card };
 const NOBUS = { on: () => () => {}, emit() {} };
 
 export class UI {
