@@ -11,7 +11,8 @@ import { mix } from '../core/color.js';
 import { hash2, unit } from '../core/hash.js';
 import { clamp, lerp, smooth } from '../core/math.js';
 import { planOf, frameOf, ZONE, ZONE_Z } from './plan.js';
-import { decorOf } from './decor.js';
+import { decorOf, furnish } from './decor.js';
+import { caveOf, partsOf } from './families.js';
 import { huesOf } from './species.js';
 import { standOf } from './mouth.js';
 
@@ -19,14 +20,17 @@ export const S = 0.65, FINE = 2000, STEP = 2, B = 8, CH = 16, RIM = 2.6;      //
 const smax = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)); return Math.max(a, b) + h * h / (4 * k); }, smin = (a, b, k) => -smax(-a, -b, k);
 
 export function buildCave(world, site) {
-  const T = new Terra(world), plan = planOf(site, T); if (!plan) return null; const fr = frameOf(site, T.R), F = fieldOf(world, site, plan, T, fr), way = wayOf(F, plan), hues = huesOf(world, plan), D = decorOf(world, site, plan, F, way, hues), chunks = skin(world, plan, F, way, fr, D.glows, hues), stand = standOf(world, site, plan, T, hues);
+  const T = new Terra(world), plan = planOf(site, T); if (!plan) return null; const row = plan.family ? caveOf(world, site) : null; const fr = frameOf(site, T.R), F = fieldOf(world, site, plan, T, fr), way = wayOf(F, plan), hues = huesOf(world, plan), D = row ? furnish(world, site, plan, F, way, hues, row) : decorOf(world, site, plan, F, way, hues), chunks = skin(world, plan, F, way, fr, D.glows, hues), stand = standOf(world, site, plan, T, hues);
   const { rooms, ways, lip, mood, hall, end, first, kind } = plan, pt = (q) => ({ x: q.x, y: q.y, z: q.z, r: q.r, h: q.h, k: q.k });
-  return { site, glows: D.glows, plan: { kind, mood, rock: plan.rock, lip, hall: pt(hall), end: pt(end), first: pt(first), rooms: rooms.map(pt), ways: ways.map((w) => ({ a: pt(w.a), b: pt(w.b), r: w.r, h: w.h, loop: !!w.loop })) }, grid: F.grid, way, land: F.land, chunks, decor: D.decor, spots: D.spots, stars: D.stars, lakes: D.lakes, centre: D.centre, lashes: D.lashes, solids: [...D.solids, ...stand.solids], stand: { geo: stand.geo, buds: stand.buds }, hues };
+  return { site, glows: D.glows, plan: { kind, mood, rock: plan.rock, lip, hall: pt(hall), end: pt(end), first: pt(first), rooms: rooms.map(pt), ways: ways.map((w) => ({ a: pt(w.a), b: pt(w.b), r: w.r, h: w.h, loop: !!w.loop })), ...(row ? { family: plan.family, liquids: plan.liquids, zones: plan.zones, treasure: plan.treasure, beam: plan.beam || null, heart: plan.heart } : null) }, grid: F.grid, way, land: F.land, chunks, decor: D.decor, spots: D.spots, stars: D.stars, lakes: D.lakes, centre: D.centre, lashes: D.lashes, solids: [...D.solids, ...stand.solids], stand: { geo: stand.geo, buds: stand.buds }, hues };
 }
 
 // how the stone breaks here: every world has its own way (kinds.js ROCKS)
-function broken(rock, x, y, z, n1, n2) {
+function broken(rock, x, y, z, n1, n2, hx = 0, hz = 0) {
   switch (rock) {
+    case 'packed': return n1 * 0.42 + Math.max(-0.35, Math.min(0.35, Math.sin(y * 1.15 + n1 * 0.5) * 1.4)) * 0.42;      // flat layers of something fine, pressed hard
+    case 'rings': { const q = Math.hypot(x - hx, z - hz) * 1.9 + n1 * 1.1; return n1 * 0.35 + Math.abs(Math.sin(q)) * 0.46 - 0.23 + Math.sin(q * 0.23 + 1) * 0.3; }      // the years of a tree, all of them round the same place (plan.heart)
+    case 'ice': { const a = Math.sin(x * 0.62 + n1 * 1.7) * Math.sin(y * 0.55 + 2) * Math.sin(z * 0.62 - n1 * 1.7); return n1 * 0.75 + Math.abs(a) * 1.5 - 0.45; }      // wide smooth hollows with an edge between two
     case 'shelf': return n1 * 0.9 + n2 * 0.2 + Math.max(-0.5, Math.min(0.5, Math.sin(y * 1.55 + n1 * 1.6) * 1.6)) * 1.1;
     case 'smooth': return n1 * 0.95 + n2 * 0.06;
     case 'cells': return n1 * 0.6 + Math.abs(Math.sin(x * 0.8 + n1 * 2) * Math.sin(y * 0.8 + 1) * Math.sin(z * 0.8 - n1 * 2)) * 2.1 - 0.7;
@@ -34,27 +38,36 @@ function broken(rock, x, y, z, n1, n2) {
     default: return n1 * 0.75 + n2 * 0.2 + Math.sin(y * 1.5 + x * 0.75 + z * 0.3 + n1 * 4.5) * 0.62;
   }
 }
+// rooms of other forms: box { w, d half its width and depth, yaw } with flat faces, egg, round. flat 0..1: how even the floor is (0 a table). bowl { r, flat, depth }: a hollow in the floor, level from `flat` meters of its middle
+function room(q, x, y, z, out, bump) {
+  const X = x - q.x, Z = z - q.z, u = Math.hypot(X, Z); let over = y - q.y, wall; if (q.bowl) over += q.bowl.depth * smooth(q.bowl.r, q.bowl.flat, u);
+  const f = over - bump * (q.flat ?? 1.3);
+  if (q.shape === 'box') { const c = Math.cos(q.yaw || 0), s = Math.sin(q.yaw || 0); wall = Math.min(q.w - Math.abs(X * c - Z * s), q.d - Math.abs(X * s + Z * c), q.h - (y - q.y)) + out * (q.rough ?? 0.5); return smin(wall, f, 0.25); }
+  if (q.shape === 'egg') { wall = (1 - Math.hypot(u / q.r, (y - q.y - q.h * 0.42) / (q.h * 0.58))) * Math.min(q.r, q.h * 0.58) + out * (q.rough ?? 0.8); return smin(wall, f - q.r * 0.22 * (u / q.r) ** 2, 0.8); }
+  wall = q.shaft ? Math.min(q.r - u, (q.h - over) * 0.8) + out * (q.rough ?? 1.1) : (1 - Math.hypot(u / q.r, (y - q.y - q.h * 0.36) / (q.h * 0.64))) * Math.min(q.r, q.h * 0.64) + out * (q.rough ?? 1.25); if (q.bowl && y < q.y + 1) wall = Math.max(wall, Math.min(3, q.bowl.r - u + 1)); return smin(wall, f, 0.8);
+}
 export function fieldOf(world, site, plan, T, fr) {
-  const N = new Noise(site.seed), { rooms, ways, pillars, rocks, lip, raise, lift, fall, mood, rock, beams } = plan; let x0 = -ZONE - 4, x1 = ZONE + 4, y0 = 1e9, y1 = 0, z0 = ZONE_Z - ZONE - 4, z1 = ZONE_Z + ZONE + 4;
-  const blobs = []; for (const q of rooms) { blobs.push(q); for (const l of q.lobes) blobs.push({ x: l.x, z: l.z, y: q.y, r: l.r, h: l.h, hill: q.hill }); } for (const q of blobs) { x0 = Math.min(x0, q.x - q.r - 4); x1 = Math.max(x1, q.x + q.r + 4); z0 = Math.min(z0, q.z - q.r - 4); z1 = Math.max(z1, q.z + q.r + 4); y0 = Math.min(y0, q.y - (q.hill ? 5 : 3.5)); y1 = Math.max(y1, q.y + q.h + (q.r > 20 ? 6 : 4)); }
+  const N = new Noise(site.seed), { rooms, ways, pillars, rocks, lip, raise, lift, fall, mood, rock, beams } = plan, row = plan.family ? caveOf(world, site) : null, kin = row && partsOf(row), heart = plan.heart ||= plan.hall, shape = kin?.reshape?.(plan, N) || null, flat = row ? row.floor.bump : 1, bowls = rooms.filter((q) => q.bowl); let x0 = -ZONE - 4, x1 = ZONE + 4, y0 = 1e9, y1 = 0, z0 = ZONE_Z - ZONE - 4, z1 = ZONE_Z + ZONE + 4;
+  const blobs = []; for (const q of rooms) { blobs.push(q); for (const l of q.lobes) blobs.push({ x: l.x, z: l.z, y: q.y, r: l.r, h: l.h, hill: q.hill }); } for (const q of blobs) { const r = q.far || q.r; x0 = Math.min(x0, q.x - r - 4); x1 = Math.max(x1, q.x + r + 4); z0 = Math.min(z0, q.z - r - 4); z1 = Math.max(z1, q.z + r + 4); y0 = Math.min(y0, q.y - (q.hill ? 5 : 3.5) - (q.bowl?.depth || 0)); y1 = Math.max(y1, q.y + q.h + (q.r > 20 ? 6 : 4)); }
   const nx = Math.ceil((x1 - x0) / S / B) * B + 1, nz = Math.ceil((z1 - z0) / S / B) * B + 1;
   // the ground: roughly everywhere, finely about the mouth
   const LS = S * 4, lx = Math.ceil(nx / 4) + 2, lz = Math.ceil(nz / 4) + 2, h = new Float32Array(lx * lz), d = [0, 0, 0]; for (let j = 0; j < lz; j++) for (let i = 0; i < lx; i++) h[j * lx + i] = T.alt(fr.dir(x0 + i * LS, z0 + j * LS, d)) - site.alt; const land = { x0, z0, nx: lx, nz: lz, s: LS, h };
   const inZone = (x, z) => Math.hypot(x, z - ZONE_Z) < ZONE + RIM + 1.5, near = new Float32Array(nx * nz).fill(NaN); for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { const x = x0 + i * S, z = z0 + k * S; if (inZone(x, z)) { near[k * nx + i] = T.alt(fr.dir(x, z, d)) - site.alt + raise * lift(x, z); y1 = Math.max(y1, near[k * nx + i] + 2.5); y0 = Math.min(y0, near[k * nx + i] - 2); } }
   for (const o of rocks) y1 = Math.max(y1, o.y + o.ry + 1.5); const ny = Math.ceil((y1 - y0) / S / B) * B + 1, G = new Float32Array(nx * ny * nz).fill(-8), under = (x, z) => { const u = clamp((x - x0) / LS, 0, lx - 1.01), v = clamp((z - z0) / LS, 0, lz - 1.01), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * lx + i; return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + lx] * (1 - a) + h[k + lx + 1] * a) * b; };
   // every shape and the box it is in
-  const box = (o, ax, bx, ay, by, az, bz, m) => { o.b = [ax - m, bx + m, ay - m, by + m, az - m, bz + m]; return o; }, shapes = [...ways.map((w) => box({ w }, Math.min(w.a.x, w.b.x) - w.r, Math.max(w.a.x, w.b.x) + w.r, Math.min(w.a.y, w.b.y) - (w.solid ? 60 : 0), Math.max(w.a.y, w.b.y) + w.h, Math.min(w.a.z, w.b.z) - w.r, Math.max(w.a.z, w.b.z) + w.r, 2.6)), ...blobs.map((q) => box({ q }, q.x - q.r, q.x + q.r, q.y, q.y + q.h, q.z - q.r, q.z + q.r, q.r > 20 ? 5 : 2.6))], arches = beams.map((o) => ({ ...o, dx: o.b.x - o.a.x, dy: o.b.y - o.a.y, dz: o.b.z - o.a.z }));
-  const rough = mood === 'glass' ? 0.8 : mood === 'drops' ? 1.15 : 1, ledge = mood === 'ribs' ? 0.42 : mood === 'drops' ? 0.12 : 0.24, live = [];
+  const box = (o, ax, bx, ay, by, az, bz, m) => { o.b = [ax - m, bx + m, ay - m, by + m, az - m, bz + m]; return o; }, shapes = [...ways.map((w) => box({ w }, Math.min(w.a.x, w.b.x) - w.r, Math.max(w.a.x, w.b.x) + w.r, Math.min(w.a.y, w.b.y) - (w.solid ? 60 : 0), Math.max(w.a.y, w.b.y) + w.h, Math.min(w.a.z, w.b.z) - w.r, Math.max(w.a.z, w.b.z) + w.r, 2.6)), ...blobs.map((q) => box({ q }, q.x - (q.far || q.r), q.x + (q.far || q.r), q.y - (q.bowl?.depth || 0), q.y + q.h, q.z - (q.far || q.r), q.z + (q.far || q.r), q.r > 20 ? 5 : 2.6))], arches = beams.map((o) => ({ ...o, dx: o.b.x - o.a.x, dy: o.b.y - o.a.y, dz: o.b.z - o.a.z }));
+  const rough = row ? row.rock.rough : mood === 'glass' ? 0.8 : mood === 'drops' ? 1.15 : 1, ledge = mood === 'ribs' ? 0.42 : mood === 'drops' ? 0.12 : 0.24, live = [];
   const at = (x, y, z, L, hg, zone) => {
-    let D = -8, core = -8, ramp = 99, wall_ = 99; const n1 = N.n(x / 6.3, y / 5.2, z / 6.3), n2 = N.n(x / 2.4 + 9, y / 2.1, z / 2.4), bump = N.n(x / 4.6, 31, z / 4.6) * 0.24 + N.n(x / 1.9, 57, z / 1.9) * 0.08, out = rock === 'worn' ? (n1 * 1.05 + n2 * 0.38) * rough + Math.sin(y * 2.5 + n1 * 3) * ledge : broken(rock, x, y, z, n1, n2) * rough;
+    let D = -8, core = -8, ramp = 99, wall_ = 99, pool = false; for (const q of bowls) if (Math.hypot(x - q.x, z - q.z) < q.bowl.r && y < q.y + q.h && y > q.y - q.bowl.depth - 4) pool = true; const n1 = N.n(x / 6.3, y / 5.2, z / 6.3), n2 = N.n(x / 2.4 + 9, y / 2.1, z / 2.4), bump = N.n(x / 4.6, 31, z / 4.6) * 0.24 + N.n(x / 1.9, 57, z / 1.9) * 0.08 * flat, out = rock === 'worn' ? (n1 * 1.05 + n2 * 0.38) * rough + Math.sin(y * 2.5 + n1 * 3) * ledge : broken(rock, x, y, z, n1, n2, heart.x, heart.z) * rough;
     for (const s of L) {
       if (s.w) {
-        const { a, b, r, h: hh, mouth } = s.w, dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1), q = Math.hypot(x - a.x - dx * t, z - a.z - dz * t), f = lerp(a.y, b.y, s.w.t1 === undefined ? t : clamp((t - s.w.t0) / Math.max(0.01, s.w.t1 - s.w.t0), 0, 1)), over = y - f, e = Math.hypot(q / r, (over - hh * 0.4) / (hh * 0.6)), k = mouth ? 0.35 : 0.85, wall = (1 - e) * Math.min(r, hh * 0.6) * 1.05 + out * k;
-        D = smax(D, smin(wall, over - bump, 0.6), 1.1); const c = Math.min(1.25 - q, 2.6 - over); if (c > core - 1 && c > -2) core = Math.max(core, Math.min(c, over - bump)); if (over > -4) ramp = Math.min(ramp, over - bump + Math.max(0, q - r * 0.75) * 1.3); else if (s.w.solid) wall_ = Math.min(wall_, over + n2 * 0.6 + Math.max(0, q - r * 0.75) * 1.3);      // the way lies on rock, also where a deeper room comes under it
-      } else { const q = s.q, u = Math.hypot(x - q.x, z - q.z), over = y - q.y - (q.hill ? N.n(x / 13, 90, z / 13) * q.hill * 1.5 : 0), e = Math.hypot(u / q.r, (over - q.h * 0.36) / (q.h * 0.64)), wall = q.shaft ? Math.min(q.r - u, (q.h - over) * 0.8) + out * 1.1 : (1 - e) * Math.min(q.r, q.h * 0.64) + out * 1.25 + (q.r > 20 ? N.n(x / 21, y / 16 + 7, z / 21) * 3.4 : 0); D = smax(D, smin(wall, over - bump * 1.3, 0.8), 1.3); }
+        const { a, b, r, h: hh, mouth } = s.w, dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1), q = Math.hypot(x - a.x - dx * t, z - a.z - dz * t), f = lerp(a.y, b.y, s.w.t1 === undefined ? t : clamp((t - s.w.t0) / Math.max(0.01, s.w.t1 - s.w.t0), 0, 1)), over = y - f, e = Math.hypot(q / r, (over - hh * 0.4) / (hh * 0.6)), k = mouth ? 0.35 : 0.85, wall = s.w.box ? Math.min(r - q, hh - over) + out * k * 0.5 : (1 - e) * Math.min(r, hh * 0.6) * 1.05 + out * k;
+        D = smax(D, smin(wall, over - bump, 0.6), 1.1); const c = Math.min(1.25 - q, 2.6 - over); if (c > core - 1 && c > -2) core = Math.max(core, Math.min(c, over - bump)); if (pool) continue; if (over > -4) ramp = Math.min(ramp, over - bump + Math.max(0, q - r * 0.75) * 1.3); else if (s.w.solid) wall_ = Math.min(wall_, over + n2 * 0.6 + Math.max(0, q - r * 0.75) * 1.3);      // the way lies on rock, also where a deeper room comes under it
+      } else if (s.q.shape || s.q.bowl || s.q.flat !== undefined) { const v = room(s.q, x, y, z, out, bump); D = smax(D, v, 1.1); } else { const q = s.q, u = Math.hypot(x - q.x, z - q.z), over = y - q.y - (q.hill ? N.n(x / 13, 90, z / 13) * q.hill * 1.5 : 0), e = Math.hypot(u / q.r, (over - q.h * 0.36) / (q.h * 0.64)), wall = q.shaft ? Math.min(q.r - u, (q.h - over) * 0.8) + out * 1.1 : (1 - e) * Math.min(q.r, q.h * 0.64) + out * 1.25 + (q.r > 20 ? N.n(x / 21, y / 16 + 7, z / 21) * 3.4 : 0); D = smax(D, smin(wall, over - bump * 1.3, 0.8), 1.3); }
     }
     for (const p of pillars) { const u = Math.hypot(x - p.x, z - p.z); if (u > p.r + 5 || y < p.y - 3 || y > p.y + p.h + 3) continue; const v = clamp((y - p.y) / p.h, 0, 1), w = p.whole ? p.r * (0.62 + 1.7 * (v - 0.42) ** 2 * (v < 0.42 ? 2 : 1.6)) : p.r * 1.25 * (1 - clamp((y - p.y) / p.top, 0, 1.4)); D = smin(D, u - w - n2 * 0.22 - Math.sin(y * 3.1 + p.x) * 0.06, 0.9); }
     if (D > -3) for (const o of arches) { const t = clamp(((x - o.a.x) * o.dx + (y - o.a.y) * o.dy + (z - o.a.z) * o.dz) / (o.dx * o.dx + o.dy * o.dy + o.dz * o.dz), 0, 1), q = Math.hypot(x - o.a.x - o.dx * t, y - o.a.y - o.dy * t, z - o.a.z - o.dz * t) - o.r * (1 + 0.9 * (2 * t - 1) ** 4); if (q < 6) D = smin(D, q + n1 * 0.7 + n2 * 0.25, 1.2); }      // stone lying across
+    if (shape && z > lip + 3) D = shape(x, y, z, D, n1, n2);
     D = Math.min(D, wall_); if (core > -2) D = Math.max(D, core); D = Math.min(D, ramp);
     D = Math.min(D, hg - y - (zone ? lerp(-9, 1.5, smooth(lip - 0.4, lip + 1.6, z)) : 2.4));      // never through the hill, but at the mouth
     if (zone) {
@@ -88,7 +101,7 @@ export function sampler(g, k = 1, far = null) {                // a value anywhe
 
 // the skin: one corner in every cell the rock goes through, joined to its neighbours. Colour, shade and what light there is are put into the corners
 function skin(world, plan, F, way, fr, glows, hues) {
-  const { G, grid, near, N } = F, { x0, y0, z0, nx, ny, nz } = grid, W = sampler(way, 1, 0), D = sampler({ ...grid, d: G }, 1, -8), P = [], NN = [], C = [], L = [], BN = [], cell = new Map(), cells = [], u = [0, 0, 0], V8 = new Float32Array(8), mouthOnly = (x, y, z) => Math.hypot(x, z - ZONE_Z);
+  const row = plan.family ? caveOf(world, plan.site) : null, paint = row && partsOf(row).paint?.(plan, hues, F.N) || null, veins = !row || row.rock.veins, { G, grid, near, N } = F, { x0, y0, z0, nx, ny, nz } = grid, W = sampler(way, 1, 0), D = sampler({ ...grid, d: G }, 1, -8), P = [], NN = [], C = [], L = [], BN = [], cell = new Map(), cells = [], u = [0, 0, 0], V8 = new Float32Array(8), mouthOnly = (x, y, z) => Math.hypot(x, z - ZONE_Z);
   const Bd = new Builder(world, { flora: [] }), tc = new Uint8Array(4), tn = new Int8Array(4), sea = world.land.sea, out3 = [0, 0, 0], { X, U, Z } = fr, stone = world.pal.rock;
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     const n = (k * ny + j) * nx + i, m = n + nx * ny; const a0 = G[n], a7 = G[m + nx + 1]; if (a0 <= -7.9 && a7 <= -7.9) continue; V8[0] = a0; V8[1] = G[n + 1]; V8[2] = G[n + nx]; V8[3] = G[n + nx + 1]; V8[4] = G[m]; V8[5] = G[m + 1]; V8[6] = G[m + nx]; V8[7] = a7; let q = 0; for (let e = 0; e < 8; e++) if (V8[e] > 0) q |= 1 << e; if (q === 0 || q === 255) continue;
@@ -99,7 +112,8 @@ function skin(world, plan, F, way, fr, glows, hues) {
     // what the ground looks like out there, and by and by what it looks like in here
     const n1 = N.n(x / 9, y / 5, z / 9), n2 = N.n(x / 3 + 5, y / 1.6, z / 3), base = mix(hues.wall, hues.wall2, clamp(0.5 + n1 * 0.8 + n2 * 0.25 + (gy > 0.6 ? 0.2 : 0), 0, 1)), floor = smooth(0.55, 0.9, gy), wall = mix(base, hues.floor, floor * 0.75); let c = wall, vein = 0;
     if (open || depth < 9) { fr.dir(x, z, u); const o = Bd.T.sample(u[0], u[1], u[2]); Bd.alt[0] = o.alt; Bd.info[0] = o.moist; Bd.info[1] = o.high; Bd.info[2] = o.veg; Bd.info[3] = o.patch; Bd.info[4] = o.vein; Bd._color(0, tc, tn, 0, open ? gy : 0.5); const g = [(tc[0] / 255) ** 2, (tc[1] / 255) ** 2, (tc[2] / 255) ** 2]; c = mix(wall, open ? g : mix(g, stone, 0.5), open ? smooth(ZONE - 9, ZONE - 5, zone) * (1 - smooth(0.35, 0.6, 1 - gy)) + (1 - smooth(ZONE - 9, ZONE - 5, zone)) * 0.55 : smooth(9, 1, depth) * 0.7); if (open && zone > ZONE - 5) c = mix(c, g, smooth(ZONE - 5, ZONE - 2, zone)); vein = tc[3] / 255 * smooth(ZONE - 7, ZONE - 3, zone); }
-    if (depth > 8) { const v = Math.abs(N.n(x / 5.5, y / 5.5, z / 5.5 + 40) + 0.35 * N.n(x / 1.8, y / 1.8 + 7, z / 1.8)), w = smooth(0.12, 0.42, N.n(x / 17 + 3, y / 14, z / 17)); vein = Math.max(vein, smooth(0.1, 0.0, v) * w * smooth(8, 20, depth) * (gy > 0.75 ? 0.4 : 1)); }
+    if (depth > 8 && veins) { const v = Math.abs(N.n(x / 5.5, y / 5.5, z / 5.5 + 40) + 0.35 * N.n(x / 1.8, y / 1.8 + 7, z / 1.8)), w = smooth(0.12, 0.42, N.n(x / 17 + 3, y / 14, z / 17)); vein = Math.max(vein, smooth(0.1, 0.0, v) * w * smooth(8, 20, depth) * (gy > 0.75 ? 0.4 : 1)); }
+    if (paint && !open) c = mix(c, paint(x, y, z, gy, c), smooth(3, 9, depth));
     // light from what glows, as far as nothing stands between
     let lr = 0, lg = 0, lb = 0; for (const o of glows) { const dx = o.x - x, dy = o.y - y, dz = o.z - z, r2 = dx * dx + dy * dy + dz * dz; if (r2 > o.r * o.r) continue; const r = Math.sqrt(r2) + 1e-3, nl = (dx * gx + dy * gy + dz * gz) / r; let v = Math.max(0, (nl + 0.25) / 1.25) * (1 - r2 / (o.r * o.r)) ** 2 / (1 + r2 * 0.12) * o.k; if (v < 0.004) continue; for (let h = 1; h < 5; h++) { const f = h / 5; if (D(x + gx * 0.5 + dx * f, y + gy * 0.5 + dy * f, z + gz * 0.5 + dz * f) < -0.25) { v *= 0.35; break; } } lr += o.c[0] * v; lg += o.c[1] * v; lb += o.c[2] * v; }
     if (open && zone > ZONE - 1.2) y -= smooth(ZONE - 1.2, ZONE + RIM, zone) * 0.85;      // and it goes down under the ground around it

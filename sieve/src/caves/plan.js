@@ -6,6 +6,8 @@
 //   planOf(site, T) -> plan      the skeleton: rooms and the ways between them, in the cave's own frame. What sort of cave it is, and how that one is laid out: kinds.js
 //   frameOf(site, R): x y z -> the world and back. y is the height over the mouth (along the radius), z goes in, x to the side
 //
+// A cave of a family (families.js) is laid out by its own carve, family/<key>/carve.js; its plan has liquids, zones, treasure, beam, heart and centre besides (family/README.md).
+//
 // A room is { x, y (its floor), z, r, h, k, hill (how uneven), shaft (straight walls) }, a way { a, b, r, h, solid (rock under it all the way down) } between two points with floors of their own. rooms[0] is the first one in. beams: stone lying across.
 import { Rng, hash2 } from '../core/hash.js';
 import { norm, dot, clamp, lerp, smooth } from '../core/math.js';
@@ -14,7 +16,8 @@ import { remaindersOf } from '../ruins/remainders.js';
 import { frame } from '../ruins/parts.js';
 import { beginAt } from '../game/home-sun.js';
 import { Terra } from '../planet/terrain.js';
-import { styleOf, kindOf, carve } from './kinds.js';
+import { styleFor, kindOf, carve } from './kinds.js';
+import { caveOf, partsOf } from './families.js';
 
 const CLOSE = 340, APART = 170, OFF = 250, REACH = 72;      // the small ones: one try in so many meters; meters between two of them, and from a large one (which goes in up to 160 m); how far in their rooms may lie
 export const CELL = 700, ZONE = 12.5, ZONE_Z = 5;            // one try in so many meters; the piece of ground about a mouth that belongs to the cave: how wide, where its middle is
@@ -69,9 +72,10 @@ const seg2 = (a, b, c, d, under = 0) => {                               // how n
   let m = 1e9; for (let i = 0; i <= 6; i++) { const t = i / 6, x = lerp(a.x, b.x, t), y = lerp(a.y, b.y, t), z = lerp(a.z, b.z, t); for (let j = 0; j <= 6; j++) { const s = j / 6, dx = x - lerp(c.x, d.x, s), h = y - lerp(c.y, d.y, s), dy = (h < 0 ? Math.min(0, h + under) : h) * 1.6, dz = z - lerp(c.z, d.z, s), q = dx * dx + dy * dy + dz * dz; if (q < m) m = q; } } return Math.sqrt(m);
 };
 // some hills have no room for the first idea: then another, and steeper. If it cannot be the sort it should be, it is a common one
-export function planOf(site, T) { if (!site) return null; let best = null; const w = T.world, own = site.kind || kindOf(w, site.seed, !!site.reach); for (let k = 0; k < 24; k++) { const p = draw(site, T, k, k < 10 ? own : k < 14 ? 'gallery' : 'warren'); if (p?.full) return p; if (p && p.rooms.length >= 4 && (!best || p.rooms.length > best.rooms.length)) best = p; } return best; }
-function draw(site, T, take, kind) {
-  const r = new Rng(site.seed + take, 'cave'), fr = frameOf(site, T.R), H = (x, z) => T.alt(fr.dir(x, z)) - site.alt, S = styleOf(T.world), mood = S.moods[r.weighted([5, 3, 1.5])], rooms = [], ways = [], beams = [], P = (x, y, z) => ({ x, y, z }), big = kind === 'vault' || kind === 'well' || kind === 'rift', small = !!site.reach;
+export function planOf(site, T) { if (!site) return null; let best = null; const w = T.world, row = caveOf(w, site), own = site.kind || kindOf(w, site.seed, !!site.reach, row), back = row.key === 'living' ? null : row.shape.back?.[site.reach ? 1 : 0] || own; for (let k = 0; k < 24; k++) { const p = draw(site, T, k, k < 10 ? own : back || (k < 14 ? 'gallery' : 'warren'), row); if (p?.full) return p; if (p && p.rooms.length >= 4 && (!best || p.rooms.length > best.rooms.length)) best = p; } return best; }
+function draw(site, T, take, kind, row) {
+  const kin = partsOf(row), L_ = kin && (row.shape.large[kind] || row.shape.small[kind] || {});      // null: a cave as they were, and none of what follows may touch it
+  const r = new Rng(site.seed + take, 'cave'), fr = frameOf(site, T.R), H = (x, z) => T.alt(fr.dir(x, z)) - site.alt, S = styleFor(T.world, row), mood = S.moods[r.weighted([5, 3, 1.5])], rooms = [], ways = [], beams = [], P = (x, y, z) => ({ x, y, z }), big = kin ? (L_.deep || 32) > 40 : kind === 'vault' || kind === 'well' || kind === 'rift', small = !!site.reach;
   // the way in: down gently, then round a corner, so that the day is lost behind one
   const w0 = r.range(2.3, 2.7), h0 = r.range(3.7, 4.3), fall = 0.27, side = r.sign(), p0 = P(0, -0.05, -1.5), p1 = P(r.range(-0.8, 0.8), -fall * 11, 11), p2 = P(p1.x + side * r.range(2.5, 4), -fall * 17.5, 17); ways.push({ a: p0, b: p1, r: w0, h: h0, mouth: true }, { a: p1, b: p2, r: w0 * 0.92, h: h0 * 0.95 });
   const clear = (a, b, wide, skip) => { for (const w of ways) if (!skip.includes(w.a) && !skip.includes(w.b)) if (seg2(a, b, w.a, w.b, w.solid ? 60 : w.ledge ? 5 : 0) < wide + w.r + (w.ledge ? 2 : 3)) return false; for (const q of rooms) if (!skip.includes(q) && seg2(a, b, q, q) < wide + q.r + 3) return false; return true; };
@@ -79,7 +83,7 @@ function draw(site, T, take, kind) {
   const over = (x, y, z, w, h) => { for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (H(x + i * w, z + j * w) - y - h < 3.4) return false; return true; };
   // the highest floor a wide dome may have, with rock over all of it
   const seat = (x, z, R, h) => { let y = H(x, z) - h; for (const t of [0.45, 0.7, 0.92]) for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; y = Math.min(y, H(x + Math.sin(a) * R * t, z + Math.cos(a) * R * t) - h * (0.36 + 0.64 * Math.sqrt(1 - t * t))); } return y - 5; };
-  let low = p2.y; const depth = Math.min(site.drop, big ? 60 : 32) - 1, deepest = -depth, reach = site.reach || (big ? 165 : 150);
+  let low = p2.y; const depth = Math.min(row.below ? 62 : site.drop, kin ? L_.deep || 32 : big ? 60 : 32) - 1, deepest = -depth, reach = site.reach || L_?.reach || (big ? 165 : 150);
   const way = (a, b, w, h, more) => { ways.push({ a, b, r: w, h, ...more }); low = Math.min(low, a.y, b.y); };
   // a room off `from`, somewhere ahead of heading `a`. Tried a few times, and smaller each time. o: how wide the way there is, how high compared to that
   const grow = (from, a, wide, far, rr, hh, k, o = WAY) => {
@@ -100,15 +104,16 @@ function draw(site, T, take, kind) {
   // sometimes two of them meet
   const loops = (n, chance) => { for (let i = 0; i < n; i++) { if (!r.chance(chance)) continue; let best = 34, pair = null; for (const a of rooms) for (const b of rooms) { if (a === b || a.up === b || b.up === a || a === first || b === first) continue; if (ways.some((w) => w.loop && ((w.a === a && w.b === b) || (w.a === b && w.b === a)))) continue; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < best && Math.abs(a.y - b.y) < (d - (a.r + b.r) * 0.9) * STEEP && clear(a, b, 2, [a, b]) && [0.3, 0.5, 0.7].every((t) => over(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t), 2, 3.4))) { best = d; pair = [a, b]; } } if (!pair) return; ways.push({ a: pair[0], b: pair[1], r: 1.9, h: 3.1, loop: true, t0: pair[0].r * 0.9 / best, t1: 1 - pair[1].r * 0.9 / best }); } };
   const first = grow(p2, side * r.range(0.7, 1.05), 0.5, [5, 9], r.range(5.6, 7.2), r.range(4.6, 6), 'first') || grow(p2, side * 0.5, 2, [4, 9], 4.6, 4.2, 'first'); if (!first) return null;
-  const { end, full } = carve[kind]({ r, rooms, ways, beams, first, side, small, depth, grow, run, way, seat, over, loops });
-  for (const q of rooms) if (q.r > 5 && !q.shaft && !q.run) for (let i = 0; i < 2; i++) { const a = r.next() * 6.2832, d = q.r * r.range(0.35, 0.6); const x = q.x + Math.sin(a) * d, z = q.z + Math.cos(a) * d, rr = q.r * r.range(0.5, 0.75), h = q.h * r.range(0.6, 1.05); if (q.r > 24 ? seat(x, z, rr, h) >= q.y : over(x, q.y, z, rr * 0.8, h)) q.lobes.push({ x, z, r: rr, h }); }
+  const pillars = [], c = { r, rooms, ways, beams, first, side, small, depth, grow, run, way, seat, over, loops }; if (kin) Object.assign(c, { pillars, clear, H, reach, deepest, take, world: T.world, site, kind });
+  const { end, full, ...own } = (kin ? kin.carve : carve)[kind](c); for (const q of rooms) { q.lobes ||= []; if (q.shape === 'box') { q.r ||= Math.min(q.w, q.d); q.far = Math.hypot(q.w, q.d); } }
+  if (!kin || row.shape.lobes) for (const q of rooms) if (!q.shape && !q.bowl && q.r > 5 && !q.shaft && !q.run) for (let i = 0; i < 2; i++) { const a = r.next() * 6.2832, d = q.r * r.range(0.35, 0.6); const x = q.x + Math.sin(a) * d, z = q.z + Math.cos(a) * d, rr = q.r * r.range(0.5, 0.75), h = q.h * r.range(0.6, 1.05); if (q.r > 24 ? seat(x, z, rr, h) >= q.y : over(x, q.y, z, rr * 0.8, h)) q.lobes.push({ x, z, r: rr, h }); }
   // stone left standing, off the ways
-  const pillars = []; for (const q of rooms) if (q.r > 7 && !q.shaft && !q.run) for (let i = 0, m = Math.round(Math.min(11, q.r * 0.42)); i < m; i++) { const a = r.next() * 6.2832, d = q.r * r.range(0.3, 0.82), x = q.x + Math.sin(a) * d, z = q.z + Math.cos(a) * d, w = r.range(0.7, 0.95) + q.r * 0.03; if (ways.every((s) => toWay(s, x, z) > w + 1.9) && Math.hypot(x - q.x, z - q.z) > w + 2.4 && pillars.every((o) => Math.hypot(o.x - x, o.z - z) > 5)) pillars.push({ x, z, y: q.y, h: q.h, r: w, whole: r.chance(0.55), top: r.range(1.6, 3.6) }); }
+  if (!kin || row.shape.pillars) for (const q of rooms) if (!q.shape && !q.bowl && q.r > 7 && !q.shaft && !q.run) for (let i = 0, m = Math.round(Math.min(11, q.r * 0.42)); i < m; i++) { const a = r.next() * 6.2832, d = q.r * r.range(0.3, 0.82), x = q.x + Math.sin(a) * d, z = q.z + Math.cos(a) * d, w = r.range(0.7, 0.95) + q.r * 0.03; if (ways.every((s) => toWay(s, x, z) > w + 1.9) && Math.hypot(x - q.x, z - q.z) > w + 2.4 && pillars.every((o) => Math.hypot(o.x - x, o.z - z) > 5)) pillars.push({ x, z, y: q.y, h: q.h, r: w, whole: r.chance(0.55), top: r.range(1.6, 3.6) }); }
   // the frame of rock over the mouth: where the ceiling goes under the ground, and how much the ground is raised for it
   const s = Math.max(0.1, H(0, 8) / 8), lip = clamp((h0 + 0.2) / (s + fall), 4, 7.5); let raise = 0; const lift = (x, z) => Math.exp(-((x / 5) ** 2) - ((z - lip - 3) / 4.2) ** 2) * smooth(ZONE - 0.6, ZONE - 5, Math.hypot(x, z - ZONE_Z));
   for (let z = lip + 1; z < 15; z += 1) { const k = lift(0, z); if (k > 0.2) raise = Math.max(raise, (-fall * z + h0 + 1.7 - H(0, z)) / k); } raise = clamp(raise, 0.6, 7);
   const rocks = []; for (let i = 0; i < 11; i++) { const a = lerp(-1.75, 1.75, i / 10) + r.range(-0.08, 0.08), k = r.range(1.0, 1.75), y = -fall * lip + 1.5 + Math.cos(a) * (h0 - 1.2 + k * 0.72); rocks.push({ x: Math.sin(a) * (w0 + k * 0.7), y, z: lip + r.range(-0.7, 0.8), rx: k * r.range(0.9, 1.3), ry: k * r.range(0.8, 1.15), rz: k * r.range(1, 1.5), t: r.range(-0.4, 0.4) }); }
   for (let i = 0; i < 4; i++) { const sx = i & 1 ? 1 : -1, k = r.range(0.7, 1.5), x = sx * (w0 + r.range(1, 3.2)), z = r.range(-0.8, 3); rocks.push({ x, y: H(x, z) + k * 0.15, z, rx: k, ry: k * 0.85, rz: k * 1.2, t: r.range(-1, 1) }); }
-  return { site, kind, full, mood, rock: S.rock, beams, rooms, ways, pillars, rocks, lip, raise, lift, fall, w0, h0, first, end, hall: rooms.find((q) => q.k === 'hall') || end, low, dark: r.range(0, 1) };
+  return { site, kind, full, mood, rock: S.rock, beams, rooms, ways, pillars, rocks, lip, raise, lift, fall, w0, h0, first, end, hall: rooms.find((q) => q.k === 'hall') || end, low, dark: r.range(0, 1), ...(kin ? { family: row.key, liquids: [], zones: [], ...own } : null) };
 }
 export function toWay(w, x, z) { const dx = w.b.x - w.a.x, dz = w.b.z - w.a.z, t = clamp(((x - w.a.x) * dx + (z - w.a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - w.a.x - dx * t, z - w.a.z - dz * t); }
