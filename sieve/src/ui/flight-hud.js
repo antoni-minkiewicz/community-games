@@ -4,7 +4,7 @@
 //   new FlightHud(hud)  .update(dt, t, F|null, calm)   draws F
 // F: full (0 in the cockpit, which has dials of its own; 1 through the glass and from outside), air (0 open space .. 1 beside a world),
 //   n (the nose) c (level, ahead of it) up side p (the way she goes): directions as the eye has them; tan aspect: the eye's own angles,
-//   roll pitch heading (radians), set throttle boost, rate (m/s up), low, state, k, at (seconds since another view), view, bearing (of a course on the map) or null
+//   roll pitch heading (radians), set throttle boost, rate (m/s up), low, state, k, at (seconds since another view), views (0..1, are they named now), view, bearing (of a course on the map) or null
 // target and mark have px py (where hud.js put them, interface pixels) and r (how large it looks, a part of half the height)
 import * as THREE from '../three.js';
 import { FINE, css, canvas } from './pix.js';
@@ -13,6 +13,7 @@ import { far, pace, drift } from './text.js';
 import { clamp, damp, smooth } from '../core/math.js';
 
 const TAU = Math.PI * 2, V = () => new THREE.Vector3(), Q = new THREE.Quaternion(), Y = V(), E = V(), N = V(), D = V(), fwd = V(), side = V(), up = V(), level = V(), was = V();
+const START = 8;                                               // seconds the views are named for when one begins to fly
 export const NAMES = [['in', 'Cockpit'], ['glass', 'See-through'], ['out', 'Outside']];
 const DOING = { landing: 'Landing', lifting: 'Lifting off', landed: 'Landed', guided: 'Arriving' };
 
@@ -27,7 +28,8 @@ export function read(g, F, dt) {
   F.throttle = clamp(f.throttle, 0, 1); F.set = clamp(f.set ?? f.throttle, 0, 1); F.boost = f.boost || 0; F.rate = b && !f.landed ? f.vel.dot(f.up) : 0; F.air = b ? 1 - smooth(0.35, 1.1, f.h / b.world.radius) : 0; F.full = g.view === 'in' ? 0 : 1; F.opening = !!g.first?.on; F.looking = !!g.looking;
   const down = !!(f.course && g.course?.dir && !g.course.map); if (f.state === 'fly' && b && !down && F.rate < -4 && f.h < 400 && f.h / -F.rate < 3.5) F.lowT = 0.7; else F.lowT = Math.max(0, F.lowT - dt); F.low = F.lowT > 0;
   F.state = f.state; F.k = f.k; F.does = DOING[f.state] || (down ? 'Going down to land' : f.course || g.auto || g.course ? 'Autopilot' : '');
-  if (g.view !== F.view) { F.view = g.view; F.seen = g.t; } F.at = g.t - Math.max(F.seen, g.viewAt || -9);
+  const go = (f.state === 'fly' || f.state === 'guided') && !F.opening; if (go && (!F.went || g.t - F.last > 0.5)) F.begun = g.t; F.went = go; F.last = g.t;      // she has just been taken up, or the helm has
+  if (g.view !== F.view) { F.view = g.view; F.seen = g.t; F.begun = -99; } F.at = g.t - Math.max(F.seen, g.viewAt || -9); { const n = g.t - (F.begun ?? -99); F.views = Math.max(1 - smooth(1.9, 2.4, F.at), smooth(0.3, 0.8, n) * (1 - smooth(START - 0.6, START, n))); }
   // how large the target looks, and when one is there at this pace
   const T = F.target; if (T) { const o = T.b; T.r = o ? Math.tan(Math.min(1.2, Math.asin(Math.min(0.95, o.world.radius / (o._d + o.world.radius))))) / F.tan : 0; if (!T.eta) { if (T.far) T.eta = D_.on && D_.speed > 0.05 && F.throttle > 0.02 && F.toward ? T.dist / D_.speed : 0; else if (o && s > 5) { const p = g.inFrame(o.pos), x = p[0] - f.pos[0], y = p[1] - f.pos[1], z = p[2] - f.pos[2], to = (x * f.vel.x + y * f.vel.y + z * f.vel.z) / (Math.hypot(x, y, z) || 1); T.eta = to > s * 0.5 ? T.dist / to : 0; } if (T.eta > 5400) T.eta = 0; } }
   return F;
@@ -71,7 +73,7 @@ export class FlightHud {
     g.setTransform(this.k, 0, 0, this.k, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = 'butt'; this.n = 0; const flying = F.state === 'fly' || F.state === 'guided', free = F.state === 'fly' && !F.opening;
     if (F.state !== 'landed') { this._speed(F, t, calm); if (F.height !== null && F.height !== undefined) this._height(F, t, calm); }
     if (flying && !F.opening) { if (this.air > 0.02) this._ladder(F); if (this.full * this.air > 0.02) this._tape(F); if (this.arc && this.full > 0.02 && !this.hud.as) this._roll(F); }
-    if (free) this._nose(F); this._target(F.target, 1); this._target(F.mark, 0.65); this._doing(F, t, calm); if (F.at < 2.4) this._views(F, 1 - smooth(1.9, 2.4, F.at));
+    if (free) this._nose(F); this._target(F.target, 1); this._target(F.mark, 0.65); this._doing(F, t, calm); if (F.views > 0.02) this._views(F, F.views);
   }
   _nose(F) {
     const n = F.n; if (this._to(n.x, n.y, n.z)) { const x = this.x, y = this.y; this.seg(x - 9, y, x - 4, y); this.seg(x + 4, y, x + 9, y); this.seg(x, y + 4, x, y + 7); this.seg(x - 0.6, y, x + 0.6, y); this.draw('pale', 0.95, 1, 1.1); }
@@ -125,7 +127,7 @@ export class FlightHud {
   }
   _views(F, a) {
     const { cx, sw: y } = this, g = this.g, keys = !this.hud.ui.touchscreen; if (this.tv !== this.v) { this.tv = this.v; g.font = FINE.on ? FINE.font(9) : "10px 'Seeker Pixel'"; this.vwide = NAMES.map((n) => Math.ceil(g.measureText(n[1]).width)); }
-    const w = this.vwide, d = keys ? 11 : 0, gap = 16; let x = Math.round(cx - (w[0] + w[1] + w[2] + 3 * d + 2 * gap) / 2); for (let i = 0; i < 3; i++) { const on = NAMES[i][0] === F.view; if (keys) this.text(TENTH[i], x, y, 9, on ? 'warm' : 'soft', a * (on ? 1 : 0.7), 3); this.text(NAMES[i][1], x + d, y, 9, on ? 'pale' : 'soft', a * (on ? 1 : 0.7), 3); if (on) { this.seg(x, y + 4.5, x + d + w[i], y + 4.5); this.draw('warm', a, 3, 1); } x += d + w[i] + gap; }
+    const w = this.vwide, d = keys ? 11 : 0, gap = 16; let x = Math.round(cx - (w[0] + w[1] + w[2] + 3 * d + 2 * gap + (keys ? 48 : 0)) / 2); for (let i = 0; i < 3; i++) { const on = NAMES[i][0] === F.view; if (keys) this.text(TENTH[i], x, y, 9, on ? 'warm' : 'soft', a * (on ? 1 : 0.7), 3); this.text(NAMES[i][1], x + d, y, 9, on ? 'pale' : 'soft', a * (on ? 1 : 0.7), 3); if (on) { this.seg(x, y + 4.5, x + d + w[i], y + 4.5); this.draw('warm', a, 3, 1); } x += d + w[i] + gap; } if (keys) { this.text('V', x, y, 9, 'warm', a, 3); this.text('next', x + 11, y, 9, 'soft', a * 0.7, 3); }
   }
 }
 const SIDES = [-1, 1], TENS = ['0', '10', '20', '30', '40', '50', '60', '70', '80'], TENTH = ['1', '2', '3'], STEP = [0.13, 0.45, 0.87];
