@@ -13,6 +13,7 @@ It gives the story away. Players should never be sent here.
 
 The exact numbers and the technical design are in the specs, in `docs/superpowers/specs/`:
 [planet types](../superpowers/specs/2026-12-30-planet-types-design.md),
+[biomes](../superpowers/specs/2026-12-30-biomes-design.md),
 [caves](../superpowers/specs/2026-12-30-caves-design.md),
 [map, discovery and scans](../superpowers/specs/2026-12-30-navigation-and-scans-design.md),
 [ships, jumps and fuel](../superpowers/specs/2026-12-30-ships-and-jumps-design.md).

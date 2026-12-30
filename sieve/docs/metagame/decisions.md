@@ -17,6 +17,13 @@ Status of all entries: proposed 2026-12-30, not built.
 - **Costs:** a lot of new art in code, and it comes in five releases.
 - **Would change our mind:** two types that players cannot tell apart. Then one of them goes.
 
+## 2b. A planet has several kinds of place
+- **Rule:** four to six biomes on a living planet, two to four regions on the others. One plant or shape rules each, and something is missing in each.
+- **For the player:** there is a reason to walk over the next hill, and one can say where on a planet one is.
+- **In the story:** a living world is many things at once. A counted one has few differences left.
+- **Costs:** more to tune, and some plants take a walk to find.
+- **Would change our mind:** borders look drawn, or players cannot find what they need.
+
 ## 3. Moving costs fuel
 - **Rule:** lifting off, flying to another planet, boosting and jumping burn fuel. Flying near a planet and landing are free.
 - **For the player:** where to go becomes a choice, and ice, oil and plants get a purpose. Free flight near the ground keeps looking around free.

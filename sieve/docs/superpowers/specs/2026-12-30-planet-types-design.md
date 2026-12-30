@@ -29,7 +29,7 @@ Shares are of all planets, measured over 29,128 of them with the draw described 
 | | `strikeglass` | Strikeglass | 2.9% | Black plain, glass rods, and lightning that finds them |
 | | `kiln` | Kiln | 2.5% | By day grey crust, by night a red net to the horizon |
 | | `lowtide` | Lowtide | 3.9% | Table mountains as islands in a poisonous fog that rises and falls |
-| Living 5% | `remnant` | Remnant | 4.8% | Today's worlds, kept as they are |
+| Living 5% | `remnant` | Remnant | 4.8% | Today's worlds, now with several biomes each |
 | | `halfway` | Halfway | 0.3% | Green on one side of a straight line, counted on the other |
 
 On screen: "Tally, a barren planet". The family name (Counted) is for ruins, crew and the second line of the card.
@@ -117,7 +117,7 @@ All have a little tough life, so fibre and plants can be found on each.
 - Life: caps, moss and small flyers on the tables only (plants, wood from low trees). Lore: the fog is what the forest below became.
 
 ### Living: what was left
-**Remnant.** The generator exactly as it is, line for line. It is good enough to be the rare thing: half of these worlds have a life value over 0.59, and only 2% are under 0.3.
+**Remnant.** Today's generator. At generation 0 it stays as it is, line for line. From release 1 on it also gets biomes (`2026-12-30-biomes-design.md`), because today one place on such a planet looks much like the next. Otherwise it is good enough to be the rare thing: half of these worlds have a life value over 0.59, and only 2% are under 0.3.
 
 **Halfway.** Remember: from orbit, a green planet with a straight edge.
 - One side is a Remnant. The other is a Tally. The line between them is 30 m wide and runs round the whole planet. Trees stand cut through on it. Animals walk up to it and turn round.
@@ -296,7 +296,7 @@ Of the 65 suns within 24 ly, 64 have a planet that gets a type. The home planet 
 | `planet/terrain.js` | noise, ranges, natures' forms at low strength, `dunes`, `pan`, `domes`, `mesa`, `cracks`, `dust`, great places | one line in `sample()` after `_shape` that calls `own.js`; `SHOWS` for new grounds; `dust` may be used on a planet |
 | `planet/ground.js` | rock beds, snow, grit, stones, wet edge, the present eight skins | five skins behind `#ifdef`: grooves, salt pools, clear ice, glowing crust, lightning scars |
 | `planet/build.js` | chunks, scatter, edges | three rules for where a thing stands: `hover` (height above ground), `own` (only where `T.mark` says: bowls, basins, rods), `dead` (nothing past Halfway's line) |
-| `essence/ecology.js` | its factories `spec` and `beast` | after they are defined: `if (TYPES[w.type]?.lives) return livesOn(...)`. Remnant never gets there |
+| `essence/ecology.js` | its factories `spec` and `beast` | after they are defined: `if (TYPES[w.type]?.lives) return livesOn(...)`. Remnant never gets there; its biomes are added by the biomes spec |
 | `essence/lives.js` (new) | | what each type grows and holds, one short list per type |
 | `life/relics.js` (new) | the stone and crystal builders of `minerals.js` | hanging stone, glass rod, ribs, stone trunk with discs, holed stone, cut block |
 | `gfx/skies.js`, `gfx/air.js` | clouds, night lights, halos, dust wall | `skyOf` lets a type fix its choices; day aurora; wall colour for snow; `fogTop` from the weather |
@@ -341,14 +341,15 @@ Every step can be merged by itself. New types stay behind `?gen=` until their re
 2. **Tally.** The cheapest type and the most common family. Brings `own.js`, `lives.js`, the first `#ifdef` skin and dead worlds.
 3. **Blackwell.** Dunes, pools and the dust wall are nearly there. Brings residue, `climate.js` and the first danger.
 4. **Stillwood.** The first Hollow world, with wood. Brings `relics.js`.
-5. **Underglass.** Asked for by name, and the hardest to draw. Brings ice and the frozen sea.
+5. **Biomes** for Remnant, and regions for the types of this release: the biomes spec, steps 1 to 6.
+6. **Underglass.** Asked for by name, and the hardest to draw. Brings ice and the frozen sea.
 
 **Release 1 (`GEN_NOW` = 1): these four together, with Emptied Rooms, Black Lakes, Root Halls and Under the Ice below them. Decision.** Every family then has a type, so what the map says of a family is true, and both new fuels exist. Within 24 ly that gives 30 Tally, 16 Stillwood, 7 Blackwell, 7 Underglass and 4 Remnant, with nine sea floors besides home. If Tally came out alone, half of all planets would still be green, and every one a player landed on would stay green.
 
-6. **Release 2:** Dustsea with Silent Falls, Quarry with Cut Stairs, and Saltern with White Mines.
-7. **Release 3:** Leeward with Wind Flutes, Strikeglass with Thunder Roots, Lowtide with Breathing Wells.
-8. **Release 4:** Kiln with Fire Roads, Husk with Under the Shell, Geode with Stone Eggs, Lodestone with Iron Bores.
-9. **Release 5:** Halfway. It needs Tally and Remnant finished, and it is the reward for both.
+7. **Release 2:** Dustsea with Silent Falls, Quarry with Cut Stairs, and Saltern with White Mines.
+8. **Release 3:** Leeward with Wind Flutes, Strikeglass with Thunder Roots, Lowtide with Breathing Wells.
+9. **Release 4:** Kiln with Fire Roads, Husk with Under the Shell, Geode with Stone Eggs, Lodestone with Iron Bores.
+10. **Release 5:** Halfway. It needs Tally and Remnant finished, and it is the reward for both.
 
 A type waits for its cave family. The caves spec follows the same releases. Its largest risk is Under the Ice, which needs halls below sea level. If that is late, Underglass is held back with it, and the other three go out.
 

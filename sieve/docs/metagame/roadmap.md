@@ -1,15 +1,15 @@
-# Roadmap: one order for all four specs
+# Roadmap: one order for all five specs
 
 Each spec has its own steps. This is how they fit together. Every stage can be released and is worth playing by itself.
 
 | Stage | What the player gets | From the specs |
 |---|---|---|
 | **A. The map** | Target that stays locked. A card asks before every flight. A logbook with names, notes, pins and home. One zoom from the stars to a turning globe | Navigation 1 to 6 |
-| **B. New planets** | Tally, Blackwell, Stillwood and Underglass with their caves. The first storms. Green planets become rare | Planet types 1 to 5, caves 1 to 6, navigation 7 |
+| **B. New planets** | Tally, Blackwell, Stillwood and Underglass with their caves. The first storms. Green planets become rare, and get real biomes | Planet types 1 to 6, biomes 1 to 6, caves 1 to 6, navigation 7 |
 | **C. Fuel and jumps** | Fuel, rescue, the wait, early jumps, damage, repair. Pump and depot | Ships 1 to 4 and 8 |
 | **D. Discovery** | Paid scans, scanner levels, discovery moments, regions, figures, rumours, planned routes | Navigation 8 to 11 |
 | **E. The small ship** | The Spore for new players, the cradle, today's ship as the first reward | Ships 5 to 7 |
-| **F. More worlds** | Planet releases 2 to 5, each with its caves | Planet types 6 to 9, caves 7 to 10 |
+| **F. More worlds** | Planet releases 2 to 5, each with its caves | Planet types 7 to 10, caves 7 to 10 |
 | **G. Great ships** | Bough, Crown, the long fold | Ships 9 |
 
 ## Why this order
@@ -38,5 +38,6 @@ Each spec has its own steps. This is how they fit together. Every stage can be r
 | Is 4 hours right for the first ship? | Start there, shorten it first if players leave |
 | Is repairing an early jump too cheap at about 12 metal? | Start there, raise the loss if nobody waits |
 | May weather kill? | No |
+| Should the first planet get biomes? | Yes in new journeys, away from the first landing. Old journeys keep it |
 | Can one keep several ships? | One at first |
 | Should emptied caves have no enemies at all? | Yes. Silence is what sets them apart |
