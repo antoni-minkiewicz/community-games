@@ -52,6 +52,9 @@ Chance comes from the `r` you are given, never from `Math.random()`. Today's cav
 ## mouth.js
 `stand({ k, b, r, H, slab, solids, buds, base, side, lean, hues, plan, world, lip, w0, h0 })` or null: stones of its own. `slab(x, z, w, h, thick)`; keep `|x| < w0` free. `buds.push([x, y, z, size, 0 | 1])` small lights.
 
+## light.js (only if the walls make their own light; ice has it)
+Named by `index.js`, all may be left out. `walls(cave) -> { uniforms, pars, frag }`: joins the skin's shader (`wallMat`, `own`); `frag` runs late, on the light in `c`, and today's glowing veins are off. `sees(plan, D) -> (x, y, z, gx, gy, gz, D) => 0..1`: baked for each point in the worker, in the place of the veins (`vG.y`); how much of the roof it sees, say. `over`: a uniform for the water, what its mirror shows where the screen has nothing to mirror; 0 as today. `plan.own` (from `carve`): whatever plain data of yours these need; it comes along from the worker.
+
 ## Example
 ```js
 export const carve = { nave(c) {
