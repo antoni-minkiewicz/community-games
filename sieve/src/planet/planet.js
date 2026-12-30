@@ -180,7 +180,7 @@ export class Planet {
   // 0..1: how far off what grows low in the woods is still there (game/pace.js); at 0 no further than 40 m. Each plant goes back into the ground
   thinLow(k) { if (k === this.low) return; this.low = k; for (const sp of this.species) if (sp.spec.scenery && sp.lods) this._lower(sp); }
   _lower(sp) { const d = sp.d[2], a = Math.min(40, d); for (const L of sp.lods) L.mat.uniforms.uFade.value.w = this.low < 1 ? a + (d - a) * this.low : 2e9; }
-  _ease(sp) { const z = this.ease, f = sp.full; sp.d[0] = f[0] * z; sp.d[1] = f[1] * z; sp.last = f[2] * z; sp.slide.forEach((q, i) => { if (q) sp.lods[i].mat.uniforms.uMorph.value.set(q[0] * z, q[1] * z); }); }
+  _ease(sp) { const z = this.ease, f = sp.full; sp.d[0] = f[0] * z; sp.d[1] = f[1] * z; sp.last = f[2] * z; sp.slide.forEach((q, i) => { if (q) sp.lods[i].mat.uniforms.uMorph?.value.set(q[0] * z, q[1] * z); }); }      // (a relic has no shape to slide into, so no uMorph)
   // only the tufts that may be in the picture before the next time: not behind the eye, not past where they end. Seen from above, so that hills do not matter:
   // half: how far to the side the picture reaches; m: how far one may get until then. Cells wrap, so one near the rim counts on both sides
   _coverFill(e, look, half) {
