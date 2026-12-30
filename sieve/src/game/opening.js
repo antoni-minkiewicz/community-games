@@ -26,7 +26,7 @@ export class Opening {
     // the nose: at the place from far off, level at the end
     const fw = [0, 1, 2].map((i) => this.head[i] * Math.cos(a) + S.dir[i] * Math.sin(a)), to = norm(sub(mul(S.dir, this.R + S.alt + h * 0.25), f.pos)), l = smooth(1500, 40, h), dir = norm([0, 1, 2].map((i) => lerp(to[i], fw[i], l))); z.set(...dir); y.set(...d); y.addScaledVector(z, -y.dot(z)); if (y.lengthSq() < 1e-6) y.set(...this.head); y.normalize(); x.crossVectors(y, z); q.setFromRotationMatrix(m.makeBasis(x, y, z)); f.q.copy(q); return { h, was };
   }
-  start() { const g = this.g, f = g.flight; if (!this.ready) this.arrange(); if (!this.ready) return false; this.on = true; this.t = 0; this.stage = 1; g.mode = 'helm'; g.view = 'in'; f.state = 'guided'; f.throttle = 0.4; return true; }
+  start() { const g = this.g, f = g.flight; if (!this.ready) this.arrange(); if (!this.ready) return false; this.on = true; this.t = 0; this.stage = 1; g.mode = 'helm'; g.view = g.shown = 'in'; f.state = 'guided'; f.throttle = 0.4; return true; }
   update(dt) {
     if (!this.on) return; const g = this.g, f = g.flight; this.t += dt;
     if (this.stage === 1) {
