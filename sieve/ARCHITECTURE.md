@@ -62,6 +62,9 @@ terra.wet(dir)          0..1 how damp the place is
 `clock`: `{ t, day 0..1 (0.25 noon, 0.75 midnight at the player), night 0..1, hour:'dawn'|'day'|'dusk'|'night' }`.
 `weather`: `{ cloud, fog, storm, wind 0..1, falls:'none'|'rain'|'snow'|..., rain 0..1, sky:'clear'|'cloud'|'rain'|'snow'|'storm'|'fog'|... }`.
 
+Dangerous weather (`game/climate.js`) adds to `weather`: `harsh` 0..1 how bad it is, `next` seconds until it begins (0 while it lasts, Infinity where there is none), and for the picture and the sound
+`veil` 0..1 with `sight` in m, `lull` (all is still, just before), `roar` (heard from afar), `turn` of the wind, `haze`. All of it 0 on a world without a dangerous type.
+
 ## Modules and the shape they must have
 
 Classes own a `root` (THREE.Object3D) the game adds to the stage, and `update(dt, t, ...)`.
@@ -93,6 +96,9 @@ Classes own a `root` (THREE.Object3D) the game adds to the stage, and `update(dt
 - **crew/** `class Crew`, `class Voice`. **audio/** `class Sound`. **space/** `class Sky, Stars, Chart`; the chart goes on into `Dive` (one system, then one globe) with `Surfaces` (its pictures, in steps) and `veil.js` (what is not known: it is given a family and a number, nothing else). `game/starmap.js` holds its keys and `known(world)`, the one place that says what one knows. **ui/** `class UI`. **ruins/**, **gfx/weather.js**.
 
 `bus` (`core/bus.js`): `bus.on(type, fn)`, `bus.emit(type, data)`. Everything that happens is said there.
+
+- **game/climate.js** `Climate` (`game.climate`): the suit's shield (`shield`, bar `ui/shield.js`), `danger` that gets through to one, `sign` while a storm is near. A danger is a line in `DANGERS`, by the type of the world; `stormAt(world, t)` is pure, so everybody there has the same storm.
+  To look at one: `dev/planet.html?danger=blackwell&when=-60&hold=1`, `toWall()` turns to it; in the game `sieve.sky.trial('blackwell', 60)`, `trial(null)` ends it. Test: `dev/climate.test.mjs`.
 
 ## Events on the bus
 
@@ -205,6 +211,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `singular-sign` `met-singular` `singular-rung` `took-note` `left-note` | `{ spec, stage }` |
 | `giant-step` `counter-step` `leviathan` | `{ dist, size, pos }`, `{ dist, pos, rest }`, `{ spec, pos, dist }` |
 | `counter-near` `counted` `counter-gone` | `{ item }` for what was taken |
+| `storm` | `{ kind, on }` a dangerous storm has reached one, or is over |
 | `read` | `{ remainder, text }`; `sit` `{ on, where }`; `idle` `{ seconds }` |
 | `hour` | `{ hour }` dawn, day, dusk, night begins; `weather` `{ sky }` changed; `veil` `{ tone, open }` |
 | `door` `ramp` `engine` `sit-helm` `stand-helm` | the ship |
