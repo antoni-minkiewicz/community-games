@@ -200,9 +200,18 @@ What each nature likes (Still, Tide, Ember, Haze, Gale, Glass, Loam, Spark). All
 - Moons and dark worlds carry the number too. This spec changes nothing on them. The caves spec gives moons nobody has landed on Emptied Rooms.
 - Two players may see one planet differently if one was there before. That is so today with `KEPT`.
 
+## Before building a type
+Read its lines in `docs/research/worldbuilding/for-the-specs.md` and pass the checklist in `principles.md`. Corrections that hold for all:
+- **Cracks and pits** (Husk, Kiln, Underglass, Quarry) use the true distance to a border, not second minus first distance, or widths vary by accident.
+- **Tally:** all lines are rings round one axis, so they close at two poles. Those become great places: where the count began and ended.
+- **Dustsea** has no air and so no haze. Distance shows by black sky, sharp shadows and things of known size.
+- **One cause for each planet** (age, wind, what once flowed) decides shape, colour and sound together.
+- **One break in the pattern** for each type. Still to be named for Husk, Lodestone, Stillwood, Kiln and Leeward.
+- First comes a small tool that shows 100 seeds side by side in grey.
+
 ## The new first planet
 It cannot keep today's landing place: with another size, every hill lies elsewhere. So its opening is chosen anew, by hand, as today's was. `SITE` and `STONES` in `opening.js` become one set for each version.
-A script proposes landing places; a person picks. The place must have:
+A script lists points where three biomes meet and ranks them by view; a person picks from about ten, at the fixed hour of the day. What makes a good view: `docs/research/worldbuilding/for-the-specs.md`, "The first landing view". The place must have:
 - level ground for the ship, and loose stones laid within 40 m, as now;
 - two biomes in sight from the ramp, and a third within 1 km;
 - trees and reeds or shrubs within 150 m, water and metal within 600 m, a cave within 400 m;
@@ -223,8 +232,8 @@ Today a planet's radius is 21 to 31 km for nine in ten, 26 in the middle. Standi
 | Seen from a hill of 100 m | 2.3 km | 2.8 km |
 
 - **How:** in `makeWorld`, after all draws, `radius x 1.5` for planets of generation 1 or later. Moons keep their size, so they feel smaller beside their planet. One constant, `GROW = 1.5` **(Decision)**, tuned by eye before release and never after.
-- **Size alone is not enough.** The large shapes grow with it: `continent` and the ranges get 1.5 times as wide, the highest mountains 1.3 times as high. Houses, trees, caves and crags stay as they are. That contrast is what makes a planet feel large.
-- **It must not feel emptier.** What is counted by distance (caves, ruins, veins) stays as close as now. What is counted for the whole planet (great places, 3 to 6 today) becomes 6 to 12.
+- **Size alone is not enough.** The large shapes grow with it: `continent` and the ranges get 1.5 times as wide, mountains 1.3 times as high, and a few peaks in each range the full 1.5, or outlines get flatter. Houses, trees, caves and crags stay as they are. That contrast is what makes a planet feel large.
+- **It must not feel emptier.** What is counted by distance (caves, ruins, veins) stays as close as now. What is counted for the whole planet (great places, 3 to 6 today) becomes 6 to 12. That is still too thin to be met on foot, so there is a new smaller class: **landmarks** of 40 to 80 m, about one for each 5 square km, so the next one is always near the edge of sight.
 - Ships feel little of it: hops cost the same, and moons move out with the radius, as they already do.
 - **To check:** the picture from space spreads the same pixels over more ground, so the fine step gets 1,536 across if it looks soft; the ground needs at most one more level of detail; air height follows the radius and may need holding back; the time to come down from orbit.
 - Distances between stars, and between planets of a star, do not change.

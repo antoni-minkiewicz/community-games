@@ -35,32 +35,38 @@ Three rules:
 | | Across | On foot, running | Hoverbike |
 |---|---|---|---|
 | Region | 3 to 6 km | 7 to 15 min | 2 to 5 min |
-| Pocket of a neighbouring biome inside it | 150 to 500 m | under 1 min to cross | |
+| Pocket of a neighbouring biome inside it | 200 to 500 m, meadows and pools from 100 m | under 1 min to cross | |
 | The odd biome | 400 to 900 m | 1 to 2 min | |
 
 - One walks long enough to feel *in* a place, and still meets something else every few minutes.
 - The next region should be seen before it is reached: a different colour on the far hill.
-- From a random landing the nearest border is about 1 km off. No landing is more than 3 km from one.
+- With pockets, another biome lies within 1.2 km of almost every landing, and within 3 km of all. Without them neither is true, so **pockets must come in the same release**.
 - Speeds are today's: 6.8 m a second running, about 20 to 30 on the bike.
 
 ## How a point finds its biome
 Every point must be able to work this out by itself, the same in every worker.
 
-1. **Warmth**, new: `heat of the planet - 0.9 x closeness to the pole - height + slow noise`. The pole is `world.axis`, as for the white caps.
-2. **Moisture**, exists as `o.moist`. New: a **rain shadow**. The range noise is asked once more, 2.5 km up the wind. A range there makes this side dry and the other wet.
-3. **The table.** Warmth and moisture are two axes. Each biome of the planet has a spot on them, and the nearest one wins.
-4. **The odd one (D).** One biome ignores climate: a slow noise puts it in a few spots, 2 to 4% of the land. It is the place one tells others about.
-5. **Borders** wander, by adding a little noise before the table is asked. Most are 40 to 120 m wide, and the two rulers mix there. Tree lines, shores and burnt edges are sharp.
+*Corrected after a trial on 60 planets, see `docs/research/worldbuilding/for-the-specs.md`. The first draft asked the climate at every point. That gave regions of 400 m, not kilometres.*
 
-The result of `sample()` gets three plain fields: `o.bio`, `o.bio2` (the neighbour) and `o.edge` (0 in the middle, 1 on the border). All change slowly, so `washes()` can work them out at every fourth point, as it does for moisture.
+1. **Cells choose.** Points about 4.5 km apart, one for each cell of a grid. Each point asks the climate **once** and gets a biome. All land nearest to it is that region, with a bent outline. In the trial this gave a median crossing of 2,750 m.
+2. **Warmth**, new: `heat of the planet - 0.45 x closeness to the pole - height + slow noise` nearly as strong. With more weight on the pole, a planet becomes belts. Height is taken without the small hills.
+3. **Moisture**, exists as `o.moist`. New: a **rain shadow**. The range noise is asked at 1.5, 3.3 and 5 km up the wind; the strongest, minus the value here, makes this side dry. It fades at the two spots where the wind has no direction.
+4. **The table.** Warmth and moisture are two axes, stretched to what this planet really has. Each biome has a spot on them and a weight. Weights are tuned once for each planet, so that none falls below its share.
+5. **Pockets.** A second grid of 900 m. A quarter of its cells hold a patch with a wavy edge, of the biome of the *nearest other region*. So pockets tell what comes next. Wet ones lie in hollows, dry ones on rises. In a region without trees, at least one pocket in four has wood.
+6. **The odd one (D).** 5 to 12 spots on a planet, near a likely landing or a great place. A share of the land would mean over a thousand of them.
+7. **Borders** use the true distance to the edge of the cell, so their width is chosen: shore 5 m, burnt edge 10 m, wood to meadow 40 m, meadow to heath 120 m. The two rulers mix in clumps of 20 to 40 m, not tree by tree.
+
+The shape of the ground never depends on the biome.
+
+The result of `sample()` gets three plain fields: `o.bio`, `o.bio2` (the neighbour) and `o.edge` (0 in the middle, 1 on the border). `o.bio2` is given only in the border strip. The biome of each cell is kept in a small table by its number, and points that only need a height never ask for it.
 
 ## The biomes of living planets
-Twelve kinds. A planet gets four or five that fit its climate, and one odd one. The planet's own plants fill the roles, so two Tall Woods on two planets look different but both read as a tall wood.
+Twelve kinds in the end. Release 1 has nine: Moss country, Giant grove and Bloom come first only as pockets. A planet gets four or five that fit its climate, and one odd one. The planet's own plants fill the roles, so two Tall Woods on two planets look different but both read as a tall wood.
 
 | Biome | Climate | Rules | Missing | What one feels |
 |---|---|---|---|---|
 | Tall wood | mild, moist | the first tree, tall and close | grass | dim, high, quiet, light in shafts |
-| Glades | mild, middling | trees in small groups | thick wood | easy walking, always a next clearing |
+| Glades | mild, middling | the second tree, in small groups | thick wood | easy walking, always a next clearing |
 | Grass sea | mild, dry | one grass to the hip | every tree | wind draws waves to the horizon, herds |
 | Fen | low, wet | reeds, still pools | firm straight paths | mist, one goes round and round |
 | Moss country | cool, wet | moss over every stone | flowers | soft, silent, green light |
@@ -68,19 +74,21 @@ Twelve kinds. A planet gets four or five that fit its climate, and one odd one. 
 | Giant grove | warm, wet | giants, far apart | small trees | one feels small |
 | Bloom | mild, on slopes | one flower, one colour | anything taller than a knee | seen from far off as a stain on a hill |
 | Heath | cool, dry, high | low plants of the second colour | trees | long views, landmarks stand out |
-| Snow wood | cold | the second tree, dark and narrow | undergrowth | tracks, no echo |
+| Snow wood | cold | a dark, narrow tree of its own | undergrowth | tracks, no echo |
 | Burnt wood (odd) | any | black trunks, new shoots | leaves | something happened here |
 | Lantern wood (odd) | any | mushrooms and plants that glow | grass | by day odd, by night the reason to come |
 
 ## Inside a biome it is not even either
-- **Age (D).** A slow noise says how old a stand is: young and thick, grown, old with gaps and fallen trunks.
-- **Spacing.** Rulers keep a distance from each other. Smaller plants gather under or away from them. Today every plant is placed alone.
+- **Shares.** The ruler is 80% of the large plants, a companion 15%, a surprise 5%.
+- **Age (D).** A slow noise says how old a stand is: young and thick, grown, old with gaps and fallen trunks. It changes trunk size, spacing and undergrowth together.
+- **Spacing and clumps.** Rulers keep a distance from each other and stand in clumps. Spacing alone looks like an orchard. Smaller plants gather under or away from them. Today every plant is placed alone.
 - **Water leads.** In dry biomes trees stand in the hollows, so a line of green shows where it is wet.
 - **Density has range.** From nothing to very thick, not always the middle.
+- **Patterns in dry land.** Stripes of bushes in Thorn country; bare circles as the one break in a Grass sea.
 - **Paths.** Where animals herd, a thin line without grass. It goes somewhere.
 
 ## Regions of the other planet types
-Dead worlds need this too, or they are uniform dust. No plants are needed: ground, landform and light make the place. Each type gets two or three regions beside its main one.
+Dead worlds need this too, or they are uniform dust. No plants are needed: ground, landform and light make the place. Each type gets two or three regions beside its main one. The axes are age, cover and height instead of warmth and moisture. They have pockets too. Each region changes the outline or the ground pattern, and also light or colour.
 
 | Type | Regions |
 |---|---|
@@ -95,9 +103,9 @@ Dead worlds need this too, or they are uniform dust. No plants are needed: groun
 | Blackwell | dune sea; pool basins; gravel with bones; a dry river with thorns |
 | Underglass | clear ice; ridges; open water; blue ice caves' roofs |
 | Leeward | long hills; standing stones; the calm behind the ranges, the only place with low trees |
-| Strikeglass | black swells; rod groves; scar fields |
+| Strikeglass | black swells; rod groves; scar fields on pale ground |
 | Kiln | crust; seams; ash dunes; cooled hollow hills |
-| Lowtide | table tops; ridges between them; the fog floor |
+| Lowtide | broken tables; joined tables; one wide basin |
 | Halfway | the living half has biomes, the counted half those of Tally |
 
 ## What changes, by file
@@ -112,7 +120,7 @@ Dead worlds need this too, or they are uniform dust. No plants are needed: groun
 | `planet/mapper.js`, `space/bodymap.js` | biomes as colours, so they show on the map and from orbit |
 
 ## Cost
-- One more slow noise for warmth and one for the rain shadow. Limit: 0.4 microseconds more for each point; a point costs 1.4 to 2.7 today.
+- Two cell look-ups, for region and pocket. Climate is asked once for each region, so it costs almost nothing. Limit: 0.4 microseconds more for each point; a point costs 1.4 to 2.7 today.
 - Placing plants should get **cheaper**: most candidates are refused before the full ground is asked.
 - More species exist on a planet, but at most two biomes meet at one spot. Limit: no more plant draw calls in view than today, measured at 50 borders.
 - Ground stays one material.
@@ -120,20 +128,21 @@ Dead worlds need this too, or they are uniform dust. No plants are needed: groun
 ## What stays safe
 - **Planets landed on do not change.** Biomes come with `world.gen`. A Remnant of generation 0 is today's planet, line for line.
 - **They should come with release 1 (D).** A green planet somebody lands on before that stays uniform for good.
-- Every plant of today's list keeps a biome with at least 8% of the land. So whatever a buried case or a level needs still grows there. Planet 8000 and its ember flower are tested by name.
+- Every plant of today's list has its place in a biome or in pockets, and every large biome holds at least 8% of the land. So whatever a buried case or a level needs still grows there. Planet 8000 and its ember flower are tested by name.
 - Wood, fibre and plants can be found within 1.5 km of any landing on a living planet. The pockets see to that, also in a grass sea.
 
 ## Tests
-- Two random places share at most 35% of their plants (76% today). No tree may grow on more than 40% of the land (88% today).
-- From 200 random hilltops, two biomes or more are in sight in 7 of 10. Pockets count.
+- Two random places share at most 35% of their plants on the median planet, 45% on the worst (76% today). Edge plants are counted apart. No tree may grow on more than 40% of the land (88% today).
+- From 200 random hilltops, two biomes or more are in sight in 7 of 10. Pockets count. A hilltop is 30 m above the ground within 500 m, and sight is a ray over the hills.
+- From 1 km off, two neighbouring biomes differ in colour or in height of trees.
 - From 200 random landings, a border lies within 3 km, and within 1.2 km for half of them.
-- Every biome of a planet holds at least 5% of the land, the odd one 1 to 4%.
+- Every large biome of a planet holds at least 8% of the land. The odd one has 5 to 12 spots.
 - The same point gives the same biome in every worker and at every level of detail.
 - `endless.test` passes with its old sums.
 - Pictures: each biome of six planets, small and in grey. If two on the same planet cannot be told apart, one goes back.
 
 ## Build order
-1. Warmth, rain shadow and the table, shown only as colours on the map. This is where the shapes are tuned.
+1. Cells, climate, the table and pockets, shown only as colours on the map. This is where the shapes are tuned.
 2. Ground colours by biome.
 3. Rulers and missing plants. This is the step that ends the uniform look.
 4. Age, spacing, water lines.
