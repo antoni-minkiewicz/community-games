@@ -88,7 +88,7 @@ Classes own a `root` (THREE.Object3D) the game adds to the stage, and `update(dt
 - **life/singular.js, life/counters.js** as in the fauna brief.
 - **ship/** `class Ship { root, interior, exterior, update(dt, t, state), anchors, floorAt(x, z), solids }` in the ship's local frame.
 - **seeker/body.js** `class SeekerBody { root, update(dt, t, motion), setSelf(self), hold(tool) }`.
-- **crew/** `class Crew`, `class Voice`. **audio/** `class Sound`. **space/** `class Sky, Stars, Chart`. **ui/** `class UI`. **ruins/**, **gfx/weather.js**.
+- **crew/** `class Crew`, `class Voice`. **audio/** `class Sound`. **space/** `class Sky, Stars, Chart`; the chart goes on into `Dive` (one system, then one globe) with `Surfaces` (its pictures, in steps) and `veil.js` (what is not known: it is given a family and a number, nothing else). `game/starmap.js` holds its keys and `known(world)`, the one place that says what one knows. **ui/** `class UI`. **ruins/**, **gfx/weather.js**.
 
 `bus` (`core/bus.js`): `bus.on(type, fn)`, `bus.emit(type, data)`. Everything that happens is said there.
 

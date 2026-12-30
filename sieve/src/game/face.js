@@ -23,6 +23,7 @@ import { helps, strongest } from '../craft/refine.js';
 import { BASES, modOf } from '../fight/shots.js';
 import * as Save from './save.js';
 import { read as instruments } from '../ui/flight-hud.js';
+import { StarMap } from './starmap.js';
 
 const v = new THREE.Vector3(), v2 = new THREE.Vector3();
 const QUIET = new Set(['ghost', 'gate', 'otherside', 'star']);      // before the first door has been opened nothing else is explained
@@ -42,7 +43,7 @@ const THUMB = Object.fromEntries(Object.entries({ home: 'use:ship', chart: 'use:
 export class Face {
   constructor(game) {
     this._cq = new THREE.Quaternion();
-    const g = this.g = game, M = g.mods; this.names = M.names || null; this.words = M.words || null; this.voices = new Map(); this.st = {}; this.tk = {}; this.last = null; this.hintsSeen = new Set(kept('sieve.hints.v3', []));
+    const g = this.g = game, M = g.mods; this.map = new StarMap(g, this); this.names = M.names || null; this.words = M.words || null; this.voices = new Map(); this.st = {}; this.tk = {}; this.last = null; this.hintsSeen = new Set(kept('sieve.hints.v3', []));
     this.art = M.art || null; if (M.ui) { try { g.ui = new M.ui.UI({ root: g.uiRoot, bus: g.bus, words: M.words || null, art: M.art || null, chain: g.chain }); } catch (e) { console.error('ui:', e); } } const UI = g.ui; if (UI) { UI.input = g.input; this.sources(UI); this.settings(UI); }
     g.bus.on('setting', ({ key, value }) => this.setting(key, value)); g.bus.on('jump', () => { if (!g.ride.on && !this._learnt().jump) this.did('jump'); }); g.bus.on('*', (type, data) => this.heard(type, data)); 
   }
@@ -107,28 +108,20 @@ export class Face {
   _travel(at) {
     const g = this.g, w = g.walker, d = (p) => len(sub(p, at)); if (g.mode !== 'foot' || !g.flight.landed || w.sitting || g.scene) return []; const L = (g.place.parts.build?.homes() || []).map((h) => ({ kind: 'build', name: h.name, dir: norm(h.pos), far: d(h.pos), home: h })).sort((a, b) => a.far - b.far); return [{ kind: 'ship', name: 'Ship', dir: norm(g.flight.pos), far: w.inside ? 0 : d(g.flight.pos), home: null }, ...L];
   }
-  openMap() {
+  openMap(over = null) {
     const g = this.g, P = g.place, w = g.walker, f = g.flight; if (!P || !g.body || !g.ui || g.gate.in || ['silent', 'one'].includes(g.body.world.kind)) return false; const W = g.body.world, m = g.memory(W), helm = g.mode === 'helm', at = helm ? f.pos : w.pos, dir = norm(at), [e, n] = P.planet._axes(dir), look = helm ? v.set(0, 0, 1).applyQuaternion(f.q) : w.view;
     if (!m.back) { m.back = 1; const R = remaindersOf(W), N = R.n, ids = new Set(g.ledger.events.filter((x) => x.type === 'read' && x.n === W.n).map((x) => /^R(\d+)/.exec(x.id)?.[1]).filter(Boolean)); for (const id of ids) { const s = R.at(Math.floor(id / N / N), Math.floor(id / N) % N, id % N); if (s) this.found('ruin', s.id, s.dir); } }          // those one had read in before there was a map
-    this.did('atlas'); const c = g.course?.map ? g.course : null, stars = helm && g.chart ? () => this.openChart() : null;
-    g.ui.open('map', { world: W, terra: P.terra, name: W.name, you: { dir, heading: Math.atan2(look.x * e[0] + look.y * e[1] + look.z * e[2], look.x * n[0] + look.y * n[1] + look.z * n[2]) }, ship: norm(f.pos), marks: [...(m.found || []), ...(g.hunt?.marks(dir) || []), ...(P.parts.build?.homes() || []).map((h) => ({ kind: 'build', dir: norm(h.pos) }))], course: c?.dir || null, go: helm && !f.landed ? 'fly here' : 'set course', travel: this._travel(at), onTravel: (t) => g.trip.homeward(t.home), onStars: stars, onClear: () => { g.course = null; g.flight.course = null; },
+    this.did('atlas'); const c = g.course?.map ? g.course : null, stars = helm && g.chart ? (c) => this.map.globe(c) : null;
+    g.ui.open('map', { at: over, world: W, terra: P.terra, name: W.name, you: { dir, heading: Math.atan2(look.x * e[0] + look.y * e[1] + look.z * e[2], look.x * n[0] + look.y * n[1] + look.z * n[2]) }, ship: norm(f.pos), marks: [...(m.found || []), ...(g.hunt?.marks(dir) || []), ...(P.parts.build?.homes() || []).map((h) => ({ kind: 'build', dir: norm(h.pos) }))], course: c?.dir || null, go: helm && !f.landed ? 'fly here' : 'set course', travel: this._travel(at), onTravel: (t) => g.trip.homeward(t.home), onStars: stars, onClear: () => { g.course = null; g.flight.course = null; },
       onGo: (d) => { g.auto = false; g.course = { dir: g.acts._dry(d), map: true, body: g.body, world: W, pos: g.body.pos }; if (f.landed) g.bus.emit('notice', { text: helm ? 'Course set. Lift off to go' : 'Course set. Take the helm and lift off' }); } }); return true;
   }
   // ---- the chart
   reachOf(p) { return reachTo(this.g.self, p > 2 ? ((p % 16) - 1) >> 1 : 0, Num.tierOf(p)); }
   guildPage() { const g = this.g; if (this._gp || !g.ui) return; this._gp = true; g.ui.source('guild', () => g.guild.page()); }
-  openChart() { const g = this.g; if (!g.chart) return; this.did('map'); const here = g.sys?.p || (g.deep.nearD < 40 && g.deep.near) || g.deep.from, folds = g.ledger.events.filter((e) => e.type === 'fold'); this.seen = new Set(Object.values(g.worlds).filter((m) => m.visits || m.seen).map((m) => m.sun)); if (g.sys) this.seen.add(here); g.charting = true; this._press = null; this._under = 0; if (this.chartIn) this.chartIn.only = 0; g.acts.zoom = false; g.input.unlock(); g.ui?.set({ touch: null, flight: null, ring: null, compass: null }); g.chart.open({ p: here, visited: this.seen, path: folds.length ? [folds[0].from, ...folds.map((e) => e.to)] : [here], reachOf: (p) => this.reachOf(p), dist: (p) => g.deep.distTo(p), here: !!g.sys }); g.bus.emit('ui-open', { name: 'chart' }); }
-  closeChart() { const g = this.g; if (!g.charting) return; g.charting = false; g.chart.close(); g.ui?.set({ chart: null }); g.bus.emit('ui-close', { name: 'chart' }); }
-  chartKeys(dt) {
-    const g = this.g, I = g.input, c = this.chartIn || (this.chartIn = { pan: [0, 0], turn: [0, 0], zoom: 0, pointer: [0, 0] }), H = g.canvas.clientHeight || innerHeight, W = g.canvas.clientWidth || innerWidth, d = I.down, dx = I._d[0] / H, dy = I._d[1] / H, turn = !d.has('run'), X = I.ax;
-    c.pan[0] = (turn ? 0 : dx) + ((d.has('lft') ? 1 : 0) - (d.has('rgt') ? 1 : 0) - I.tm[0] - X[0]) * dt * 0.7; c.pan[1] = (turn ? 0 : dy) + ((d.has('fwd') ? 1 : 0) - (d.has('bwd') ? 1 : 0) + I.tm[1] - X[1]) * dt * 0.7; c.turn[0] = (turn ? dx : 0) + X[2] * dt * 0.6; c.turn[1] = (turn ? dy : 0) + X[3] * dt * 0.6; c.zoom = I._w * 0.8 + ((d.has('down') ? 1 : 0) - (d.has('jump') || d.has('fwdT') ? 1 : 0)) * dt * 5; I._w = 0; I._d[0] = I._d[1] = 0; if (I.last === 'pad') c.pointer = null; else { c.pointer = c.pointer || [0, 0]; c.pointer[0] = I.pointer[0] / W; c.pointer[1] = I.pointer[1] / H; }
-    // a click takes hold of a sun: it comes to the middle and stays picked, so that the hand can go to `go there`. A second click on it goes. A click on nothing lets go
-    const D = this._press; if (I.dragging) { if (D) D.far += Math.abs(c.turn[0]) + Math.abs(c.turn[1]) + Math.abs(c.pan[0]) + Math.abs(c.pan[1]); else this._press = { far: 0 }; } else if (D) { this._press = null; if (D.far < 0.012 && !I.locked) { const p = this._under || 0; if (p && p === c.only) return this.foldTo(p); c.only = p; if (p) { g.chart.focus(p); g.ui?.pick(); } } }
-    if (c.pan[0] || c.pan[1]) c.only = 0; const pan = c.pan; if (!pan[0] && !pan[1]) c.pan = null;
-    this.picked = g.chart.update(dt, c); c.pan = pan; if (c.only && !this.picked.p) c.only = 0; { const q = this.picked; this._under = !c.only ? q.p : c.pointer && Math.hypot((q.x - c.pointer[0]) * W, (q.y - c.pointer[1]) * H) < 30 ? q.p : 0; }
-    if (I.raw('esc') || I.raw('back') || I.raw('map')) return this.closeChart(); if (I.raw('use') && this.picked.p) return this.foldTo(this.picked.p); for (let i = 0; i < 3; i++) if (I.raw(`n${i}`)) return this.foldTo(-1 - i); if (I.last === 'pad' && I.raw('ring') && g.guild) return this.foldTo(-1 - this._arts(W, H).reduce((a, b) => (b.far < a.far ? b : a)).i); if (I.raw('sit') && this.picked.p) this.mark(this.picked.p); const on = this._con || (this._con = { pick: null, onFold: () => this.foldTo(this.picked?.p), onCourse: () => this.mark(this.picked?.p), onBack: () => this.closeChart() }); on.pick = this.picked.p ? this.sunInfo(this.picked, W, H) : null; on.arts = this._arts(W, H); on.onArt = (i) => this.foldTo(-1 - i); g.ui?.set({ chart: on });
-  }
-  sunInfo(k, W, H) { const n = k.p, g = this.g; if (this._si?.n !== n) { const S = makeSystem(n); this._si = { n, sun: { name: S.sun.name, tone: S.sun.tone, worlds: k.visited ? S.bodies.filter((b) => !b.parent).map((b) => ({ name: b.world.name, n: b.world.n, visited: !!g.worlds[`${b.world.n}.0`]?.visits })) : null } }; } const o = this._so || (this._so = {}); o.x = k.x * W; o.y = k.y * H; o.sun = this._si.sun; o.dist = k.dist; o.reachable = k.reachable; o.why = ''; o.eta = g.deep.eta(n); o.visited = k.visited; o.course = g.toCourse === n; o.here = k.here; return o; }
+  openChart(depth = null) { this.map.open(depth); }
+  closeChart() { this.map.close(); }
+  chartKeys(dt) { this.map.keys(dt); }
+  sunInfo(k, W, H) { const n = k.p, g = this.g; if (this._si?.n !== n) { const S = makeSystem(n); this._si = { n, sun: { name: S.sun.name, tone: S.sun.tone, worlds: k.visited ? S.bodies.filter((b) => !b.parent).map((b) => ({ name: b.world.name, n: b.world.n, visited: this.map.known(b.world).step >= 3 })) : null } }; } const o = this._so || (this._so = {}); o.x = k.x * W; o.y = k.y * H; o.sun = this._si.sun; o.dist = k.dist; o.reachable = k.reachable; o.why = ''; o.eta = g.deep.eta(n); o.visited = k.visited; o.course = g.toCourse === n; o.here = k.here; return o; }
   // the three artefacts on the chart, in the colour of who holds them
   _arts(W, H) { const g = this.g, L = this._al || (this._al = []); L.length = 0; if (g.guild) for (const a of g.guild.list) { const q = g.chart.spot(a.at); const see = q && q[0] > 0.02 && q[1] > 0.04 && q[0] < 0.98 && q[1] < 0.94, h = g.guild.S?.held[a.i]; L.push({ i: a.i, see, x: see ? q[0] * W : 0, y: see ? q[1] * H : 0, far: g.deep.distTo(-1 - a.i), name: a.name, tint: g.guild.tintOf(a.i), sign: h ? g.guild.S.guilds.get(h.guild)?.sign : null }); } return L; }
   // marked for later: the ship keeps hold of it too

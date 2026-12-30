@@ -1,5 +1,5 @@
 // The map of the world one is at. ui.open('map', { world, terra, name, you: { dir, heading }, ship: dir, marks: [{ dir, kind: 'ruin'|'mark'|'machine' }], course: dir|null,
-//   go: words for E, onGo(dir), onClear(), onStars() | null,
+//   go: words for E, at: { c, n, z } | null what it opens on, onGo(dir), onClear(), onStars(middle of the map) | null,
 //   travel: [{ kind: 'ship'|'build', name, dir, far }], onTravel(one of them): where one can be at once })      the middle of it is what one points at. Only what one has found is on it
 import { el, clear, button, key } from './dom.js';
 import { heading, footing } from './frame.js';
@@ -19,10 +19,10 @@ const line2 = (g, L) => { for (const [x, y] of L) g.lineTo(x, y); };
 export class PlanetMap {
   constructor(ui, d, keep) {
     this.ui = ui; this.d = d; const R = this.R = d.world.radius, r = this.root = el('section', ''); r.setAttribute('aria-label', 'Map'); heading(ui, r, `Map of ${d.name}`); const tall = ui.tall, body = el('div', 'body atlas', r), S = this.S = Math.max(101, Math.min(281, tall ? ui.W - 24 : ui.H - 86, tall ? ui.H - 230 : ui.W - 230)) & ~3, whole = Math.PI * R; this.spans = [NEAR, Math.sqrt(NEAR * whole), whole];
-    this.c = keep?.c || d.you.dir.slice(); this.n = keep?.n || north(this.c); this.z = keep?.z ?? 1; this.img = null; this.busy = false; this.t = 0; this.stale = true;
+    this.c = keep?.c || d.at?.c || d.you.dir.slice(); this.n = keep?.n || north(this.c); this.z = keep?.z ?? d.at?.z ?? 1; this.img = null; this.busy = false; this.t = 0; this.stale = true;
     const f = this.field = el('div', 'chartbox', body); f.style.width = f.style.height = `${S / 10}rem`; this.cv = canvas(S); this.top = canvas(S); f.append(this.cv, this.top); this.P = new Pix(S); const right = this.right = el('div', 'right', body); right.style.left = tall ? '0' : `${(S + 20) / 10}rem`; right.style.top = tall ? `${(S + 10) / 10}rem` : '0'; this.what = el('div', 'what', right); this.rock = el('div', 'soft', right); this.dist = el('div', 'soft', right);
     this.far = (d.travel || []).filter((t) => t.far > 40).slice(0, ui.H < 420 || tall ? 3 : 5); if (this.far.length) { const b = el('div', 'acts trips', right); el('h3', '', b, 'Go now'); this.far.forEach((t, i) => { const q = button(b, 'act', null, () => this.trip(t)); if (!ui.touchscreen) key(q, t.kind === 'ship' ? 'T' : String(this.far[0].kind === 'ship' ? i : i + 1)); el('span', '', q, `${t.name}, ${far(t.far)}`); }); }
-    const a = el('div', 'acts', right), act = (k, w, on, cls = 'act') => { const b = button(a, cls, null, on); if (!ui.touchscreen) key(b, k); b._w = el('span', '', b, w); return b; }; this.goB = act('E', d.go, () => this.go(), 'act main'); this.goB.setAttribute('data-first', ''); act('Space', 'nearer', () => this.zoom(-1)); act('X', 'further', () => this.zoom(1)); act('C', 'to you', () => this.home()); if (d.onStars) act('M', 'star chart', () => this.stars());
+    const a = el('div', 'acts', right), act = (k, w, on, cls = 'act') => { const b = button(a, cls, null, on); if (!ui.touchscreen) key(b, k); b._w = el('span', '', b, w); return b; }; this.goB = act('E', d.go, () => this.go(), 'act main'); this.goB.setAttribute('data-first', ''); act('Space', 'nearer', () => this.zoom(-1)); act('X', 'further', () => this.zoom(1)); act('C', 'to you', () => this.home()); if (d.onStars) act('M', 'globe and stars', () => this.stars());
     const g = el('div', 'legend', right); for (const [k, w] of [['rock', 'rock and metal'], ['you', 'you'], ['ship', 'ship'], ...(d.marks.some((m) => m.kind === 'ruin' || m.kind === 'mark') ? [['ruin', 'found places']] : []), ...d.marks.filter((m) => m.kind === 'great').slice(0, 1).map((m) => ['great', nameOf(m).toLowerCase()]), ...(d.marks.some((m) => m.kind === 'machine') ? [['machine', 'old machine']] : []), ...[['vein', 'rich vein'], ['rare', 'rare matter'], ['star', 'fallen star'], ['cave', 'cave'], ['build', 'your buildings']].filter(([k]) => d.marks.some((m) => m.kind === k))]) { const q = el('div', '', g), P = new Pix(9), c = canvas(9); if (k === 'rock' && FINE.on) P.vec((g) => { g.fillStyle = css([74, 72, 78]); g.beginPath(); g.roundRect(0, 0, 9, 9, 1.6); g.fill(); g.fillStyle = css(WARM); for (const [x, y] of [[2.2, 2.2], [6.8, 2.2], [4.5, 4.5], [2.2, 6.8], [6.8, 6.8]]) { g.beginPath(); g.arc(x, y, 1.15, 0, 7); g.fill(); } }); else if (k === 'rock') { for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) P.set(x, y, bayer(x, y) < 0.45 ? WARM : [74, 72, 78]); } else this._sign(P, k, 4, 4, 0.4); P.into(c); q.append(c); el('span', '', q, w); }
     footing(ui, r, ui.touchscreen ? [] : [['W A S D', 'move']]);
     // a finger or the mouse: drag to move, press to go to a point, the wheel for nearer and further
@@ -40,7 +40,7 @@ export class PlanetMap {
   pan(x, y) { [this.c, this.n] = move(this.c, this.n, x, y, this.R); this._new(); }
   zoom(n) { const z = Math.max(0, Math.min(2, this.z + n)); if (z === this.z) return; this.z = z; this.ui.pick(); this._new(); }
   home() { this.ui.pick(); this.c = this.d.you.dir.slice(); this.n = north(this.c); this._new(); }
-  stars() { const f = this.d.onStars; this.ui.close(); f?.(); }
+  stars() { const f = this.d.onStars, c = this.c.slice(); this.ui.close(); f?.(c); }
   trip(t) { this.ui.pick(); this.ui.close(); this.d.onTravel?.(t); }
   go() { if (this.to) return this.trip(this.to); this.ui.pick(); if (this.near === 'course') this.d.onClear?.(); else this.d.onGo?.(this.c.slice()); this.ui.close(); }
   _new() { this.stale = true; this.drawn = -1; this._info(); }
