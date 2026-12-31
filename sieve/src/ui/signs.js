@@ -201,10 +201,15 @@ export class Letter {
 
 // ---- gathering and making. One language again: how strong a thing is, is a stack of short lines, from the bottom up; how many
 // pieces, small squares in a row. Bright is there, a hollow one is still missing
+//   propMark(prop)                 hard: a point that glances off a slab, light: a feather, springy: a coil, live: a bolt, clear: a pane
 //   armPix(blade | lance | maul)   a weapon in the pixel look
 //   drawKind(P, kind, x, y, c)      what a thing gives
 //   drawLines(P, x, y, { need, have, c, k, w, a })              the stack; its bottom line at y, k: how tall a line is
 export const PROP_INK = { hard: [186, 198, 216], light: [240, 234, 214], springy: [150, 214, 176], live: [255, 196, 112], clear: [138, 214, 232] };
+const PROP = {
+  hard: ['.#######.', '..#####..', '...###...', '#...#...#', '.#.....#.', '.........', '#########', '#########', '#########'], light: ['......###', '....#####', '...###.##', '..###.##.', '..##.###.', '.##.###..', '.#.###...', '.#.......', '#........'],
+  springy: ['.#######.', '......##.', '...###...', '.##......', '...###...', '......##.', '...###...', '.##......', '.#######.'], live: ['....####.', '...####..', '...###...', '..######.', '.######..', '...###...', '..###....', '..##.....', '..#......'], clear: ['#########', '#.....#.#', '#....#..#', '#...#..##', '#..#..#.#', '#.#..#..#', '##..#...#', '#..#....#', '#########'],
+};
 // the weapons in the pixel look, and the cutter small
 const ARMS = {
   blade: ['.............11.', '............111.', '...........111..', '..........111...', '.........111....', '........111.....', '.......111......', '......111.......', '..3..111........', '..33111.........', '...322..........', '...223..........', '..33.33.........', '.33.............', '.3..............', '................'],
@@ -223,6 +228,8 @@ function stamp(P, rows, x, y, c, a = 1, halo = false) {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (on(i, j)) P.set(x + i, y + j, c, a); return P;
 }
 // in the drawn look a kind of matter is a piece of it, and what is no matter is a sign
+const propMarks = new Map(); FINE.look(() => propMarks.clear());
+export function propMark(prop) { if (!propMarks.has(prop)) { const P = new Pix(9), c = PROP_INK[prop]; propMarks.set(prop, FINE.on ? shape(P, prop, 0, 0, 9, c, {}) : stamp(P, PROP[prop], 0, 0, c)); } const e = propMarks.get(prop).canvas(); e.classList.add('mark'); e.setAttribute('role', 'img'); e.setAttribute('aria-label', word(prop)); return e; }
 export const drawKind = (P, kind, x, y, c, { a = 1, halo = false } = {}) => (FINE.on ? (hasShape(kind) ? shape(P, kind, x, y, 9, c, { a, halo }) : P.vec((g) => { const q = piecePix({ kind, seed: 3, tint: c.map((v) => (v / 255) ** 2.2) }, 12); if (!q) return; if (halo) glowOn(g, x + 4.5, y + 4.5, 3, 8, VOID, 0.75 * a); g.globalAlpha = a; g.translate(x - 1.5, y - 1.5); q.paint(g); })) : stamp(P, KINDS[kind] || KINDS.stone, x, y, c, a, halo));
 export function drawLines(P, x, y, { need = 0, have = 0, c = [240, 242, 232], k = 1, w = k > 1 ? 9 : 5, gap = 1, a = 1, miss = DIM, halo = false } = {}) {
   const n = Math.max(need, have); if (FINE.on) return P.vec((g) => { const H = k + gap, r = Math.min(k / 2, 0.8), box = (X, Y, W, D) => { g.beginPath(); g.roundRect(X, Y, W, D, r); }; if (halo) { g.fillStyle = css(VOID, 0.6 * a); g.beginPath(); g.roundRect(x - 1.2, y + 1 - n * H + gap - 1.2, w + 2.4, n * H - gap + 2.4, 1.6); g.fill(); } for (let l = 0; l < n; l++) { const Y = y + 1 - l * H - k; if (l < have) { box(x, Y, w, k); g.fillStyle = css(c, (l < need || !need ? 1 : 0.5) * a); g.fill(); } else { const t = k > 1 ? 0.7 : 0.4; box(x + t / 2, Y + t / 2, w - t, k - t); g.fillStyle = css(VOID, 0.6 * a); g.fill(); g.lineWidth = t; g.strokeStyle = css(miss, a); g.stroke(); } } });

@@ -24,7 +24,7 @@ import { hash3 } from '../core/hash.js';
 
 const SEE = 900, WARM = [1, 0.62, 0.3], ROOM = [0.95, 0.76, 0.55], COOL = [0.55, 0.85, 1], AWAY = 4 * 3600, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), cellOf = (p) => { const c = p.t === 'belt' ? [0, 0, 0] : middle(p); return p.t === 'belt' ? 'belts' : `${Math.floor(c[0] / 16)},${Math.floor(c[2] / 16)}`; };
 const RED = (it) => ({ ...(it || {}), kind: it?.kind || 'scrap', tint: [0.75, 0.1, 0.06] }), END = (d) => ({ t: d.t, x: d.x, y: d.y, z: d.z, m: d.m, f: d.f, c: d.c });
-export const bare = (it) => ({ uid: it.uid, kind: it.kind, seed: it.seed, species: it.species, chord: it.chord, depth: it.depth, tone: it.tone, veil: it.veil, from: it.from || null, tint: it.tint, colors: it.colors, props: it.props, name: it.name, ...(it.find ? { find: true } : {}), ...(it.grade ? { grade: it.grade } : {}) });
+export const bare = (it) => ({ uid: it.uid, kind: it.kind, seed: it.seed, species: it.species, chord: it.chord, depth: it.depth, tone: it.tone, veil: it.veil, from: it.from || null, tint: it.tint, colors: it.colors, props: it.props, name: it.name, ...(it.find ? { find: true } : {}), ...(it.grade ? { grade: it.grade } : {}), ...(it.band === undefined ? {} : { band: it.band }) });
 
 export class Built {
   constructor({ stage, terra, world, planet, bus, kept, game }) {

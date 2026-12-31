@@ -19,6 +19,7 @@ import { read as instruments } from '../ui/flight-hud.js';
 import { identityOf, UNREAD } from './identify.js';
 import { StarMap } from './starmap.js';
 import { Terrain } from '../planet/terrain.js';
+import { isMatter } from '../craft/rarity.js';
 
 const v = new THREE.Vector3();
 const QUIET = new Set(['ghost', 'gate', 'otherside', 'star']);      // before the first door has been opened nothing else is explained
@@ -151,8 +152,11 @@ export class Face {
     if (type.startsWith('ui-') || type === 'notice' || this.talk === 0 || (type === 'read' && data.letter)) return; const L = this.present(); if (!L.length) return; const M = g.mods.voice, r = this.safe(() => (M.chorus ? M.chorus(L, type, data, this.vctx()) : L[0].react(type, data, this.vctx()))); if (r && (!this.speaking() || (r.weight || 0) > 0.6)) this.utter(r);
   }
   tell(text) { this.gotIt = { t: this.g.t + 2.2 + text.length * 0.045, text: text[0].toUpperCase() + text.slice(1) }; }
-  // something came into the satchel: a row in the list at the right (ui/feed.js). sub: a word about it
-  gain(it, n = 1, { first = false, sub = '' } = {}) { this.g.ui?.feed.put({ key: `${it.kind} ${it.species ?? it.seed}`, item: it, name: it.name || 'Something', n, sub: first ? `new${sub ? ` ${it.kind === 'fish' ? `fish, ${sub}` : sub}` : ''}` : it.kind === 'fish' ? sub : '', good: first }); }
+  // something came into the satchel: a row in the list at the right (ui/feed.js). sub: a word about it. A material also tells what it is like (told)
+  gain(it, n = 1, { first = false, sub = '' } = {}) {
+    if (isMatter(it)) { const x = this.g.satchel?.find((y) => y.kind === it.kind && (y.species ?? y.seed) === (it.species ?? it.seed)); this.g.ui?.feed.put({ key: `${it.kind} ${it.species ?? it.seed}`, item: it, name: it.name || 'Something', n, sub, told: true, first, now: x?.count || 0 }); return; }
+    this.g.ui?.feed.put({ key: `${it.kind} ${it.species ?? it.seed}`, item: it, name: it.name || 'Something', n, sub: first ? `new${sub ? ` ${it.kind === 'fish' ? `fish, ${sub}` : sub}` : ''}` : it.kind === 'fish' ? sub : '', good: first });
+  }
   // what you just got, and the first few times what it is for
   got(it, n, first) {
     const g = this.g, size = it.kind === 'fish' && it.spec?.size ? `${it.spec.size < 1 ? `${Math.round(it.spec.size * 100)} cm` : `${it.spec.size.toFixed(1)} m`}` : '';

@@ -30,6 +30,7 @@ No recipes to look up, no hunger, no voxels; it all looks like science fiction. 
 Everything one carries counts as one of the heaps wood, stone, metal, crystal, plant, fish, an enemy part (plate, sinew, membrane, splinter, tissue; fire, ice, shock, acid) or rare ore of grade 4 to 12. Metal is metal, whatever world it is from.
 `heapOf(item)`, `groupOf(heap)` (enemy parts and rare ore are a group each: a price may ask for "any enemy part"), `have(items, heap)`, `bill`, `pay` (the most plentiful first), `whereFrom(heap, game)`: the words that say where it is.
 A rare part of a large enemy counts for two (`worth`), and a better thing (`star`) makes a potion stronger. What a thing is made of, 0..5 of hard, light, springy, live, clear (`craft/matter.js`), still says how hard it is to cut and how it looks, not what it pays for.
+**How rare a material is, the cutter it takes and its properties are shown** on what one picks up (`ui/feed.js`) and in the bag, only to be seen: no price asks for them. The rules are in `craft/rarity.js` (`dev/rarity.test.mjs`), the signs in `ui/traits.js`.
 The bag has no end and shows the same heaps (`ui/bag.js`). There is no storage aboard.
 
 ## The shop: `src/craft/goods.js` `gear.js`, `src/ui/shop.js`, `src/game/parcel.js`
